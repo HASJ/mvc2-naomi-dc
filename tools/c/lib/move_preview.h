@@ -25,6 +25,7 @@ typedef struct {
     unsigned wall_action; /* sp_stick dispatch index for explicit wall scenario */
     bool corner_whiff; /* explicit stage-end camera and ordinary wall scenario */
     bool lunch_hover; /* Lunch Rush against an already hovering Magneto */
+    RrMaximumFacts maximum; /* Maximum Spider's connecting route against a standing Ryu (routine_run_maximum.h) */
     bool assist_attack; /* attack portion only, after entry landing */
     bool fresh_entry; /* normal-speed fresh-round nonflight context */
     bool strike_lk; /* Commando Strike's human LK variant */
@@ -34,6 +35,9 @@ typedef struct {
     bool combo_guarded; /* prerequisite attacks connect on guard; final attack whiffs */
     unsigned air_throw_button; /* 0 unspecified, 1 HP, 2 HK; paired jumps */
     bool crouch_throw; /* down-forward HK against standing Ryu */
+    RrGravFacts grav; /* Magneto's Hyper Grav: the strength shown (level), assist form, capture/release ticks */
+    RrBeeFacts bee;   /* Cammy's Killer Bee Assault: the hits, the capture and the slam against a living Ryu */
+    bool coil_capture; /* Carbonadium Coil capture scenario (move_preview_coil.c) */
 } MovePreview;
 
 typedef enum {
@@ -69,6 +73,14 @@ bool move_preview_build(const char *repo_root, const char *source_root,
 MovePreviewStatus move_preview_build_editor_status(const char *repo_root, const char *source_root,
                                                   const FdPlDatCharData *data, const EdMove *move,
                                                   MovePreview *out, char **reason);
+/* move_preview_coil.c: Omega Red's Carbonadium Coil rows (Specials LP/HP,
+ * air LK/HK, the assist) through the capture scenario sc (routine_run_coil.h)
+ * instead of the whiff. The ordinary build is unchanged. */
+struct RrCoilScenario;
+extern _Thread_local const struct RrCoilScenario *move_preview_coil_request;
+MovePreviewStatus move_preview_build_coil(const char *repo_root, const char *source_root,
+                                         const FdPlDatCharData *data, const EdMove *move,
+                                         const struct RrCoilScenario *sc, MovePreview *out, char **reason);
 /* 0-based tick. NULL outside the modeled timeline. */
 const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick);
 

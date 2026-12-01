@@ -38,6 +38,8 @@ typedef struct {
     const char *kill;     /* a window to destroy while the next message box is up, or NULL */
     int errors;
     char *error;          /* the last callback error */
+    bool shared;          /* the suite's shared editor, not a private one */
+    char *home_repo;      /* the shared editor's own repo_root, put back by close_app */
 } Hooks;
 
 static TkcMsgResult on_msg(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
@@ -329,13 +331,26 @@ static char *mini_repo(const char *name)
     return dir;
 }
 
+static void close_shared(App *app, Hooks *h);
+
 /* The App with dir as its repository: repo_root and the backup manager's root. The character data it holds came from
  * the real tree, read only. */
-static App *open_at(const char *dir, Hooks *h, int *errors)
+static App *open_in(const char *dir, Hooks *h, int *errors, bool shared)
 {
-    App *app = app_test_open(errors);
-    CHECK(app != NULL);
-    if (!app) return NULL;
+    memset(h, 0, sizeof *h);
+    App *app;
+    if (shared) {
+        *errors = 0;
+        app = app_test_shared_get(0x00);
+        CHECK(app != NULL);
+        if (!app) return NULL;
+        h->shared = true;
+        h->home_repo = util_xstrdup(app->repo_root);
+    } else {
+        app = app_test_open(errors);
+        CHECK(app != NULL);
+        if (!app) return NULL;
+    }
     free(app->repo_root);
     app->repo_root = util_xstrdup(dir);
     backup_git_manager_free(&app->backup_mgr);
@@ -348,10 +363,12 @@ static App *open_at(const char *dir, Hooks *h, int *errors)
     free(base);
     CHECK(inside);
     if (!inside) {
-        app_test_close(app, errors);
+        if (shared) {
+            h->errors = 0;
+            close_shared(app, h);
+        } else app_test_close(app, errors);
         return NULL;
     }
-    memset(h, 0, sizeof *h);
     h->tk = app->tk;
     h->yesno = TKC_MSG_NO;
     tkc_set_msg_hook(app->tk, on_msg, h);
@@ -359,11 +376,24 @@ static App *open_at(const char *dir, Hooks *h, int *errors)
     return app;
 }
 
+/* a private editor: the test changes what the shared one cannot put back (reload from the fixture, theme, teardown) */
+static App *open_at(const char *dir, Hooks *h, int *errors)
+{
+    return open_in(dir, h, errors, false);
+}
+
+/* the suite's shared editor with dir as its repository */
+static App *open_shared_at(const char *dir, Hooks *h, int *errors)
+{
+    return open_in(dir, h, errors, true);
+}
+
 static void close_app(App *app, Hooks *h, int *errors)
 {
     CHECK_INT_EQ(h->errors, 0);
     if (h->errors) fprintf(stderr, "app_dialogs: callback died: %s\n", h->error);
-    app_test_close(app, errors);
+    if (h->shared) close_shared(app, h);
+    else app_test_close(app, errors);
     msgs_clear(h);
     free(h->error);
 }
@@ -408,6 +438,28 @@ static char *window(Tkc *tk, const char *title)
 
 #define BACKUP_TITLE "Backups & Restore (Originals + Snapshots)"
 #define GIT_TITLE "Git Commit Changes (Single-Responsibility Commits)"
+
+/* The shared editor goes back as the next test expects it: the two dialogs gone (a destroy releases what they hold), its
+ * own repository and backup manager, its own error handler; then the shared end. */
+static void close_shared(App *app, Hooks *h)
+{
+    Tkc *tk = app->tk;
+    static const char *const titles[2] = {BACKUP_TITLE, GIT_TITLE};
+    for (int i = 0; i < 2; i++) {
+        char *win;
+        while ((win = window(tk, titles[i])) != NULL) {
+            TKC(tk, "destroy", win);
+            free(win);
+        }
+    }
+    tkc_set_error_handler(tk, app_test_on_error, &app_test_shared_state()->errors);
+    free(app->repo_root);
+    app->repo_root = h->home_repo;
+    h->home_repo = NULL;
+    backup_git_manager_free(&app->backup_mgr);
+    backup_git_manager_init(&app->backup_mgr, app->repo_root);
+    app_test_shared_end();
+}
 
 static bool exists(Tkc *tk, const char *path) { return !strcmp(R("winfo", "exists", path), "1"); }
 
@@ -679,6 +731,7 @@ static void menu_invoke(App *app, const char *name)
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py, through the two windows. The scratch folder holds a
  * copy of everything that loading character 00 reads, so that the reload after a restore is the real one. */
+/* private editor: it reloads the character from the fixture and restores files into it */
 static void test_05_backup_restore_and_git_helpers(void)
 {
     char *dir = fixture("t05");
@@ -843,7 +896,7 @@ static void test_backup_window_filter_rows_and_empty_selection(void)
     put(dir, "data/char_01.c", "one\n");
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (!app) {
         free(dir);
         return;
@@ -932,6 +985,7 @@ static App *restore_fixture(const char *name, char **dir, Hooks *h, int *errors,
     return app;
 }
 
+/* private editor: a restore whose reload fails on purpose */
 static void test_a_restore_that_cannot_reload_claims_no_success(void)
 {
     char *dir = NULL;
@@ -954,6 +1008,7 @@ static void test_a_restore_that_cannot_reload_claims_no_success(void)
     free(dir);
 }
 
+/* private editor: a restore that fails inside a callback */
 static void test_a_restore_that_fails_takes_the_callback_error_path(void)
 {
     char *dir = NULL;
@@ -996,6 +1051,7 @@ static void test_a_restore_that_fails_takes_the_callback_error_path(void)
     free(dir);
 }
 
+/* private editor: a restore that may reload the character */
 static void test_a_window_destroyed_during_the_question_restores_nothing(void)
 {
     char *dir = NULL;
@@ -1039,7 +1095,7 @@ static void test_get_diff_for_checked_files(void)
 
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (!app) {
         free(dir);
         return;
@@ -1200,7 +1256,7 @@ static void test_get_recent_commits_limits_and_empty_history(void)
     }
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (!app) {
         free(dir);
         return;
@@ -1279,7 +1335,7 @@ static void test_commit_files_uses_only_selected_paths(void)
 
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (!app) {
         free(dir);
         free(head);
@@ -1353,7 +1409,7 @@ static void test_versioned_commit_requires_kind_and_tags(void)
     char *head = GIT_TEXT(dir, "rev-parse", "HEAD");
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (!app) {
         free(head);
         remove_tree(dir);
@@ -1423,7 +1479,7 @@ static void test_a_folder_that_is_no_repository_opens_no_window(void)
     CHECK(no_repository_at(dir));
     int errors;
     Hooks h;
-    App *app = open_at(dir, &h, &errors);
+    App *app = open_shared_at(dir, &h, &errors);
     if (app) {
         Tkc *tk = app->tk;
         menu_invoke(app, "git");
@@ -1491,6 +1547,7 @@ static void close_by(App *app, const char *win, const char *button, int how)
     } else TKC(tk, "destroy", win);
 }
 
+/* private editor: it counts what the window leaves and ends on another theme */
 static void test_a_closed_window_leaves_nothing_and_opens_again(void)
 {
     char *dir = mini_repo("close");
@@ -1547,6 +1604,7 @@ static void test_a_closed_window_leaves_nothing_and_opens_again(void)
 }
 
 /* the two windows open, then the app is torn down: by app_free with the windows alive, or after the root is gone */
+/* private editor: it is about app_free and tkc_free with the windows open */
 static void test_open_windows_survive_the_teardown(void)
 {
     char *dir = mini_repo("teardown");
@@ -1666,6 +1724,7 @@ static void check_follows_the_theme(App *app, bool git)
     }
 }
 
+/* private editor: it changes the theme and the DWM call */
 static void test_the_dialogs_follow_the_theme(void)
 {
     char *dir = mini_repo("theme");
@@ -1800,16 +1859,18 @@ void suite_app_dialogs(void)
     free(probe);
 
     if (fenced) {
-        test_05_backup_restore_and_git_helpers();
+        /* the shared editor first, then the tests that keep a private one */
         test_backup_window_filter_rows_and_empty_selection();
-        test_a_restore_that_cannot_reload_claims_no_success();
-        test_a_restore_that_fails_takes_the_callback_error_path();
-        test_a_window_destroyed_during_the_question_restores_nothing();
         test_get_diff_for_checked_files();
         test_get_recent_commits_limits_and_empty_history();
         test_commit_files_uses_only_selected_paths();
         test_versioned_commit_requires_kind_and_tags();
         test_a_folder_that_is_no_repository_opens_no_window();
+        app_test_shared_close();
+        test_05_backup_restore_and_git_helpers();
+        test_a_restore_that_cannot_reload_claims_no_success();
+        test_a_restore_that_fails_takes_the_callback_error_path();
+        test_a_window_destroyed_during_the_question_restores_nothing();
         test_a_closed_window_leaves_nothing_and_opens_again();
         test_the_dialogs_follow_the_theme();
         test_open_windows_survive_the_teardown();

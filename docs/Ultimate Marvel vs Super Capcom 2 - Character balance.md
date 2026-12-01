@@ -19,6 +19,34 @@
 - [] Beta assist
   - [] Make it function more consistently in the corner
 
+## Jill
+- [] Zombie summon
+  - [] Able to summon sequentially, cancelling summon into summon without recovery, up to three times
+    - [] Cannot summon both human zombie types at the same time
+    - [] Can repeat a summon zombie once
+      - Examples: 
+        - Dog, dog, crow
+        - Crow, dog, crow
+        - Fire zombie, crow, crow
+      - [] Except for human zombies
+  - [] Crow causes a hard knockdown against airborne enemies on hit
+  - [] Fire zombie is unblockable against airborne enemies
+- [] Grenade Launcher
+  - [] Faster projectiles
+  - [] Goes the full distance without needing to hold the button
+  - [] Faster recovery
+- [] Charging S.T.A.R.
+  - LP version
+    - [] 
+  - HP version
+    - [] Faster charging
+    - [] Charged version has faster startup that can combo after 5HK, jMP or jMK
+    - [] Charged version causes a hard knockdown
+- 5HK
+  - [] Wall bounce on hit
+- jHP
+  - [] Forced ground bounce only against grounded enemy on hit
+
 ## Ken
 
 - [x] Make 2LK 2HP more consistent by reducing 2LK's pushback
@@ -29,7 +57,7 @@
   - Only after the move has touched (hit or blocked)
   - [x] Cancelling a special into a dash costs 33% gauge units (a third of a level) on hit and three times that, 100%, when blocked
   - [x] Cancelling a hyper costs 100% gauge units, on hit or blocked
-  - [x] At most three dash cancels per combo and one per block string
+  - [/] At most three dash cancels per combo and one per block string
     - Counted apart; each count starts again when its combo or block string ends
     - A Hadouken cancelled outside both (the shot is out and hasn't touched, no combo under way) isn't counted and costs the on-hit 33%
 - [x] 623LP launches higher and soft knockdowns
@@ -37,7 +65,7 @@
 - [x] 623HP causes a hard knockdown
 - [x] Air tatsu (j214K) has no landing recovery
 - [x] Air dashes show a flame behind Ken, opposite the dash direction
-  - Uses his Shinryuuken fire, turned to point against his motion
+  - [/] Uses his Shinryuuken fire, turned to point against his motion
 - [x] 5HK launches into a soft knockdown, and wall bounces if the opponent reaches the wall
 
 ## Akuma

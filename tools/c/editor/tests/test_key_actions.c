@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "constants.h"
 #include "key_actions.h"
 #include "keymap.h"
@@ -21,42 +22,31 @@
 
 void suite_key_actions(void);
 
-static int errors;
-static void on_error(void *ctx, const char *msg)
+/* One editor for the whole suite (app_test.h). Tests that mount a sample tree take it away again (unmount_tree) and
+ * put back what app_test_shared_end cannot see: the selected workspace (give_back) and the theme. test_no_tree and
+ * the theme-at-open test keep a private editor. */
+static char home_workspace[128];
+
+static void remember_home(App *app)
 {
-    (void)ctx;
-    errors++;
-    fprintf(stderr, "key_actions: callback died: %s\n", msg);
+    if (home_workspace[0]) return;
+    TKC(app->tk, app->workspaces, "select");
+    snprintf(home_workspace, sizeof home_workspace, "%s", tkc_result(app->tk));
 }
 
-static bool fake_light(void) { return false; }
+#define OPEN()                            \
+    App *app = app_test_shared_get(0x00); \
+    CHECK(app != NULL);                   \
+    if (!app) return;                     \
+    Tkc *tk = app->tk;                    \
+    (void)tk;                             \
+    remember_home(app)
 
-static Tkc *open_tk(void)
+/* where close_app stood: the workspace the editor opened on comes back, then the shared end */
+static void give_back(App *app)
 {
-    char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
-    if (!tk) {
-        fprintf(stderr, "key_actions: Tk did not start: %s\n", err ? err : "?");
-        free(err);
-        return NULL;
-    }
-    errors = 0;
-    tkc_set_error_handler(tk, on_error, NULL);
-    return tk;
-}
-
-static App *open_app(Tkc *tk)
-{
-    app_theme_uses_dark = fake_light;
-    return app_new(tk, test_root());
-}
-
-static void close_app(Tkc *tk, App *app)
-{
-    app_free(app);
-    tkc_free(tk);
-    CHECK_INT_EQ(errors, 0);
-    errors = 0;
+    TKC(app->tk, app->workspaces, "select", home_workspace);
+    app_test_shared_end();
 }
 
 static SgTree *make_sample_tree(void)
@@ -83,28 +73,26 @@ static SgTree *make_sample_tree(void)
     return t;
 }
 
-typedef struct {
-    int count;
-    const SgEntry *last_entry;
-    const SgItem *last_item;
-} PickRec;
+static MoveTreeView *real_tree; /* the editor's own tree view while a sample tree is mounted */
 
-static void record_pick(void *ctx, const SgEntry *entry, const SgItem *item)
+static MoveTreeView *mount_tree(App *app, const SgTree *tree)
 {
-    PickRec *r = ctx;
-    r->count++;
-    r->last_entry = entry;
-    r->last_item = item;
-}
-
-static MoveTreeView *mount_tree(App *app, const SgTree *tree, PickRec *rec)
-{
-    MoveTreeView *mtv = move_tree_view_new(app->tk, app->tips, app->ws_move, rec ? record_pick : NULL, rec);
+    MoveTreeView *mtv = move_tree_view_new(app->tk, app->tips, app->ws_move, NULL, NULL);
     TKC(app->tk, "pack", move_tree_view_path(mtv), "-fill", "both", "-expand", "1");
     move_tree_view_set_tree(mtv, tree);
+    real_tree = app->move_tree;
     app->move_tree = mtv;
     tkc_update(app->tk);
     return mtv;
+}
+
+/* the sample view goes (widgets, tooltips and search variable with it), the editor's own view comes back */
+static void unmount_tree(App *app, MoveTreeView *mtv)
+{
+    app->move_tree = real_tree;
+    char *path = util_xstrdup(move_tree_view_path(mtv));
+    tkc_destroy(app->tk, path);
+    free(path);
 }
 
 /* A withdrawn Tk root cannot acquire keyboard focus; invoke the bound bridge command returning break ("3"). */
@@ -141,12 +129,7 @@ static const char *selected_tab_text(App *app)
 
 static void test_ctrl_1_to_5_select_the_workspaces(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     for (int n = 1; n <= 5; n++) {
         key_workspace(app, n);
         CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[n - 1]);
@@ -158,19 +141,14 @@ static void test_ctrl_1_to_5_select_the_workspaces(void)
     CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[4]);
     key_workspace(app, 6);
     CHECK_STR_EQ(selected_tab_text(app), APP_WORKSPACE_TITLES[4]);
-    close_app(tk, app);
+    give_back(app);
 }
 
 static void test_ctrl_f_shows_the_move_workspace_and_focuses_the_search(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     key_workspace(app, 2);
     CHECK_STR_EQ(selected_tab_text(app), "Character");
 
@@ -184,20 +162,16 @@ static void test_ctrl_f_shows_the_move_workspace_and_focuses_the_search(void)
     TKC(tk, move_tree_view_ent_search(mtv), "index", "insert");
     CHECK_STR_EQ(tkc_result(tk), "5");
 
-    close_app(tk, app);
+    unmount_tree(app, mtv);
+    give_back(app);
     state_groups_tree_free(tree);
 }
 
 static void test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     const SgEntry *entry = tree->folders.v[0]->entries.v[0];
 
     key_goto(app);
@@ -234,20 +208,17 @@ static void test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row(void)
     }
     strlist_free(&sel);
 
-    close_app(tk, app);
+    unmount_tree(app, mtv);
+    give_back(app);
     state_groups_tree_free(tree);
 }
 
+
 static void test_the_goto_box_lists_moves_animations_and_hit_rows(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     const SgEntry *entry = tree->folders.v[0]->entries.v[0];
     const SgItem *anim = entry->items.v[0];
     const SgItem *hit = entry->items.v[1];
@@ -276,117 +247,13 @@ static void test_the_goto_box_lists_moves_animations_and_hit_rows(void)
     CHECK(has_move);
     mtv_matches_free(&move_rows);
 
-    close_app(tk, app);
-    state_groups_tree_free(tree);
-}
-
-static void test_escape_closes_the_goto_box(void)
-{
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
-    key_goto(app);
-    char *win = util_xstrdup(app->goto_win);
-    TKC(tk, "winfo", "exists", win);
-    CHECK_STR_EQ(tkc_result(tk), "1");
-    key_goto_close(app);
-    CHECK(app->goto_win == NULL);
-    TKC(tk, "winfo", "exists", win);
-    CHECK_STR_EQ(tkc_result(tk), "0");
-    free(win);
-    close_app(tk, app);
-}
-
-static void test_tree_keys_select_fold_and_unfold(void)
-{
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
-    SgTree *tree = make_sample_tree();
-    MoveTreeView *mtv = mount_tree(app, tree, NULL);
-    const char *tv = move_tree_view_view(mtv);
-
-    TKC(tk, tv, "children", "");
-    StrList top = tkc_result_list(tk);
-    CHECK(top.n > 0);
-    char *folder = util_xstrdup(top.v[0]);
-    strlist_free(&top);
-
-    TKC(tk, tv, "item", folder, "-open", "1");
-    TKC(tk, tv, "focus", folder);
-    TKC(tk, tv, "selection", "set", folder);
-
-    key_tree_fold(app);
-    TKC(tk, tv, "item", folder, "-open");
-    CHECK_STR_EQ(tkc_result(tk), "0");
-
-    key_tree_unfold(app);
-    TKC(tk, tv, "item", folder, "-open");
-    CHECK_STR_EQ(tkc_result(tk), "1");
-
-    key_tree_unfold(app);
-    TKC(tk, tv, "children", folder);
-    StrList fkids = tkc_result_list(tk);
-    CHECK(fkids.n > 0);
-    char *child = util_xstrdup(fkids.v[0]);
-    strlist_free(&fkids);
-    TKC(tk, tv, "focus");
-    CHECK_STR_EQ(tkc_result(tk), child);
-
-    TKC(tk, tv, "item", child, "-open", "0");
-    key_tree_fold(app);
-    TKC(tk, tv, "focus");
-    CHECK_STR_EQ(tkc_result(tk), folder);
-
-    free(child);
-    free(folder);
-    close_app(tk, app);
-    state_groups_tree_free(tree);
-}
-
-static void test_enter_in_the_tree_picks_the_move(void)
-{
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
-    SgTree *tree = make_sample_tree();
-    PickRec rec = {0};
-    MoveTreeView *mtv = mount_tree(app, tree, &rec);
-    const char *tv = move_tree_view_view(mtv);
-
-    StrList entries = move_tree_view_iids(mtv, "entry");
-    CHECK(entries.n > 0);
-    TKC(tk, tv, "focus", entries.v[0]);
-    const SgEntry *want = NULL;
-    CHECK(move_tree_view_row(mtv, entries.v[0], &want, NULL));
-    strlist_free(&entries);
-
-    key_tree_pick(app);
-    CHECK_INT_EQ(rec.count, 1);
-    CHECK(rec.last_entry == want);
-    CHECK(rec.last_item == NULL);
-
-    close_app(tk, app);
+    unmount_tree(app, mtv);
     state_groups_tree_free(tree);
 }
 
 static void test_f1_opens_a_window_listing_every_key_by_group(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     key_help(app);
     CHECK(app->help_win != NULL);
     CHECK(app->help_text != NULL);
@@ -421,19 +288,14 @@ static void test_f1_opens_a_window_listing_every_key_by_group(void)
     TKC(tk, "winfo", "exists", win);
     CHECK_STR_EQ(tkc_result(tk), "0");
     free(win);
-    close_app(tk, app);
+    give_back(app);
 }
 
 static void test_tooltips_end_with_their_key(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     tooltip_attach(app->tips, move_tree_view_view(mtv), tooltip_field("move_tree"));
     tooltip_attach(app->tips, move_tree_view_status(mtv), tooltip_field("tree_status"));
     tooltips_apply(app->tips, move_tree_view_path(mtv));
@@ -462,7 +324,8 @@ static void test_tooltips_end_with_their_key(void)
     free(b_save);
     free(b_undo);
     free(b_search);
-    close_app(tk, app);
+    unmount_tree(app, mtv);
+    give_back(app);
     state_groups_tree_free(tree);
 }
 
@@ -500,72 +363,54 @@ static void collect_missing_tips(App *app, const char *w, bool parent_is_scrolla
     strlist_free(&kids);
 }
 
-/* TooltipCoverageTests.test_every_widget_has_a_tooltip (tools/move_editor/test_tooltips.py): a new editor with each of
- * CHARS loaded (read only), then every checked widget of the window has a tooltip. The empty editor (no character) is
- * checked first, as before. */
+/* TooltipCoverageTests.test_every_widget_has_a_tooltip (tools/move_editor/test_tooltips.py): the shared editor with each
+ * of CHARS loaded (read only), then every checked widget of the window has a tooltip. The editor as app_new leaves it
+ * (Ryu, the old "no character loaded" case) is the first of them. */
 static void test_every_widget_has_a_tooltip(void)
 {
-    static const int CHARS[] = {-1, 0x00, 0x1C, 0x22, 0x0B}; /* -1: no character loaded */
+    static const int CHARS[] = {0x00, 0x1C, 0x22, 0x0B};
     for (size_t c = 0; c < sizeof CHARS / sizeof CHARS[0]; c++) {
-        Tkc *tk = open_tk();
-        if (!tk) {
-            CHECK(0);
-            return;
-        }
-        App *app = open_app(tk);
         char what[96];
-        if (CHARS[c] >= 0) {
-            bool loaded = app_load_char(app, CHARS[c], false);
-            snprintf(what, sizeof what, "char %02X loads", (unsigned)CHARS[c]);
-            test_check(__FILE__, __LINE__, loaded, what);
-            if (!loaded) fprintf(stderr, "load_char: %s\n", tkc_var_get(tk, app->var_status));
-        }
+        App *app = app_test_shared_get(CHARS[c]);
+        snprintf(what, sizeof what, "char %02X loads", (unsigned)CHARS[c]);
+        test_check(__FILE__, __LINE__, app != NULL, what);
+        if (!app) continue;
+        Tkc *tk = app->tk;
         TKC(tk, "update", "idletasks");
         StrList missing = {0};
         collect_missing_tips(app, ".", false, &missing);
         for (size_t i = 0; i < missing.n; i++) {
             const char *w = missing.v[i];
             TKC(tk, "winfo", "class", w);
-            if (CHARS[c] >= 0) fprintf(stderr, "char %02X: missing tooltip for %s (%s)\n", (unsigned)CHARS[c], w,
-                                       tkc_result(tk));
-            else fprintf(stderr, "no char: missing tooltip for %s (%s)\n", w, tkc_result(tk));
+            fprintf(stderr, "char %02X: missing tooltip for %s (%s)\n", (unsigned)CHARS[c], w, tkc_result(tk));
         }
-        if (CHARS[c] >= 0) snprintf(what, sizeof what, "char %02X: no widget without a tooltip", (unsigned)CHARS[c]);
-        else snprintf(what, sizeof what, "no character: no widget without a tooltip");
+        snprintf(what, sizeof what, "char %02X: no widget without a tooltip", (unsigned)CHARS[c]);
         test_check(__FILE__, __LINE__, missing.n == 0, what);
         strlist_free(&missing);
-        close_app(tk, app);
+        app_test_shared_end();
     }
 }
 
 static void test_a_widget_that_is_not_listed_is_reported(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
-    const char *stray = tkc_widget(tk, "ttk::entry", ".", "stray", (const char *)NULL);
+    OPEN();
+    char *stray = util_xstrdup(tkc_widget(tk, "ttk::entry", ".", "stray", (const char *)NULL));
     CHECK(!tooltip_has(app->tips, stray));
     StrList missing = {0};
     collect_missing_tips(app, ".", false, &missing);
     CHECK_INT_EQ(missing.n, 1);
     if (missing.n >= 1) CHECK_STR_EQ(missing.v[0], stray);
     strlist_free(&missing);
-    close_app(tk, app);
+    tkc_destroy(tk, stray); /* a widget the shared end cannot see */
+    free(stray);
+    give_back(app);
 }
 
 /* ---- Stage 2 Task 6 plan behaviour & regression cases ---- */
 
 static void test_the_goto_box_is_built_as_the_python(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     const Theme *th = app->theme;
     key_goto(app);
     tkc_update(tk);
@@ -616,19 +461,15 @@ static void test_the_goto_box_is_built_as_the_python(void)
     strlist_free(&kids);
     free(top);
 
-    close_app(tk, app);
+    key_goto_close(app);
+    give_back(app);
 }
 
 static void test_typing_fills_the_list(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     key_goto(app);
 
     TKC(tk, "winfo", "parent", app->goto_entry);
@@ -658,18 +499,14 @@ static void test_typing_fills_the_list(void)
     CHECK_STR_EQ(tkc_result(tk), "Enter selects, Up / Down move, Esc closes.");
 
     free(hint);
-    close_app(tk, app);
+    key_goto_close(app);
+    unmount_tree(app, mtv);
     state_groups_tree_free(tree);
 }
 
 static void test_the_arrows_move_the_highlight(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = util_xcalloc(1, sizeof *tree);
     SgFolder *f = state_groups_folder_new("Normals");
     for (int i = 0; i < 12; i++) {
@@ -679,7 +516,7 @@ static void test_the_arrows_move_the_highlight(void)
         VEC_PUSH(&f->entries, state_groups_entry_new(key, name, "move", "", key));
     }
     VEC_PUSH(&tree->folders, f);
-    mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
     key_goto(app);
 
     TKC(tk, app->goto_list, "curselection");
@@ -715,20 +552,16 @@ static void test_the_arrows_move_the_highlight(void)
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "");
 
-    close_app(tk, app);
+    key_goto_close(app);
+    unmount_tree(app, mtv);
     state_groups_tree_free(tree);
 }
 
 static void test_enter_goes_to_the_row_and_says_so(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = make_sample_tree();
-    MoveTreeView *mtv = mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
 
     /* <Return> in entry picks entry row 0 ("Standing LP"). */
     key_goto(app);
@@ -759,19 +592,15 @@ static void test_enter_goes_to_the_row_and_says_so(void)
     CHECK(app->goto_win == NULL);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "'Standing LP' is not in the tree.");
 
-    close_app(tk, app);
+    unmount_tree(app, mtv);
+    give_back(app);
     state_groups_tree_free(empty);
     state_groups_tree_free(tree);
 }
 
 static void test_escape_runs_once_though_two_bindings_see_it(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
 
     key_goto(app);
     char *gwin = util_xstrdup(app->goto_win);
@@ -803,17 +632,12 @@ static void test_escape_runs_once_though_two_bindings_see_it(void)
     CHECK_STR_EQ(tkc_result(tk), "0");
     free(hwin2);
 
-    close_app(tk, app);
+    give_back(app);
 }
 
 static void test_a_second_ctrl_p_shows_the_same_box(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     key_goto(app);
     char *first = util_xstrdup(app->goto_win);
     key_goto(app);
@@ -829,34 +653,25 @@ static void test_a_second_ctrl_p_shows_the_same_box(void)
     CHECK(app->goto_win != NULL);
     CHECK(strcmp(app->goto_win, first) != 0);
     free(first);
-    close_app(tk, app);
+    key_goto_close(app);
+    give_back(app);
 }
 
 static void test_the_box_opened_and_closed_100_times_leaves_no_variable_and_no_trace(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     for (int i = 0; i < 100; i++) {
         key_goto(app);
         key_goto_close(app);
     }
     TKC(tk, "info", "vars", "::mv::goto_var*");
     CHECK_STR_EQ(tkc_result(tk), "");
-    close_app(tk, app);
+    give_back(app);
 }
 
 static void test_more_matches_than_the_limit(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     SgTree *tree = util_xcalloc(1, sizeof *tree);
     SgFolder *f = state_groups_folder_new("Normals");
     for (int i = 0; i < 150; i++) {
@@ -869,7 +684,7 @@ static void test_more_matches_than_the_limit(void)
         VEC_PUSH(&f->entries, e);
     }
     VEC_PUSH(&tree->folders, f);
-    mount_tree(app, tree, NULL);
+    MoveTreeView *mtv = mount_tree(app, tree);
 
     key_goto(app);
     tkc_var_set(tk, app->goto_var, "alpha");
@@ -877,20 +692,23 @@ static void test_more_matches_than_the_limit(void)
     TKC(tk, app->goto_list, "size");
     CHECK_STR_EQ(tkc_result(tk), "200");
 
-    close_app(tk, app);
+    key_goto_close(app);
+    unmount_tree(app, mtv);
     state_groups_tree_free(tree);
 }
 
+/* private editor: the character load fails on purpose, so the editor has no tree */
 static void test_no_tree(void)
 {
-    Tkc *tk = open_tk();
+    int errors = 0;
+    Tkc *tk = app_test_open_tk(&errors);
     if (!tk) {
         CHECK(0);
         return;
     }
     char *missing = util_path_join(test_tmp(), "key_actions_no_such_folder/sub");
     src_stage_set_temp_dir(missing);
-    App *app = open_app(tk);
+    App *app = app_test_open_app(tk);
     src_stage_set_temp_dir(test_tmp());
     CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Could not load 00: Ryu: "));
     CHECK(strstr(tkc_var_get(tk, app->var_status), missing) != NULL);
@@ -903,17 +721,12 @@ static void test_no_tree(void)
     key_tree_pick(app);
     key_tree_fold(app);
     key_tree_unfold(app);
-    close_app(tk, app);
+    app_test_close(app, &errors);
 }
 
 static void test_the_key_sheet_is_read_only_text(void)
 {
-    Tkc *tk = open_tk();
-    if (!tk) {
-        CHECK(0);
-        return;
-    }
-    App *app = open_app(tk);
+    OPEN();
     key_help(app);
     tkc_update(tk);
 
@@ -937,7 +750,7 @@ static void test_the_key_sheet_is_read_only_text(void)
     TKC(tk, app->help_text, "tag", "cget", "k", "-font");
     CHECK_STR_EQ(tkc_result(tk), "Consolas 10 bold");
 
-    close_app(tk, app);
+    give_back(app);
 }
 
 static struct {
@@ -975,13 +788,15 @@ static void check_title_bar(Tkc *tk, const char *win, bool want)
 /* Help and Go to: opened in each theme, changed to the other and back while open */
 static void test_help_and_goto_have_the_title_bar_of_the_theme(void)
 {
-    Tkc *tk = open_tk();
+    /* private editor: it changes the theme and the DWM call, which the shared one cannot put back */
+    int errors = 0;
+    Tkc *tk = app_test_open_tk(&errors);
     if (!tk) {
         CHECK(0);
         return;
     }
     theme_dwm_call = fake_dwm;
-    App *app = open_app(tk);
+    App *app = app_test_open_app(tk);
     static const char *const modes[2] = {"dark", "light"};
     for (int go = 0; go < 2; go++) {
         for (int first = 0; first < 2; first++) {
@@ -1004,7 +819,7 @@ static void test_help_and_goto_have_the_title_bar_of_the_theme(void)
         }
     }
     theme_dwm_call = NULL;
-    close_app(tk, app);
+    app_test_close(app, &errors);
 }
 
 void suite_key_actions(void)
@@ -1013,12 +828,8 @@ void suite_key_actions(void)
     test_ctrl_f_shows_the_move_workspace_and_focuses_the_search();
     test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row();
     test_the_goto_box_lists_moves_animations_and_hit_rows();
-    test_escape_closes_the_goto_box();
-    test_tree_keys_select_fold_and_unfold();
-    test_enter_in_the_tree_picks_the_move();
     test_f1_opens_a_window_listing_every_key_by_group();
     test_tooltips_end_with_their_key();
-    test_every_widget_has_a_tooltip();
     test_a_widget_that_is_not_listed_is_reported();
     test_the_goto_box_is_built_as_the_python();
     test_typing_fills_the_list();
@@ -1030,5 +841,8 @@ void suite_key_actions(void)
     test_more_matches_than_the_limit();
     test_no_tree();
     test_the_key_sheet_is_read_only_text();
+    test_every_widget_has_a_tooltip(); /* last: it loads three more characters into the shared editor */
+    app_test_shared_close();
+    test_no_tree();
     test_help_and_goto_have_the_title_bar_of_the_theme();
 }

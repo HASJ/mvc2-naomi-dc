@@ -11,27 +11,37 @@ void suite_app_assists(void);
 typedef VEC(AppAssistThcRow) AppAssistThcRows;
 
 #define OPEN(id)                        \
+    App *app = app_test_shared_get(id); \
+    CHECK(app != NULL);                 \
+    if (!app) return;                   \
+    Tkc *tk = app->tk;                  \
+    (void)tk;                           \
+    app_refresh_assist_panel(app)
+
+#define REQUIRE(cond)              \
+    do {                           \
+        bool ok_ = (cond);         \
+        CHECK(ok_);                \
+        if (!ok_) {                \
+            app_test_shared_end(); \
+            return;                \
+        }                          \
+    } while (0)
+
+/* OPEN for a test that keeps a private editor (the test says why): it opens one, loads id only when app_new did not show
+ * it already, and closes it with app_test_close. */
+#define OPEN_PRIVATE(id)                \
     int errors;                         \
     App *app = app_test_open(&errors);  \
     CHECK(app != NULL);                 \
     if (!app) return;                   \
     Tkc *tk = app->tk;                  \
     (void)tk;                           \
-    if (!app_test_load_char(app, id)) { \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }                                   \
+    if (app->char_id != (id) && !app_test_load_char(app, id)) { \
+        app_test_close(app, &errors); \
+        return;                       \
+    }                                 \
     app_refresh_assist_panel(app)
-
-#define REQUIRE(cond)                     \
-    do {                                  \
-        bool ok_ = (cond);                \
-        CHECK(ok_);                       \
-        if (!ok_) {                       \
-            app_test_close(app, &errors); \
-            return;                       \
-        }                                 \
-    } while (0)
 
 static const char *wv(const App *app, const char *slot, const char *name)
 {
@@ -265,7 +275,7 @@ static void test_22_staged_assist_edits_change_the_view_and_undo_redo(void)
     free(now);
     strlist_free(&names);
     free(before);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py */
@@ -297,7 +307,7 @@ static void test_23_refusal_text_is_shown_unchanged_and_stages_nothing(void)
     CHECK(!app->dirty_src_c);
     shown_free(&shown);
     free(want);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py */
@@ -340,7 +350,7 @@ static void test_24_counter_that_differs_is_its_own_value(void)
     }
     if (same) CHECK(wv(app, same->slot, "cmove") == NULL);
     frame_data_assists_free(&infos);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py (_write_src_stage is static in app_save.c: its commit,
@@ -371,6 +381,7 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     strlist_free(&files);
     char *before = real_src(0x07);
     OPEN(0x07);
+    app_test_shared_taint(); /* the stage goes to a scratch repo below */
     SmapVal v;
     REQUIRE(smap_get(&app->timer_vars, "pl07_sp_charge", &v));
     int64_t old = -1;
@@ -417,7 +428,7 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     free(now);
     free(before);
     free(tmp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* TooltipCoverageTests, tools/move_editor/test_tooltips.py */
@@ -449,7 +460,7 @@ static void test_assist_rows_and_timer_rows_get_tips_when_rebuilt(void)
     CHECK(n > 0); /* Mega Man has assist or timer rows */
     CHECK_INT_EQ(missing, 0);
     strlist_free(&all);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* EditorStanceTests, tools/move_editor/test_catalog_forms.py (the _jump_to_macro case, on the real Spider-Man; the
@@ -487,7 +498,7 @@ static void test_the_app_callers(void)
     app_jump_to_macro(app, "pl0c_sp_swing", true, 1);
     CHECK(app->current_editor_move != NULL); /* the page has the move's row */
     if (app->current_editor_move) CHECK_STR_EQ(app->current_editor_move->catalog_key, mv->key);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_counter_row_labels_and_multi_thc_slot(void)
@@ -505,7 +516,7 @@ static void test_counter_row_labels_and_multi_thc_slot(void)
         frame_data_assists_free(&infos);
         CHECK_INT_EQ(has_label(tk, app->assist_box, "same move as the assist (changes with it)"), same > 0);
         CHECK_INT_EQ(has_label(tk, app->assist_box, "(not the assist's move: edited on its own)"), diff > 0);
-        app_test_close(app, &errors);
+        app_test_shared_end();
     }
     OPEN(0x2F);
     FdPersonalSites e = {0};
@@ -557,7 +568,7 @@ static void test_counter_row_labels_and_multi_thc_slot(void)
         }
     }
     frame_data_personal_sites_free(&e);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_invalid_offset_and_timer_refresh_silently(void)
@@ -600,7 +611,7 @@ static void test_invalid_offset_and_timer_refresh_silently(void)
         CHECK_INT_EQ(staged(app, "beta").offset, 12);
         tkc_set_msg_hook(tk, app_test_answer_no, NULL);
         shown_free(&shown);
-        app_test_close(app, &errors);
+        app_test_shared_end();
     }
     OPEN(0x07);
     Shown shown = {0};
@@ -623,7 +634,7 @@ static void test_invalid_offset_and_timer_refresh_silently(void)
     tkc_set_msg_hook(tk, app_test_answer_no, NULL);
     free(old);
     shown_free(&shown);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_unpatchable_timer_and_no_assist_slots(void)
@@ -632,9 +643,10 @@ static void test_unpatchable_timer_and_no_assist_slots(void)
         OPEN(0x0A);
         CHECK(has_label(tk, app->timer_box, "no single number to edit in the source"));
         CHECK(has_label(tk, app->timer_box, "Timers & installs (Timer_Gauge_Set)"));
-        app_test_close(app, &errors);
+        app_test_shared_end();
     }
     OPEN(0x00);
+    app_test_shared_taint(); /* the test writes into the stage's mirror */
     CHECK(!has_label(tk, app->assist_box, "This character has no assist slots."));
     /* the mirror (a scratch copy under test_tmp) without the assist routine: no slot to show */
     char *p = util_path_join(app->src_stage->mirror, "src/s_pl00.c");
@@ -650,7 +662,7 @@ static void test_unpatchable_timer_and_no_assist_slots(void)
     app_refresh_assist_panel(app);
     CHECK(has_label(tk, app->assist_box, "This character has no assist slots."));
     CHECK_INT_EQ(smap_len(&app->assist_widgets), 0);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* the mirror's pl00_sp_zero renamed: the twin of the assist routine is missing, the writer asks for twin=False */
@@ -672,6 +684,7 @@ static void break_twin(App *app)
 static void test_twin_prompt_confirm_and_cancel(void)
 {
     OPEN(0x00);
+    app_test_shared_taint(); /* break_twin writes into the stage's mirror */
     break_twin(app);
     Staged alpha = staged(app, "alpha");
     REQUIRE(alpha.found && alpha.has_level);
@@ -708,20 +721,26 @@ static void test_twin_prompt_confirm_and_cancel(void)
     CHECK(util_startswith(tkc_var_get(tk, app->var_status), want));
     tkc_set_msg_hook(tk, app_test_answer_no, NULL);
     shown_free(&shown);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
+/* Private editor: the test destroys the assist page's frame, which the next test would still need, and ends on
+ * app_test_close, where a double free or a dangling timer crashes. */
 static void test_defer_src_edit_cancels_previous_and_cleans_up(void)
 {
-    OPEN(0x00);
+    OPEN_PRIVATE(0x00);
     char *sp = find_widget(tk, app->assist_box, "TSpinbox", NULL);
-    REQUIRE(sp != NULL);
+    CHECK(sp != NULL);
+    if (!sp) {
+        app_test_close(app, &errors);
+        return;
+    }
     Staged alpha = staged(app, "alpha");
     TKC(tk, "ttk::spinbox::Spin", sp, "1"); /* the up arrow */
     TKC(tk, "ttk::spinbox::Spin", sp, "1"); /* the up arrow */
     CHECK_INT_EQ(smap_len(&app->src_after), 1); /* the second click replaced the first's timer */
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
-    app_test_pump(tk, 700);
+    for (int ms = 0; ms < 2000 && smap_len(&app->src_after); ms += 5) app_test_pump(tk, 5); /* the debounce fires */
     CHECK_INT_EQ(smap_len(&app->src_after), 0);
     CHECK_INT_EQ(app->src_stage->ops.n, 1); /* one edit for the run of clicks */
     CHECK_INT_EQ(staged(app, "alpha").offset, alpha.offset + 2);
@@ -729,7 +748,11 @@ static void test_defer_src_edit_cancels_previous_and_cleans_up(void)
     /* a click, then the workspace goes before the timer fires */
     app_refresh_assist_panel(app);
     sp = find_widget(tk, app->assist_box, "TSpinbox", NULL);
-    REQUIRE(sp != NULL);
+    CHECK(sp != NULL);
+    if (!sp) {
+        app_test_close(app, &errors);
+        return;
+    }
     TKC(tk, "ttk::spinbox::Spin", sp, "1"); /* the up arrow */
     CHECK_INT_EQ(smap_len(&app->src_after), 1);
     TKC(tk, "winfo", "parent", app->assist_box);
@@ -748,9 +771,10 @@ static void test_defer_src_edit_cancels_previous_and_cleans_up(void)
     app_test_close(app, &errors); /* a double free or a dangling timer crashes here */
 }
 
+/* Private editor: the test is about app_free with a timer still pending. */
 static void test_refresh_then_free_neither_leaks_nor_double_frees(void)
 {
-    OPEN(0x2F);
+    OPEN_PRIVATE(0x2F);
     for (int i = 0; i < 3; i++) app_refresh_assist_panel(app);
     char *sp = find_widget(tk, app->assist_box, "TSpinbox", NULL);
     if (sp) TKC(tk, "ttk::spinbox::Spin", sp, "1"); /* the up arrow: a timer still pending at app_free */
@@ -819,7 +843,7 @@ static void test_jump_to_macro_miss_messages(void)
         free(ek);
     }
     strlist_free(&sel);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* ---- Strider's Legion countdowns (mvc2-naomi-dc-5hr.7.5.2) ---- */
@@ -914,6 +938,7 @@ static void test_the_two_legion_countdowns_are_their_own_controls(void)
     int64_t hold_line = line_after(&ol, "static void legion_move(", "\t\tpl_w->timer0 = 40 ;");
     CHECK(summon_line > 0 && hold_line > summon_line);
     OPEN(0x05);
+    app_test_shared_taint(); /* the stage goes to a scratch repo below */
 
     /* the panel shows both, with their names, values and sites, next to the Ouroboros install timer */
     CHECK_INT_EQ(timer_shown(app, LEGION_SUMMON), 111);
@@ -1030,24 +1055,28 @@ static void test_the_two_legion_countdowns_are_their_own_controls(void)
     strlist_free(&ol);
     free(orig);
     free(tmp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_assists(void)
 {
     test_21_assist_and_timer_metadata_load();
+    /* One editor for the suite (app_test.h), the tests in an order that keeps a character on screen as long as it can.
+     * The ones that write into the stage's mirror or point the stage at a scratch repo call app_test_shared_taint. */
     test_22_staged_assist_edits_change_the_view_and_undo_redo();
     test_23_refusal_text_is_shown_unchanged_and_stages_nothing();
-    test_24_counter_that_differs_is_its_own_value();
-    test_26_app_writes_staged_ops_and_timer_spinbox_stages();
+    test_jump_to_macro_miss_messages();
+    test_counter_row_labels_and_multi_thc_slot();
     test_assist_rows_and_timer_rows_get_tips_when_rebuilt();
     test_the_app_callers();
-    test_counter_row_labels_and_multi_thc_slot();
+    test_the_two_legion_countdowns_are_their_own_controls();
+    test_26_app_writes_staged_ops_and_timer_spinbox_stages();
     test_invalid_offset_and_timer_refresh_silently();
-    test_unpatchable_timer_and_no_assist_slots();
+    test_24_counter_that_differs_is_its_own_value();
     test_twin_prompt_confirm_and_cancel();
+    test_unpatchable_timer_and_no_assist_slots();
+    app_test_shared_close();
+    /* each opens its own editor, after the shared one is closed */
     test_defer_src_edit_cancels_previous_and_cleans_up();
     test_refresh_then_free_neither_leaks_nor_double_frees();
-    test_jump_to_macro_miss_messages();
-    test_the_two_legion_countdowns_are_their_own_controls();
 }

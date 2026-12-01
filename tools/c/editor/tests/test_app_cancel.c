@@ -5,24 +5,19 @@
 void suite_app_cancel(void);
 
 #define OPEN(id)                        \
-    int errors;                         \
-    App *app = app_test_open(&errors);  \
+    App *app = app_test_shared_get(id); \
     CHECK(app != NULL);                 \
     if (!app) return;                   \
-    Tkc *tk = app->tk;                  \
-    if (!app_test_load_char(app, id)) { \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }
+    Tkc *tk = app->tk;
 
-#define REQUIRE(cond)                   \
-    do {                                \
-        bool ok = (cond);               \
-        CHECK(ok);                      \
-        if (!ok) {                      \
-            app_test_close(app, &errors); \
-            return;                     \
-        }                               \
+#define REQUIRE(cond)              \
+    do {                           \
+        bool ok = (cond);          \
+        CHECK(ok);                 \
+        if (!ok) {                 \
+            app_test_shared_end(); \
+            return;                \
+        }                          \
     } while (0)
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py. */
@@ -33,7 +28,7 @@ static void test_09b_redirected_normal_shows_its_chain(void)
     CHECK(strstr(tkc_var_get(tk, app->var_cancel_status), "Normal Chain:") != NULL);
     REQUIRE(app_test_pick_state(app, 20, 1));
     CHECK(strstr(tkc_var_get(tk, app->var_cancel_status), "Normal Chain:") == NULL);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static bool pick_gram(App *app)
@@ -69,7 +64,7 @@ static void test_09_cancel_options_and_overrides(void)
     CHECK(strstr(status, "Special: Yes (Override)") != NULL);
     app_undo(app);
     CHECK(!tkc_var_get_bool(tk, app->var_cancel_jump));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_special_cancel_versions(void)
@@ -140,7 +135,7 @@ static void test_special_cancel_versions(void)
     app_redo(app);
     CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
     CHECK(tkc_var_get_bool(tk, app->var_cancel_hyper));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_separate_cancel_mode_without_edits_is_transient(void)
@@ -158,7 +153,7 @@ static void test_separate_cancel_mode_without_edits_is_transient(void)
     CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
     REQUIRE(pick_gram(app));
     CHECK(!tkc_var_get_bool(tk, app->var_cancel_separate));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_command_normal_cancel_status_for_all_overrides(void)
@@ -187,7 +182,7 @@ static void test_command_normal_cancel_status_for_all_overrides(void)
         app_on_cancel_changed(app);
         CHECK_STR_EQ(tkc_var_get(tk, app->var_cancel_status), want[i]);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_the_normal_whiff_table_applies_and_undoes(void)
@@ -206,7 +201,7 @@ static void test_the_normal_whiff_table_applies_and_undoes(void)
     app_undo(app);
     CHECK_MEM_EQ(app->atck_gauge_tbl.v, original, sizeof original);
     CHECK(!app->normal_whiff_dirty && !app->dirty_src_c);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_a_whiff_value_that_is_not_a_number_changes_nothing(void)
@@ -222,7 +217,8 @@ static void test_a_whiff_value_that_is_not_a_number_changes_nothing(void)
     CHECK_INT_EQ(app->undo_stack.n, before);
     CHECK_MEM_EQ(app->atck_gauge_tbl.v, original, sizeof original);
     CHECK(!app->normal_whiff_dirty && !app->dirty_src_c);
-    app_test_close(app, &errors);
+    for (size_t i = 0; i < 4; i++) tkc_var_set_int(tk, app->var_whiff_normal[i], original[i]); /* the spinboxes keep the typed text */
+    app_test_shared_end();
 }
 
 static void test_the_special_whiff_writes_every_entry_of_the_animation(void)
@@ -254,7 +250,7 @@ static void test_the_special_whiff_writes_every_entry_of_the_animation(void)
     app->current_action = selected;
     app_undo(app);
     CHECK_INT_EQ(app->edited_whiffs.n, 0);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_the_cancel_key_falls_back_to_the_special_move_key(void)
@@ -280,7 +276,7 @@ static void test_the_cancel_key_falls_back_to_the_special_move_key(void)
     CHECK(rule != NULL);
     if (rule) CHECK_INT_EQ(rule->flags, 1);
     CHECK(app->cancel_dirty);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_an_out_of_range_bounce_property_stops_the_readout(void)
@@ -288,13 +284,16 @@ static void test_an_out_of_range_bounce_property_stops_the_readout(void)
     OPEN(0);
     REQUIRE(app_test_pick_state(app, 7, 0));
     REQUIRE(app_current_hit_data(app) && !app->no_active_hit_data);
+    char *prop = util_xstrdup(tkc_var_get(tk, app->var_bounce_prop));
     tkc_var_set(tk, app->var_bounce_prop, "999: Unknown");
     tkc_var_set(tk, app->var_hd_physics_detail, "Old detail");
     tkc_var_set(tk, app->var_hd_summary, "Old summary");
     app_update_physics_readouts(app);
     CHECK(strcmp(tkc_var_get(tk, app->var_hd_physics_detail), "Old detail") != 0);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_summary), "Old summary");
-    app_test_close(app, &errors);
+    tkc_var_set(tk, app->var_bounce_prop, prop);
+    free(prop);
+    app_test_shared_end();
 }
 
 static void test_physics_readouts_read_as_python_formats_them(void)
@@ -303,6 +302,7 @@ static void test_physics_readouts_read_as_python_formats_them(void)
     app_select_atck_no(app, 0x0a, false);
     HitData *hd = app_current_hit_data(app);
     REQUIRE(hd && !app->no_active_hit_data);
+    const HitData hd_before = *hd; /* the test writes straight into it; the editor is shared, so it is put back below */
     hd->damage = 24;
     hd->damage_type = 0;
     hd->atck_kind = CONST_A_SPECIAL;
@@ -338,20 +338,24 @@ static void test_physics_readouts_read_as_python_formats_them(void)
                  " | Bounce: Wall Bounce (1 per combo)\n"
                  "On Block: 11F stun, 30 dots push | Meter (Hit/Whiff/Blk): +4 (def +4) / N/A / +0");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_meter_info), "Base +4/144 bar (scaled by combo_cnt & gauge_rate_tbl)");
-    app_test_close(app, &errors);
+    *hd = hd_before;
+    app_test_shared_end();
 }
 
 void suite_app_cancel(void)
 {
+    /* One editor for the suite (app_test.h). Ryu first: the tests that leave the data as it was cost no load, then the
+     * ones that edit; the editor loads Hiryu once and the tests that edit and do not undo come last, one load each. */
     test_09b_redirected_normal_shows_its_chain();
+    test_a_whiff_value_that_is_not_a_number_changes_nothing();
+    test_an_out_of_range_bounce_property_stops_the_readout();
+    test_the_normal_whiff_table_applies_and_undoes();
+    test_physics_readouts_read_as_python_formats_them();
+    test_command_normal_cancel_status_for_all_overrides();
     test_09_cancel_options_and_overrides();
+    test_the_special_whiff_writes_every_entry_of_the_animation();
     test_special_cancel_versions();
     test_separate_cancel_mode_without_edits_is_transient();
-    test_command_normal_cancel_status_for_all_overrides();
-    test_the_normal_whiff_table_applies_and_undoes();
-    test_a_whiff_value_that_is_not_a_number_changes_nothing();
-    test_the_special_whiff_writes_every_entry_of_the_animation();
     test_the_cancel_key_falls_back_to_the_special_move_key();
-    test_an_out_of_range_bounce_property_stops_the_readout();
-    test_physics_readouts_read_as_python_formats_them();
+    app_test_shared_close();
 }

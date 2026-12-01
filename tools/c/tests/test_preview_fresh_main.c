@@ -246,6 +246,7 @@ static bool typed_row_remove_strike_box;
 static bool typed_row_remove_coil_anim;
 static int typed_row_remove_soul_anim = -1;
 static bool typed_row_remove_heal_anim;
+static bool typed_row_remove_grav_anim;
 static bool typed_row_remove_lunch_anim;
 static bool typed_row_lunch_collision;
 static bool typed_row_remove_illusion_hand, typed_row_camera_collision;
@@ -269,6 +270,7 @@ static bool build_typed_row(const TypedRow *row, MovePreview *p)
     if (typed_row_remove_soul_anim >= 0)
         frame_data_map_set(&data.start, frame_data_ga_key(27,typed_row_remove_soul_anim), -1);
     if (typed_row_remove_heal_anim) frame_data_map_set(&data.start,frame_data_ga_key(27,16),-1);
+    if (typed_row_remove_grav_anim) frame_data_map_set(&data.start,frame_data_ga_key(21,1),-1);
     if (typed_row_remove_lunch_anim) frame_data_map_set(&data.start,frame_data_ga_key(23,4),-1);
     if (typed_row_remove_illusion_hand) frame_data_map_set(&data.start,frame_data_ga_key(22,25),-1);
     if (typed_row_camera_collision)
@@ -486,6 +488,28 @@ static void test_heal_assist_lifecycle(void)
     move_preview_free(&p);
 }
 
+static void test_hyper_grav_lifecycle(void)
+{
+    const TypedRow rows[]={{0x2c,"Specials","Hyper Grav"},{0x2c,"Assists","Hyper Grav (H)"}};
+    for(size_t i=0;i<sizeof rows/sizeof *rows;i++) {
+        MovePreview p={0};
+        CHECK(build_typed_row(&rows[i],&p));
+        CHECK(p.fresh_entry && p.assist_attack==(i==1));
+        /* The capture at level 1 (test_preview_grav.c carries the detail; the 70/36 no-contact path is its level-0
+         * alternate). */
+        CHECK_INT_EQ(p.total,i==1?28:48);
+        CHECK_INT_EQ(p.spans.n,i==1?15:25);
+        CHECK(p.grav.present && p.grav.capture_tick==(i==1?28:48));
+        CHECK(move_preview_at(&p,p.total-1)!=NULL);
+        CHECK(!move_preview_at(&p,p.total));
+        move_preview_free(&p);
+        typed_row_remove_grav_anim=true;
+        CHECK(!build_typed_row(&rows[i],&p));
+        typed_row_remove_grav_anim=false;
+        move_preview_free(&p);
+    }
+}
+
 static void test_soul_gem_lifecycle(void)
 {
     TypedRow row={0x36,"Hypers","Soul Gem"};
@@ -531,18 +555,23 @@ static void test_lunch_rush_lifecycle(void)
 
 static void test_camera_routes(void)
 {
-    TypedRow illusion={0x04,"Hypers","Pharaoh Illusion"};
+    TypedRow illusion={0x04,"Hypers","Pharaoh Illusion"}, maximum={0x0c,"Hypers","Maximum Spider"};
     MovePreview p={0};
     CHECK(build_typed_row(&illusion,&p));
-    CHECK(p.corner_whiff && p.fresh_entry);
+    CHECK(p.corner_whiff && p.fresh_entry && !p.maximum.present);
     CHECK_INT_EQ(p.total,307); CHECK_INT_EQ(p.spans.n,16);
     move_preview_free(&p);
     typed_row_remove_illusion_hand=true;
     CHECK(!build_typed_row(&illusion,&p));
     typed_row_remove_illusion_hand=false;
     move_preview_free(&p);
+    CHECK(build_typed_row(&maximum,&p));
+    CHECK(!p.corner_whiff && p.fresh_entry && p.maximum.present);
+    CHECK_INT_EQ(p.total,203); CHECK_INT_EQ(p.spans.n,34);
+    move_preview_free(&p);
     typed_row_camera_collision=true;
-    CHECK(!build_typed_row(&illusion,&p));
+    /* Oversized boxes: the bodies would push apart on the first tick, which the connecting model refuses. */
+    CHECK(!build_typed_row(&maximum,&p));
     typed_row_camera_collision=false;
     move_preview_free(&p);
 }
@@ -614,10 +643,14 @@ static void test_death_bite_row(void)
     move_preview_free(&other);
 }
 
-static void test_killer_bee_stays_unmodeled(void)
+/* The hit route against a living Ryu (test_preview_bee.c carries the detail): five hits, the capture and the slam. */
+static void test_killer_bee_hit_route(void)
 {
     MovePreview p = {0};
-    CHECK(!build_typed_row(&(TypedRow){0x24,"Hypers","Killer Bee Assault"},&p));
+    CHECK(build_typed_row(&(TypedRow){0x24,"Hypers","Killer Bee Assault"},&p));
+    CHECK(p.bee.present);
+    CHECK_INT_EQ(p.bee.hit_n,5);
+    CHECK(p.bee.catch_tick > 0 && p.bee.slam_tick > p.bee.catch_tick);
     move_preview_free(&p);
 }
 
@@ -1197,12 +1230,13 @@ void suite_preview_fresh_main(void)
     test_rogue_typed_rows();
     test_corner_screen_edge_rows();
     test_cajun_explosion_guards();
-    test_killer_bee_stays_unmodeled();
+    test_killer_bee_hit_route();
     test_death_bite_row();
     test_omega_strike_rows();
     test_omega_coil_rows();
     test_soul_gem_lifecycle();
     test_heal_assist_lifecycle();
+    test_hyper_grav_lifecycle();
     test_mystic_smash_homing();
     test_king_combo_reset();
     test_lunch_rush_lifecycle();

@@ -427,8 +427,13 @@ static void scratch_clock(struct tm *now, void *ctx)
     }
 }
 
-/* a stage on the scratch root instead of the real one (no op staged yet); false when it cannot be opened */
-static bool use_scratch_stage(App *app)
+/* The stage the shared editor owns, put aside while a test runs on the scratch one (NULL for a private editor, which
+ * has no use for it), and the scratch stage itself. */
+static SrcStage *aside_stage, *scratch_stage;
+
+/* a stage on the scratch root instead of the real one (no op staged yet); false when it cannot be opened. With aside,
+ * the editor's own stage is kept there (end_app puts it back); without, it is closed. */
+static bool use_scratch_stage(App *app, SrcStage **aside)
 {
     SrcStage *st = util_xcalloc(1, sizeof *st);
     SrcPatchErr e = {0};
@@ -442,8 +447,12 @@ static bool use_scratch_stage(App *app)
     }
     if (app->src_stage) {
         CHECK_INT_EQ(app->src_stage->ops.n, 0);
-        src_stage_close(app->src_stage);
-        free(app->src_stage);
+        if (aside) {
+            *aside = app->src_stage;
+        } else {
+            src_stage_close(app->src_stage);
+            free(app->src_stage);
+        }
     }
     app->src_stage = st;
     app_capture_baseline(app);
@@ -458,26 +467,85 @@ static void use_scratch_backups(App *app)
     app->backup_mgr.clock_ctx = NULL;
 }
 
-/* An editor on char_id whose Save can only reach the scratch root */
-static App *open_app(int *errors, int char_id)
+/* what every test sets on its editor; app_test_shared_end puts the tool hook, game_root, rebuild_cmake and the clock back */
+static void setup_app(App *app)
 {
-    fresh_root();
-    App *app = app_test_open(errors);
-    if (!app) return NULL;
     msgs_reset();
     fake.calls = 0;
     fake.wait = false;
     tkc_set_msg_hook(app->tk, record_msg, NULL);
+    editor_data_set_tool_argv(fake_tool, NULL);
     app->game_root = root;
     app->rebuild_cmake = cmake_path;
     app_test_clock_set(100.0);
+}
+
+/* The suite's one editor, showing char_id, whose Save can only reach the scratch root: its backups and its source stage
+ * are the scratch ones until end_app. NULL (after a failed CHECK) when it did not open or the stage did not open. */
+static App *open_app(int char_id)
+{
+    fresh_root();
+    App *app = app_test_shared_get(char_id);
+    if (!app) return NULL;
+    setup_app(app);
+    /* a Save of an earlier test counted a source generation the runtime was never rebuilt for: a fresh editor starts even */
+    app->built_generation = app->rebuilding_generation = app->source_generation;
+    use_scratch_backups(app);
+    if (!use_scratch_stage(app, &aside_stage)) { /* the fixture ends: no Save may run on another stage */
+        app_test_shared_end();
+        return NULL;
+    }
+    scratch_stage = app->src_stage;
+    return app;
+}
+
+/* A private editor on char_id, for a test that closes it or destroys its window, with the same scratch root. */
+static App *open_private(int *errors, int char_id)
+{
+    fresh_root();
+    App *app = app_test_open(errors);
+    if (!app) return NULL;
+    setup_app(app);
     if (char_id != app->char_id || !app->char_data) app_test_load_char(app, char_id);
     use_scratch_backups(app);
-    if (!use_scratch_stage(app)) { /* the fixture ends: no Save may run on another stage */
+    if (!use_scratch_stage(app, NULL)) { /* the fixture ends: no Save may run on another stage */
         app_test_close(app, errors);
         return NULL;
     }
     return app;
+}
+
+static char *aside_state_path; /* the editor's own state file, while set_state_path has pointed it at the scratch root */
+static bool state_path_aside;
+
+/* The end of a shared test. reusable: the test left nothing the shared end cannot see and put back (a Save that wrote,
+ * a character switched, a baseline taken again by hand are not: the next test reloads the character). The editor gets
+ * its own stage, backups and state file back; when it is reusable its baseline is taken again from its own stage. */
+static void end_app(App *app, bool reusable)
+{
+    wait_workers(30000); /* the shared end removes the tool hook the fake workers call */
+    app_stop_play(app);
+    if (!reusable) app_test_shared_taint();
+    if (tkc_var_get_bool(app->tk, app->var_update_ml)) tkc_var_set(app->tk, app->var_update_ml, "0");
+    app_test_shared_end(); /* still on the scratch stage its baseline was taken from */
+    if (app->src_stage == scratch_stage) {
+        src_stage_close(scratch_stage);
+        free(scratch_stage);
+        app->src_stage = aside_stage;
+        if (!app_test_shared_state()->tainted) app_capture_baseline(app);
+    } else if (aside_stage) { /* a load replaced the scratch stage: the editor has a fresh one */
+        src_stage_close(aside_stage);
+        free(aside_stage);
+    }
+    aside_stage = scratch_stage = NULL;
+    backup_git_manager_free(&app->backup_mgr);
+    backup_git_manager_init(&app->backup_mgr, app->repo_root);
+    if (state_path_aside) {
+        free(app->state_path);
+        app->state_path = aside_state_path;
+        aside_state_path = NULL;
+        state_path_aside = false;
+    }
 }
 
 static const char *status(App *app)
@@ -780,13 +848,57 @@ static int table_rows_named(App *app, const char *name)
 
 /* ---- the staged source ops ---- */
 
+static char *prop_file(const char *ident, int char_id);
+
+/* the replay fails at the second op; neither staged operation reaches the real files. Its own test, run first with
+ * test_26, so that the shared editor loads pl07 once. */
+static void test_save_failure_the_replay_fails_at_the_second_op(void)
+{
+    App *app = open_app(0x07);
+    CHECK(app != NULL);
+    if (!app) return;
+    char *walk07 = prop_file("walk_fwd", 0x07);
+    int64_t old = timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge");
+    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
+    SrcOp timer = SRC_OP("timer", "pl07_sp_charge");
+    timer.has_value = true;
+    timer.value = CHAR_PROPS_INT(old + 30);
+    CHECK(stage_op(app, timer));
+    StrList timer_files = {0};
+    frame_data_timer_source_files(0x07, &timer_files);
+    CHECK(timer_files.n > 0);
+    if (timer_files.n) {
+        char *rel = fmt("src/%s", timer_files.v[0]);
+        break_on_clock = in_root(rel);
+        free(rel);
+    }
+    strlist_free(&timer_files);
+    CHECK_INT_EQ(save_caught(app), 0);
+    if (died[0]) fprintf(stderr, "test_app_save: replay died: %s\n", died);
+    free(break_on_clock);
+    break_on_clock = NULL;
+    CHECK_INT_EQ(msgs.count, 1);
+    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
+    CHECK_STR_EQ(msgs.title[0], "Save failed");
+    CHECK(util_endswith(msgs.msg[0], "Your edits remain unsaved."));
+    CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    char *a = in_repo(walk07), *b = in_root(walk07);
+    int na = 0, nb = 0;
+    CHECK_INT_EQ(changed_lines(a, b, &na, &nb), 0);
+    free(a);
+    free(b);
+    free(walk07);
+    CHECK(!util_startswith(status(app), "Saved C"));
+    app->dirty_src_c = false;
+    end_app(app, true);
+}
+
 /* test_editor.py MoveEditorVerificationTests.test_26_app_writes_staged_ops_and_timer_spinbox_stages: the timer op is
  * staged through the Assists workspace's spinbox, and Save is the whole Save on the scratch root instead of
  * _write_src_stage alone; after it the spinbox and the status bar show the saved state */
 static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x07);
+    App *app = open_app(0x07);
     CHECK(app != NULL);
     if (!app) return;
     int64_t old = timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge");
@@ -847,15 +959,14 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
     strlist_free(&files);
     app_stop_play(app);
     app->dirty_src_c = false;
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* test_char_workspace.py CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy: the two properties
  * are typed into the Character workspace's fields; after Save the field and the status bar show the saved state */
 static void test_save_writes_the_right_line_of_a_scratch_copy(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     type_char_field(app, "walk_fwd", "1100");
@@ -886,7 +997,7 @@ static void test_save_writes_the_right_line_of_a_scratch_copy(void)
     }
     CHECK_INT_EQ(changed, 2); /* one number in each table, no other line */
     app->dirty_src_c = false;
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 static char *prop_file(const char *ident, int char_id);
@@ -909,8 +1020,7 @@ static int64_t staged_walk(App *app)
  * the saved disk baseline, while undo/redo itself never publishes them. */
 static void test_undo_redo_after_save(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     if (!app) return;
     int64_t before = staged_walk(app), changed = before == 1100 ? 1101 : 1100;
     char *value = fmt("%lld", (long long)changed);
@@ -941,10 +1051,9 @@ static void test_undo_redo_after_save(void)
     CHECK(sha256_file(file, actual, NULL));
     CHECK_STR_EQ(actual, saved_hash);
     free(rel); free(file);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     CHECK(app_test_pick_state(app, 7, 0));
     HitData *hd = app_current_hit_data(app);
@@ -974,8 +1083,7 @@ static void test_undo_redo_after_save(void)
         CHECK_STR_EQ(actual, saved_hash);
         free(file);
     }
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* ---- the movelist page overrides ---- */
@@ -985,8 +1093,7 @@ static void test_undo_redo_after_save(void)
  * ones on the scratch root instead of mocks; after Save the panel, the table and the status bar show the saved state */
 static void test_32_movelist_page_panel_edits_undo_and_save(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     char *ov = in_root("tools/move_editor/move_overrides/char_00.json");
@@ -1003,7 +1110,7 @@ static void test_32_movelist_page_panel_edits_undo_and_save(void)
     if (!hadou) {
         free(ov);
         free(before);
-        app_test_close(app, &errors);
+        end_app(app, true);
         return;
     }
     app_pick_editor_move(app, hadou);
@@ -1054,15 +1161,13 @@ static void test_32_movelist_page_panel_edits_undo_and_save(void)
     free(text);
     free(before);
     free(ov);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_33_unsaved_override_edits_count_as_unsaved, and the close's list */
 static void test_33_unsaved_override_edits_count_as_unsaved(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     PyJson *traits = pyjson_new_array();
@@ -1079,8 +1184,7 @@ static void test_33_unsaved_override_edits_count_as_unsaved(void)
     CHECK(root_alive(app->tk));
     pyjson_free(app->overrides);
     app->overrides = pyjson_copy(app->overrides_saved);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 /* ---- the measurement after Save ---- */
@@ -1089,8 +1193,7 @@ static void test_33_unsaved_override_edits_count_as_unsaved(void)
  * Save (_measure_after_save is static), with the fake measurer */
 static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     CHECK(!tkc_var_get_bool(app->tk, app->var_update_ml));
@@ -1136,8 +1239,7 @@ static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
     CHECK_STR_EQ(msgs.title[0], "Measure & Update Movelist");
     free(dat);
     free(kept);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* ---- switching and reloading ---- */
@@ -1146,8 +1248,7 @@ static void test_29_update_on_save_measures_only_when_checked_and_rebuilt(void)
  * switch is app_nav's yes/no (ruling 7), and Yes discards without a Save */
 static void test_switching_character_asks_first_when_a_property_is_staged(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
@@ -1173,8 +1274,7 @@ static void test_switching_character_asks_first_when_a_property_is_staged(void)
     CHECK(a && b && a->value == b->value);
     char_props_free(&real);
     char_props_free(&staged);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* The character box with unsaved edits, as the user picks another character: app_nav's yes / no "Unsaved Changes"
@@ -1183,8 +1283,7 @@ static void test_switching_character_asks_first_when_a_property_is_staged(void)
  * measurement runs: it saves nothing, so Save's "measurement running" refusal never shows. */
 static void test_the_character_box_with_unsaved_edits_asks_yes_no_or_cancel(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     Tkc *tk = app->tk;
@@ -1219,8 +1318,7 @@ static void test_the_character_box_with_unsaved_edits_asks_yes_no_or_cancel(void
     CHECK(util_startswith(status(app), "pl00 movelist "));
     free(ryu);
     free(zangief);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* the Build menu's check button whose variable is var (its menu and index), or false */
@@ -1257,8 +1355,7 @@ static bool menu_check_of(App *app, const char *menu, const char *var, char **ou
  * measures nothing */
 static void test_the_update_on_save_boxes_are_what_save_reads(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     Tkc *tk = app->tk;
@@ -1289,8 +1386,7 @@ static void test_the_update_on_save_boxes_are_what_save_reads(void)
     }
     free(box);
     free(menu);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 static const char *invoke_menu(App *app, const char *name)
@@ -1307,8 +1403,7 @@ static const char *invoke_menu(App *app, const char *name)
  * no question, a new load of the same character */
 static void test_ctrl_r_reloads_the_character(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     const CharSourceData *before = app->char_data;
@@ -1321,16 +1416,14 @@ static void test_ctrl_r_reloads_the_character(void)
     CHECK_INT_EQ(msgs.count, 0);
     CHECK(app->char_data != NULL && app->char_data != before);
     CHECK_INT_EQ(count_snapshots(), 0);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 /* test_keyboard2.py FrameCommandKeyTests.test_ctrl_r_asks_before_it_throws_edits_away: No keeps the edits, Yes reloads
  * without a Save */
 static void test_ctrl_r_asks_before_it_throws_edits_away(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     app->dirty_data = true;
@@ -1348,24 +1441,28 @@ static void test_ctrl_r_asks_before_it_throws_edits_away(void)
     CHECK(!app->dirty_data);
     CHECK(app->char_data != before);
     CHECK_INT_EQ(count_snapshots(), 0);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 /* ---- closing: test_keyboard2.py CloseTests ---- */
 
 static void set_state_path(App *app)
 {
-    free(app->state_path);
+    if (app == app_test_shared_state()->app && !state_path_aside) {
+        aside_state_path = app->state_path; /* end_app gives the editor its own state file back */
+        state_path_aside = true;
+    } else {
+        free(app->state_path);
+    }
     app->state_path = fmt("%s\\state.json", root);
     DeleteFileA(app->state_path);
 }
 
-/* test_close_with_nothing_unsaved_does_not_ask */
+/* test_close_with_nothing_unsaved_does_not_ask. Private editor: Close destroys the window. */
 static void test_close_with_nothing_unsaved_does_not_ask(void)
 {
     int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_private(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -1380,8 +1477,7 @@ static void test_close_with_nothing_unsaved_does_not_ask(void)
 /* test_cancel_keeps_the_editor_open_and_changes_nothing */
 static void test_cancel_keeps_the_editor_open_and_changes_nothing(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -1397,8 +1493,7 @@ static void test_cancel_keeps_the_editor_open_and_changes_nothing(void)
     CHECK(!util_file_exists(app->state_path));
     CHECK(app->dirty_data && app->bounce_dirty);
     app->dirty_data = app->bounce_dirty = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 typedef struct {
@@ -1416,11 +1511,11 @@ static void on_root_destroyed(void *ctx)
     d->destroys++;
 }
 
-/* test_yes_saves_then_closes: Save, then the state, then the destroy */
+/* test_yes_saves_then_closes: Save, then the state, then the destroy. Private editor: Close destroys the window. */
 static void test_yes_saves_then_closes(void)
 {
     int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_private(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -1438,11 +1533,11 @@ static void test_yes_saves_then_closes(void)
     app_test_close(app, &errors);
 }
 
-/* test_no_closes_without_saving */
+/* test_no_closes_without_saving. Private editor: Close destroys the window. */
 static void test_no_closes_without_saving(void)
 {
     int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_private(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -1460,8 +1555,7 @@ static void test_no_closes_without_saving(void)
 /* test_unsaved_source_edits_and_overrides_are_also_asked_about, with each area's word */
 static void test_unsaved_source_edits_and_overrides_are_also_asked_about(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     app->cancel_dirty = true;
@@ -1481,16 +1575,14 @@ static void test_unsaved_source_edits_and_overrides_are_also_asked_about(void)
     CHECK_STR_EQ(msgs.msg[0], "Save changes before closing?\n\nUnsaved: character properties, gauge.");
     CHECK(root_alive(app->tk));
     app->dirty_src_c = app->normal_whiff_dirty = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 /* test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor: a real measurement and rebuild of the
  * fakes, blocked */
 static void test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     start_blocked_measure(app);
@@ -1516,15 +1608,14 @@ static void test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_ed
     CHECK(spin_until(app, not_rebuilding, 20000));
     CHECK(wait_workers(20000));
     CHECK(app->built_generation == app->source_generation);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
-/* test_the_close_button_and_quit_run_the_same_handler */
+/* test_the_close_button_and_quit_run_the_same_handler. Private editor: Quit destroys the window. */
 static void test_the_close_button_and_quit_run_the_same_handler(void)
 {
     int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_private(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
     TKC(app->tk, "wm", "protocol", ".", "WM_DELETE_WINDOW");
@@ -1567,8 +1658,7 @@ static char *repo_rel(const char *path)
 /* Every flag dirty: the snapshot holds the files in the Python's order, before any write; then every flag is clear */
 static void test_save_backs_up_then_writes_in_the_python_order(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     app->dirty_data = true;
@@ -1661,8 +1751,7 @@ static void test_save_backs_up_then_writes_in_the_python_order(void)
     free(whiff_rel);
     free(act);
     free(dat);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 }
 
 /* the repo-relative file of a character property */
@@ -1682,10 +1771,8 @@ static char *prop_file(const char *ident, int char_id)
 
 static void test_save_failure_boundaries(void)
 {
-    int errors = 0;
-
     /* no character: nothing, silently */
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     CharSourceData *loaded = app->char_data;
@@ -1703,12 +1790,11 @@ static void test_save_failure_boundaries(void)
     CHECK_STR_EQ(msgs.msg[0], "A measurement is running in the game folder. Wait for it to finish, then save.");
     finish_measure(app);
     CHECK_INT_EQ(count_snapshots(), 0);
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* the preflight refuses: nothing is written */
     char *walk_file = prop_file("walk_fwd", 0x00);
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     char *hit = in_root("data/hit_00.c"), *chr = in_root("data/char_00.c");
     uint64_t hit_time = mtime_of(hit), chr_time = mtime_of(chr);
@@ -1728,11 +1814,10 @@ static void test_save_failure_boundaries(void)
     CHECK(app->dirty_data);
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
     app->dirty_data = app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* the backup fails: an exception, before any write */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     hit_time = mtime_of(hit);
     char *backups = in_root("backups");
@@ -1745,11 +1830,10 @@ static void test_save_failure_boundaries(void)
     CHECK_INT_EQ(msgs.count, 1);
     CHECK(msgs.kind[0] == TKC_MSG_ERROR);
     app->dirty_data = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* a character file cannot be written: no live file changes */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     hit_time = mtime_of(hit);
     chr_time = mtime_of(chr);
@@ -1767,11 +1851,10 @@ static void test_save_failure_boundaries(void)
     SetFileAttributesA(fb, FILE_ATTRIBUTE_NORMAL);
     free(fb);
     app->dirty_data = app->bounce_dirty = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* a table writer finds no table: refuse, preserve dirty state and baseline */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     char *bounce = in_root("src/pl_bounce.c");
     put_file(bounce, "/* no table */\n");
@@ -1789,12 +1872,11 @@ static void test_save_failure_boundaries(void)
     CHECK_INT_EQ(msgs.count, 1);
     CHECK_STR_EQ(msgs.title[0], "Save failed");
     app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* A valid external edit to a nonstaged character table must not be
      * overwritten by the editor's stale in-memory data. */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     char *original_text = read_all(chr);
     CHECK(original_text != NULL);
@@ -1813,50 +1895,11 @@ static void test_save_failure_boundaries(void)
         free(external);
         free(original_text);
     }
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
-    /* the replay fails at the second op; neither staged operation reaches the real files. */
-    app = open_app(&errors, 0x07);
-    if (!app) return;
-    char *walk07 = prop_file("walk_fwd", 0x07);
-    int64_t old = timer_frames(app->src_stage, NULL, 0x07, "pl07_sp_charge");
-    CHECK(stage_op(app, prop_op("walk_fwd", 1100)));
-    SrcOp timer = SRC_OP("timer", "pl07_sp_charge");
-    timer.has_value = true;
-    timer.value = CHAR_PROPS_INT(old + 30);
-    CHECK(stage_op(app, timer));
-    StrList timer_files = {0};
-    frame_data_timer_source_files(0x07, &timer_files);
-    CHECK(timer_files.n > 0);
-    if (timer_files.n) {
-        char *rel = fmt("src/%s", timer_files.v[0]);
-        break_on_clock = in_root(rel);
-        free(rel);
-    }
-    strlist_free(&timer_files);
-    CHECK_INT_EQ(save_caught(app), 0);
-    if (died[0]) fprintf(stderr, "test_app_save: replay died: %s\n", died);
-    free(break_on_clock);
-    break_on_clock = NULL;
-    CHECK_INT_EQ(msgs.count, 1);
-    CHECK(msgs.kind[0] == TKC_MSG_ERROR);
-    CHECK_STR_EQ(msgs.title[0], "Save failed");
-    CHECK(util_endswith(msgs.msg[0], "Your edits remain unsaved."));
-    CHECK_INT_EQ(app->src_stage->ops.n, 2);
-    char *a = in_repo(walk07), *b = in_root(walk07);
-    int na = 0, nb = 0;
-    CHECK_INT_EQ(changed_lines(a, b, &na, &nb), 0);
-    free(a);
-    free(b);
-    free(walk07);
-    CHECK(!util_startswith(status(app), "Saved C"));
-    app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
 
     /* an override destination locked against replacement: earlier outputs are rolled back */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     char *ov = in_root("tools/move_editor/move_overrides/char_00.json");
     char *original = in_root("original_char.c");
@@ -1889,11 +1932,10 @@ static void test_save_failure_boundaries(void)
     pyjson_free(app->overrides);
     app->overrides = pyjson_copy(app->overrides_saved);
     app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
 
     /* the DAT cannot be patched: refuse before publishing any output */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     char *dat = in_root("ports/build-dist/disc/PL00_DAT.BIN");
     char *real_dat = in_repo("ports/build-dist/disc/PL00_DAT.BIN");
@@ -1909,11 +1951,10 @@ static void test_save_failure_boundaries(void)
     free(dat_before);
     app->dirty_data = false;
     app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
     /* no DAT installed: report accurately that only sources were saved, and do not measure */
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     CHECK(DeleteFileA(dat));
     app_capture_baseline(app); /* fixture models a port with no installed DAT at load */
@@ -1934,8 +1975,7 @@ static void test_save_failure_boundaries(void)
     CHECK(app->dirty_data);
     CHECK(msgs.count == 1 && strstr(msgs.msg[0], "Cannot access installed DAT"));
     CHECK(RemoveDirectoryA(dat));
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, false);
     free(dat);
     free(real_dat);
     free(hit);
@@ -2032,11 +2072,12 @@ static char *find_named(const char *dir, const char *name)
 }
 
 /* Close, Yes, while Test in Game's temporary patch is in place: the test game is stopped and restored first, so the
- * snapshot holds the user's DAT and the DAT on disk ends with the saved edit (app.py:5582-5591) */
+ * snapshot holds the user's DAT and the DAT on disk ends with the saved edit (app.py:5582-5591).
+ * Private editor: Close destroys the window. */
 static void test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_patch(void)
 {
     int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_private(&errors, 0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -2084,8 +2125,7 @@ static void test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_pat
  * left as it was, as the Python's overrides come after the replay (app.py:5021-5040) */
 static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     char *walk_file = prop_file("walk_fwd", 0x00);
@@ -2111,8 +2151,7 @@ static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
     pyjson_free(app->overrides);
     app->overrides = pyjson_copy(app->overrides_saved);
     app->dirty_src_c = false;
-    app_stop_play(app);
-    app_test_close(app, &errors);
+    end_app(app, true);
     free(broken);
     free(ov);
     free(ov_before);
@@ -2122,8 +2161,7 @@ static void test_a_hard_stage_failure_leaves_the_override_untouched(void)
 /* Refused Save or a running measurement must keep the window and dirty edits alive. */
 static void test_close_preserves_unsaved_on_refusal(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     set_state_path(app);
@@ -2143,9 +2181,9 @@ static void test_close_preserves_unsaved_on_refusal(void)
     CHECK(!util_file_exists(app->state_path));
     CHECK_INT_EQ(app->src_stage->ops.n, 1);
     CHECK_INT_EQ(count_snapshots(), 0);
-    app_test_close(app, &errors);
+    end_app(app, true);
 
-    app = open_app(&errors, 0x00);
+    app = open_app(0x00);
     if (!app) return;
     set_state_path(app);
     start_blocked_measure(app);
@@ -2162,7 +2200,7 @@ static void test_close_preserves_unsaved_on_refusal(void)
     CHECK_INT_EQ(count_snapshots(), 0);
     finish_measure(app);
     app->dirty_data = false;
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 /* Model interruption after publication of an existing and a previously absent file.
@@ -2170,8 +2208,7 @@ static void test_close_preserves_unsaved_on_refusal(void)
  * available for a subsequent successful recovery. */
 static void test_save_journal_recovery(void)
 {
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     if (!app) return;
     char *dir = in_root("backups/move_editor/save_pending");
     char *pending = fmt("%s\\pending", dir);
@@ -2238,7 +2275,7 @@ static void test_save_journal_recovery(void)
     CHECK(!util_file_exists(dir));
 
     free(committed); free(existing); free(created); free(old0); free(new0); free(new1); free(pending); free(dir);
-    app_test_close(app, &errors);
+    end_app(app, true);
 }
 
 void suite_app_save(void)
@@ -2248,31 +2285,36 @@ void suite_app_save(void)
     GetModuleFileNameA(NULL, self_exe, (DWORD)sizeof self_exe);
     uint64_t real_before = real_fingerprint();
     editor_data_set_tool_argv(fake_tool, NULL);
+    /* the shared editor first, the tests that leave it reusable before the ones that make the next test reload: pl07,
+     * then pl00 */
+    test_save_failure_the_replay_fails_at_the_second_op();
     test_26_app_writes_staged_ops_and_timer_spinbox_stages();
+    test_33_unsaved_override_edits_count_as_unsaved();
+    test_ctrl_r_reloads_the_character();
+    test_ctrl_r_asks_before_it_throws_edits_away();
+    test_cancel_keeps_the_editor_open_and_changes_nothing();
+    test_unsaved_source_edits_and_overrides_are_also_asked_about();
+    test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor();
+    test_close_preserves_unsaved_on_refusal();
+    test_save_journal_recovery();
+    test_a_hard_stage_failure_leaves_the_override_untouched();
+    test_save_failure_boundaries();
     test_save_writes_the_right_line_of_a_scratch_copy();
     test_undo_redo_after_save();
     test_32_movelist_page_panel_edits_undo_and_save();
-    test_33_unsaved_override_edits_count_as_unsaved();
     test_29_update_on_save_measures_only_when_checked_and_rebuilt();
     test_switching_character_asks_first_when_a_property_is_staged();
     test_the_character_box_with_unsaved_edits_asks_yes_no_or_cancel();
     test_the_update_on_save_boxes_are_what_save_reads();
-    test_ctrl_r_reloads_the_character();
-    test_ctrl_r_asks_before_it_throws_edits_away();
+    test_save_backs_up_then_writes_in_the_python_order();
+    app_test_shared_close();
+    /* private editors: the test closes the editor or destroys its window */
     test_close_with_nothing_unsaved_does_not_ask();
-    test_cancel_keeps_the_editor_open_and_changes_nothing();
     test_yes_saves_then_closes();
     test_no_closes_without_saving();
-    test_unsaved_source_edits_and_overrides_are_also_asked_about();
-    test_a_running_measurement_or_rebuild_asks_first_and_no_keeps_the_editor();
     test_the_close_button_and_quit_run_the_same_handler();
-    test_save_backs_up_then_writes_in_the_python_order();
-    test_save_failure_boundaries();
-    test_close_preserves_unsaved_on_refusal();
-    test_save_journal_recovery();
-    test_remove_tree_never_enters_a_junction();
     test_closing_with_yes_during_test_in_game_saves_the_edit_not_the_patch();
-    test_a_hard_stage_failure_leaves_the_override_untouched();
+    test_remove_tree_never_enters_a_junction();
     do_release();
     CHECK(wait_workers(30000)); /* the tool hook stays until every fake worker has returned */
     editor_data_set_tool_argv(NULL, NULL);

@@ -13,7 +13,10 @@
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
+#include "routine_run_bee.h"
+#include "routine_run_grav.h"
 #include "char_props.h"
+#include "routine_run_coil.h"
 
 /* ---- small helpers ---- */
 
@@ -798,6 +801,15 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         bool is_press = routine_run_is_button_press(name);
         if (is_press || routine_run_is_button_held(name)) {
+            /* pl_sub.c:765-771: UP is unchanged by relative facing.
+             * This scenario holds UP after activation; the source's
+             * maximum_dash_start samples the relative held lever. */
+            if (m->preview_dynamic_camera && m->data->char_id==0x0c &&
+                w==m->fighter && m->has_held_switch && m->held_switch==0x2000 &&
+                m->tick>ROUTINE_RUN_HOLD_TICKS && !strcmp(name,"pl_new_lvbt")) {
+                *out=calc_int(0x2000);
+                return RS_OK;
+            }
             if (m->preview_fresh_main && m->data->char_id == 0x2a && w == m->fighter &&
                 !m->preview_assist && m->tick == 1 && !m->held_switch &&
                 !strcmp(name,"pl_new_lvbt") && m->cur_func && !strcmp(m->cur_func,"lattack_init")) {
@@ -819,6 +831,10 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
                         return RS_OK;
                     }
                 }
+            }
+            if (m->preview_coil) { /* routine_run_coil.c: Omega's scripted input after the capture */
+                RrStatus cs;
+                if (rr_coil_input(m, w, name, out, &cs)) return cs;
             }
             int32_t lim = is_press ? 1 : ROUTINE_RUN_HOLD_TICKS;
             RrTraceRec tr;
@@ -852,6 +868,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
+        if (m->preview_coil && rr_coil_engine_read(m, w, name, out)) return RS_OK; /* routine_run_coil.c */
         if (routine_run_is_engine_field(name) ||
             (m->preview_corner_whiff && m->data->char_id == 0x34 && w->fx &&
              !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"behind_w")))
@@ -929,9 +946,8 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         !strcmp(obj.u.opaque->label,"shl30_01_char") && !strcmp(name,"frame_box_no") &&
         m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01")) {
         /* shl30_01.c:109: the dedicated collision record, not the short sprite row.
-         * Before 94c6b82 flattened CHAR_DATA's byte array into named fields,
-         * its third initializer was the Uint16 frame_box_no at offset 0x12. */
-        PyReMatch *match = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_01_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+         * Its twelfth and last initializer is the Uint16 frame_box_no at offset 0x12. */
+        PyReMatch *match = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_01_char\\s*=\\s*\\{\\s*(?:0\\s*,\\s*){11}0x2e\\s*\\}",0),
             m->fx->cur_file->stripped,0,PYRE_END);
         if (!match || m->data->frame_boxes.n <= 0x2e) { pyre_match_free(match); return rr_unknown("unreviewed Coil collision record"); }
         pyre_match_free(match);
@@ -947,6 +963,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
 {
     if (routine_run_is_work(obj)) {
+        if (m->preview_coil && rr_coil_key_set(m, obj.u.work, name, v)) return RS_OK; /* routine_run_coil.c */
         CalcSym alias = rr_elem_alias(m,obj.u.work,name);
         if (m->preview && m->data->char_id == 0x30 && obj.u.work->fx && obj.u.work->fx->linked &&
             !strcmp(obj.u.work->fx->stem,"shl30_03") && !strcmp(name,"cg_adrs") &&
@@ -1006,6 +1023,18 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         calc_map_set(m->fighter->local, name, v);
         return RS_OK;
     }
+    /* s_pl0c.c:2021,2213: Maximum Spider retains its actual opponent.
+     * Only retain the known live rival in this scoped player overlay. */
+    if (m->preview_dynamic_camera && m->data->char_id == 0x0c && m->entry &&
+        !strcmp(m->entry,"sp_maximum") && obj.kind == CV_LOCAL &&
+        obj.u.local->work == m->fighter && !strcmp(name,"maximum_em_w")) {
+        if (v.kind != CV_WORK || v.u.work != m->preview_wall_target)
+            return rr_unknown("Maximum Spider opponent identity is unknown");
+        calc_map_set(m->fighter->local,name,v);
+        return RS_OK;
+    }
+    if (m->preview_coil && obj.kind == CV_LOCAL && rr_coil_local_set(m, obj.u.local->work, name, v))
+        return RS_OK; /* routine_run_coil.c: the head's hold_w */
     /* The coil head retains a real pointer to its tail in the typed
      * obj_mtx overlay. Preserve only a same-chain live allocation. */
     if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
@@ -1480,6 +1509,7 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
     RrStatus st;
     if (target->kind == RX_ID) {
         if ((st = rr_iptr_assignment(m, vars, target->s, &v)) != RS_OK) return st;
+        if (m->preview_coil && fn) rr_coil_auto_wrap(m, fn->name, target->s, &v); /* routine_run_coil.c */
         if (!calc_map_get(vars, target->s, NULL) && calc_map_get(m->statics, target->s, NULL)) {
             calc_map_set(m->statics, target->s, v);
         } else {
@@ -1607,6 +1637,13 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     case RX_ID: return rr_lookup(m, n->s, vars, fn, out);
     case RX_MEM: {
         CalcVal obj;
+        /* shl30_01_tbl_e[idx].no / .dir: an anonymous struct table (routine_run_coil.c) */
+        if (m->preview_coil && n->a && n->a->kind == RX_IDX && n->a->a && n->a->a->kind == RX_ID &&
+            !strcmp(n->a->a->s, "shl30_01_tbl_e")) {
+            CalcVal iv;
+            if ((st = routine_run_ev(m, n->a->b, vars, fn, &iv)) != RS_OK) return st;
+            return rr_coil_tbl_e(m, iv, n->s, out);
+        }
         /* Offline sys_task increments the game clock after each task tick.
          * Choose a reachable activation phase divisible by 16 for Tron's
          * dust-only normal: pls10_05.c neither hits nor writes the fighter.
@@ -1620,10 +1657,20 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
              (m->preview_heal_partner && !strcmp(m->cur_func,"heal_init")) ||
              /* s_pl14.c:enou_rush 2381-2383: the clock only picks the rush's colour
               * entry and gates one dust_set; neither is read back by the move. */
-             (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush"))) &&
+             (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush")) ||
+             /* shl30_02.c:439, 465-468: the clock only blinks and animates a drain part */
+             (m->preview_coil && m->data->char_id == 0x30 &&
+              (!strcmp(m->cur_func, "shl30_02_drain_init") || !strcmp(m->cur_func, "shl30_02_drain_move")))) &&
             !strcmp(n->s, "game_timer0") && n->a && n->a->kind == RX_ID &&
             !strcmp(n->a->s, "Sys")) {
             *out = calc_int((m->tick - 1) & 15);
+            return RS_OK;
+        }
+        /* s_pl0c.c:2400 only compares the system task with the attract demo's 1. The connecting route is a round
+         * being played from the menus: task 2 (sys_mode.c:720, select.c:420). */
+        if (m->maximum && fn && !strcmp(fn->name, "maximum_turn") && !strcmp(n->s, "task_no") && n->a &&
+            n->a->kind == RX_ID && !strcmp(n->a->s, "Sys")) {
+            *out = calc_int(2);
             return RS_OK;
         }
         /* The wall dash selects camera X mode 1 (scr_x_stop). Its
@@ -1635,7 +1682,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             /* The general camera coordinate is unknown, not zero.
              * Position-only assignments may propagate it; a branch
              * requiring its value must still refuse execution. */
-            *out = m->preview_wall_action == 5 ? calc_f32(0.0f) :
+            *out = m->bee ? calc_f32(rr_bee_eye_x(m)) : m->preview_wall_action == 5 ? calc_f32(0.0f) :
                 m->preview_corner_whiff && (m->data->char_id == 0x16 || m->data->char_id == 0x05 ||
                     (m->data->char_id == 0x11 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
                     (m->data->char_id == 0x26 && !strcmp(m->entry,"sp_warp")) ||
@@ -1704,6 +1751,16 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                 return rr_unknown("Heal requires its own point teammate");
             *out=routine_run_val_work(m->preview_heal_partner);
             return RS_OK;
+        }
+        /* shl2c_03.c:hold: the team's point slot of the magnets' own side (Hyper Grav's scenario). */
+        if (m->grav && fn && !strcmp(fn->name,"shl2c_03_hold") &&
+            n->b->kind==RX_NUM && n->b->num==0 && inner->kind==RX_IDX &&
+            inner->a->kind==RX_MEM && !strcmp(inner->a->s,"team_w") &&
+            inner->a->a->kind==RX_ID && !strcmp(inner->a->a->s,"vs_sys_work")) {
+            if ((st=routine_run_ev(m,inner->b,vars,fn,&iv))!=RS_OK) return st;
+            if (!routine_run_val_eq(iv,routine_run_work_get(m->fighter,calc_sym("pl_no"))))
+                return rr_unknown("Hyper Grav hold reads a team slot other than its own side");
+            return rr_grav_team_point(m,&iv,out);
         }
         if (m->preview && inner->kind == RX_MEM && !strcmp(inner->s, "chain_tbl")) {
             if ((st = routine_run_ev(m, inner, vars, fn, &base)) != RS_OK ||
@@ -1839,7 +1896,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
             !strcmp(m->fx->cur_file->stem,"shl30_03") && inner->kind == RX_ID &&
             !strcmp(inner->s,"shl30_03_char")) {
-            PyReMatch *decl = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_03_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+            PyReMatch *decl = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_03_char\\s*=\\s*\\{\\s*(?:0\\s*,\\s*){11}0x2e\\s*\\}",0),
                 m->fx->cur_file->stripped,0,PYRE_END);
             if (!decl) return rr_unknown("unreviewed Strike static collision record");
             pyre_match_free(decl);
@@ -1849,6 +1906,13 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
             !strcmp(m->fx->cur_file->stem,"shl30_01") && inner->kind == RX_ID && !strcmp(inner->s,"shl30_01_char")) {
             *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,inner->s));
+            return RS_OK;
+        }
+        if (m->preview_corner_whiff && m->data->char_id == 0x0c &&
+            m->entry && !strcmp(m->entry,"sp_maximum") && fn &&
+            (!strcmp(fn->name,"maximum_y_ck") || !strcmp(fn->name,"maximum_x_ck")) &&
+            inner->kind == RX_ID && !strcmp(inner->s,"scr_work")) {
+            *out = (CalcVal){.kind=CV_SCRWORK,.u.vs=m->scr};
             return RS_OK;
         }
         if (m->preview && m->data->char_id == 0x17 && m->entry &&
@@ -1866,6 +1930,11 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (inner->kind == RX_ID && calc_map_get(vars, inner->s, &v) && routine_run_is_scratch(v)) {
             *out = v;
             return RS_OK;
+        }
+        if (m->preview_coil && inner->kind == RX_MEM && !strcmp(inner->s, "timer")) {
+            /* &lw->timer of the coil head (shl30_01.c:1348), routine_run_coil.c */
+            if ((st = routine_run_ev(m, inner->a, vars, fn, &v)) != RS_OK) return st;
+            if (rr_coil_timer_addr(m, v, out)) return RS_OK;
         }
         if (inner->kind == RX_IDX && inner->a->kind == RX_MEM && !strcmp(inner->a->s, "tlocal") &&
             inner->b->kind == RX_NUM && inner->b->num == 0) {
@@ -1909,6 +1978,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if (m->preview && v.kind == CV_TBL && v.u.tbl->kind == 'p')
             return rr_index(m, v, calc_int(0), out);
+        if (m->preview_coil && rr_coil_timer_deref(m, v, out)) return RS_OK; /* routine_run_coil.c */
         return rr_unknown("a dereference the run does not read");
     }
     case RX_ASSIGN: return rr_assign(m, n, vars, fn, out);
@@ -2097,6 +2167,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
             !strcmp(m->fx->cur_file->stem,"shl30_03") && fn &&
             !strcmp(fn->name,"shl30_03_move") && a.kind == CV_FN && b.kind == CV_FN) {
             *out = calc_int(routine_run_val_eq(a,b) == !strcmp(op,"=="));
+            return RS_OK;
+        }
+        /* Hyper Grav: shl2c_03_fly:150 compares the hit's owner (em_w) with the fighter's target, shl2c_03_hold:203 the
+         * catch pair's back link with the magnet; all are the scenario's own concrete works, so identity is the
+         * answer. */
+        if (m->grav && fn && (!strcmp(fn->name,"shl2c_03_fly") || !strcmp(fn->name,"shl2c_03_hold")) &&
+            a.kind == CV_WORK && b.kind == CV_WORK) {
+            *out = calc_int((a.u.work == b.u.work) == !strcmp(op,"=="));
             return RS_OK;
         }
         /* Only owned, concrete work identities in the combo scenario.
@@ -2379,8 +2457,15 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
                 return rr_unknown("Lunch Rush voice has unknown owner or index");
             *out=calc_none(); return RS_OK;
         }
+        if (m->preview_coil && rr_coil_claims(m, name)) { /* routine_run_coil.c: the capture's engine routines */
+            if ((st = eval_args(m, n->items, n->n, vars, fn, &args)) != RS_OK) return st;
+            st = rr_coil_call(m, name, args, n->n, out);
+            free(args);
+            return st;
+        }
         if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
             !(m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) &&
+            !(m->bee && !strcmp(name,"scr_excep_set")) &&
             !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
               (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31))) {
             for (size_t i = 0; i < n->n; i++) {
@@ -2535,6 +2620,16 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
 {
     SmapVal sv;
     PyReMatch *sm;
+    if (m->grav) {
+        bool handled=false;
+        RrStatus gs=rr_grav_call(m,name,args,n,out,&handled);
+        if (handled || gs!=RS_OK) return gs;
+    }
+    if (m->bee) {
+        bool handled=false;
+        RrStatus bs=rr_bee_call(m,name,args,n,out,&handled);
+        if (handled || bs!=RS_OK) return bs;
+    }
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) {
         if(n!=3 || args[0].kind!=CV_WORK || args[0].u.work!=m->fighter ||
             args[1].kind!=CV_INT || args[2].kind!=CV_INT ||
@@ -2547,6 +2642,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_clr") && n==0) {
         m->preview_camera_y_mode=0;
         *out=calc_none(); return RS_OK;
+    }
+    if(m->bee && m->cur_func &&
+       !strcmp(m->cur_func,"killerbee_dive") && !strcmp(name,"dir_move") && n==2) {
+        *out=calc_none();
+        return rrf_preview_dir_move(m,args[0],args[1]);
     }
     if (m->preview_heal_partner && m->cur_func && !strcmp(m->cur_func,"heal_hit")) {
         RrWork *partner=m->preview_heal_partner;
@@ -2654,7 +2754,8 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     /* pl_char.c:46-72: select the actual short effect row. The chain's
      * sprite selections are not fighter animation transitions. */
     if (m->preview && !strcmp(name, "ef_char_set2") && n == 4 && m->fx && m->fx->cur_file &&
-        (!strcmp(m->fx->cur_file->stem, "shl30_03") || !strcmp(m->fx->cur_file->stem, "shl30_01")) &&
+        (!strcmp(m->fx->cur_file->stem, "shl30_03") || !strcmp(m->fx->cur_file->stem, "shl30_01") ||
+         (m->preview_coil && !strcmp(m->fx->cur_file->stem, "pls30_00"))) &&   /* pls30_00.c:112, the drain pieces */
         args[0].kind == CV_WORK && args[0].u.work->fx && args[0].u.work->fx->linked &&
         !strcmp(args[0].u.work->fx->stem, m->fx->cur_file->stem)) {
         int64_t idx;
@@ -3427,8 +3528,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
          (m->preview_drill_cmd && !m->preview_assist && !strcmp(m->entry,"pl39_sp_atck") &&
           !strcmp(m->cur_func,"drill_init") && !strcmp(name,"dm00_01_set")) ||
          (m->data->char_id == 0x2d && !strcmp(m->entry,"pl2d_sp_atck") &&
-          !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")));
-    if (sm || commando_spawn || inferno_spawn || raimei_spawn || damage_spawn) {
+          !strcmp(m->cur_func,"smash_init") && !strcmp(name,"dm00_09_set")) ||
+         (m->data->char_id == 0x0c && !strcmp(m->entry,"sp_maximum") &&
+          !strcmp(m->cur_func,"maximum_dash_start") && !strcmp(name,"dm00_05_set")));
+    /* shl30_01.c:1361: the drain's shake work dm00_06 (routine_run_coil.c) */
+    bool coil_spawn = m->preview_coil && m->data->char_id == 0x30 && n == 3 && m->cur_func &&
+        !strcmp(m->cur_func, "shl30_01_head_drain_set") && !strcmp(name, "dm00_06_set") &&
+        routine_run_is_work(args[0]) && args[0].u.work == m->fighter;
+    if (sm || commando_spawn || inferno_spawn || raimei_spawn || damage_spawn || coil_spawn) {
         PyReMatch *stem_m;
         RrSpawn sp = {m->tick, name};
         RrWork *stub;
@@ -3523,6 +3630,9 @@ RrStatus routine_run_call(RrMachine *m, RrWork *work, CalcSym name, const CalcVa
     CalcSym saved_func;
     int32_t saved_line;
     (void)work;
+    if (m->preview_coil && !strcmp(name, "pls30_00_move")) return rr_coil_pls30_00_move(m, args, n, out); /* routine_run_coil.c */
+    if (m->preview_coil && (!strcmp(name, "shl30_01_head_throw_set") || !strcmp(name, "shl30_01_head_throw")))
+        return rr_coil_throw(m, name, args, n, out); /* routine_run_coil.c: the throw chain */
     if (!smap_get(m->funcs, name, &fv)) return rr_unknown("no routine %s", name);
     fn = fv.p;
     if (m->depth >= ROUTINE_RUN_MAX_DEPTH) return rr_unknown("calls nested too deep");
@@ -3847,7 +3957,9 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             if (!strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
+                (m->grav && (!strcmp(m->cur_func,"shl2c_03_start") || !strcmp(m->cur_func,"shl2c_03_hold"))) ||
                 (m->preview && m->data->char_id==0x36 && !strcmp(m->cur_func,"shl36_04_init")) ||
+                (m->bee && !strcmp(m->cur_func,"killerbee_dir_ck")) ||
                 (m->preview_corner_whiff && m->data->char_id==0x06 && !strcmp(m->cur_func,"super_start"))) {
                 if (strchr(part,'[')) {
                     if (!strstr(part,"[2]")) {
@@ -3908,7 +4020,7 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
     RrStatus st = RS_OK;
     /* include/pl_def.h:19 expands this object-like macro using the
      * caller's pl_w, not a global macro evaluation environment. */
-    if (m->preview_dynamic_camera && !strcmp(text,"SCR_EXCEP_SET")) {
+    if ((m->preview_dynamic_camera || m->bee) && !strcmp(text,"SCR_EXCEP_SET")) {
         CalcVal owner, ignored;
         if (!calc_map_get(vars,calc_sym("pl_w"),&owner) || owner.kind != CV_WORK ||
             owner.u.work != m->fighter) st=rr_unknown("camera reset owner is unknown");
@@ -3918,6 +4030,19 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
         }
         free(text);
         return st;
+    }
+    /* s_pl0c.c:2418,2447: only the reviewed camera alias declaration. */
+    if (m->preview_corner_whiff && m->data->char_id==0x0c && m->entry &&
+        !strcmp(m->entry,"sp_maximum") && fn &&
+        (!strcmp(fn->name,"maximum_y_ck") || !strcmp(fn->name,"maximum_x_ck"))) {
+        PyReMatch *bg = pyre_match(pyre_cached("^SCR_WORK\\s*\\*\\s*bg\\s*(?:=\\s*&\\s*scr_work\\s*)?$",0),text,0,PYRE_END);
+        if (bg) {
+            calc_map_set(vars,calc_sym("bg"),strchr(text,'=') ?
+                (CalcVal){.kind=CV_SCRWORK,.u.vs=m->scr} : calc_none());
+            pyre_match_free(bg);
+            free(text);
+            return RS_OK;
+        }
     }
     if (!*text || (util_startswith(text, "static") && strchr(text, '{'))) {
         free(text);
@@ -4306,7 +4431,6 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
     const char *init = NULL, *cond = n->text, *step = NULL;
     char *cond_s = NULL, *step_s = NULL;
     int count = 0;
-    bool first = n->kind == CTK_DO;
     RrStatus st = RS_OK;
 
     if (n->kind == CTK_FOR) {
@@ -4331,7 +4455,7 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
     step_s = step ? util_py_strip(step) : NULL;
 
     for (;;) {
-        if (!first && *cond_s) {
+        if (n->kind != CTK_DO && *cond_s) { /* a do statement tests after its body only (below) */
             CalcVal cv;
             bool ok;
             char *clip;
@@ -4342,7 +4466,6 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
             if (st != RS_OK) break;
             if (!ok) break;
         }
-        first = false;
         count++;
         if (count > 100000) {
             st = rr_unknown("a loop that does not end");

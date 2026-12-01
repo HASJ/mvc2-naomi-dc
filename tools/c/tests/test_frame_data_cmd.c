@@ -191,6 +191,45 @@ static void copy_to(const char *from_dir, const char *to_dir, const char *name)
     free(to);
 }
 
+/* The move names of a character, cached by root: Ryu's Shoryuken is renamed in the copy of include/pl00_def.h under
+ * root; the cached name stays until frame_data_clear_source_caches. */
+static bool shouryu_is(const char *root, const char *want)
+{
+    StrMap names;
+    SmapVal v;
+    bool same;
+    frame_data_move_names(root, 0x00, &names);
+    same = smap_get(&names, "pl00_sp_shouryu", &v) && !strcmp(v.p, want);
+    frame_data_move_names_free(&names);
+    return same;
+}
+
+static void name_cache_case(const char *root, const char *def_dir)
+{
+    char *path = util_path_join(def_dir, "pl00_def.h"), *text = util_read_text(path), *at;
+    frame_data_clear_source_caches();
+    CHECK(shouryu_is(root, "Shoryuken"));
+    at = text ? strstr(text, "/* Shoryuken */") : NULL;
+    CHECK(at != NULL);
+    if (at) {
+        StrBuf sb;
+        char *changed;
+        sb_init(&sb);
+        sb_putn(&sb, text, (size_t)(at - text));
+        sb_puts(&sb, "/* Dragon Punch */");
+        sb_puts(&sb, at + strlen("/* Shoryuken */"));
+        changed = sb_take(&sb);
+        if (!util_write_bytes(path, changed, strlen(changed))) util_die("cannot write %s", path);
+        free(changed);
+        CHECK(shouryu_is(root, "Shoryuken")); /* the cached names */
+        frame_data_clear_source_caches();
+        CHECK(shouryu_is(root, "Dragon Punch")); /* read from the changed file */
+    }
+    frame_data_clear_source_caches();
+    free(text);
+    free(path);
+}
+
 static void source_cache_case(void)
 {
     char *root = util_path_join(test_tmp(), "frame_data_cmd_cache");
@@ -224,6 +263,7 @@ static void source_cache_case(void)
         CHECK(!has_command(root, "6+HP")); /* the changed source */
         CHECK(has_command(root, "4+HP"));
     }
+    name_cache_case(root, id);
     frame_data_clear_source_caches();
     free(text);
     free(path);

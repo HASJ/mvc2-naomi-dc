@@ -261,17 +261,41 @@ static TkcMsgResult record_msg(void *ctx, TkcMsgKind kind, const char *parent, c
     return kind == TKC_MSG_YESNO ? msgs.yesno : kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : TKC_MSG_OK;
 }
 
-static App *open_app(int *errors)
+/* what every test of this suite sets on its editor; app_test_shared_end puts the tool hook, game_root, test_spawn and
+ * the clock back, so each test sets them again */
+static void setup_app(App *app)
 {
-    App *app = app_test_open(errors);
-    if (!app) return NULL;
     memset(&msgs, 0, sizeof msgs);
     msgs.yesno = TKC_MSG_NO;
     tkc_set_msg_hook(app->tk, record_msg, NULL);
+    editor_data_set_tool_argv(fake_tool, NULL);
     app->game_root = root;          /* with it, a rebuild with no rebuild_cmake fails closed */
     app->test_spawn = refuse_spawn; /* and Test in Game starts nothing */
     app_test_clock_set(100.0);
+}
+
+/* The suite's one editor, on pl00 (app_new has loaded it). */
+static App *open_app(void)
+{
+    App *app = app_test_shared_get(0x00);
+    if (app) setup_app(app);
     return app;
+}
+
+/* A private editor, for the tests that close it or destroy its window. */
+static App *open_private(int *errors)
+{
+    App *app = app_test_open(errors);
+    if (app) setup_app(app);
+    return app;
+}
+
+/* The end of a shared test: every fake worker has returned (the shared end removes the tool hook they call), and the
+ * editor goes back to the loaded state. */
+static void end_app(void)
+{
+    CHECK(wait_workers(20000));
+    app_test_shared_end();
 }
 
 static const char *status(App *app)
@@ -327,10 +351,10 @@ static const char *bar_manager(App *app)
  * but before the worker starts. Both start paths must unwind completely. */
 static void test_job_start_unwinds_on_widget_failure(void)
 {
-    int errors = 0;
     reset_files();
     fake_reset();
-    App *app = open_app(&errors);
+    App *app = open_app();
+    CHECK(app != NULL);
     if (!app) return;
     const char *bar = app->progress_bar;
     app->progress_bar = ".missing_stage9_progress_bar";
@@ -363,7 +387,7 @@ static void test_job_start_unwinds_on_widget_failure(void)
     CHECK(spin_until(app, not_measuring, 20000));
     CHECK(wait_workers(20000));
     CHECK_INT_EQ(fake.calls, 1);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* ---- Measure ---- */
@@ -373,11 +397,9 @@ static void test_27_measure_button_runs_on_a_worker_thread_and_refreshes(void)
 {
     reset_files();
     fake_reset();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("measured 9 jobs\r\n\r\n   running job 3/9   \r\n");
     fake.wait = true;
 
@@ -444,7 +466,7 @@ static void test_27_measure_button_runs_on_a_worker_thread_and_refreshes(void)
     }
     CHECK(app->measure_after_id == NULL);
     CHECK(app->measure_thread == NULL && app->measure_queue == NULL);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_27b_a_finished_measurement_still_counts_as_running_until_its_result_
@@ -453,11 +475,9 @@ static void test_27b_a_finished_measurement_still_counts_as_running_until_its_re
 {
     reset_files();
     fake_reset();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("measured 9 jobs\r\n");
 
     app_start_measure(app, 0x00);
@@ -473,7 +493,7 @@ static void test_27b_a_finished_measurement_still_counts_as_running_until_its_re
     CHECK(!app_measure_running(app));
     CHECK_STR_EQ(menu_state(app, "measure"), "normal");
     CHECK_INT_EQ(fake.calls, 1);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed, with the
@@ -482,18 +502,16 @@ static void test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed(voi
 {
     reset_files();
     fake_reset();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CharSourceData *loaded = app->char_data; /* app_new loads pl00: hide it for the no-character case */
+    CharSourceData *loaded = app->char_data; /* pl00 is loaded: hide it for the no-character case */
     app->char_data = NULL;
     app_measure_movelist(app); /* no character: nothing */
     app->char_data = loaded;
     CHECK_INT_EQ(msgs.count, 0);
     CHECK(!app_measure_running(app));
     CHECK_INT_EQ(fake.calls, 0);
-    CHECK(app_test_load_char(app, 0x00));
 
     /* no installed EXE */
     char *bare = fmt("%s\\bare_root", root);
@@ -546,10 +564,10 @@ static void test_28_measure_failure_is_shown_and_unsaved_edits_are_confirmed(voi
     CHECK(msgs.kind[1] == TKC_MSG_ERROR);
     CHECK_STR_EQ(msgs.msg[1], "pl00: RuntimeError: no python");
     CHECK_STR_EQ(status(app), "pl00 movelist NOT updated: RuntimeError: no python");
-    CHECK_INT_EQ(errors, 0); /* not the callback error handler */
+    CHECK_INT_EQ(app_test_shared_state()->errors, 0); /* not the callback error handler */
     CHECK_STR_EQ(bar_manager(app), "");
     app->dirty_data = false;
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_keyboard2.py BackgroundCommandTests.test_measure_shows_progress_and_elapsed_time_in_the_status_bar, and the cut
@@ -558,11 +576,9 @@ static void test_measure_shows_progress_and_elapsed_time_in_the_status_bar(void)
 {
     reset_files();
     fake_reset();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("frame 120 of 600\r\n");
     fake.wait = true;
     app_test_clock_set(1000.0);
@@ -606,7 +622,7 @@ static void test_measure_shows_progress_and_elapsed_time_in_the_status_bar(void)
     }
     do_release();
     CHECK(spin_until(app, has_msg, 20000));
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* ---- Rebuild ---- */
@@ -615,11 +631,11 @@ static void test_measure_shows_progress_and_elapsed_time_in_the_status_bar(void)
 static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
+    int64_t old_zoom = 0;
+    CHECK(tkc_var_get_int(app->tk, app->var_zoom, &old_zoom));
     char *cmake = fake_cmake(0, true, false);
     app->rebuild_cmake = cmake;
     app->dirty_src_c = true;
@@ -654,7 +670,9 @@ static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
     CHECK_STR_EQ(bar_manager(app), "");
     CHECK_STR_EQ(status(app), "Rebuilt and installed mvc2dc.exe (the Dreamcast version) to ports/build-dist/.");
     CHECK(app->rebuild_after_id == NULL && app->rebuild_thread == NULL && app->rebuild_queue == NULL);
-    app_test_close(app, &errors);
+    app->dirty_src_c = false;
+    tkc_var_set_int(app->tk, app->var_zoom, old_zoom); /* the zoom the test set goes back */
+    end_app();
     free(cmake);
 }
 
@@ -662,11 +680,9 @@ static void test_rebuild_runs_in_the_background_and_the_window_stays_live(void)
 static void test_a_finished_rebuild_still_counts_as_running_until_its_result_is_shown(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     char *cmake = fake_cmake(0, false, false);
     app->rebuild_cmake = cmake;
     CHECK(app_press_key(app, "Control-b", NULL, 0));
@@ -678,7 +694,7 @@ static void test_a_finished_rebuild_still_counts_as_running_until_its_result_is_
     CHECK(spin_until(app, has_msg, 5000));
     CHECK(spin_until(app, not_rebuilding, 5000));
     CHECK_INT_EQ(count_lines(calls_file), 1);
-    app_test_close(app, &errors);
+    end_app();
     free(cmake);
 }
 
@@ -686,8 +702,7 @@ static void test_a_finished_rebuild_still_counts_as_running_until_its_result_is_
 static void test_a_test_root_never_runs_the_real_cmake(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
     CHECK(app->rebuild_cmake == NULL);
@@ -701,7 +716,8 @@ static void test_a_test_root_never_runs_the_real_cmake(void)
     CHECK_INT_EQ(count_lines(calls_file), 0);
     CHECK(spin_until(app, not_rebuilding, 5000));
     refused--; /* the one refusal this test asked for */
-    app_test_close(app, &errors);
+    app->dirty_src_c = false;
+    end_app();
 }
 
 /* test_keyboard2.py BackgroundCommandTests.test_a_failed_or_crashed_rebuild_reports_the_error: a build that fails and a
@@ -709,11 +725,9 @@ static void test_a_test_root_never_runs_the_real_cmake(void)
 static void test_a_failed_or_crashed_rebuild_reports_the_error(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     char *cmake = fake_cmake(2, false, false);
     char *missing = fmt("%s\\no_such_cmake.exe", root);
     const char *programs[2] = {cmake, missing};
@@ -733,9 +747,9 @@ static void test_a_failed_or_crashed_rebuild_reports_the_error(void)
         CHECK_STR_EQ(menu_state(app, "rebuild"), "normal");
         CHECK(spin_until(app, not_rebuilding, 5000));
     }
-    CHECK_INT_EQ(errors, 0);
+    CHECK_INT_EQ(app_test_shared_state()->errors, 0);
     app->dirty_src_c = false;
-    app_test_close(app, &errors);
+    end_app();
     free(cmake);
     free(missing);
 }
@@ -745,11 +759,9 @@ static void test_measure_and_rebuild_do_not_run_together(void)
 {
     reset_files();
     fake_reset();
-    int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_app();
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     char *cmake = fake_cmake(0, true, false);
     app->rebuild_cmake = cmake;
     app_on_rebuild_exe(app);
@@ -774,23 +786,23 @@ static void test_measure_and_rebuild_do_not_run_together(void)
     do_release();
     CHECK(spin_until(app, not_measuring, 20000));
     CHECK_INT_EQ(count_lines(calls_file), 0); /* no build ran */
-    app_test_close(app, &errors);
+    end_app();
     free(cmake);
 }
 
 /* ---- closing: review focus 2 ---- */
 
-/* An abandoned job: the worker and its child finish, but the installed page, the dialogs and the App get nothing. */
+/* An abandoned job: the worker and its child finish, but the installed page, the dialogs and the App get nothing.
+ * Private editors: every part closes the App or destroys its window, which the shared editor must not see. */
 static void test_job_close_abandons_pending_copy_and_dialog(void)
 {
     /* 1. closed while the measurer is blocked before publication */
     reset_files();
     fake_reset();
     int errors = 0;
-    App *app = open_app(&errors);
+    App *app = open_private(&errors);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("measured 9 jobs\r\n");
     fake.wait = fake.done = true;
     app_start_measure(app, 0);
@@ -808,10 +820,9 @@ static void test_job_close_abandons_pending_copy_and_dialog(void)
     /* 2. the worker completes before the poll; then two frees */
     reset_files();
     fake_reset();
-    app = open_app(&errors);
+    app = open_private(&errors);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("measured 9 jobs\r\n");
     app_start_measure(app, 0);
     CHECK(wait_workers(20000));
@@ -827,10 +838,9 @@ static void test_job_close_abandons_pending_copy_and_dialog(void)
     /* 3. the root window is destroyed while the measurer is blocked */
     reset_files();
     fake_reset();
-    app = open_app(&errors);
+    app = open_private(&errors);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     fake_lines("measured 9 jobs\r\n");
     fake.wait = true;
     app_start_measure(app, 0);
@@ -852,10 +862,9 @@ static void test_job_close_abandons_pending_copy_and_dialog(void)
 
     /* 4. a rebuild blocked across close: its child is not terminated and nothing is reported */
     reset_files();
-    app = open_app(&errors);
+    app = open_private(&errors);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     char *cmake = fake_cmake(0, true, true);
     app->rebuild_cmake = cmake;
     app_on_rebuild_exe(app);
@@ -881,6 +890,7 @@ static bool gate_no(void *ctx)
 
 static void test_measure_gate_skips_the_final_copy(void)
 {
+    editor_data_set_tool_argv(fake_tool, NULL); /* the shared editor's end of the test before cleared the hook */
     reset_files();
     fake_reset();
     fake_lines("measured 1 job\r\n");
@@ -932,6 +942,7 @@ void suite_app_jobs(void)
     test_a_failed_or_crashed_rebuild_reports_the_error();
     test_a_test_root_never_runs_the_real_cmake();
     test_measure_and_rebuild_do_not_run_together();
+    app_test_shared_close();
     test_job_close_abandons_pending_copy_and_dialog();
     do_release();
     CHECK(wait_workers(30000)); /* the tool hook stays until every fake worker has returned */

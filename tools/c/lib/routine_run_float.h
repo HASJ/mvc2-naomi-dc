@@ -140,4 +140,7 @@ bool rrf_is_special(RrMachine *m);
 /* install(h). */
 void routine_run_float_install(RrHooks *h);
 
+/* Original Naomi sine continued fraction, shared with reviewed damage motion. */
+float rrf_preview_nlsin(uint16_t angle);
+
 #endif

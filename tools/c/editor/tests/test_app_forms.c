@@ -140,12 +140,10 @@ static void select_dd_row(App *app, int idx)
  * (tools/move_editor/test_form_palettes.py) */
 static void test_the_app_previews_a_mode_only_move_in_the_mode_palette(void)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    App *app = NULL;
     for (size_t c = 0; c < sizeof MODES / sizeof MODES[0]; c++) {
-        if (!app_test_load_char(app, MODES[c].id)) continue;
+        app = app_test_shared_get(MODES[c].id); /* loads only when the editor shows another character */
+        if (!app) continue;
         char what[160];
         CHECK_STR_EQ((TKC(app->tk, "winfo", "manager", app->frm_form), tkc_result(app->tk)), "pack");
         snprintf(what, sizeof what, "char %02X loaded", MODES[c].id);
@@ -188,8 +186,9 @@ static void test_the_app_previews_a_mode_only_move_in_the_mode_palette(void)
             snprintf(what, sizeof what, "char %02X: %s picked in the tree", MODES[c].id, mm->key);
             CHECK_FORM(app, want, what);
         }
+        app_set_form(app, 0); /* the Form box is a ui variable: put back */
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MechaLariatTests.test_the_editor_picks_the_mecha_palette_for_the_mecha_lariat
@@ -197,11 +196,8 @@ static void test_the_app_previews_a_mode_only_move_in_the_mode_palette(void)
 static void test_the_editor_picks_the_mecha_palette_for_the_mecha_lariat(void)
 {
     static const char *const LARIATS[] = {"sp_lariat", "sp_qlariat"};
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    if (app_test_load_char(app, 0x01)) { /* Zangief */
+    App *app = app_test_shared_get(0x01); /* Zangief */
+    if (app) {
         for (size_t l = 0; l < 2; l++) {
             char ck[64], what[160];
             snprintf(ck, sizeof ck, "%s@mecha", LARIATS[l]);
@@ -224,12 +220,16 @@ static void test_the_editor_picks_the_mecha_palette_for_the_mecha_lariat(void)
             snprintf(what, sizeof what, "%s picked in the tree", ck);
             CHECK_FORM(app, 1, what);
         }
+        app_set_form(app, 0); /* the Form box is a ui variable: put back */
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_forms(void)
 {
-    test_the_app_previews_a_mode_only_move_in_the_mode_palette();
+    /* one editor: the Zangief test first, so that the mode test (whose first character is Zangief too) does not load
+     * him again */
     test_the_editor_picks_the_mecha_palette_for_the_mecha_lariat();
+    test_the_app_previews_a_mode_only_move_in_the_mode_palette();
+    app_test_shared_close();
 }

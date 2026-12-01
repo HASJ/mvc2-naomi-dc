@@ -4,26 +4,11 @@
 
 void suite_app_hit_data(void);
 
-#define OPEN(id)                        \
-    int errors;                         \
-    App *app = app_test_open(&errors);  \
-    CHECK(app != NULL);                 \
-    if (!app) return;                   \
-    Tkc *tk = app->tk;                  \
-    if (!app_test_load_char(app, id)) { \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }
+/* The suite's one editor, borrowed: it loads character id only when it shows another one (the tests run grouped by
+ * character), and app_test_shared_end brings back the data a test edited. */
+#define OPEN(id)                           App *app = app_test_shared_get(id);     CHECK(app != NULL);                    if (!app) return;                      Tkc *tk = app->tk
 
-#define REQUIRE(cond)                   \
-    do {                                \
-        bool ok = (cond);               \
-        CHECK(ok);                      \
-        if (!ok) {                      \
-            app_test_close(app, &errors); \
-            return;                     \
-        }                               \
-    } while (0)
+#define REQUIRE(cond)                    do {                                     bool ok = (cond);                    CHECK(ok);                           if (!ok) {                               app_test_shared_end();               return;                          }                                } while (0)
 
 static bool select_first_special(App *app)
 {
@@ -53,7 +38,7 @@ static void test_07_gui_smoke_and_hitbox_drag(void)
     CHECK_INT_EQ(app_current_hit_data(app)->damage, 22);
     CHECK(app_current_hit_data(app)->atck_kind & CONST_A_SPECIAL);
     CHECK(app->dirty_data);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MoveEditorVerificationTests, tools/move_editor/test_editor.py, part 5. */
@@ -74,7 +59,7 @@ static void test_08_strider_moves_sync_undo_discard(void)
     CHECK_INT_EQ(app_current_hit_data(app)->damage, original);
     app_undo(app);
     CHECK_INT_EQ(app_current_hit_data(app)->damage, original + 5);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* HitRowFormTests, tools/move_editor/test_form_round_trip.py. */
@@ -100,7 +85,7 @@ static void test_hit_row_survives_the_form_for_every_byte_value(void)
         free(before);
         free(after);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* HitRowFormTests, tools/move_editor/test_form_round_trip.py. */
@@ -118,7 +103,7 @@ static void test_a_named_level_replaces_an_unknown_label(void)
     hd->atck_kind = 0x03;
     app_sync_hit_data_to_ui(app);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_hd_guard), "3: Unknown");
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_each_kd_preset_sets_its_reaction(void)
@@ -149,7 +134,7 @@ static void test_each_kd_preset_sets_its_reaction(void)
         if (i == 6) CHECK(hd->damage_type & CONST_NO_VEC);
     }
     strlist_free(&presets);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_a_bounce_height_that_is_not_a_number_is_0(void)
@@ -174,7 +159,7 @@ static void test_a_bounce_height_that_is_not_a_number_is_0(void)
         }
     }
     CHECK(app->bounce_dirty && app->dirty_src_c);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_the_vector_slider_rounds_to_int_and_applies(void)
@@ -190,7 +175,7 @@ static void test_the_vector_slider_rounds_to_int_and_applies(void)
     CHECK_INT_EQ(app_current_hit_data(app)->vector, 18);
     CHECK_INT_EQ(app->undo_stack.n, before + 1);
     free(scale);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_guard_damage_kind_and_type_are_written_whole(void)
@@ -212,7 +197,7 @@ static void test_guard_damage_kind_and_type_are_written_whole(void)
     CHECK_INT_EQ(hd->atck_kind, 2);
     CHECK_INT_EQ(hd->damage_kind, 0x23);
     CHECK_INT_EQ(hd->damage_type, 12);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_invalid_hit_data_edit_is_atomic(void)
@@ -249,7 +234,7 @@ static void test_invalid_hit_data_edit_is_atomic(void)
     CHECK_MEM_EQ(hd->v, original.v, sizeof original.v);
     CHECK_STR_EQ(hd->comment ? hd->comment : "", comment);
     free(comment);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_a_hit_data_spin_arrow_pushes_one_undo(void)
@@ -276,19 +261,21 @@ static void test_a_hit_data_spin_arrow_pushes_one_undo(void)
     }
     strlist_free(&command);
     free(spin);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_hit_data(void)
 {
-    test_07_gui_smoke_and_hitbox_drag();
-    test_08_strider_moves_sync_undo_discard();
-    test_hit_row_survives_the_form_for_every_byte_value();
-    test_a_named_level_replaces_an_unknown_label();
+    /* grouped by character: Ryu, Iceman, then Strider (one load each) */
     test_each_kd_preset_sets_its_reaction();
     test_a_bounce_height_that_is_not_a_number_is_0();
     test_the_vector_slider_rounds_to_int_and_applies();
     test_guard_damage_kind_and_type_are_written_whole();
     test_invalid_hit_data_edit_is_atomic();
     test_a_hit_data_spin_arrow_pushes_one_undo();
+    test_07_gui_smoke_and_hitbox_drag();
+    test_hit_row_survives_the_form_for_every_byte_value();
+    test_a_named_level_replaces_an_unknown_label();
+    test_08_strider_moves_sync_undo_discard();
+    app_test_shared_close();
 }

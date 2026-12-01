@@ -549,6 +549,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
+    if(m->grav && !strcmp(f->stem,"shl2c_03")) {
+        /* work_get2 zeroes all fields (hit_work.c:93). */
+        rrf_fset(m,ew,"ground_y",calc_f32(0.0f));
+        rrf_fset(m,ew,"pos.z",calc_f32(0.0f));
+    }
     if (m->preview_corner_whiff && (!strcmp(f->stem,"shl0b_00") ||
         !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00") ||
         (m->entry && ((!strcmp(m->entry,"sp_explosion") && !strcmp(f->stem,"shl26_00")) ||
@@ -696,6 +701,16 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
             strcmp(args[0].u.work->fx->stem, "shl28_00"))
             return rr_unknown("EF28_LW requires a live Gambit card effect");
         *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
+        return RS_OK;
+    }
+    /* shl30_01_head_wind:704-705 steps past the last part it winds and
+       takes that work's overlay address without reading it; after the
+       fourteenth part there is no work. The value stays unknown. */
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl30_01") &&
+        !strcmp(name, "SHL30_01_LW") && n == 1 && args[0].kind == CV_INT && args[0].u.i == 0 && m->cur_func &&
+        !strcmp(m->cur_func, "shl30_01_head_wind")) {
+        *taken = true;
+        *out = calc_none();
         return RS_OK;
     }
     if (m->fx && m->fx->cur_file && calc_set_has(m->fx->cur_file->lw_macros, name) && n > 0 && routine_run_is_work(args[0])) {

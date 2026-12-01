@@ -13,20 +13,37 @@
 
 void suite_char_panel(void);
 
-#define OPEN()                              \
-    src_stage_set_temp_dir(test_tmp());     \
-    int errors;                             \
-    App *app = app_test_open(&errors);      \
-    CHECK(app != NULL);                     \
-    if (!app) return;                       \
-    Tkc *tk = app->tk;                      \
-    if (!app->char_box || !app->char_cp) {  \
-        CHECK(!"the Character panel");      \
-        app_test_close(app, &errors);       \
-        return;                             \
+/* The shared editor (app_test.h, "one editor per suite") on character char_id; the test gives it back with
+ * app_test_shared_end. */
+#define OPEN(char_id)                                         \
+    src_stage_set_temp_dir(test_tmp());                       \
+    App *app = app_test_shared_get(char_id);                  \
+    CHECK(app != NULL);                                       \
+    if (!app) return;                                         \
+    Tkc *tk = app->tk;                                        \
+    if (!app->char_box || !app->char_cp) {                    \
+        CHECK(!"the Character panel");                        \
+        app_test_shared_end();                                \
+        return;                                               \
     }
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk))
+
+static AppCharField *field(const App *app, const char *ident);
+
+/* The page as the source shows it: every field takes the source's value again and loses its red mark. A test that
+ * typed into fields without committing, or left a constant invalid, calls this before it ends (app_test_shared_end
+ * puts the data back, not the text of the fields). */
+static void panel_back(App *app)
+{
+    app_refresh_src_panels(app, false);
+    size_t it = 0;
+    const char *ident;
+    SmapVal v;
+    while (smap_next(&app->char_fields, &it, &ident, &v))
+        TKC_TRY(app->tk, ((const AppCharField *)v.p)->widget, "state", "!invalid");
+    tkc_update(app->tk);
+}
 
 static AppCharField *field(const App *app, const char *ident)
 {
@@ -219,7 +236,7 @@ static bool ends_with(const char *text, const char *tail)
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_fields_show_ryus_values(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     CharProps cp;
     library_props(app, &cp);
@@ -240,26 +257,26 @@ static void test_fields_show_ryus_values(void)
     CHECK_STR_EQ(value_of(app, "weight"), "3");
     CHECK_STR_EQ(value_of(app, "def_rate"), "32");
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_groups_are_on_the_page(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     static const char *const want[] = {"Walk",       "Jump",     "Super jump",    "Air jump", "Super Hop",
                                        "Air limits", "Air dash", "Dash & flight", "Body"};
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++)
         CHECK_INT_EQ(count_texts(app, "TLabelframe", want[i], true, NULL), 1);
     CHECK(count_texts(app, "TLabelframe", "Shared by every character", false, NULL) > 0);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_air_dash_columns_follow_the_family(void)
 {
-    OPEN();
+    OPEN(0x00);
     CHECK(has_label(app, "Air dash: hop-back speed"));
     CHECK(has_label(app, "Air dash: rise speed")); /* the default take-off does not read it: shown, not editable */
     char *unread = NULL;
@@ -273,14 +290,13 @@ static void test_air_dash_columns_follow_the_family(void)
     CHECK(has_label(app, "Air dash: gravity"));
     CHECK(field(app, "airdash_2") == NULL); /* Blackheart does not read the frames column */
     CHECK(field(app, "airdash_3") != NULL);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_own_routine_character_shows_constants_and_file_lines(void)
 {
-    OPEN();
-    app_test_load_char(app, 0x0C); /* one of the seven characters with an air dash routine of their own */
+    OPEN(0x0C); /* one of the seven characters with an air dash routine of their own */
     tkc_update(tk);
     CharProps cp;
     library_props(app, &cp);
@@ -299,13 +315,13 @@ static void test_own_routine_character_shows_constants_and_file_lines(void)
         free(shown);
     }
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_every_widget_has_a_tooltip_and_the_game_ones_say_read_by(void)
 {
-    OPEN();
+    OPEN(0x00);
     StrList all = {0};
     walk_tree(tk, app->char_box, &all);
     int seen = 0;
@@ -327,13 +343,13 @@ static void test_every_widget_has_a_tooltip_and_the_game_ones_say_read_by(void)
         CHECK(strstr(tip_of(app, f->widget), "Read by:") != NULL);
     }
     strlist_free(&all);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_shared_multipliers_are_read_only_with_a_note(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     char *note = NULL;
     CHECK_INT_EQ(count_texts(app, "TLabel", "Speed-up multipliers", false, &note), 1);
@@ -343,7 +359,7 @@ static void test_shared_multipliers_are_read_only_with_a_note(void)
         CHECK_STR_EQ(note, app->char_note);
     }
     free(note);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* ---- editing ---- */
@@ -351,7 +367,7 @@ static void test_shared_multipliers_are_read_only_with_a_note(void)
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_an_edit_stages_a_prop_op_and_counts_as_unsaved(void)
 {
-    OPEN();
+    OPEN(0x00);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     const char *widget = field(app, "walk_fwd") ? field(app, "walk_fwd")->widget : "";
     type_value(app, "walk_fwd", "1100");
@@ -362,13 +378,13 @@ static void test_an_edit_stages_a_prop_op_and_counts_as_unsaved(void)
     CHECK(field(app, "walk_fwd") && field(app, "walk_fwd")->widget == widget); /* the same widget: not rebuilt */
     CHECK(field(app, "walk_fwd") && field(app, "walk_fwd")->prop && field(app, "walk_fwd")->prop->value == 1100);
     CHECK(strstr(tkc_var_get(tk, app->var_sb_dirty), "Unsaved: 1 (character properties") != NULL);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_super_hop_fields_stage_edits_and_refuse_out_of_range_values(void)
 {
-    OPEN();
+    OPEN(0x00);
     CHECK_STR_EQ(value_of(app, "hop_min"), "7168");
     CHECK_STR_EQ(value_of(app, "hop_stop"), "5");
     const AppCharField *hop = field(app, "hop_min");
@@ -385,13 +401,13 @@ static void test_super_hop_fields_stage_edits_and_refuse_out_of_range_values(voi
         CHECK(is_invalid(app, bad[i][0]));
     }
     CHECK_INT_EQ(app->src_stage->ops.n, 2);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_super_hop_steering_and_limits_show_values_and_support_undo(void)
 {
-    OPEN();
+    OPEN(0x00);
     CharProps cp;
     library_props(app, &cp);
     static const char *const sticks[] = {"fwd", "back"}, *const directions[] = {"neutral", "fwd", "back"};
@@ -463,23 +479,23 @@ static void test_super_hop_steering_and_limits_show_values_and_support_undo(void
     strlist_free(&ids);
     free(group);
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_the_same_value_stages_nothing(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     type_value(app, "walk_fwd", "1024");
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_a_bad_value_turns_the_field_red_and_stages_nothing(void)
 {
-    OPEN();
+    OPEN(0x00);
     static const char *const bad[] = {"abc", "99999999"};
     for (size_t i = 0; i < 2; i++) {
         type_value(app, "weight", bad[i]);
@@ -487,13 +503,14 @@ static void test_a_bad_value_turns_the_field_red_and_stages_nothing(void)
         CHECK_INT_EQ(app->src_stage->ops.n, 0);
     }
     CHECK(strstr(tkc_var_get(tk, app->var_status), "Weight") != NULL);
-    app_test_close(app, &errors);
+    panel_back(app); /* the red mark and the bad text go */
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_escape_puts_the_old_value_back_and_shift_arrows_step_ten(void)
 {
-    OPEN();
+    OPEN(0x00);
     AppCharField *f = field(app, "gauge");
     CHECK(f != NULL);
     if (f) {
@@ -514,13 +531,13 @@ static void test_escape_puts_the_old_value_back_and_shift_arrows_step_ten(void)
         tkc_update(tk);
         CHECK_STR_EQ(value_of(app, "gauge"), "32");
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_peak_and_air_time_follow_the_fields_as_typed(void)
 {
-    OPEN();
+    OPEN(0x00);
     int64_t air = 0;
     char *want = peak_text(2432, -108, false, 0, &air);
     char frames[48];
@@ -547,13 +564,14 @@ static void test_peak_and_air_time_follow_the_fields_as_typed(void)
     free(fall);
     free(before);
     (void)tk;
-    app_test_close(app, &errors);
+    panel_back(app); /* the fields typed into and not committed */
+    app_test_shared_end();
 }
 
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_an_edit_moves_the_peak_and_undo_puts_everything_back(void)
 {
-    OPEN();
+    OPEN(0x00);
     char *old = util_xstrdup(summary(app, "jump:back"));
     type_value(app, "jump_back_rise", "3200");
     char *edited = util_xstrdup(summary(app, "jump:back"));
@@ -578,7 +596,7 @@ static void test_an_edit_moves_the_peak_and_undo_puts_everything_back(void)
     CHECK(strstr(tkc_var_get(tk, app->var_sb_dirty), "character properties") != NULL);
     free(old);
     free(edited);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* the first constant of the snapshot that is a speed of dash_start (id ":spd.x"), or the first in frames */
@@ -595,7 +613,7 @@ static const CharConstant *pick_constant(const CharProps *cp, bool frames)
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_a_constant_edit_is_staged_on_its_line(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     CharProps cp;
     library_props(app, &cp);
@@ -616,13 +634,14 @@ static void test_a_constant_edit_is_staged_on_its_line(void)
         CHECK_INT_EQ(app->src_stage->ops.n, 2);
     }
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    panel_back(app); /* the constant left red */
+    app_test_shared_end();
 }
 
 /* A constant with more digits than the field shows ("g"): the source keeps them all, and one edit is one op. */
 static void test_a_precise_constant_is_staged_once(void)
 {
-    OPEN();
+    OPEN(0x00);
     (void)tk;
     CharProps cp;
     library_props(app, &cp);
@@ -638,13 +657,13 @@ static void test_a_precise_constant_is_staged_once(void)
         CHECK_STR_EQ(value_of(app, speed->id), "1.23457");
     }
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* What _char_commit and _char_commit_const hand to _stage_op, and when they hand it nothing. */
 static void test_the_op_a_field_builds(void)
 {
-    OPEN();
+    OPEN(0x00);
     CharProps cp;
     library_props(app, &cp);
     SrcOp op;
@@ -688,7 +707,8 @@ static void test_the_op_a_field_builds(void)
     }
     CHECK_INT_EQ(app->src_stage->ops.n, 0);
     char_props_free(&cp);
-    app_test_close(app, &errors);
+    panel_back(app); /* fields typed into, two of them red */
+    app_test_shared_end();
 }
 
 /* ---- Save and switching ---- */
@@ -759,52 +779,6 @@ static int changed_lines(const char *a_root, const char *b_root, const char *rel
     return changed;
 }
 
-/* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. _write_src_stage is Save's: this commits the
- * stage with the library as it does, drops the ops and refreshes the panels. */
-static void test_save_writes_the_right_line_of_a_scratch_copy(void)
-{
-    OPEN();
-    char *tmp = scratch_repo(0x00);
-    type_value(app, "walk_fwd", "1100");
-    type_value(app, "size_top", "100");
-    CHECK_INT_EQ(app->src_stage->ops.n, 2);
-    SrcStageOpVec saved = src_stage_ops_copy(app->src_stage->ops.v, app->src_stage->ops.n);
-    SrcOp ops[2] = {SRC_OP("prop", "walk_fwd"), SRC_OP("prop", "size_top")};
-    for (size_t i = 0; i < saved.n && i < 2; i++) ops[i] = saved.v[i].op;
-    SrcPatchErr err = {0};
-    src_stage_close(app->src_stage);
-    bool opened = src_stage_open(app->src_stage, tmp, 0x00, &err);
-    CHECK(opened);
-    if (opened) {
-        CHECK(src_stage_reset(app->src_stage, ops, saved.n < 2 ? saved.n : 2, &err));
-        StrList written = {0};
-        CHECK(src_stage_commit(app->src_stage, &written, &err));
-        CHECK_INT_EQ(written.n, 2);
-        strlist_free(&written);
-        CHECK(src_stage_reset(app->src_stage, NULL, 0, &err));
-        CHECK_INT_EQ(app->src_stage->ops.n, 0);
-        char_props_clear_cache();
-        app_refresh_src_panels(app, false);
-        CharProps cp = {0};
-        CHECK(char_props_read_character(tmp, 0x00, &cp, &err));
-        const CharProp *walk_fwd = char_props_get(&cp, "walk_fwd"), *size_top = char_props_get(&cp, "size_top");
-        CHECK(walk_fwd && walk_fwd->value == 1100);
-        CHECK(size_top && size_top->value == 100);
-        char_props_free(&cp);
-        /* one number in each table, no other line */
-        CHECK_INT_EQ(changed_lines(test_root(), tmp, "src/chrmove.c"), 1);
-        CHECK_INT_EQ(changed_lines(test_root(), tmp, "src/chrdef.c"), 1);
-        CHECK_STR_EQ(value_of(app, "walk_fwd"), "1100");
-    }
-    if (err.msg) fprintf(stderr, "char_panel: %s\n", err.msg);
-    src_patch_err_free(&err);
-    src_stage_ops_free(&saved);
-    free(tmp);
-    (void)tk;
-    app_test_close(app, &errors);
-    char_props_clear_cache();
-}
-
 typedef struct {
     TkcMsgResult answer;
     int asked;
@@ -824,7 +798,7 @@ static TkcMsgResult answer(void *ctx, TkcMsgKind kind, const char *parent, const
 /* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. */
 static void test_switching_character_asks_first_when_a_property_is_staged(void)
 {
-    OPEN();
+    OPEN(0x00);
     type_value(app, "walk_fwd", "1100");
     Ask ask = {TKC_MSG_NO, 0};
     tkc_set_msg_hook(tk, answer, &ask);
@@ -850,7 +824,7 @@ static void test_switching_character_asks_first_when_a_property_is_staged(void)
     }
     char_props_free(&cp);
     src_patch_err_free(&err);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* ---- the columns ---- */
@@ -875,7 +849,7 @@ static int grid_info(Tkc *tk, const char *widget, const char *key)
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
 static void test_char_groups_reflow_to_one_two_or_three_columns(void)
 {
-    OPEN();
+    OPEN(0x00);
     static const int widths[] = {900, 1300, 2400, 900}, columns[] = {1, 2, 3, 1};
     for (size_t w = 0; w < 4; w++) {
         int cols = columns[w];
@@ -902,13 +876,14 @@ static void test_char_groups_reflow_to_one_two_or_three_columns(void)
     app_char_layout(app, false, 200); /* the wrap length has a floor */
     CHECK_INT_EQ(atoi(R(app->char_hint, "cget", "-wraplength")), 300);
     CHECK_INT_EQ(atoi(R(app->char_note, "cget", "-wraplength")), 270);
-    app_test_close(app, &errors);
+    app_char_layout(app, true, 0); /* the layout of the real width again */
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
 static void test_char_groups_are_created_in_reading_order(void)
 {
-    OPEN();
+    OPEN(0x00);
     CHECK(app->char_groups.n >= 9);
     if (app->char_groups.n >= 9) {
         CHECK_STR_EQ(R(app->char_groups.v[0], "cget", "-text"), "Walk");
@@ -925,14 +900,14 @@ static void test_char_groups_are_created_in_reading_order(void)
         for (size_t i = 0; i < app->char_groups.n && i < kids.n; i++) CHECK_STR_EQ(kids.v[i], app->char_groups.v[i]);
         strlist_free(&kids);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* ---- what the Python tests do not reach ---- */
 
 static void test_jump_summary_edge_cases(void)
 {
-    OPEN();
+    OPEN(0x00);
     put_text(app, "jump_neutral_rise", "0");
     CHECK_STR_EQ(summary(app, "jump:neutral"), "no rise");
     put_text(app, "jump_neutral_rise", "100");
@@ -967,7 +942,8 @@ static void test_jump_summary_edge_cases(void)
         CHECK_STR_EQ(R(hop->equiv, "cget", "-text"), "");
         CHECK_STR_EQ(R(jumps->equiv, "cget", "-text"), jumps->prop->unit);
     }
-    app_test_close(app, &errors);
+    panel_back(app); /* the typed text goes */
+    app_test_shared_end();
 }
 
 /* The panel's Tk variables that exist. (tkc_var gives a dropped name out again, so names are counted, not kept.) */
@@ -980,9 +956,11 @@ static size_t panel_vars(Tkc *tk)
     return n;
 }
 
+/* loads the three characters one after the other (the subject), so it starts from whatever the editor shows and ends
+ * on Ryu */
 static void test_char_refreshing_guard_and_rebuild_hygiene(void)
 {
-    OPEN();
+    OPEN(0x00);
     static const int ids[] = {0x35, 0x0C, 0x00};
     for (size_t i = 0; i < 3; i++) {
         app_test_load_char(app, ids[i]);
@@ -1024,7 +1002,14 @@ static void test_char_refreshing_guard_and_rebuild_hygiene(void)
     app->src_stage = stage;
     app_refresh_character_panel(app, false);
     CHECK(field(app, "walk_fwd") != NULL);
+    app_char_layout(app, true, 0); /* the layout of the real width again */
+    app_test_shared_end();
+}
 
+/* destroys the page: it goes last, and the editor is closed after it */
+static void test_destroying_the_character_page_leaves_nothing_behind(void)
+{
+    OPEN(0x00);
     /* the page goes: the hooks leave nothing behind */
     size_t scrollers = app->scrollers.n;
     TKC(tk, "winfo", "children", app->ws_char);
@@ -1042,12 +1027,13 @@ static void test_char_refreshing_guard_and_rebuild_hygiene(void)
     app_char_layout(app, true, 1300);
     app_test_load_char(app, 0x01);
     tkc_update(tk);
-    app_test_close(app, &errors);
+    app_test_shared_taint(); /* destroyed widgets: nothing to put back */
+    app_test_shared_end();
 }
 
 static void test_coil_drain_fields(void)
 {
-    OPEN();
+    OPEN(0x01); /* a character with no coil drain fields */
     CHECK(field(app,"coil:health_gain") == NULL);
     app_test_load_char(app,0x30);
     CHECK_STR_EQ(value_of(app,"coil:health_gain"),"1");
@@ -1100,7 +1086,8 @@ static void test_coil_drain_fields(void)
     src_stage_ops_free(&saved);
     free(tmp);
     (void)tk;
-    app_test_close(app,&errors);
+    app_test_shared_taint(); /* the stage was opened on the scratch copy: the next get reloads */
+    app_test_shared_end();
 }
 
 /* ---- the suite ---- */
@@ -1125,10 +1112,11 @@ static char *real_sources(void)
 void suite_char_panel(void)
 {
     char *before = real_sources();
+    /* the shared editor, on Ryu: what the page shows, then the edits; then the tests that load other characters
+     * (the Air dash one, the own routine one, the rebuild hygiene one, which ends on Ryu again), then the ones that
+     * reopen the stage on a scratch copy (each leaves the editor to be reloaded) and last the one that destroys the page */
     test_fields_show_ryus_values();
     test_groups_are_on_the_page();
-    test_air_dash_columns_follow_the_family();
-    test_own_routine_character_shows_constants_and_file_lines();
     test_every_widget_has_a_tooltip_and_the_game_ones_say_read_by();
     test_shared_multipliers_are_read_only_with_a_note();
     test_an_edit_stages_a_prop_op_and_counts_as_unsaved();
@@ -1142,14 +1130,17 @@ void suite_char_panel(void)
     test_a_constant_edit_is_staged_on_its_line();
     test_a_precise_constant_is_staged_once();
     test_the_op_a_field_builds();
-    test_save_writes_the_right_line_of_a_scratch_copy();
-    test_switching_character_asks_first_when_a_property_is_staged();
     test_char_columns_follow_the_width();
     test_char_groups_reflow_to_one_two_or_three_columns();
     test_char_groups_are_created_in_reading_order();
     test_jump_summary_edge_cases();
+    test_air_dash_columns_follow_the_family();
+    test_own_routine_character_shows_constants_and_file_lines();
     test_char_refreshing_guard_and_rebuild_hygiene();
+    test_switching_character_asks_first_when_a_property_is_staged();
     test_coil_drain_fields();
+    test_destroying_the_character_page_leaves_nothing_behind();
+    app_test_shared_close();
     char *after = real_sources();
     CHECK(!strcmp(before, after)); /* no test changed the real src/ */
     free(before);

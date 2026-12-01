@@ -1821,6 +1821,7 @@ run:
     rro.preview_jump_min_height = opts.preview_jump_min_height;
     rro.preview_fresh_entry = opts.preview_fresh_entry;
     rro.preview_strike = opts.preview_strike;
+    rro.preview_coil = opts.preview_coil;
     rro.preview_special_button = opts.preview_special_button;
     rro.preview_sakura_form = opts.preview_sakura_form;
     rro.preview_release_after_command = opts.preview_release_after_command;
@@ -2076,6 +2077,13 @@ run:
                       s->group == 22 && s->anim == 2 &&
                       out->states.v[i - 1].group == 22 && out->states.v[i - 1].anim == 1)))
                     continue;
+                /* s_pl24.c:2361-2383: killerbee_atck_set selects each dive's
+                 * animation from killerbee_char_tbl by its direction (22:3
+                 * to 22:11), which the catalog's literal scan cannot list.
+                 * Only the hit route's run (routine_run_bee.c) plays them. */
+                if (opts.preview && data->char_id == 0x24 && !strcmp(entry, "sp_killerbee") &&
+                    out->bee.present && i > first_state && s->group == 22 && s->anim >= 3 && s->anim <= 11)
+                    continue;
                 /* Recovery setters which the catalog's literal scan misses.
                  * Each exception is restricted to the matching source
                  * dispatcher, predecessor and exact recovery animation. */
@@ -2116,6 +2124,12 @@ run:
                 if (opts.preview && i > first_state) {
                     const RrRunState *prev = &out->states.v[i - 1];
                     bool last = i + 1 == out->states.n;
+                    /* s_pl30.c:1196-1197, 1383-1384: coil_act and coil_end_set pick the
+                     * captured throw's animation by the stick (coil_act_tbl, coil_end_tbl and
+                     * the air tables); only the capture scenario reaches them. */
+                    if (data->char_id == 0x30 && opts.preview_coil && s->group == 21 &&
+                        ((s->anim >= 8 && s->anim <= 19) || (s->anim >= 0x1e && s->anim <= 0x29) ||
+                         s->anim == 0x36 || s->anim == 0x37)) continue;
                     /* s_pl3a.c:sp_engo sets 21:5 then 21:6 when its
                      * actual countdown reaches zero. The static scan
                      * misses the timer-driven recovery in the punch row. */
@@ -2171,6 +2185,16 @@ run:
                         out->states.n == first_state + 2 && first.group == 21 && first.anim == 0 &&
                         last && prev->group == 21 && prev->anim == 0 &&
                         s->group == 21 && s->anim == 1)
+                        continue;
+                    /* s_pl0c.c:2190,2314 compute a Super pose from the
+                     * six-bit movement direction; 2375 selects landing.
+                     * These are actual interpreted source states, not a
+                     * replacement for the strict catalog's listed states. */
+                    if (data->char_id==0x0c && opts.preview_corner_whiff &&
+                        !strcmp(entry,"sp_maximum") && first.group==22 &&
+                        (first.anim==0 || first.anim==1) && prev->group==22 &&
+                        ((s->group==22 && s->anim>=2 && s->anim<=27 && prev->anim>=0 && prev->anim<=27) ||
+                         (last && s->group==1 && s->anim==3 && (prev->anim==2 || prev->anim==3))))
                         continue;
                     /* s_pl30.c:1586,1654: the released Strike selects
                      * its final retract animation through strike_ret_tbl. */

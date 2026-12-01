@@ -3,17 +3,17 @@
  * selects_that_state, test_tree_search_narrows), test_polish14.py (the version and hit rows of the tree) and
  * test_keyboard2.py (the tree_search of RememberedStateTests), with checks of what app.py builds.
  *
- * load_model loads through app_load_char, and fills the model the way load_char does only if that load fails. */
+ * The tests that only read or pick share one editor (app_test.h, "one editor per suite"); the ones about the state of
+ * a freshly opened window (the sashes still to be placed), about destroying its widgets or about restoring a saved
+ * state keep a private open. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 
 #include "app.h"
-#include "c_data.h"
-#include "editor_data.h"
+#include "app_test.h"
 #include "key_actions.h"
-#include "move_catalog.h"
 #include "move_tree_view.h"
 #include "pyjson.h"
 #include "session.h"
@@ -27,53 +27,22 @@ void suite_app_tree(void);
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk)) /* one command, its result */
 
-static int errors; /* dies inside callbacks: none is expected */
-static void on_error(void *ctx, const char *msg)
-{
-    (void)ctx;
-    errors++;
-    fprintf(stderr, "app_tree: a callback died: %s\n", msg);
-}
+/* The shared editor: a test borrows it on a character and gives it back with app_test_shared_end. */
+#define OPEN(app, char_id)                       App *app = app_test_shared_get(char_id);     CHECK(app != NULL);                          if (!app) return;                            Tkc *tk = app->tk;                           (void)tk
 
-static bool fake_dark(void)
-{
-    return true;
-}
+/* A private editor of its own, for a test that starts from a window just opened or that leaves Tk state behind. */
+#define OPEN_PRIVATE(app, errs)               int errs = 0;                             App *app = app_test_open(&errs);          CHECK(app != NULL);                       if (!app) return;                         Tkc *tk = app->tk;                        (void)tk
 
-static Tkc *open_tk(void)
+/* Waits for the sashes to be placed (the first place runs 80 ms after the window opens, and again until the window has
+ * a size); true when they were. */
+static bool wait_sashes_placed(App *app)
 {
-    char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
-    if (!tk) {
-        fprintf(stderr, "app_tree: Tk did not start: %s\n", err ? err : "?");
-        free(err);
-        return NULL;
+    for (int tries = 0; tries < 400 && app->sash_after; tries++) {
+        tkc_update(app->tk);
+        Sleep(15);
     }
-    tkc_set_error_handler(tk, on_error, NULL);
-    return tk;
-}
-
-static App *open_app(Tkc *tk)
-{
-    app_theme_uses_dark = fake_dark;
-    return app_new(tk, test_root());
-}
-
-/* one withdrawn Tkc and App, or a failed check and a return */
-#define OPEN(tk, app)          \
-    Tkc *tk = open_tk();       \
-    if (!tk) {                 \
-        CHECK(0);              \
-        return;                \
-    }                          \
-    App *app = open_app(tk)
-
-static void close_all(Tkc *tk, App *app)
-{
-    app_free(app);
-    tkc_free(tk);
-    CHECK_INT_EQ(errors, 0);
-    errors = 0;
+    tkc_update(app->tk);
+    return app->sash_after == NULL;
 }
 
 static void pump_ms(Tkc *tk, int ms)
@@ -136,56 +105,6 @@ static char *grid_at(Tkc *tk, const char *foot, const char *row, const char *col
 static double num(const char *s)
 {
     return strtod(s, NULL);
-}
-
-/* The model load_char builds (app.py:2296-2330): char_data, acts_meta, the overrides, char_catalog, state_links and
- * editor_moves, read only from the repository. app_new sets the calculator root before either loader runs. */
-static void load_model(App *app, int char_id)
-{
-    if (app_load_char(app, char_id, false) && app->char_data && app->char_id == char_id) return;
-    app->current_action = NULL;
-    app->current_seq = NULL;
-    app->current_move = NULL;
-    app->current_editor_move = NULL;
-    if (app->char_data) {
-        c_data_free(app->char_data);
-        free(app->char_data);
-        app->char_data = NULL;
-    }
-    move_catalog_catalog_free(app->char_catalog);
-    app->char_catalog = NULL;
-    state_groups_links_free(&app->state_links);
-    editor_data_moves_free(&app->editor_moves);
-    move_catalog_actions_free(&app->acts_meta);
-    pyjson_free(app->overrides);
-    pyjson_free(app->overrides_saved);
-
-    const char *root = app->repo_root;
-    char *err = NULL;
-    app->char_id = char_id;
-    app->char_data = util_xcalloc(1, sizeof *app->char_data);
-    if (!c_data_load_character(root, char_id, app->char_data, &err))
-        util_die("load_character(%02x): %s", (unsigned)char_id, err ? err : "");
-    const CharSourceData *cd = app->char_data;
-    for (size_t i = 0; i < cd->actions.n; i++) {
-        const ActionEntry *a = &cd->actions.v[i];
-        SmapVal v;
-        const CharSequence *seq = smap_get(&cd->sequences, a->seq_name, &v) ? v.p : NULL;
-        McAction ma = {a->group, a->anim_idx, util_xstrdup(a->seq_name), util_xstrdup(seq ? seq->comment : "")};
-        VEC_PUSH(&app->acts_meta, ma);
-    }
-    char *odir = move_catalog_override_dir(root);
-    app->overrides_saved = move_catalog_load_overrides(odir, char_id);
-    app->overrides = pyjson_copy(app->overrides_saved);
-    app->char_catalog = move_catalog_build_catalog(root, char_id, &app->acts_meta, true, app->overrides, odir, &err);
-    if (!app->char_catalog) util_die("build_catalog(%02x): %s", (unsigned)char_id, err ? err : "");
-    free(odir);
-    app->state_links = state_groups_ternary_links(root, char_id, app->char_catalog);
-    if (!editor_data_build_editor_moves(root, char_id, app->char_data, app->char_catalog, &app->bounce_rules,
-                                        app->overrides, &app->editor_moves, &err))
-        util_die("build_editor_moves(%02x): %s", (unsigned)char_id, err ? err : "");
-    free(app->current_version_key);
-    app->current_version_key = util_xstrdup("*");
 }
 
 /* one row of the tree, copied */
@@ -251,11 +170,11 @@ static void render_search(App *app, const char *text)
 
 static void test_the_move_workspace_as_app_py_builds_it(void)
 {
-    OPEN(tk, app);
+    OPEN(app, 0x00);
     CHECK(app->move_vp && app->move_top && app->pane_dock && app->pane_tree && app->pane_centre && app->pane_inspector);
     CHECK(app->move_tree != NULL);
     if (!app->move_vp || !app->move_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     CHECK_STR_EQ(R("winfo", "parent", app->move_vp), app->ws_move);
@@ -298,15 +217,15 @@ static void test_the_move_workspace_as_app_py_builds_it(void)
     if (t && tooltip_field("move_tree")) CHECK(util_startswith(tooltip_text(t), tooltip_field("move_tree")));
     t = tooltip_of(app->tips, move_tree_view_status(app->move_tree));
     if (t && tooltip_field("tree_status")) CHECK(util_startswith(tooltip_text(t), tooltip_field("tree_status")));
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_tree_foot_as_app_py_builds_it(void)
 {
-    OPEN(tk, app);
+    OPEN(app, 0x00);
     CHECK(app->sp_hit_row != NULL && app->btn_discard_action != NULL);
     if (!app->sp_hit_row || !app->btn_discard_action || !app->move_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     char *foot = util_xstrdup(R("winfo", "parent", app->sp_hit_row));
@@ -339,6 +258,8 @@ static void test_the_tree_foot_as_app_py_builds_it(void)
     CHECK_STR_EQ(R(ver, "cget", "-wraplength"), "296");
     TKC(tk, "event", "generate", ver, "<Configure>", "-width", "50");
     CHECK_STR_EQ(R(ver, "cget", "-wraplength"), "80");
+    TKC(tk, "event", "generate", ver, "<Configure>", "-width", "224"); /* back to the 220 it was built with */
+    CHECK_STR_EQ(R(ver, "cget", "-wraplength"), "220");
     const ToolTip *t = tooltip_of(app->tips, ver);
     CHECK(t != NULL);
     if (t && tooltip_field("version")) CHECK(util_startswith(tooltip_text(t), tooltip_field("version")));
@@ -391,18 +312,19 @@ static void test_the_tree_foot_as_app_py_builds_it(void)
     strlist_free(&b);
     free(btns);
     free(foot);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* ---- the sashes ---- */
 
-static void test_the_sashes_are_placed_once_the_window_has_a_size(void)
+/* The three tests that start from a window just opened and need no other, on one private editor, in this order. They
+ * wait for the sashes to be placed on the condition, not for a fixed time. */
+static void test_the_sashes_are_placed_once_the_window_has_a_size(App *app)
 {
-    OPEN(tk, app);
+    Tkc *tk = app->tk;
     CHECK(app->sash_after != NULL); /* _place_sashes in 80 ms */
     CHECK_INT_EQ(app->sash_tries, 0);
-    pump_ms(tk, 400);
-    CHECK(app->sash_after == NULL);
+    CHECK(wait_sashes_placed(app));
     CHECK_INT_EQ(app->sash_tries, 0);
     int64_t w = 0, h = 0;
     CHECK(tkc_result_int((TKC(tk, "winfo", "width", app->move_top), tk), &w) && w >= 500);
@@ -413,51 +335,15 @@ static void test_the_sashes_are_placed_once_the_window_has_a_size(void)
     CHECK_STR_EQ(R(app->move_top, "sashpos", "1"), want);
     snprintf(want, sizeof want, "%lld", (long long)(h - 300 > 300 ? h - 300 : 300));
     CHECK_STR_EQ(R(app->move_vp, "sashpos", "0"), want);
-    close_all(tk, app);
 }
 
-static void test_a_pending_place_is_cancelled_by_app_free(void)
+static void test_saved_sashes_are_applied_and_read_back(App *app)
 {
-    OPEN(tk, app);
-    CHECK(app->sash_after != NULL);
-    close_all(tk, app); /* app_free cancels the pending one: nothing runs on the freed App */
-}
-
-static void test_the_saved_sashes_are_placed_once_the_window_has_a_size(void)
-{
-    OPEN(tk, app);
-    /* Leave room for the loaded Hit row label so Tk can keep the requested positions after relayout. */
-    smap_set(&app->saved_sashes, "tree", smap_val_i(450));
-    smap_set(&app->saved_sashes, "inspector", smap_val_i(800));
-    smap_set(&app->saved_sashes, "dock", smap_val_i(400));
-    pump_ms(tk, 400);
-    CHECK(app->sash_after == NULL);
-    CHECK_INT_EQ(app->sash_tries, 0);
-    CHECK_STR_EQ(R(app->move_top, "sashpos", "0"), "450");
-    CHECK_STR_EQ(R(app->move_top, "sashpos", "1"), "800");
-    CHECK_STR_EQ(R(app->move_vp, "sashpos", "0"), "400");
-    close_all(tk, app);
-}
-
-static void test_destroying_the_workspace_cancels_the_sashes_and_drops_the_tree(void)
-{
-    OPEN(tk, app);
-    CHECK(app->sash_after != NULL);
-    TKC(tk, "destroy", app->move_vp);
-    CHECK(app->sash_after == NULL);
-    CHECK(app->move_tree == NULL);
-    pump_ms(tk, 200); /* nothing left to run */
-    app_sync_tree_highlight(app); /* no tree: nothing */
-    close_all(tk, app);
-}
-
-static void test_saved_sashes_are_applied_and_read_back(void)
-{
-    OPEN(tk, app);
+    Tkc *tk = app->tk;
     smap_free(&app->saved_sashes);
     smap_init(&app->saved_sashes);
     CHECK(!app_apply_saved_sashes(app)); /* none saved */
-    pump_ms(tk, 400); /* laid out, the first sashes placed */
+    CHECK(wait_sashes_placed(app)); /* laid out, the first sashes placed */
     smap_set(&app->saved_sashes, "tree", smap_val_i(450));
     smap_set(&app->saved_sashes, "inspector", smap_val_i(800));
     smap_set(&app->saved_sashes, "dock", smap_val_i(400));
@@ -476,25 +362,94 @@ static void test_saved_sashes_are_applied_and_read_back(void)
     const PyJson *sh = pyjson_obj_get(snap, "sashes");
     CHECK(sh && pyjson_obj_len(sh) == 3);
     pyjson_free(snap);
-    close_all(tk, app);
+}
+
+/* RememberedStateTests: the tree's search box is remembered (app_restore_state sets the window, the sashes and the
+ * tabs back, so it has a window of its own) */
+static void test_the_tree_search_is_remembered(App *app)
+{
+    Tkc *tk = app->tk;
+    if (!app->move_tree) {
+        CHECK(0);
+        return;
+    }
+    move_tree_view_set_search(app->move_tree, "jump");
+    PyJson *snap = app_state_snapshot(app);
+    const PyJson *ts = pyjson_obj_get(snap, "tree_search");
+    CHECK(ts && pyjson_type(ts) == PYJSON_STRING && !strcmp(pyjson_get_str(ts), "jump"));
+    move_tree_view_set_search(app->move_tree, "");
+    PyJson *clean = session_clean_state(snap);
+    pyjson_free(app_restore_state(app, clean));
+    CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(app->move_tree)), "jump");
+    pyjson_free(clean);
+    pyjson_free(snap);
+    move_tree_view_set_search(app->move_tree, "");
+    snap = app_state_snapshot(app);
+    ts = pyjson_obj_get(snap, "tree_search");
+    CHECK(!ts || (pyjson_type(ts) == PYJSON_STRING && !*pyjson_get_str(ts)));
+    pyjson_free(snap);
+}
+
+static void test_a_window_just_opened_and_the_state_it_remembers(void)
+{
+    OPEN_PRIVATE(app, errs);
+    test_the_sashes_are_placed_once_the_window_has_a_size(app);
+    test_saved_sashes_are_applied_and_read_back(app);
+    test_the_tree_search_is_remembered(app);
+    app_test_close(app, &errs);
+}
+
+/* about app_free: a private editor */
+static void test_a_pending_place_is_cancelled_by_app_free(void)
+{
+    OPEN_PRIVATE(app, errs);
+    CHECK(app->sash_after != NULL);
+    app_test_close(app, &errs); /* app_free cancels the pending one: nothing runs on the freed App */
+}
+
+static void test_the_saved_sashes_are_placed_once_the_window_has_a_size(void)
+{
+    OPEN_PRIVATE(app, errs); /* the saved sashes are read by the first place, still to run */
+    /* Leave room for the loaded Hit row label so Tk can keep the requested positions after relayout. */
+    smap_set(&app->saved_sashes, "tree", smap_val_i(450));
+    smap_set(&app->saved_sashes, "inspector", smap_val_i(800));
+    smap_set(&app->saved_sashes, "dock", smap_val_i(400));
+    CHECK(wait_sashes_placed(app));
+    CHECK_INT_EQ(app->sash_tries, 0);
+    CHECK_STR_EQ(R(app->move_top, "sashpos", "0"), "450");
+    CHECK_STR_EQ(R(app->move_top, "sashpos", "1"), "800");
+    CHECK_STR_EQ(R(app->move_vp, "sashpos", "0"), "400");
+    app_test_close(app, &errs);
+}
+
+/* destroys widgets: a private editor */
+static void test_destroying_the_workspace_cancels_the_sashes_and_drops_the_tree(void)
+{
+    OPEN_PRIVATE(app, errs);
+    CHECK(app->sash_after != NULL);
+    TKC(tk, "destroy", app->move_vp);
+    CHECK(app->sash_after == NULL);
+    CHECK(app->move_tree == NULL);
+    pump_ms(tk, 200); /* nothing left to run: this wait is real time on purpose */
+    app_sync_tree_highlight(app); /* no tree: nothing */
+    app_test_close(app, &errs);
 }
 
 /* ---- the tree ---- */
 
 static void test_the_tree_shows_the_loaded_character(void)
 {
-    OPEN(tk, app);
+    OPEN(app, 0x00);
     CharSourceData *keep = app->char_data;
     app->char_data = NULL; /* no character: no tree */
     app_populate_move_tree(app);
     CHECK(app->sg_tree == NULL);
     CHECK(app->move_tree && move_tree_view_tree(app->move_tree) == NULL);
     app->char_data = keep;
-    load_model(app, 0x00);
     app_populate_move_tree(app);
     CHECK(app->sg_tree != NULL);
     if (!app->sg_tree || !app->move_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     CHECK(move_tree_view_tree(app->move_tree) == app->sg_tree);
@@ -504,17 +459,16 @@ static void test_the_tree_shows_the_loaded_character(void)
     CHECK(smap_len(&app->cat_by_key) > 0 && smap_len(&app->cat_by_key) <= app->char_catalog->moves.n);
     app_populate_move_tree(app); /* again: the old tree is freed, the view shows the new one */
     CHECK(move_tree_view_tree(app->move_tree) == app->sg_tree);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_go_to_and_tree_search_survive_repopulation(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     CHECK(app->move_tree && app->sg_tree);
     if (!app->move_tree || !app->sg_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
 
@@ -524,7 +478,7 @@ static void test_go_to_and_tree_search_survive_repopulation(void)
         const char *query = "standing";
         tkc_var_set(tk, app->goto_var, query);
         CHECK(app->goto_rows.n > 0);
-        load_model(app, 0x01);
+        CHECK(app_test_load_char(app, 0x01)); /* the next get loads Ryu again */
         app_populate_move_tree(app);
         CHECK(app->goto_win != NULL);
         if (app->goto_win) CHECK_STR_EQ(tkc_var_get(tk, app->goto_var), query);
@@ -572,17 +526,17 @@ static void test_go_to_and_tree_search_survive_repopulation(void)
     strlist_free(&rebuilt);
     strlist_free(&labels);
     strlist_free(&rows);
-    close_all(tk, app);
+    render_search(app, ""); /* the search box back to empty */
+    app_test_shared_end();
 }
 
 static void test_tree_search_narrows(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     if (!app->move_tree) {
         CHECK(0);
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     size_t before = count_rows(app, "entry");
@@ -591,17 +545,16 @@ static void test_tree_search_narrows(void)
     CHECK(count_rows(app, "entry") < before);
     render_search(app, "");
     CHECK_INT_EQ(count_rows(app, "entry"), before);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_search_matches_version_and_hit_rows(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     if (!app->move_tree) {
         CHECK(0);
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     render_search(app, "version HP");
@@ -609,13 +562,12 @@ static void test_search_matches_version_and_hit_rows(void)
     render_search(app, "hit row");
     CHECK(has_kind(app, "hit"));
     render_search(app, "");
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_picking_a_tree_item_selects_that_state(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     Rows anims = app->move_tree ? tree_items(app, "anim") : (Rows){0};
     CHECK(anims.n > 0); /* the tree has an animation item */
@@ -630,13 +582,12 @@ static void test_picking_a_tree_item_selects_that_state(void)
         }
     }
     rows_free(&anims);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_a_move_with_versions_has_version_rows_that_select_them(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     Rows all = app->move_tree ? tree_items(app, "ver") : (Rows){0};
     Rows vers = {0};
@@ -670,13 +621,12 @@ static void test_a_move_with_versions_has_version_rows_that_select_them(void)
         CHECK_STR_EQ(app->current_version_key, "LP");
     }
     rows_free(&vers);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_a_hit_row_of_the_tree_selects_that_row(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     Rows hits = app->move_tree ? tree_items(app, "hit") : (Rows){0};
     CHECK(hits.n > 0);
@@ -694,13 +644,12 @@ static void test_a_hit_row_of_the_tree_selects_that_row(void)
         CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), want);
     }
     rows_free(&hits);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_hit_row_box_reaches_a_row_the_tree_does_not_list(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     int64_t last = (int64_t)app->char_data->hit_data.n - 1;
     Rows hits = app->move_tree ? tree_items(app, "hit") : (Rows){0};
@@ -723,14 +672,13 @@ static void test_the_hit_row_box_reaches_a_row_the_tree_does_not_list(void)
     app_on_hit_row_spin(app);
     CHECK_INT_EQ(app->current_atck_no, target);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_hit_row), s);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* _sync_tree_highlight: the action's row under the entry the last pick named, and the name is used once */
 static void test_the_selected_action_is_highlighted_under_the_picked_entry(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x00);
+    OPEN(app, 0x00);
     app_populate_move_tree(app);
     Rows anims = app->move_tree ? tree_items(app, "anim") : (Rows){0};
     const ActionEntry *act = NULL;
@@ -763,53 +711,27 @@ static void test_the_selected_action_is_highlighted_under_the_picked_entry(void)
         CHECK(app->tree_prefer == NULL);
     }
     rows_free(&anims);
-    close_all(tk, app);
-}
-
-/* RememberedStateTests: the tree's search box is remembered */
-static void test_the_tree_search_is_remembered(void)
-{
-    OPEN(tk, app);
-    if (!app->move_tree) {
-        CHECK(0);
-        close_all(tk, app);
-        return;
-    }
-    move_tree_view_set_search(app->move_tree, "jump");
-    PyJson *snap = app_state_snapshot(app);
-    const PyJson *ts = pyjson_obj_get(snap, "tree_search");
-    CHECK(ts && pyjson_type(ts) == PYJSON_STRING && !strcmp(pyjson_get_str(ts), "jump"));
-    move_tree_view_set_search(app->move_tree, "");
-    PyJson *clean = session_clean_state(snap);
-    pyjson_free(app_restore_state(app, clean));
-    CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(app->move_tree)), "jump");
-    pyjson_free(clean);
-    pyjson_free(snap);
-    move_tree_view_set_search(app->move_tree, "");
-    snap = app_state_snapshot(app);
-    ts = pyjson_obj_get(snap, "tree_search");
-    CHECK(!ts || (pyjson_type(ts) == PYJSON_STRING && !*pyjson_get_str(ts)));
-    pyjson_free(snap);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 void suite_app_tree(void)
 {
+    /* the shared editor, on Ryu: the tests that read or pick; the go-to test loads character 01 and goes last of them */
     test_the_move_workspace_as_app_py_builds_it();
     test_the_tree_foot_as_app_py_builds_it();
-    test_the_sashes_are_placed_once_the_window_has_a_size();
-    test_a_pending_place_is_cancelled_by_app_free();
-    test_the_saved_sashes_are_placed_once_the_window_has_a_size();
-    test_destroying_the_workspace_cancels_the_sashes_and_drops_the_tree();
-    test_saved_sashes_are_applied_and_read_back();
     test_the_tree_shows_the_loaded_character();
-    test_go_to_and_tree_search_survive_repopulation();
     test_tree_search_narrows();
     test_search_matches_version_and_hit_rows();
+    test_the_selected_action_is_highlighted_under_the_picked_entry();
     test_picking_a_tree_item_selects_that_state();
     test_a_move_with_versions_has_version_rows_that_select_them();
     test_a_hit_row_of_the_tree_selects_that_row();
     test_the_hit_row_box_reaches_a_row_the_tree_does_not_list();
-    test_the_selected_action_is_highlighted_under_the_picked_entry();
-    test_the_tree_search_is_remembered();
+    test_go_to_and_tree_search_survive_repopulation();
+    app_test_shared_close();
+    /* a private editor each: the window just opened, destroyed widgets, the state it remembers */
+    test_a_window_just_opened_and_the_state_it_remembers();
+    test_a_pending_place_is_cancelled_by_app_free();
+    test_the_saved_sashes_are_placed_once_the_window_has_a_size();
+    test_destroying_the_workspace_cancels_the_sashes_and_drops_the_tree();
 }

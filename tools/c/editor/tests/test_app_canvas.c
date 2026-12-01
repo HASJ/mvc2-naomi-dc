@@ -179,15 +179,8 @@ static bool cache_key_form(const char *key, int64_t *out)
 /* ---- Ported from test_editor.py: MoveEditorVerificationTests ---- */
 
 /* MoveEditorVerificationTests.test_39_form_selector_changes_the_rendered_sprite (tools/move_editor/test_editor.py) */
-static void test_39_form_selector_changes_the_rendered_sprite(void)
+static void test_39_form_selector_changes_the_rendered_sprite(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x22)); /* Sakura */
     bool real_arc = ensure_archive(app);
     CGFrame *fr = app_current_frame(app);
     CHECK(fr != NULL);
@@ -223,20 +216,13 @@ static void test_39_form_selector_changes_the_rendered_sprite(void)
         }
         CHECK_INT_EQ(first_form, 1);
     }
-    app_test_close(app, &errors);
+    app_set_form(app, 0); /* the editor is shared: back to the normal form */
 }
 
 /* MoveEditorVerificationTests.test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette
  * (tools/move_editor/test_editor.py) -- the render part */
-static void test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette(void)
+static void test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x22)); /* Sakura */
     CHECK_INT_EQ(app->form_idx, 0);
     const EdMove *dark_hadou = NULL;
     for (size_t i = 0; i < app->editor_moves.n; i++) {
@@ -259,20 +245,13 @@ static void test_40_picking_a_dark_move_switches_the_form_selector_and_the_palet
         CHECK_INT_EQ(g_spy.forms[0], 1);
         spy_restore();
     }
-    app_test_close(app, &errors);
+    app_set_form(app, 0); /* the editor is shared: back to the normal form */
 }
 
 /* ---- Mouse drag, press, hover, pan ---- */
 
-static void test_a_right_edge_drag_is_one_undo_step(void)
+static void test_a_right_edge_drag_is_one_undo_step(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E)); /* Akuma */
     CHECK(pick_frame_with_atck_box(app));
     tkc_var_set(app->tk, app->var_clone_shared, "0");
     app->dirty_data = false;
@@ -313,18 +292,10 @@ static void test_a_right_edge_drag_is_one_undo_step(void)
         }
         CHECK_INT_EQ(app->undo_stack.n, undo_before);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_a_press_that_does_not_move_pushes_no_undo(void)
+static void test_a_press_that_does_not_move_pushes_no_undo(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     app_redraw_canvas(app);
     const AppBoxRect *r = find_screen_rect(app, "atck_box");
@@ -340,18 +311,10 @@ static void test_a_press_that_does_not_move_pushes_no_undo(void)
         CHECK(app->drag_pre_snapshot == NULL);
         CHECK(!app->drag_moved);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_the_throw_box_is_drawn_purple_and_dashed_with_its_label(void)
+static void test_the_throw_box_is_drawn_purple_and_dashed_with_its_label(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x05)); /* Strider */
     CHECK(app_test_pick_state(app, 21, 0));
     app->current_frame_idx = 0;
     app_redraw_canvas(app);
@@ -387,18 +350,10 @@ static void test_the_throw_box_is_drawn_purple_and_dashed_with_its_label(void)
     strlist_free(&items);
     CHECK(found_rect);
     CHECK(found_label);
-    app_test_close(app, &errors);
 }
 
-static void test_aspect_scales_follow_the_zoom_and_the_4_3_box(void)
+static void test_aspect_scales_follow_the_zoom_and_the_4_3_box(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CGFrame *fr = app_current_frame(app);
     FrameBox *fb = app_get_frame_box(app, fr->box);
@@ -446,7 +401,6 @@ static void test_aspect_scales_follow_the_zoom_and_the_4_3_box(void)
         CHECK_INT_EQ(app->box_screen_rects.n, 0);
         CHECK_INT_EQ(count_canvas_items(app->tk, app->canvas), 0);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- the view: the sprite in the middle of the drawing area (the user's ruling of 2026-11-28) ---- */
@@ -551,17 +505,12 @@ static bool origin_is(const App *app, double x, double y)
     return same;
 }
 
-/* The app as the user gets it: character 00 loaded before the canvas had a size, then the first real size. */
-static App *open_sized(int *errors)
+/* The canvas's first real size, as the user gets it after the load (the shared editor is built once, so a test that wants
+ * a canvas with a size asks for it; run_on leaves an automatic view centred on that size). */
+static void sized(App *app)
 {
-    App *app = app_test_open(errors);
-    if (!app) {
-        CHECK(0);
-        return NULL;
-    }
     tkc_update(app->tk);
     send_configure(app);
-    return app;
 }
 
 static void test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one(void)
@@ -586,14 +535,13 @@ static void test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one
     app_test_close(app, &errors);
 }
 
-static void test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas(void)
+static void test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas(App *app)
 {
-    int errors = 0;
-    App *app = open_sized(&errors);
-    if (!app) return;
-    const int chars[] = {0x00, 0x1E, 0x22};
+    sized(app);
+    const int chars[] = {0x00, 0x22, 0x1E}; /* ends on Akuma, whose tests follow */
     for (size_t i = 0; i < sizeof chars / sizeof chars[0]; i++) {
-        CHECK(app_test_load_char(app, chars[i]));
+        /* the editor already shows the character it was handed (Ryu: a second load of it would add nothing) */
+        if (app->char_id != chars[i]) CHECK(app_test_load_char(app, chars[i]));
         CHECK(sprite_is_centred(app)); /* a load centres */
         app->origin_px_x = 999.0;
         app->origin_px_y = 888.0;
@@ -613,14 +561,11 @@ static void test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canva
         CHECK(dbl_near(app->origin_px_y, (double)h * 0.78, 1e-12));
         fr->spr = spr;
     }
-    app_test_close(app, &errors);
 }
 
-static void test_the_view_follows_the_area_until_a_pan_by_hand(void)
+static void test_the_view_follows_the_area_until_a_pan_by_hand(App *app)
 {
-    int errors = 0;
-    App *app = open_sized(&errors);
-    if (!app) return;
+    sized(app);
     resize_canvas(app, 160, -60);
     CHECK(sprite_is_centred(app));
 
@@ -646,18 +591,15 @@ static void test_the_view_follows_the_area_until_a_pan_by_hand(void)
     CHECK(sprite_is_centred(app));
 
     pan_by(app, 25.0, 25.0);
-    CHECK(app_test_load_char(app, 0x1E)); /* a load makes the view automatic again */
+    CHECK(app_test_load_char(app, 0x22)); /* a load makes the view automatic again (Sakura: the one the suite shows next) */
     CHECK(sprite_is_centred(app));
     resize_canvas(app, 50, 50);
     CHECK(sprite_is_centred(app));
-    app_test_close(app, &errors);
 }
 
-static void test_zoom_and_aspect_centre_an_automatic_view(void)
+static void test_zoom_and_aspect_centre_an_automatic_view(App *app)
 {
-    int errors = 0;
-    App *app = open_sized(&errors);
-    if (!app) return;
+    sized(app);
     Tkc *tk = app->tk;
     app_key_zoom_in(app);
     CHECK(sprite_is_centred(app));
@@ -702,7 +644,6 @@ static void test_zoom_and_aspect_centre_an_automatic_view(void)
     }
     free(spin);
     free(aspect);
-    app_test_close(app, &errors);
 }
 
 /* Where the axis is from the middle of the canvas: what a layout resize must keep. */
@@ -746,12 +687,9 @@ static bool axis_stands_still_while_the_frames_run(App *app, double x, double y)
     return still && axis_is(app, x, y);
 }
 
-static void test_frames_and_moves_never_move_the_axis(void)
+static void test_frames_and_moves_never_move_the_axis(App *app)
 {
-    int errors = 0;
-    App *app = open_sized(&errors);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x1E));
+    sized(app);
     double x = 0.0, y = 0.0;
     CHECK(axis_from_middle(app, &x, &y));
     double ox = app->origin_px_x, oy = app->origin_px_y;
@@ -765,7 +703,6 @@ static void test_frames_and_moves_never_move_the_axis(void)
     CHECK(axis_stands_still_while_the_frames_run(app, x, y));
     resize_canvas(app, 90, -50); /* with another sprite up than the one the view was centred on */
     CHECK(axis_is(app, x, y));
-    app_test_close(app, &errors);
 }
 
 /* The one test that shows its window: only a mapped canvas gets Tk's own <Configure>, and only a mapped window of a
@@ -814,15 +751,8 @@ static void test_a_shown_window_centres_the_sprite_by_itself(void)
     app_test_close(app, &errors);
 }
 
-static void test_slot_helpers(void)
+static void test_slot_helpers(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x00));
     FrameBox fb = {0};
     /* push_box returns CONST_PUSH_BOX_BASE + stance and ignores writes */
     for (int st = 0; st < 4; st++) {
@@ -856,18 +786,10 @@ static void test_slot_helpers(void)
     oob->atck_box = 77;
     FrameBox *oob2 = app_get_frame_box(app, -1);
     CHECK_INT_EQ(oob2->atck_box, 0);
-    app_test_close(app, &errors);
 }
 
-static void test_dots_rect_mirrors_with_face_right(void)
+static void test_dots_rect_mirrors_with_face_right(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CGFrame *fr = app_current_frame(app);
     FrameBox *fb = app_get_frame_box(app, fr->box);
@@ -917,18 +839,10 @@ static void test_dots_rect_mirrors_with_face_right(void)
             CHECK(dbl_near(rp->y0, 300.0 + (-30.0 - 30.0) * 2.0, 1e-9));
         }
     }
-    app_test_close(app, &errors);
 }
 
-static void test_handles_and_boxes_are_hit_in_the_python_order(void)
+static void test_handles_and_boxes_are_hit_in_the_python_order(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CGFrame *fr = app_current_frame(app);
     FrameBox *fb = app_get_frame_box(app, fr->box);
@@ -992,18 +906,10 @@ static void test_handles_and_boxes_are_hit_in_the_python_order(void)
             app_on_canvas_lrelease(app);
         }
     }
-    app_test_close(app, &errors);
 }
 
-static void test_hover_sets_the_cursor_of_the_handle(void)
+static void test_hover_sets_the_cursor_of_the_handle(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CGFrame *fr = app_current_frame(app);
     FrameBox *fb = app_get_frame_box(app, fr->box);
@@ -1041,17 +947,10 @@ static void test_hover_sets_the_cursor_of_the_handle(void)
             }
         }
     }
-    app_test_close(app, &errors);
 }
 
-static void test_pan_moves_the_origin(void)
+static void test_pan_moves_the_origin(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     app->origin_px_x = 280.0;
     app->origin_px_y = 380.0;
     app_on_canvas_pan_start(app, 100.0, 120.0);
@@ -1059,18 +958,10 @@ static void test_pan_moves_the_origin(void)
     CHECK(dbl_near(app->origin_px_x, 325.5, 1e-9));
     CHECK(dbl_near(app->origin_px_y, 350.0, 1e-9));
     CHECK(app->drag_mode == NULL);
-    app_test_close(app, &errors);
 }
 
-static void test_trajectory_and_ai_range_items(void)
+static void test_trajectory_and_ai_range_items(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CHECK(app->char_data->hit_data.n > 0 && app->char_data->hit_boxes.n > 2);
     app->current_atck_no = 0;
@@ -1181,18 +1072,10 @@ static void test_trajectory_and_ai_range_items(void)
     }
     strlist_free(&items);
     CHECK_INT_EQ(traj_after, 0);
-    app_test_close(app, &errors);
 }
 
-static void test_layers_hide_their_boxes(void)
+static void test_layers_hide_their_boxes(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     app_redraw_canvas(app);
     CHECK(find_screen_rect(app, "atck_box") != NULL);
@@ -1220,18 +1103,11 @@ static void test_layers_hide_their_boxes(void)
     CHECK(app_press_key(app, "minus", app->canvas, 0));
     CHECK_STR_EQ(tkc_var_get(app->tk, app->var_zoom), "3");
     CHECK_STR_EQ(tkc_var_get(app->tk, app->var_status), "Zoom 3.");
-    app_test_close(app, &errors);
 }
 
-static void test_generated_button_events_reach_the_handlers(void)
+static void test_generated_button_events_reach_the_handlers(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    bool picked = app_test_load_char(app, 0x1E) && pick_frame_with_atck_box(app);
+    bool picked = pick_frame_with_atck_box(app);
     CHECK(picked);
     if (picked) {
         Tkc *tk = app->tk;
@@ -1249,6 +1125,8 @@ static void test_generated_button_events_reach_the_handlers(void)
             tkc_var_set(tk, app->var_face_right, "1");
             tkc_var_set_int(tk, app->var_zoom, 2);
 
+            TKC(tk, app->workspaces, "select");
+            char *tab = util_xstrdup(tkc_result(tk)); /* the tab goes back when the test ends */
             TKC(tk, app->workspaces, "select", app->ws_move);
             TKC(tk, "wm", "deiconify", ".");
             TKC(tk, "update");
@@ -1278,19 +1156,14 @@ static void test_generated_button_events_reach_the_handlers(void)
             CHECK_INT_EQ(app->undo_stack.n, undo_before + 1);
 
             TKC(tk, "wm", "withdraw", ".");
+            TKC(tk, app->workspaces, "select", tab);
+            free(tab);
         }
     }
-    app_test_close(app, &errors);
 }
 
-static void test_the_canvas_has_its_ten_bindings(void)
+static void test_the_canvas_has_its_ten_bindings(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     Tkc *tk = app->tk;
     CHECK(app->canvas != NULL);
     TKC(tk, "bind", app->canvas, "<ButtonPress-1>");
@@ -1306,20 +1179,13 @@ static void test_the_canvas_has_its_ten_bindings(void)
         TKC(tk, "bind", app->canvas, seqs[i]);
         CHECK(tkc_result(tk)[0] != '\0');
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- Review focus (c): sprite cache image deletion ---- */
 
-static void test_oversized_zoom_skips_the_sprite_and_recovers(void)
+static void test_oversized_zoom_skips_the_sprite_and_recovers(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    bool picked = app_test_load_char(app, 0x1E) && pick_frame_with_atck_box(app);
+    bool picked = pick_frame_with_atck_box(app);
     CHECK(picked);
     if (picked) {
         CGFrame *fr = app_current_frame(app);
@@ -1355,17 +1221,10 @@ static void test_oversized_zoom_skips_the_sprite_and_recovers(void)
         CHECK_INT_EQ(images, 1);
         spy_restore();
     }
-    app_test_close(app, &errors);
 }
 
-static void test_clearing_the_cache_deletes_its_images(void)
+static void test_clearing_the_cache_deletes_its_images(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     ensure_archive(app);
     spy_install(true, false);
     app_clear_sprite_cache(app);
@@ -1378,17 +1237,10 @@ static void test_clearing_the_cache_deletes_its_images(void)
     CHECK_INT_EQ(smap_len(&app->sprite_cache), 0);
     CHECK_INT_EQ(count_tk_images(app->tk), base);
     spy_restore();
-    app_test_close(app, &errors);
 }
 
-static void test_the_cache_is_cleared_before_the_insert_past_250_entries(void)
+static void test_the_cache_is_cleared_before_the_insert_past_250_entries(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     ensure_archive(app);
     app_clear_sprite_cache(app);
     size_t base = count_tk_images(app->tk);
@@ -1420,18 +1272,10 @@ static void test_the_cache_is_cleared_before_the_insert_past_250_entries(void)
         fr->spr = orig_spr;
         spy_restore();
     }
-    app_test_close(app, &errors);
 }
 
-static void test_a_character_palette_or_form_change_clears_the_cache(void)
+static void test_a_character_palette_or_form_change_clears_the_cache(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x22)); /* Sakura (has 2 forms) */
     ensure_archive(app);
     spy_install(true, false);
     app_clear_sprite_cache(app);
@@ -1462,11 +1306,12 @@ static void test_a_character_palette_or_form_change_clears_the_cache(void)
     tkc_var_set_int(app->tk, app->var_zoom, 4);
     app_redraw_canvas(app);
     CHECK_INT_EQ(smap_len(&app->sprite_cache), 2);
-    CHECK(app_test_load_char(app, 0x00));
+    CHECK(app_test_load_char(app, 0x00)); /* the load of another character */
     CHECK(smap_len(&app->sprite_cache) <= 1);
     CHECK_INT_EQ(count_tk_images(app->tk), base + smap_len(&app->sprite_cache));
     spy_restore();
-    app_test_close(app, &errors);
+    TKC(app->tk, app->cb_pal, "current", "0"); /* the load keeps the palette: back to the first */
+    app_on_palette_selected(app);
 }
 
 static void test_app_free_deletes_the_images_before_or_after_tkc_free(void)
@@ -1508,15 +1353,8 @@ static void test_app_free_deletes_the_images_before_or_after_tkc_free(void)
 
 /* ---- Review focus (e): Python float formatting for canvas coordinates ---- */
 
-static void test_box_coords_read_back_as_python_computes_them(void)
+static void test_box_coords_read_back_as_python_computes_them(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E));
     CHECK(pick_frame_with_atck_box(app));
     CGFrame *fr = app_current_frame(app);
     FrameBox *fb = app_get_frame_box(app, fr->box);
@@ -1571,55 +1409,126 @@ static void test_box_coords_read_back_as_python_computes_them(void)
         for (int k = 0; k < 4; k++) free(exp_s[k]);
         CHECK(matched);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- Review focus (f): no pile-up across 200 redraws ---- */
 
-static void test_200_redraws_leave_no_pile_up(void)
+static void test_200_redraws_leave_no_pile_up(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     app_redraw_canvas(app);
     size_t items_first = count_canvas_items(app->tk, app->canvas);
     for (int i = 0; i < 200; i++) app_redraw_canvas(app);
     CHECK_INT_EQ(count_canvas_items(app->tk, app->canvas), items_first);
     CHECK(count_tk_images(app->tk) <= 251);
-    app_test_close(app, &errors);
+}
+
+/* ---- one editor for the suite (app_test.h) ----
+ *
+ * app_test_shared_end puts the character's data back, but not what these tests leave in the window: the viewer's
+ * variables (zoom, 4:3, facing, layers, range, trajectory, clone, slot), the selected slot and stance and the origin
+ * and the sprite cache. run_on keeps the first ones and puts them back, empties the cache (the spy renders put fake
+ * images in it) and centres the view again, as a load does. */
+typedef struct {
+    char *zoom, *aspect, *face, *clone, *range, *traj, *slot, *layers[8];
+    const char *selected_slot;
+    int selected_stance;
+    int64_t atck_no;
+} CanvasUi;
+
+static char *ui_get(App *app, const char *var)
+{
+    return util_xstrdup(tkc_var_get(app->tk, var));
+}
+
+static void ui_put(App *app, const char *var, char **value)
+{
+    tkc_var_set(app->tk, var, *value);
+    free(*value);
+    *value = NULL;
+}
+
+static void ui_take(App *app, CanvasUi *ui)
+{
+    ui->zoom = ui_get(app, app->var_zoom);
+    ui->aspect = ui_get(app, app->var_aspect_43);
+    ui->face = ui_get(app, app->var_face_right);
+    ui->clone = ui_get(app, app->var_clone_shared);
+    ui->range = ui_get(app, app->var_show_range);
+    ui->traj = ui_get(app, app->var_show_traj);
+    ui->slot = ui_get(app, app->var_hb_slot);
+    for (int i = 0; i < 8; i++) ui->layers[i] = ui_get(app, app->var_show_layer[i]);
+    ui->selected_slot = app->selected_box_slot;
+    ui->selected_stance = app->selected_push_stance;
+    ui->atck_no = app->current_atck_no;
+}
+
+static void ui_give_back(App *app, CanvasUi *ui)
+{
+    ui_put(app, app->var_zoom, &ui->zoom);
+    ui_put(app, app->var_aspect_43, &ui->aspect);
+    ui_put(app, app->var_face_right, &ui->face);
+    ui_put(app, app->var_clone_shared, &ui->clone);
+    ui_put(app, app->var_show_range, &ui->range);
+    ui_put(app, app->var_show_traj, &ui->traj);
+    ui_put(app, app->var_hb_slot, &ui->slot);
+    for (int i = 0; i < 8; i++) ui_put(app, app->var_show_layer[i], &ui->layers[i]);
+    app->selected_box_slot = ui->selected_slot;
+    app->selected_push_stance = ui->selected_stance;
+    app->current_atck_no = ui->atck_no;
+}
+
+/* Runs one test on the suite's editor showing character id, then hands the editor back. */
+static void run_on(int id, void (*test)(App *))
+{
+    App *app = app_test_shared_get(id);
+    if (!app) return;
+    CanvasUi ui;
+    ui_take(app, &ui);
+    test(app);
+    ui_give_back(app, &ui);
+    app_clear_sprite_cache(app);
+    app_center_canvas(app);
+    app_test_shared_end();
 }
 
 void suite_app_canvas(void)
 {
-    test_39_form_selector_changes_the_rendered_sprite();
-    test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette();
-    test_a_right_edge_drag_is_one_undo_step();
-    test_a_press_that_does_not_move_pushes_no_undo();
-    test_the_throw_box_is_drawn_purple_and_dashed_with_its_label();
-    test_aspect_scales_follow_the_zoom_and_the_4_3_box();
-    test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one();
-    test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas();
-    test_the_view_follows_the_area_until_a_pan_by_hand();
-    test_zoom_and_aspect_centre_an_automatic_view();
-    test_frames_and_moves_never_move_the_axis();
-    test_a_shown_window_centres_the_sprite_by_itself();
-    test_slot_helpers();
-    test_dots_rect_mirrors_with_face_right();
-    test_handles_and_boxes_are_hit_in_the_python_order();
-    test_hover_sets_the_cursor_of_the_handle();
-    test_pan_moves_the_origin();
-    test_trajectory_and_ai_range_items();
-    test_layers_hide_their_boxes();
-    test_the_canvas_has_its_ten_bindings();
-    test_generated_button_events_reach_the_handlers();
-    test_oversized_zoom_skips_the_sprite_and_recovers();
-    test_clearing_the_cache_deletes_its_images();
-    test_the_cache_is_cleared_before_the_insert_past_250_entries();
-    test_a_character_palette_or_form_change_clears_the_cache();
-    test_app_free_deletes_the_images_before_or_after_tkc_free();
-    test_box_coords_read_back_as_python_computes_them();
-    test_200_redraws_leave_no_pile_up();
+    /* One editor for the suite, the tests in an order that keeps a character on screen as long as it can: Ryu (loaded by
+     * app_new), then Sakura (the end of the view test loads it), Ryu again (the end of the cache test loads it),
+     * Akuma (the end of the centre test loads it) and Hiryu (the end of the Akuma tests, a load of its own). */
+    run_on(0x00, test_pan_moves_the_origin);
+    run_on(0x00, test_slot_helpers);
+    run_on(0x00, test_the_canvas_has_its_ten_bindings);
+    run_on(0x00, test_clearing_the_cache_deletes_its_images);
+    run_on(0x00, test_the_cache_is_cleared_before_the_insert_past_250_entries);
+    run_on(0x00, test_200_redraws_leave_no_pile_up);
+    run_on(0x00, test_zoom_and_aspect_centre_an_automatic_view);
+    run_on(0x00, test_the_view_follows_the_area_until_a_pan_by_hand); /* its load: Sakura */
+
+    run_on(0x22, test_39_form_selector_changes_the_rendered_sprite);
+    run_on(0x22, test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette);
+    run_on(0x22, test_a_character_palette_or_form_change_clears_the_cache); /* its load: Ryu */
+
+    run_on(0x00, test_center_puts_the_middle_of_the_sprite_on_the_middle_of_the_canvas); /* loads Sakura, then Akuma */
+
+    run_on(0x1E, test_frames_and_moves_never_move_the_axis);
+    run_on(0x1E, test_a_right_edge_drag_is_one_undo_step);
+    run_on(0x1E, test_a_press_that_does_not_move_pushes_no_undo);
+    run_on(0x1E, test_aspect_scales_follow_the_zoom_and_the_4_3_box);
+    run_on(0x1E, test_dots_rect_mirrors_with_face_right);
+    run_on(0x1E, test_handles_and_boxes_are_hit_in_the_python_order);
+    run_on(0x1E, test_hover_sets_the_cursor_of_the_handle);
+    run_on(0x1E, test_trajectory_and_ai_range_items);
+    run_on(0x1E, test_layers_hide_their_boxes);
+    run_on(0x1E, test_generated_button_events_reach_the_handlers);
+    run_on(0x1E, test_oversized_zoom_skips_the_sprite_and_recovers);
+    run_on(0x1E, test_box_coords_read_back_as_python_computes_them);
+
+    run_on(0x05, test_the_throw_box_is_drawn_purple_and_dashed_with_its_label);
+    app_test_shared_close();
+
+    /* each opens its own editor, after the shared one is closed */
+    test_a_load_before_the_canvas_has_a_size_is_centred_by_the_first_one(); /* the editor as app_new leaves it */
+    test_a_shown_window_centres_the_sprite_by_itself(); /* a real window of a fixed size */
+    test_app_free_deletes_the_images_before_or_after_tkc_free(); /* app_free before and after tkc_free */
 }

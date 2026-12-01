@@ -5,25 +5,21 @@
 
 void suite_app_movelist(void);
 
-#define OPEN(id)                        \
-    int errors;                         \
-    App *app = app_test_open(&errors);  \
-    CHECK(app != NULL);                 \
-    if (!app) return;                   \
-    Tkc *tk = app->tk;                  \
-    if (!app_test_load_char(app, id)) { \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }
+/* one editor for the whole suite (app_test.h): a test that leaves the data edited is put back by app_test_shared_end */
+#define OPEN(id)                          \
+    App *app = app_test_shared_get(id);   \
+    CHECK(app != NULL);                   \
+    if (!app) return;                     \
+    Tkc *tk = app->tk
 
-#define REQUIRE(cond)                     \
-    do {                                  \
-        bool ok_ = (cond);                \
-        CHECK(ok_);                       \
-        if (!ok_) {                       \
-            app_test_close(app, &errors); \
-            return;                       \
-        }                                 \
+#define REQUIRE(cond)                \
+    do {                             \
+        bool ok_ = (cond);           \
+        CHECK(ok_);                  \
+        if (!ok_) {                  \
+            app_test_shared_end();   \
+            return;                  \
+        }                            \
     } while (0)
 
 static char *em_key(const EdMove *m)
@@ -194,7 +190,7 @@ static void test_32_movelist_page_panel_edits_undo_and_save(void)
     name = had ? pyjson_obj_get(had, "name") : NULL;
     CHECK_STR_EQ(name ? pyjson_get_str(name) : "", "Fireball");
     CHECK(app_overrides_dirty(app));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 typedef struct {
@@ -226,7 +222,7 @@ static void test_33_unsaved_override_edits_count_as_unsaved(void)
     strlist_free(&asked.titles);
     pyjson_free(app->overrides);
     app->overrides = pyjson_copy(app->overrides_saved);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py */
@@ -249,7 +245,7 @@ static void test_the_table_lists_every_row_of_the_page(void)
     size_t slashes = 0;
     for (const char *p = c4; p && *p; p++) slashes += *p == '/';
     CHECK_INT_EQ(slashes, 2);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py */
@@ -280,7 +276,7 @@ static void test_picking_a_table_row_selects_the_move_and_the_selection_follows(
     CHECK_STR_EQ(sel ? sel : "", other_key);
     free(other_key);
     free(target);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py */
@@ -312,7 +308,7 @@ static void test_editing_a_cell_goes_through_the_override_and_undo_path(void)
     app_undo(app);
     free(old);
     free(key);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py */
@@ -351,9 +347,17 @@ static void test_esc_cancels_and_an_unchanged_cell_makes_no_undo_step(void)
         }
         movelist_table_cancel_edit(tbl);
     }
+    /* the table remembers the last column it edited (Enter reopens there): back to the first, as it opens */
+    char *name_row = editable_row(tk, app, 0, true);
+    CHECK(name_row != NULL);
+    if (name_row) {
+        CHECK(movelist_table_begin_edit(tbl, movelist_table_row_iid(tbl, name_row), "name"));
+        movelist_table_cancel_edit(tbl);
+    }
+    free(name_row);
     free(before);
     free(key);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py */
@@ -380,7 +384,7 @@ static void test_enter_on_a_row_opens_the_editor_and_a_cell_without_a_place_is_r
     CHECK(!movelist_table_begin_edit(tbl, movelist_table_row_iid(tbl, key), "c"));
     free(blocked);
     free(key);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static int64_t grid_column(Tkc *tk, const char *w)
@@ -404,6 +408,8 @@ static char *parent_of(Tkc *tk, const char *w)
 static void test_traits_stay_on_the_left_of_the_table(void)
 {
     OPEN(0x00);
+    TKC(tk, app->workspaces, "select");
+    char *tab_before = util_xstrdup(tkc_result(tk));
     TKC(tk, app->workspaces, "select", app->ws_movelist);
     TKC(tk, "update", "idletasks");
     char *f_tr = parent_of(tk, app->txt_traits);
@@ -414,7 +420,9 @@ static void test_traits_stay_on_the_left_of_the_table(void)
     free(right);
     free(f_tbl);
     free(f_tr);
-    app_test_close(app, &errors);
+    TKC(tk, app->workspaces, "select", tab_before); /* the selected tab is a ui state the next test starts from */
+    free(tab_before);
+    app_test_shared_end();
 }
 
 /* LayoutShellTests, tools/move_editor/test_layout_shell.py (the real Traits box) */
@@ -431,7 +439,7 @@ static void test_ctrl_z_in_the_traits_box_does_not_run_the_editors_undo(void)
     CHECK_INT_EQ(app->undo_stack.n, depth - 1);
     CHECK(!app_press_key(app, "Control-y", app->txt_traits, 0));
     CHECK_INT_EQ(app->undo_stack.n, depth - 1);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_refresh_movelist_table_empty_char_data(void)
@@ -449,7 +457,7 @@ static void test_refresh_movelist_table_empty_char_data(void)
     app->current_editor_move = cur;
     app_refresh_movelist_table(app);
     CHECK_INT_EQ(table_rows(tk, app->ml_table, rows, 4), app->editor_moves.n);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_on_ml_blocked_status_messages(void)
@@ -507,7 +515,7 @@ static void test_on_ml_blocked_status_messages(void)
     }
     if (!found) fprintf(stderr, "app_movelist: no refused field without a note on 00 (the \".\" case not reached)\n");
     free(key);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static bool in_moves(const App *app, const void *p)
@@ -606,7 +614,7 @@ static void test_apply_overrides_keeps_selection_and_reindexes_tree_maps(void)
     free(cat);
     free(mid);
     free(in);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_invalid_override_value_shows_status_and_reverts(void)
@@ -635,7 +643,7 @@ static void test_invalid_override_value_shows_status_and_reverts(void)
     CHECK_STR_EQ(tkc_var_get(tk, var), was);
     CHECK_STR_EQ(state_of(tk, app, "distance"), "readonly");
     free(was);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* The workspace's Measure button runs measure_movelist: under the test root (app_test.h) it stops at the missing
@@ -676,7 +684,7 @@ static void test_the_measure_button_runs_the_measurement(void)
     free(box);
     app_test_end_test_root();
     tkc_set_msg_hook(tk, app_test_answer_no, NULL);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_movelist(void)
@@ -695,4 +703,5 @@ void suite_app_movelist(void)
     test_apply_overrides_keeps_selection_and_reindexes_tree_maps();
     test_invalid_override_value_shows_status_and_reverts();
     test_the_measure_button_runs_the_measurement();
+    app_test_shared_close();
 }

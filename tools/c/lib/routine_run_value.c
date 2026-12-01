@@ -10,6 +10,8 @@
 #include "pyjson.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
+#include "routine_run_bee.h"
+#include "routine_run_grav.h"
 
 /* ---- statuses ---- */
 
@@ -479,6 +481,16 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
 
 RrStatus routine_run_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out)
 {
+    if (m->grav) {
+        bool handled = false;
+        RrStatus gs = rr_grav_engine_read(m, w, name, out, &handled);
+        if (handled || gs != RS_OK) return gs;
+    }
+    if (m->bee) {
+        bool handled = false;
+        RrStatus bs = rr_bee_engine_read(m, w, name, out, &handled);
+        if (handled || bs != RS_OK) return bs;
+    }
     if (w->ops && w->ops->engine_read) return w->ops->engine_read(m, w, name, out);
     return routine_run_work_base_engine_read(m, w, name, out);
 }
@@ -611,6 +623,12 @@ static RrStatus vssys_get(RrMachine *m, const RrVsSys *vs, CalcSym name, CalcVal
     } else if (m->preview_corner_whiff && m->data->char_id==0x3a && m->entry &&
                !strcmp(m->entry,"sp_king") && !strcmp(name,"time_over")) {
         /* The fresh round has sufficient clock for this ten-second install. */
+        *out=calc_int(0);
+    } else if (m->preview_corner_whiff && m->preview_fresh_main && !m->preview_assist &&
+               m->data->char_id==0x0c && m->entry &&
+               !strcmp(m->entry,"sp_maximum") && !strcmp(name,"time_over")) {
+        /* vs_sys.c:141,216-224,256-261: fresh point-fighter round
+         * with enough clock for this bounded dash and recovery. */
         *out=calc_int(0);
     } else if (m->preview && (!strcmp(name, "slow_bit") || !strcmp(name, "slow_step"))) {
         *out = calc_int(0); /* representative normal-speed scenario */

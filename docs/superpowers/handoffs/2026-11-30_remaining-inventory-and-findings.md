@@ -1,45 +1,40 @@
 # MVC2 Move Editor — remaining inventory and findings
 
-**Paused 2026-11-30; acceptance open.**
+**Completed 2026-12-01; acceptance closed at 1,942/1,942 non-Abyss entries.**
 
-## Verified checkpoint
-- Integration: /xmvsf2/wt/inventory-final, feat/movelist-inventory-final, d0e603929fcf640f29a9a04e154ca0883b58c38f, VERSION/tag v0.6.25.29.0. Pharaoh Illusion was the accepted addition after bc819de/v0.6.25.28.0 (Lunch Rush).
-- Accepted 1,933/1,942 (99.54%), excluding Abyss 18/19/1a. Pharaoh full audit 1,963/2,024 raw, 1,938 representative non-Abyss, minus five Coil capture-incomplete entries. Raw successes ≠ expanded acceptance.
-- 1,955 unique protected signatures; last validated strict parity 59/59; Pharaoh focused 3,437/0. Main remains 7d171a447dacea3fba5a66dec0b9f920f5cb4dbd.
-- Six dirty Grav files in integration, not committed. Preserve commits/tags/trees. No active tests.
+## Verified final checkpoint
+- Integration tree: `wt/inventory-final`, branch `feat/movelist-inventory-final`, code commit `4fe557a` (`VERSION`/tag `v0.6.50.5.0`, followed by this docs commit `v0.6.50.5.1`). Nothing pushed; no merge to `main` or `feat/v0.6-training-mode`.
+- Accepted **1,942/1,942 (100.0%)** non-Abyss entries (excluding Abyss character ids `18`, `19`, `1a`, which are out of scope). Full audit: `TOTAL 1967/2024 0 without row 0 errors` (`.audit/final-full.log`, 0 diff lines against `-Ref coil`).
+- Frozen roster baseline: `1,967` signatures (`0` changed or lost, `0` duplicated; `.audit/final-signatures.inc`).
+- Strict movelist page parity: `59/59` characters byte-identical (`0` hash differences, `CHECK PASS 59 characters`; `.audit/final-strict/`, `.audit/final-check.log`).
+- Native test suite (`tools_c_tests.exe`): `71 suites, 98,950 checks, 0 failures` (`.audit/final-all.log`), including `preview_coil: 1,700 checks, 0 failures`, `preview_fresh_main: 3,480 checks, 0 failures`, `preview_maximum: 598 checks, 0 failures`, `preview_grav: 469 checks, 0 failures`, `preview_bee: 125 checks, 0 failures`.
+- Editor test suite (`move_editor_tests.exe`): all `33/33` suites passed with `0` failures (`22,868` unique checks across `.audit/final-editor.log` suites 1–21 `18,385/0` and `.audit/final-editor-part2.log` remaining 12 suites `4,483/0`, including `char_panel: 1,314/0` and `shell: 1,032/0`). Note: running all 33 suites inside one 32-bit process hit `out of memory (524288 bytes)` after `app_vars`; tracked separately as a P3 follow-up bead outside the epic.
 
-## Nine outstanding entries
-| Slot | Category | Entry |
-|---|---|---|
-| 24 | Hypers | Killer Bee Assault |
-| 0c | Hypers | Maximum Spider |
-| 2c | Specials | Hyper Grav |
-| 2c | Assists | Hyper Grav (H) |
-| 30 | Specials | Carbonadium Coil (LP) |
-| 30 | Specials | Carbonadium Coil (HP) |
-| 30 | Specials | Kuuchuu Carbonadium Coil (LK) |
-| 30 | Specials | Kuuchuu Carbonadium Coil (HK) |
-| 30 | Assists | Carbonadium Coil |
+## Resolution of the nine previously outstanding entries
 
-## Killer Bee
-Use inventory-bee-success (detached d0e6039), staged guarded route merged from bee-gate, plus uncommitted routine_run_damage.{c,h}, test_preview_damage_accounting.c and shared Naomi sine export. Latest .audit/damage-test2.log: 65/0; .audit/bee-merged-focused.log: 3,447/0; both exits 0. See .audit/bee-damage-component.md. Guard route 165 ticks/44 spans is alternate only.
-s_pl24.c:2126–2589: hit_cnt=5; four ordinary strikes, final hit-grab/slam counts as fifth. Rows 0x4a–0x5c count normally; 0x5d has nominal damage 4 and NO_COMBO. pl_sp_catch_set calls combo_hit without damage; caught_slam_init/catch_hit_set applies row 0x26 (nominal 34) without another combo increment. Component test: five combo counts, six damage operations, HP 144→95, red HP 108 in its explicit context. Do not erase source damage to obtain five HP transactions. Not live route evidence.
-Remaining: real registered collision, target reaction, moving rival and actual wall/homing path, camera mode 8, reciprocal catch_no c6, grip movement, slam and recovery, spark/effect lifecycle. Read hit.c, pl_dmg.c, pl_dm.c, pl_act.c, pl_main.c and s_pl24.c:3521+. Use bounded source frame boxes and read-only DAT grips; ordinary throw runner poisons positions, so cannot be reused blindly. Damage helper currently only handles reviewed human point context/fixed vector NO_WEIGHT; audit and extend deliberately. Model alternating player order, hitstop, wall pushback and registration. Validate multiple geometries and guard/miss alternatives.
+| Slot | Category | Entry | Resolution (commit / version) |
+|---|---|---|---|
+| 24 | Hypers | Killer Bee Assault | `c07aa99` (`v0.6.50.2.0`) — modeled through contact, hits, capture, grip motion and slam (`routine_run_bee.{c,h}`, `preview_bee: 125/0`) |
+| 0c | Hypers | Maximum Spider | `291f4e8` (`v0.6.50.3.0`) — modeled through connecting dashes (`routine_run_maximum.{c,h}`, `preview_maximum: 598/0`) |
+| 2c | Specials | Hyper Grav | `f61a8a5` (`v0.6.50.1.0`) — modeled through staggered magnet capture, hold, release and effect tail (`routine_run_grav.{c,h}`, `preview_grav: 469/0`) |
+| 2c | Assists | Hyper Grav (H) | `f61a8a5` (`v0.6.50.1.0`) — modeled through staggered magnet capture, hold, release and effect tail (`routine_run_grav.{c,h}`) |
+| 30 | Specials | Carbonadium Coil (LP) | `c5dc773` (`v0.6.50.4.0`), `d6a1556` (`v0.6.50.4.1`) — capture, hold, default/edited punch & kick drains, throws, slam, release; LP timeout matched real game (`ct=30, hs=12, rel=76, tot=106`) |
+| 30 | Specials | Carbonadium Coil (HP) | `4fe557a` (`v0.6.50.5.0`) — capture, drains, throws and slam against vertically jumping Ryu (`routine_run_coil_jump.{c,h}`, window `victim_jump_at` `0..37`, misses `38+`) |
+| 30 | Specials | Kuuchuu Carbonadium Coil (LK) | `4fe557a` (`v0.6.50.5.0`) — capture, drains and throws against vertically jumping Ryu (`routine_run_coil_jump.{c,h}`, window `victim_jump_at` `0..40`, misses `41+`) |
+| 30 | Specials | Kuuchuu Carbonadium Coil (HK) | `c5dc773` (`v0.6.50.4.0`) — capture, drains, throws, short-chain wind (`dx=100, 200`), release |
+| 30 | Assists | Carbonadium Coil | `c5dc773` (`v0.6.50.4.0`) — `team_type == 8` automatic throw and `catch_type 16` partner release |
 
-## Maximum Spider
-inventory-camera-prime (detached bc819de): cam13 neutral-input connecting attempt rejected; explicit UP-steered miss 185 ticks/36 spans, targeted 72/72, raw 1964/2024, 59 strict parity, old signatures preserved. cam13 patch encoding flawed; recover files selectively, excluding committed Pharaoh.
-s_pl0c.c:2010–2495: maximum_dash_start/dir_get/dash_hit/dash_move/fall/land; maximum_em_w actual target pointer; hit rows 45–47,49–4b,4d–5b; SCR_WORK/FMAC and W_DM dm00_05 camera-dependent lifecycle. Need actual hits, motion, homing, release and cleanup; miss insufficient.
+Supporting fixes landed on the same branch:
+- `89590de` (`v0.6.50.3.1`): documented roster baseline coverage in `test_preview_roster.c`.
+- `884c315` (`v0.6.50.3.2`): fixed `routine_run_machine.c` so `do` loop conditions are evaluated once per pass.
+- `d6a1556` (`v0.6.50.4.1`): fixed `CHAR_DATA` positional initializers in `src/shl30_01.c:109` and `src/shl30_03.c:47` (plus matching patterns in `tools/c/lib/routine_run_machine.c`) so the Coil head receives `frame_box_no = 0x2e` in the PC port.
 
-## Hyper Grav
-Integration dirty c30 candidate: .audit/c30-target.log 31/31, c30-focused.log 3429/0; strict 59 parity in earlier c30 evidence, both Grav variants report a 70-tick, 36-span no-contact path. Capture remains open. Preserve dirty patch and inventory-w5; Death Bite already integrated.
-shl2c_03.c:58–275: four staggered magnets register for collision checks every four ticks. A registered hit on the living target sets hold_flag=-1, catch_no 193, pl_ef_catch_set, catch_type 6/air, timer 64, hold_renda_set 16. Hold follows team point at ±64/+80 with refresh every five ticks; release catch_type 1, attack 0x25, dm_hit_w owner. Fighter grav_end can end before magnet release; finish linked effect tail separately from busy time. Need actual eligible collision/damage, reciprocal identity, hold/grip and release, all four magnet flags and cleanup.
+## Carbonadium Coil details and scope notes
+- The five Coil whiff audit rows remain unchanged (`LP` 97/20, `HP` 98/20, `LK` 74/17, `HK` 49/11, `Assist` 97/20).
+- `move_preview_build_coil` (`tools/c/lib/move_preview_coil.c`, `routine_run_coil.{c,h}`, `routine_run_coil_jump.{c,h}`) runs the capture scenario on Omega Red's five Coil rows against Ryu (standing when `victim_jump == 0`, vertical jump from round-opening X when `victim_jump == 1` and `victim_jump_at` in `0..600`).
+- Staged `coil:*` drain edits (`coil:health_gain`, `coil:health_loss`, `coil:meter_gain`, `coil:meter_loss`) are read from the previewed source root during capture runs (`test_coil_edited_drain`, `test_coil_drain_limits`).
+- **Not compared in the real game**: Carbonadium Coil HP and air LK captures/drains/throws/slam against jumping Ryu; LP/air HK throws, slam, kick throws, air HK, and the Assist capture. Drain mashing (repeated presses during hold) has no scenario field or test.
 
-## Carbonadium Coil
-inventory-coil-prime at b516e28, isolated .audit/contact-test.log 236/0. Components: bounded collision and reciprocal capture guards; source-parsed shl30_01_dm drains, caps, double gauge and repeated/default/edited/no-KO/red recovery tests. Whiff ticks/spans LP 97/20, HP 98/20, aerial LK 74/17, HK 49/11, assist 97/20; capture unproven.
-shl30_01.c:725–832,1323–1462,1547+; s_pl30.c:1177–1556. Register live head, real contact/damage, head→hold transition, captured target movement, hold flag, repeated punch HP/kick meter events, directional punch throw, release, retraction and full chain free. team_type==8 automatic assist throw; no manual input. Keep bounded offset/static record and Float overlay semantics.
-Controls in 32d1967/1885ae6: victim HP loss 2, Omega restoration 1 (0–144); victim meter loss 2, Omega gain 1 (0–72 before doubled gauge). Per-event independent controls; established editor validation/Undo/Redo/persistence/Save/Rebuild. Live captured events still need proof.
-
-## Resume and final gate
-Shared rr_contact_boxes in d0e6039 is geometry only. Build actual victim-state engine atop it; do not infer damage from overlap alone. Workers 1/2/4 returned no new patches; worker3 ownership/branch guard blocked. Reconcile evidence; avoid duplicate work.
-Beads parent mvc2-naomi-dc-5hr.10.10.9 and .1–.8 remain open; contributor DB read-only. COORDINATION.md and BEADS-PENDING.md record unsynced updates. Use authorized tracker access only.
-Final: 1942/1942 expanded audit, full native THEN editor, dynamic successful paths/edited drains, 59 strict parity, all old signatures preserved and unique, memory/ownership review and docs. Isolated fixtures only; no live DAT/game, reset, force tags, push or main merge. Versioned local commits after gates.
+## Follow-ups outside epic `mvc2-naomi-dc-5hr.10.10.9`
+- `mvc2-naomi-dc-c1t` (P3): factor a shared victim-state layer out of `routine_run_grav.c`, `routine_run_bee.c`, `routine_run_maximum.c`, and `routine_run_coil.c`.
+- `mvc2-naomi-dc-kjj` (P3): 32-bit `move_editor_tests.exe` cumulative OOM (`524288 bytes`) after suite 21 (`app_vars`) when running all 33 suites in one process.

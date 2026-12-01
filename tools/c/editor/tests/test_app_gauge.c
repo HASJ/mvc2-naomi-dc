@@ -5,24 +5,19 @@
 void suite_app_gauge(void);
 
 #define OPEN(id)                        \
-    int errors;                         \
-    App *app = app_test_open(&errors);  \
+    App *app = app_test_shared_get(id); \
     CHECK(app != NULL);                 \
     if (!app) return;                   \
-    Tkc *tk = app->tk;                  \
-    if (!app_test_load_char(app, id)) { \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }
+    Tkc *tk = app->tk;
 
-#define REQUIRE(cond)                     \
-    do {                                  \
-        bool ok_ = (cond);                \
-        CHECK(ok_);                       \
-        if (!ok_) {                       \
-            app_test_close(app, &errors); \
-            return;                       \
-        }                                 \
+#define REQUIRE(cond)              \
+    do {                           \
+        bool ok_ = (cond);         \
+        CHECK(ok_);                \
+        if (!ok_) {                \
+            app_test_shared_end(); \
+            return;                \
+        }                          \
     } while (0)
 
 static void check_tip(App *app, const char *widget, const char *key)
@@ -87,7 +82,7 @@ static void test_gauge_workspace_initial_values_and_tooltips(void)
     }
     if (row.n == 10) CHECK_STR_EQ(row.v[9], app->btn_apply_normals);
     strlist_free(&row);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_apply_normal_whiff_table_updates_memory_dirty_and_undo(void)
@@ -116,7 +111,7 @@ static void test_apply_normal_whiff_table_updates_memory_dirty_and_undo(void)
     app_redo(app);
     check_table(app, next, 4);
     CHECK(app->normal_whiff_dirty);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_apply_accepts_out_of_spinbox_range_integer(void)
@@ -129,7 +124,7 @@ static void test_apply_accepts_out_of_spinbox_range_integer(void)
     TKC(tk, app->btn_apply_normals, "invoke");
     check_table(app, next, 4);
     CHECK(app->normal_whiff_dirty);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_apply_bad_integer_triggers_error_and_leaves_table_intact(void)
@@ -151,9 +146,10 @@ static void test_apply_bad_integer_triggers_error_and_leaves_table_intact(void)
     TKC(tk, app->btn_apply_normals, "invoke");
     check_table(app, before, 4);
     CHECK_INT_EQ(app->undo_stack.n, depth);
+    set_vars(app, before); /* the typed 32768 stays in the spinbox; the next test reads those variables */
     CHECK(!app->normal_whiff_dirty && !app->dirty_src_c);
     free(status);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_load_char_clears_normal_whiff_dirty(void)
@@ -180,14 +176,17 @@ static void test_load_char_clears_normal_whiff_dirty(void)
         CHECK(tkc_var_get_int(tk, app->var_whiff_normal[i], &v));
         CHECK_INT_EQ(v, before[i]);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_gauge(void)
 {
+    /* one editor for the suite (app_test.h): the tests that leave an edit make the next one reload Ryu; the one that
+     * loads another character goes last */
     test_gauge_workspace_initial_values_and_tooltips();
+    test_apply_bad_integer_triggers_error_and_leaves_table_intact();
     test_apply_normal_whiff_table_updates_memory_dirty_and_undo();
     test_apply_accepts_out_of_spinbox_range_integer();
-    test_apply_bad_integer_triggers_error_and_leaves_table_intact();
     test_load_char_clears_normal_whiff_dirty();
+    app_test_shared_close();
 }

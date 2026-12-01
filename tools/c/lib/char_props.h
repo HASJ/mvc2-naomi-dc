@@ -161,5 +161,9 @@ bool char_props_table_values(const char *root, const char *rel, const char *name
 
 /* Frees the masked texts kept for the files read so far. */
 void char_props_clear_cache(void);
+/* Frees the cached files under root (a mirror folder that is going away). */
+void char_props_forget_root(const char *root);
+/* The number of files kept in that cache. */
+size_t char_props_cache_count(void);
 
 #endif

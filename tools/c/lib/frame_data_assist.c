@@ -392,12 +392,15 @@ const IntVec *frame_data_assist_offsets(const char *repo_root)
     return ofs;
 }
 
+static void fd_name_cache_clear(void);
+
 void frame_data_clear_source_caches(void)
 {
     size_t it = 0;
     const char *k;
     SmapVal v;
     frame_data_cmd_caches_clear(); /* _NML_CACHE.clear() */
+    fd_name_cache_clear();
     if (!fd_caches_ready) return;
     while (smap_next(&fd_sel_cache, &it, &k, &v)) {
         FdSelTypes *st = v.p;
@@ -602,6 +605,29 @@ static StrMap **fd_read_moves(const char *repo_root)
         frame_data_sel_moves_free(&rows);
     }
     return chars;
+}
+
+/* Frees every root's 59 name maps (their names, the maps and the array). */
+static void fd_name_cache_clear(void)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    if (!fd_name_cache_ready) return;
+    while (smap_next(&fd_name_cache, &it, &k, &v)) {
+        StrMap **chars = v.p;
+        for (int ch = 0; ch < 0x3B; ch++) {
+            size_t nit = 0;
+            const char *nk;
+            SmapVal nv;
+            while (smap_next(chars[ch], &nit, &nk, &nv)) free(nv.p);
+            smap_free(chars[ch]);
+            free(chars[ch]);
+        }
+        free(chars);
+    }
+    smap_free(&fd_name_cache);
+    fd_name_cache_ready = false;
 }
 
 static const StrMap *fd_names_of(const char *repo_root, int64_t char_id)

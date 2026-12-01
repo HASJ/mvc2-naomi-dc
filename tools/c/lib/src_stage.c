@@ -413,6 +413,7 @@ void src_stage_close(SrcStage *st)
 {
     if (st->mirror) {
         rm_tree(st->mirror);
+        char_props_forget_root(st->mirror);
         forget_mirror(st->mirror);
         free(st->mirror);
         st->mirror = NULL;

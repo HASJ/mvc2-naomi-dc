@@ -139,6 +139,139 @@ static inline void app_test_close(App *app, int *errors)
     CHECK_INT_EQ(*errors, 0);
 }
 
+/* ---- one editor per suite ----
+ *
+ * Building the window costs seconds (about a thousand ttk widgets) and so does each app_load_char (about 500 widgets and
+ * the character's sources), so a suite opens ONE editor and every test borrows it:
+ *
+ *     OPEN(id):  App *app = app_test_shared_get(id);     CHECK(app != NULL); if (!app) return;
+ *     the test:  as before, on app
+ *     the end:   app_test_shared_end();                  (where app_test_close(app, &errors) stood, REQUIRE's too)
+ *     suite end: app_test_shared_close();                (once, after the last test)
+ *
+ * app_test_shared_get opens the editor on first use (app_new has loaded character 00) and loads char_id only when the
+ * editor shows another character or the last test left it unclean; a test that only reads costs no load.
+ * app_test_shared_end checks the Tk error counter (and resets it) and puts back what a test may have replaced (the
+ * message hook, tool argv, game_root, rebuild_cmake, test_spawn, app_clock). Then, unless the test called
+ * app_test_shared_taint(), it brings the editor back to the loaded state the cheap way: when the data differ from the
+ * baseline (app_recompute_dirty compares char_data, bounce, cancel, gauge and whiff edits with it, so edits made
+ * straight on char_data show too) it calls app_restore_snapshot(app, app->saved_baseline), what Undo All does, in
+ * milliseconds where a reload takes seconds. If the editor is still not clean after that (an unsaved area, a pending
+ * source edit, playback, a preview, a worker thread, an open Go-to or Help window) it is tainted: the next get reloads
+ * the character with app_load_char(app, id, false). A clean editor also forgets its undo and redo steps, so the next
+ * test starts at depth 0.
+ *
+ * What the checks cannot see: the editor's own source mirror (a test that writes into app->src_stage->mirror, or
+ * points the stage at another root), widgets a test destroys, and ui variables a test leaves changed. The first two
+ * call app_test_shared_taint() (the next get reloads) or keep a private app_test_open; the last a test puts back
+ * itself (a test that types into a spinbox or flips a checkbox restores the variable before it ends). Keep a private
+ * open for a test about app_new/app_free/closing, state remembered between runs, the theme at start, a failed load, or
+ * anything that leaves Tk state you cannot put back, and say why in a comment on the test. */
+typedef struct {
+    App *app;
+    int errors;
+    bool tainted;
+    const char *game_root, *rebuild_cmake;
+    __typeof__(((App *)0)->test_spawn) test_spawn;
+} AppTestShared;
+
+static inline AppTestShared *app_test_shared_state(void)
+{
+    static AppTestShared shared;
+    return &shared;
+}
+
+/* The next app_test_shared_get reloads the character, whatever the checks of app_test_shared_end say. */
+static inline void app_test_shared_taint(void)
+{
+    app_test_shared_state()->tainted = true;
+}
+
+/* NULL (after a failed CHECK) when the editor did not open or char_id did not load. */
+static inline App *app_test_shared_get(int char_id)
+{
+    AppTestShared *s = app_test_shared_state();
+    if (!s->app) {
+        s->app = app_test_open(&s->errors);
+        CHECK(s->app != NULL);
+        if (!s->app) return NULL;
+        s->game_root = s->app->game_root;
+        s->rebuild_cmake = s->app->rebuild_cmake;
+        s->test_spawn = s->app->test_spawn;
+        s->tainted = false;
+    }
+    App *app = s->app;
+    if (s->tainted || app->char_id != char_id || !app->char_data) {
+        s->tainted = false;
+        if (!app_test_load_char(app, char_id)) {
+            s->tainted = true;
+            return NULL;
+        }
+    }
+    return app;
+}
+
+static inline bool app_test_shared_unclean(App *app)
+{
+    if (!app->char_data) return true;
+    app_recompute_dirty(app);
+    StrList areas = app_unsaved_areas(app);
+    bool dirty = areas.n != 0;
+    strlist_free(&areas);
+    if (app->goto_win) tkc_destroy(app->tk, app->goto_win);
+    if (app->help_win) tkc_destroy(app->tk, app->help_win);
+    return dirty || app->dirty_data || app->dirty_src_c || app->bounce_dirty || app->cancel_dirty ||
+           app->normal_whiff_dirty || app->edited_whiffs.n || smap_len(&app->src_after) || app->is_playing ||
+           app->play_after_id || app->move_preview || app->goto_win || app->help_win || app->drag_pre_snapshot ||
+           app->measure_thread || app->rebuild_thread || app->test_proc;
+}
+
+/* Data equal to the baseline and nothing pending: the undo and redo steps left (a test that ends on undo or redo, or
+ * that edits and puts it back) point at states nobody can reach, so they go, and the next test starts at depth 0. */
+static inline void app_test_shared_forget_history(App *app)
+{
+    for (size_t i = 0; i < app->undo_stack.n; i++) app_snapshot_free(app->undo_stack.v[i]);
+    app->undo_stack.n = 0;
+    for (size_t i = 0; i < app->redo_stack.n; i++) app_snapshot_free(app->redo_stack.v[i]);
+    app->redo_stack.n = 0;
+    app->box_burst.active = false;
+    app->box_burst.snap = NULL;
+    app_update_undo_buttons(app);
+}
+
+static inline void app_test_shared_end(void)
+{
+    AppTestShared *s = app_test_shared_state();
+    App *app = s->app;
+    if (!app) return;
+    CHECK_INT_EQ(s->errors, 0);
+    s->errors = 0;
+    tkc_set_msg_hook(app->tk, app_test_answer_no, NULL);
+    editor_data_set_tool_argv(NULL, NULL);
+    app->game_root = s->game_root;
+    app->rebuild_cmake = s->rebuild_cmake;
+    app->test_spawn = s->test_spawn;
+    if (app_clock == app_test_clock_read) app_clock = app_test_clock_state()->saved;
+    if (s->tainted) return; /* the test said so: the next get reloads, nothing to try here */
+    bool unclean = app_test_shared_unclean(app);
+    if (unclean && app->saved_baseline) {
+        /* the editor's own way back to the loaded state (what Undo All would do): milliseconds, where a reload takes seconds */
+        app_restore_snapshot(app, app->saved_baseline);
+        unclean = app_test_shared_unclean(app);
+    }
+    if (unclean) s->tainted = true; /* still not the loaded state: the next get reloads */
+    else app_test_shared_forget_history(app);
+}
+
+static inline void app_test_shared_close(void)
+{
+    AppTestShared *s = app_test_shared_state();
+    if (!s->app) return;
+    App *app = s->app;
+    s->app = NULL;
+    app_test_close(app, &s->errors);
+}
+
 static inline void app_test_pump(Tkc *tk, unsigned ms)
 {
     ULONGLONG start = GetTickCount64();

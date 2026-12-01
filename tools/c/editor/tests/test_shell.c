@@ -68,6 +68,15 @@ static App *open_app(Tkc *tk)
     }                          \
     App *app = open_app(tk)
 
+/* the suite's one editor (Ryu, as app_new loads it), borrowed by the tests that only read the built window or put back
+ * what they move; app_test_shared_end gives it back. The tests about the window's own life (closing, the theme, the
+ * remembered state, a file on disk, a replaced backup manager) keep an editor of their own with OPEN. */
+#define SHARED(tk, app)                \
+    App *app = app_test_shared_get(0); \
+    CHECK(app != NULL);                \
+    if (!app) return;                  \
+    Tkc *tk = app->tk
+
 static void close_all(Tkc *tk, App *app)
 {
     app_free(app);
@@ -202,7 +211,7 @@ static const char *selected_tab(App *app)
 
 static void test_the_window_and_the_status_bar(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     CHECK_STR_EQ(R("wm", "title", "."), "UMvSC2 Move Property & Hitbox Editor (mvc2-naomi-dc)");
     CHECK_STR_EQ(R("wm", "minsize", "."), "1200 740");
     const char *status = tkc_var_get(tk, app->var_status);
@@ -231,12 +240,12 @@ static void test_the_window_and_the_status_bar(void)
     /* the close button runs app_on_close */
     TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW");
     CHECK(util_startswith(tkc_result(tk), "::mv::cmd"));
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_toolbar_as_app_py_builds_it(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     TKC(tk, "pack", "slaves", ".");
     StrList slaves = tkc_result_list(tk);
     CHECK_INT_EQ(slaves.n, 3); /* toolbar, status bar, workspaces: the order of _build_ui */
@@ -324,12 +333,12 @@ static void test_the_toolbar_as_app_py_builds_it(void)
         CHECK_PACK(btns[i], "-side", "left");
         CHECK_PACK(btns[i], "-padx", padx[i]);
     }
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_status_bar_as_app_py_builds_it(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     char *bar = util_xstrdup(R("winfo", "parent", app->status_lbl));
     CHECK_STR_EQ(R("winfo", "class", bar), "TFrame");
     CHECK_STR_EQ(R(bar, "cget", "-padding"), "6 2");
@@ -362,19 +371,24 @@ static void test_the_status_bar_as_app_py_builds_it(void)
     CHECK_STR_EQ(R(app->progress_bar, "cget", "-length"), "120");
     CHECK_STR_EQ(R("winfo", "manager", app->progress_bar), ""); /* packed only while a long command runs */
     /* set_status refreshes the character field: an id CHAR_BY_ID lacks is pl<id> */
+    int char_id = app->char_id;
+    char *status = util_xstrdup(tkc_var_get(tk, app->var_status));
     app->char_id = 0x7f;
     app_set_status(app, "Something.");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Something.");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "7F: pl7f");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     free(bar);
-    close_all(tk, app);
+    app->char_id = char_id; /* put back, with the status line and the character field it refreshes */
+    app_set_status(app, status);
+    free(status);
+    app_test_shared_end();
 }
 
 /* LayoutShellTests.test_five_workspaces */
 static void test_five_workspaces(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     TKC(tk, app->workspaces, "tabs");
     StrList tabs = tkc_result_list(tk);
     CHECK_INT_EQ(tabs.n, 5);
@@ -401,7 +415,7 @@ static void test_five_workspaces(void)
     TKC(tk, "winfo", "children", app->ws_move);
     CHECK_STR_EQ(tkc_result(tk), app->move_vp);
     CHECK_STR_EQ(selected_tab(app), "Move");
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* ---- the menus ---- */
@@ -516,7 +530,7 @@ static const char *const ITEMS[][2] = {
 
 static void test_the_menus_as_app_py_builds_them(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
     char *got = dump(&es);
@@ -547,13 +561,13 @@ static void test_the_menus_as_app_py_builds_them(void)
         CHECK_STR_EQ(R(menu, "entrycget", idx, "-label"), ITEMS[i][1]);
     }
     CHECK(!app_menu_entry(app, "no_such_entry", NULL, NULL));
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* LayoutShellTests.test_menus_hold_the_toolbar_commands */
 static void test_menus_hold_the_toolbar_commands(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     char *mb = util_xstrdup(R(".", "cget", "-menu"));
     static const char *const want[6] = {"File", "Edit", "Build", "View", "Box", "Help"};
     TKC(tk, mb, "index", "end");
@@ -566,13 +580,13 @@ static void test_menus_hold_the_toolbar_commands(void)
         CHECK_STR_EQ(R(mb, "entrycget", idx, "-label"), want[i]);
     }
     free(mb);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* KeyTableTests.test_menus_show_every_accelerator, and the "a key without a menu entry" line */
 static void test_menus_show_every_accelerator(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     Entries es = {0};
     walk(tk, app->menubar, 0, &es);
     StrMap shown;
@@ -605,13 +619,13 @@ static void test_menus_show_every_accelerator(void)
     }
     smap_free(&shown);
     CHECK(!app_menu_has_key(app, "no_such_key"));
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* KeyTableTests.test_menu_entries_run_their_commands, and the other four of View > Workspace */
 static void test_menu_entries_run_their_commands(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     TKC(tk, app->workspaces, "select", app->ws_move);
     invoke_named(app, "ws_3");
     CHECK_STR_EQ(selected_tab(app), "Assists & Timers");
@@ -624,12 +638,12 @@ static void test_menu_entries_run_their_commands(void)
         snprintf(status, sizeof status, "Workspace: %s.", APP_WORKSPACE_TITLES[n - 1]);
         CHECK_STR_EQ(tkc_var_get(tk, app->var_status), status);
     }
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* the plan's case, then View > Theme through its three entries */
 static void test_the_theme_menu_sets_the_theme(void)
-{
+{ /* own editor: the theme is the subject and cannot be put back */
     OPEN(tk, app);
     app_set_theme(app, "dark");
     CHECK(theme_is_dark(app->theme));
@@ -680,7 +694,7 @@ static void test_the_theme_menu_sets_the_theme(void)
 /* _on_root_focus_in: the root's focus-in reads Windows again in follow mode, a child's does not, a forced mode does
  * not */
 static void test_the_root_focus_in_reads_windows_again_on_follow(void)
-{
+{ /* own editor: counts the theme reads from the start and changes the theme */
     OPEN(tk, app);
     CHECK(theme_is_dark(app->theme));
     int before = dark_reads;
@@ -710,7 +724,7 @@ static void test_the_root_focus_in_reads_windows_again_on_follow(void)
  * measurement marked as running, it shows Save's own refusal and writes nothing */
 static void test_the_save_entry_runs_save(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     AppTestMsgs m;
     app_test_record_msgs(tk, &m);
     app_test_use_test_root(app);
@@ -727,7 +741,7 @@ static void test_the_save_entry_runs_save(void)
     app_test_check_msg(&m, 1, "Save", APP_TEST_SAVE_BUSY);
     app->measure_pending = false;
     app_test_end_test_root();
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* The menu entries whose commands are assigned to stages 3 and 4. */
@@ -927,7 +941,7 @@ static bool is_check(const char *type_or_class)
  * counts a press whose command ran and a check entry with no command whose variable changed */
 static void test_the_scan_counts_only_presses_that_ran(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     Coverage cov = {0};
     Calls n = {0};
     char *cmd = util_xstrdup(tkc_command_args(tk, NULL, count_call, &n));
@@ -953,7 +967,7 @@ static void test_the_scan_counts_only_presses_that_ran(void)
     tkc_destroy(tk, mn);
     TKC(tk, "rename", cmd, "");
     free(cmd);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* The plan's scan: every menu entry and every toolbar or workspace button is pressed, under the test root, with a
@@ -965,7 +979,7 @@ static void test_the_scan_counts_only_presses_that_ran(void)
  * git fence, and shows its message there (test_a_folder_that_is_no_repository_opens_no_window,
  * test_commit_files_uses_only_selected_paths). */
 static void test_every_entry_and_button_runs_and_none_is_not_built_yet(void)
-{
+{ /* own editor: presses every entry and button: the theme, the state path and the backup manager change */
     OPEN(tk, app);
     AppTestMsgs m;
     app_test_record_msgs(tk, &m);
@@ -1160,7 +1174,7 @@ static void invoke_traced(App *app, const char *name)
  * with none running, Measure and Test in Game stop at the test root's missing mvc2dc.exe. Backups opens the real
  * window, withdrawn as the root is. Git Commit's routing is test_app_dialogs' (it runs git). */
 static void test_the_stage_6_entries_and_buttons_reach_their_functions(void)
-{
+{ /* own editor: replaces the backup manager */
     OPEN(tk, app);
     AppTestMsgs m;
     app_test_record_msgs(tk, &m);
@@ -1228,7 +1242,7 @@ static void test_the_stage_6_entries_and_buttons_reach_their_functions(void)
 
 static void test_the_pane_menu_cycles_focus(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     const char *names[] = {"pane_next", "pane_prev"};
     for (size_t i = 0; i < 2; i++) {
         TKC(tk, app->workspaces, "select", app->ws_gauge);
@@ -1239,12 +1253,14 @@ static void test_the_pane_menu_cycles_focus(void)
         CHECK_STR_EQ(selected_tab(app), expected);
         free(expected);
     }
-    close_all(tk, app);
+    TKC(tk, app->workspaces, "select", app->ws_move); /* the workspace tab is a ui variable: put back */
+    app_test_shared_end();
 }
 
 static void test_the_state_menu_steps_between_actions(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
+    (void)tk;
     bool can_step = app->filtered_actions.n >= 2;
     CHECK(can_step);
     const ActionEntry *prev = NULL, *next = NULL;
@@ -1261,12 +1277,12 @@ static void test_the_state_menu_steps_between_actions(void)
     app->current_editor_move = NULL;
     invoke_traced(app, "state_next");
     if (can_step) CHECK(app->current_action == next);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_undo_and_redo_move_snapshots_and_update_the_buttons(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     /* Stack transitions need a loaded character and the real app_undo.c. */
     app_push_undo(app);
     CHECK_STR_EQ(R(app->btn_undo, "cget", "-state"), "normal");
@@ -1284,39 +1300,48 @@ static void test_undo_and_redo_move_snapshots_and_update_the_buttons(void)
         CHECK(!strcmp(R(app->btn_undo, "cget", "-state"), "normal") &&
               !strcmp(R(app->btn_redo, "cget", "-state"), "disabled"));
     }
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_reload_and_discard_menu_entries(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     tkc_set_msg_hook(tk, answer_no, NULL);
     app_set_status(app, "Ready.");
     invoke_named(app, "reload");
     CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Loaded 00: "));
     invoke_named(app, "discard");
     CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Discarded unsaved changes for ["));
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_palette_and_form_boxes_change_the_preview(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     TKC(tk, app->cb_pal, "current", "2");
     TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
     CHECK_INT_EQ(app->palette_idx, 2);
+    TKC(tk, app->cb_pal, "current", "0"); /* the palette box is a ui variable: put back */
+    TKC(tk, "event", "generate", app->cb_pal, "<<ComboboxSelected>>");
 
-    app_load_char(app, 0x01, false); /* Zangief has a second form. */
+    app = app_test_shared_get(0x01); /* Zangief has a second form. */
+    if (!app) return;
     if (app->char_id == 0x01) TKC(tk, app->cb_form, "current", "1");
     TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
     CHECK_INT_EQ(app->form_idx, 1);
-    close_all(tk, app);
+    TKC(tk, app->cb_form, "current", "0"); /* and the form box too */
+    TKC(tk, "event", "generate", app->cb_form, "<<ComboboxSelected>>");
+    app_test_shared_end();
 }
 
 /* the character box: a pick loads the character (app_on_char_selected) and shows it in the box and the status bar */
 static void test_a_picked_character_is_shown(void)
 {
-    OPEN(tk, app);
+    /* the editor shows Zangief here (the test before): any character but Iceman will do as the start */
+    App *app = app_test_shared_get(0x01);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
     tkc_var_set(tk, app->var_char, "1E: Iceman"); /* what picking the row sets */
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>");
     CHECK_INT_EQ(app->char_id, 0x1e);
@@ -1330,12 +1355,12 @@ static void test_a_picked_character_is_shown(void)
     tkc_var_set(tk, app->var_char, "");
     TKC(tk, "event", "generate", app->cb_char, "<<ComboboxSelected>>"); /* nothing picked: nothing changes */
     CHECK_INT_EQ(app->char_id, 0x1e);
-    close_all(tk, app);
+    app_test_shared_end(); /* leaves Iceman loaded: the last shared test */
 }
 
 static void test_menu_state_enables_and_disables_an_entry(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     const char *menu;
     int index;
     CHECK(app_menu_entry(app, "undo", &menu, &index));
@@ -1354,12 +1379,12 @@ static void test_menu_state_enables_and_disables_an_entry(void)
     app_menu_state(app, "undo", true);
     CHECK_STR_EQ(R(menu, "entrycget", idx, "-state"), "normal");
     app_menu_state(app, "no_such_entry", false); /* nothing */
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* File > Quit and the close button: the state is saved, then the root is destroyed (a Tkc of each case's own) */
 static void quit_through(bool by_menu)
-{
+{ /* own editor: it closes it */
     OPEN(tk, app);
     app->state_path = tmp_file(by_menu ? "shell_quit_state.json" : "shell_close_state.json");
     app_set_theme(app, "dark");
@@ -1395,7 +1420,7 @@ static void test_the_close_button_saves_and_closes(void)
 
 /* RememberedStateTests.test_a_fresh_editor_remembers_nothing_and_writes_nothing, and a close that writes nothing */
 static void test_a_fresh_editor_remembers_nothing_and_writes_nothing(void)
-{
+{ /* own editor: about a fresh editor and the real state file */
     char *real = session_default_path(test_root());
     size_t n_before = 0, n_after = 0;
     unsigned char *before = util_read_bytes(real, &n_before);
@@ -1429,7 +1454,7 @@ static void test_a_fresh_editor_remembers_nothing_and_writes_nothing(void)
 /* The lines of test_state_round_trips_through_the_editor about the workspace, the theme, the character and the
  * window */
 static void test_state_round_trips_through_the_editor(void)
-{
+{ /* own editor: a state file, the theme and the window geometry */
     OPEN(tk, app);
     app->state_path = tmp_file("shell_state.json");
     tkc_var_set(tk, app->var_char, "01: Zangief");
@@ -1494,7 +1519,7 @@ static void test_state_round_trips_through_the_editor(void)
 
 /* the rule of the window: a root never mapped keeps the remembered window, a zoomed one included */
 static void test_a_remembered_zoomed_window_is_kept_until_the_root_is_mapped(void)
-{
+{ /* own editor: a remembered window and a state file */
     OPEN(tk, app);
     app->state_path = tmp_file("shell_zoomed.json");
     PyJson *raw = json("{\"window\": {\"w\": 1500, \"h\": 900, \"x\": 10, \"y\": 20, \"zoomed\": true}}");
@@ -1518,17 +1543,17 @@ static void test_a_remembered_zoomed_window_is_kept_until_the_root_is_mapped(voi
 
 static void test_nothing_remembered_gives_no_window(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     tkc_update(tk);
     PyJson *snap = app_state_snapshot(app);
     CHECK(pyjson_obj_get(snap, "window") == NULL);
     CHECK(pyjson_obj_get(snap, "char") != NULL);
     pyjson_free(snap);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_a_map_of_the_root_reads_the_window_from_tk(void)
-{
+{ /* own editor: the window geometry */
     OPEN(tk, app);
     PyJson *raw = json("{\"window\": {\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}}");
     PyJson *clean = session_clean_state(raw);
@@ -1563,7 +1588,7 @@ static void test_a_map_of_the_root_reads_the_window_from_tk(void)
  * provoked in app_save_state without a test switch: every Tk call of the snapshot is a TKC_TRY, and the rest dies only
  * when memory runs out. */
 static void test_a_save_never_stops_the_close(void)
-{
+{ /* own editor: destroys a widget and closes */
     OPEN(tk, app);
     app->state_path = tmp_file("shell_no_notebook.json");
     tkc_destroy(tk, app->workspaces);
@@ -1578,7 +1603,7 @@ static void test_a_save_never_stops_the_close(void)
 }
 
 static void test_a_damaged_state_file_leaves_the_editor_as_it_is(void)
-{
+{ /* own editor: a state file on disk */
     OPEN(tk, app);
     app->state_path = tmp_file("shell_damaged.json");
     CHECK(util_write_text(app->state_path, "{ not json"));
@@ -1591,7 +1616,7 @@ static void test_a_damaged_state_file_leaves_the_editor_as_it_is(void)
 }
 
 static void test_a_remembered_window_larger_than_the_screen_is_fitted(void)
-{
+{ /* own editor: the window geometry */
     OPEN(tk, app);
     PyJson *st = json("{\"window\": {\"w\": 10000, \"h\": 600}}");
     pyjson_free(app_restore_state(app, st));
@@ -1628,7 +1653,7 @@ static void test_the_window_geometry_parser_reads_negative_positions(void)
 /* the plan's case: since stage 4 the shell applies every remembered key, the inspector tab and the folded groups
  * included, so it keeps nothing aside (state_kept stays empty) */
 static void test_what_the_shell_cannot_apply_is_kept(void)
-{
+{ /* own editor: restores a whole remembered state: theme, character, sashes */
     OPEN(tk, app);
     PyJson *raw = json("{\"char\": 1, \"theme\": \"dark\", \"workspace\": \"Movelist\", \"tree_search\": \"jump\", "
                        "\"inspector\": \"Knockback & Bounce\", \"folded\": [\"Look\", \"Sound\"], "
@@ -1674,7 +1699,7 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
 
 /* the plan's case */
 static void test_closing_never_fails_on_the_state_file(void)
-{
+{ /* own editor: closes the editor */
     OPEN(tk, app);
     app->state_path = util_path_join(test_tmp(), "no/such/folder/state.json");
     CHECK(!app_save_state(app));
@@ -1710,7 +1735,7 @@ static void test_the_repository_is_found(void)
 
 static void test_the_toolbar_and_the_status_bar_have_tips(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     CHECK(tooltip_has(app->tips, app->cb_char));
     CHECK(tooltip_has(app->tips, app->cb_pal));
     CHECK(tooltip_has(app->tips, app->cb_form));
@@ -1753,11 +1778,11 @@ static void test_the_toolbar_and_the_status_bar_have_tips(void)
     ToolTip *t_redo = tooltip_of(app->tips, app->btn_redo);
     CHECK(t_save && strstr(tooltip_text(t_save), "Ctrl+S") != NULL);
     CHECK(t_redo && strstr(tooltip_text(t_redo), "Ctrl+Y") != NULL);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_tip_colours_follow_the_theme(void)
-{
+{ /* own editor: changes the theme */
     OPEN(tk, app);
     tkc_update(tk);
     ToolTip *tip = tooltip_of(app->tips, app->btn_save);
@@ -1801,22 +1826,22 @@ static void test_the_tip_colours_follow_the_theme(void)
 
 static void test_help_opens_from_its_menu_entry(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     invoke_named(app, "help");
     CHECK(app->help_win != NULL);
     if (app->help_win) CHECK_STR_EQ(R("wm", "title", app->help_win), "Keyboard shortcuts");
     key_help_close(app);
     CHECK(app->help_win == NULL);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* the plan's case, at stage 3: Find and Go to reach the move tree the Move workspace mounts */
 static void test_find_and_go_to_reach_the_move_tree(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     CHECK(app->move_tree != NULL);
     if (!app->move_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     const char *search = move_tree_view_ent_search(app->move_tree);
@@ -1845,15 +1870,16 @@ static void test_find_and_go_to_reach_the_move_tree(void)
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
     key_goto_close(app);
     CHECK(app->goto_win == NULL);
-    close_all(tk, app);
+    move_tree_view_set_search(app->move_tree, ""); /* the search box is a ui variable: put back */
+    app_test_shared_end();
 }
 
 static void test_the_move_tree_menu_folds_and_unfolds_a_folder(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     CHECK(app->move_tree != NULL);
     if (!app->move_tree) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     const char *tree = move_tree_view_view(app->move_tree);
@@ -1867,12 +1893,15 @@ static void test_the_move_tree_menu_folds_and_unfolds_a_folder(void)
     CHECK_STR_EQ(R(tree, "item", folder, "-open"), "1");
     invoke_named(app, "tree_pick");
     CHECK_STR_EQ(R(tree, "item", folder, "-open"), "0");
-    close_all(tk, app);
+    TKC(tk, tree, "delete", folder); /* the probe row goes: the editor is borrowed */
+    app_test_shared_end();
 }
 
 void suite_shell(void)
 {
-    test_the_window_and_the_status_bar();
+    /* the editor with Ryu, borrowed in turn by the tests that read the built window or put back what they move */
+    test_the_window_and_the_status_bar(); /* first: it checks the status line the load left */
+    test_nothing_remembered_gives_no_window();
     test_the_toolbar_as_app_py_builds_it();
     test_the_status_bar_as_app_py_builds_it();
     test_five_workspaces();
@@ -1880,25 +1909,30 @@ void suite_shell(void)
     test_menus_hold_the_toolbar_commands();
     test_menus_show_every_accelerator();
     test_menu_entries_run_their_commands();
-    test_the_theme_menu_sets_the_theme();
-    test_the_root_focus_in_reads_windows_again_on_follow();
     test_the_save_entry_runs_save();
-    test_the_stage_6_entries_and_buttons_reach_their_functions();
     test_the_scan_counts_only_presses_that_ran();
-    test_every_entry_and_button_runs_and_none_is_not_built_yet();
     test_the_pane_menu_cycles_focus();
-    test_the_state_menu_steps_between_actions();
     test_undo_and_redo_move_snapshots_and_update_the_buttons();
+    test_menu_state_enables_and_disables_an_entry();
+    test_the_state_menu_steps_between_actions();
+    test_the_toolbar_and_the_status_bar_have_tips();
+    test_help_opens_from_its_menu_entry();
+    test_find_and_go_to_reach_the_move_tree();
+    test_the_move_tree_menu_folds_and_unfolds_a_folder();
     test_reload_and_discard_menu_entries();
     test_the_palette_and_form_boxes_change_the_preview();
-    test_a_picked_character_is_shown();
-    test_menu_state_enables_and_disables_an_entry();
+    test_a_picked_character_is_shown(); /* last: it leaves another character loaded */
+    app_test_shared_close();
+    /* an editor of their own: the theme, closing, the remembered state, a replaced backup manager */
+    test_the_theme_menu_sets_the_theme();
+    test_the_root_focus_in_reads_windows_again_on_follow();
+    test_the_stage_6_entries_and_buttons_reach_their_functions();
+    test_every_entry_and_button_runs_and_none_is_not_built_yet();
     test_file_quit_saves_and_closes();
     test_the_close_button_saves_and_closes();
     test_a_fresh_editor_remembers_nothing_and_writes_nothing();
     test_state_round_trips_through_the_editor();
     test_a_remembered_zoomed_window_is_kept_until_the_root_is_mapped();
-    test_nothing_remembered_gives_no_window();
     test_a_map_of_the_root_reads_the_window_from_tk();
     test_a_save_never_stops_the_close();
     test_a_damaged_state_file_leaves_the_editor_as_it_is();
@@ -1907,9 +1941,5 @@ void suite_shell(void)
     test_what_the_shell_cannot_apply_is_kept();
     test_closing_never_fails_on_the_state_file();
     test_the_repository_is_found();
-    test_the_toolbar_and_the_status_bar_have_tips();
     test_the_tip_colours_follow_the_theme();
-    test_help_opens_from_its_menu_entry();
-    test_find_and_go_to_reach_the_move_tree();
-    test_the_move_tree_menu_folds_and_unfolds_a_folder();
 }

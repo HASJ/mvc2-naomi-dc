@@ -120,18 +120,6 @@ static int64_t widget_int_info(Tkc *tk, const char *cmd, const char *w, const ch
     return out;
 }
 
-/* Polish14Tests' and LayoutShellTests' setUpClass + setUp: the app updated once, then load_char(0x00) and
- * root.update() */
-static App *open_ryu_updated(int *errors)
-{
-    App *app = app_test_open(errors);
-    if (!app) return NULL;
-    tkc_update(app->tk);
-    app_test_load_char(app, 0x00);
-    tkc_update(app->tk);
-    return app;
-}
-
 /* app.live_c.values() == want, for the columns st, act, rec, hit, blk */
 static bool live_c_is(const App *app, const char *const want[5])
 {
@@ -156,13 +144,8 @@ static int64_t total_tick_pos(App *app)
 
 /* ---- MoveEditorVerificationTests (tools/move_editor/test_editor.py) ---- */
 
-static void test_10_timing_ignores_atk_flag_and_throw_box2(void)
+static void test_10_timing_ignores_atk_flag_and_throw_box2(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x05)); /* Strider Hiryu */
 
     pick_move_dd(app, NULL, "sp_murakumo", "LP", NULL, NULL);
     CHECK(app->current_action != NULL);
@@ -176,16 +159,10 @@ static void test_10_timing_ignores_atk_flag_and_throw_box2(void)
     CHECK(app_jump_to_state(app, 21, 0, false));
     CHECK(strstr(tkc_var_get(app->tk, app->var_timing_summary), "Non-attack") != NULL);
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_11_invuln_on_timeline_and_summary(void)
+static void test_11_invuln_on_timeline_and_summary(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00)); /* Ryu */
 
     pick_move_dd(app, NULL, "sp_shouryu", "LP", NULL, NULL);
     CHECK(app->current_action != NULL);
@@ -205,17 +182,11 @@ static void test_11_invuln_on_timeline_and_summary(void)
     app_refresh_timeline(app);
     CHECK(timeline_tag_count(app, "invuln_bar") > 0);
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_12_throw_prox_box_is_labelled_and_not_active(void)
+static void test_12_throw_prox_box_is_labelled_and_not_active(App *app)
 {
     /* MoveEditorVerificationTests.test_12_throw_prox_box_is_labelled_and_not_active (timeline part, 451-455) */
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x05)); /* Strider Hiryu */
     CHECK(app_jump_to_state(app, 21, 0, false));
     app->current_frame_idx = 0;
     app->current_tick_in_frame = 0;
@@ -240,24 +211,15 @@ static void test_12_throw_prox_box_is_labelled_and_not_active(void)
     }
     strlist_free(&items);
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_13_spawn_checkbox_toggles_bit_0x80_and_undoes(void)
+static void test_13_spawn_checkbox_toggles_bit_0x80_and_undoes(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     CHECK(app_jump_to_state(app, 21, 2, false));
 
     CGFrame *fr = app_current_frame(app);
     CHECK(fr != NULL);
-    if (!fr) {
-        app_test_close(app, &errors);
-        return;
-    }
+    if (!fr) return;
     int64_t orig = fr->ftype;
     CHECK(!(tkc_var_get_bool(app->tk, app->var_fr_spawn) && !(orig & 0x80)));
     bool want_on = (orig & 0x80) == 0;
@@ -291,16 +253,10 @@ static void test_13_spawn_checkbox_toggles_bit_0x80_and_undoes(void)
     CHECK_INT_EQ(app_current_frame(app)->ftype, orig);
     CHECK(tkc_var_get_bool(app->tk, app->var_fr_spawn) == ((orig & 0x80) != 0));
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears(void)
+static void test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00)); /* Ryu */
 
     const EdMove *em = pick_move_dd(app, NULL, NULL, NULL, "norm_2hk", NULL);
     app_flush_live_readout(app);
@@ -354,16 +310,10 @@ static void test_18_live_readout_matches_measured_then_edit_highlights_and_undo_
     TKC(app->tk, app->live_cells[0][0], "cget", "-bg");
     CHECK_STR_EQ(tkc_result(app->tk), app->live_default_bg);
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_18b_live_readout_highlights_a_real_advantage_mismatch(void)
+static void test_18b_live_readout_highlights_a_real_advantage_mismatch(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x2C)); /* Magneto */
     pick_move_dd(app, NULL, NULL, NULL, "norm_5hk", NULL);
     app_flush_live_readout(app);
 
@@ -383,16 +333,10 @@ static void test_18b_live_readout_highlights_a_real_advantage_mismatch(void)
     TKC(app->tk, app->live_cells[0][0], "cget", "-bg");
     CHECK_STR_EQ(tkc_result(app->tk), app->live_default_bg);
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
-static void test_19_live_readout_assist_and_unmeasured(void)
+static void test_19_live_readout_assist_and_unmeasured(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00)); /* Ryu */
 
     pick_move_dd(app, "Assists", NULL, NULL, NULL, "alpha");
     app_flush_live_readout(app);
@@ -437,18 +381,12 @@ static void test_19_live_readout_assist_and_unmeasured(void)
         first->move_id = saved;
     }
     app_stop_play(app);
-    app_test_close(app, &errors);
 }
 
 /* ---- FrameCommandKeyTests (tools/move_editor/test_keyboard2.py) ---- */
 
-static void test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame(void)
+static void test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -474,16 +412,10 @@ static void test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame(void)
     frs = app_current_frames(app, &n4);
     free(frs);
     CHECK_INT_EQ(n4, n);
-    app_test_close(app, &errors);
 }
 
-static void test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone(void)
+static void test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -498,17 +430,13 @@ static void test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone(void)
     frs = app_current_frames(app, &n2);
     free(frs);
     CHECK_INT_EQ(n2, n);
-    app_test_close(app, &errors);
 }
 
 /* ---- LayoutShellTests (tools/move_editor/test_layout_shell.py) ---- */
 
-static void test_frame_field_applies_on_focus_loss(void)
+static void test_frame_field_applies_on_focus_loss(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -526,15 +454,11 @@ static void test_frame_field_applies_on_focus_loss(void)
         CHECK_INT_EQ(app_current_frame(app)->ctr, nw & 0xFF);
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_unusable_frame_value_turns_the_field_red(void)
+static void test_unusable_frame_value_turns_the_field_red(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -560,15 +484,11 @@ static void test_unusable_frame_value_turns_the_field_red(void)
         CHECK_STR_EQ(tkc_result(app->tk), "0");
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_playback_keys_move_the_frame(void)
+static void test_playback_keys_move_the_frame(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -588,15 +508,11 @@ static void test_playback_keys_move_the_frame(void)
     CHECK(app->is_playing);
     CHECK(app_press_key(app, "space", NULL, 0));
     CHECK(!app->is_playing);
-    app_test_close(app, &errors);
 }
 
-static void test_playback_keys_leave_a_number_field_alone(void)
+static void test_playback_keys_leave_a_number_field_alone(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -609,32 +525,22 @@ static void test_playback_keys_leave_a_number_field_alone(void)
         CHECK_INT_EQ(app->current_frame_idx, 0);
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- EditorFrameDurationTests (tools/move_editor/test_frame_data.py) ---- */
 
-static void test_preview_uses_runtime_zero_and_hold_durations(void)
+static void test_preview_uses_runtime_zero_and_hold_durations(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     static const int64_t cases[4][2] = {{0, 0}, {2, 2}, {255, 30}, {254, 254}};
     for (int i = 0; i < 4; i++) {
         CGFrame fr = {0};
         fr.ctr = cases[i][0];
         CHECK_INT_EQ(app_frame_dur(app, &fr), cases[i][1]);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_playback_skips_zero_duration_rows(void)
+static void test_playback_skips_zero_duration_rows(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     CharSequence seq = {0};
     static const int64_t durs[3] = {2, 0, 2};
     for (int i = 0; i < 3; i++) {
@@ -655,19 +561,13 @@ static void test_playback_skips_zero_duration_rows(void)
     app->is_playing = false;
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
 /* ---- EditorStanceTests (tools/move_editor/test_catalog_forms.py) ---- */
 
-static void test_the_app_callers(void)
+static void test_the_app_callers(App *app)
 {
     /* EditorStanceTests.test_the_app_callers (_refresh_move_timeline part, Spider-Man sp_swing HK) */
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x0C)); /* Spider-Man */
 
     const McMove *swing = move_catalog_catalog_move_by_key(app->char_catalog, "sp_swing");
     CHECK(swing != NULL);
@@ -679,17 +579,11 @@ static void test_the_app_callers(void)
         app_refresh_move_timeline(app);
         CHECK(strstr(tkc_var_get(app->tk, app->var_move_timing), ": 3 main states,") != NULL);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_without_a_stance_the_callers_are_as_before(void)
+static void test_without_a_stance_the_callers_are_as_before(App *app)
 {
     /* EditorStanceTests.test_without_a_stance_the_callers_are_as_before (_refresh_move_timeline part) */
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x0C)); /* Spider-Man */
 
     const McMove *swing = move_catalog_catalog_move_by_key(app->char_catalog, "sp_swing");
     CHECK(swing != NULL);
@@ -708,17 +602,13 @@ static void test_without_a_stance_the_callers_are_as_before(void)
         app->current_editor_move = NULL;
         editor_data_move_free(&em);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- Polish14Tests (tools/move_editor/test_polish14.py) ---- */
 
-static void test_frame_groups_fold_by_click_enter_and_space(void)
+static void test_frame_groups_fold_by_click_enter_and_space(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
 
     static const char *const titles[6] = {"Attack phase", "Boxes", "Look", "Signals", "Sound", "Timing"};
     CHECK_INT_EQ(smap_len(&app->frame_groups), 6);
@@ -756,16 +646,12 @@ static void test_frame_groups_fold_by_click_enter_and_space(void)
         fold_group_set_folded(g, false, false);
         smap_del(&app->folded_groups, "Timing");
     }
-    app_test_close(app, &errors);
 }
 
-static void test_folded_groups_are_remembered(void)
+static void test_folded_groups_are_remembered(App *app)
 {
     /* Polish14Tests.test_folded_groups_are_remembered (set_folded_groups & on_frame_group_folded part) */
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
 
     FoldGroup *g_sound = get_frame_group(app, "Sound");
     FoldGroup *g_look = get_frame_group(app, "Look");
@@ -793,22 +679,15 @@ static void test_folded_groups_are_remembered(void)
         CHECK(smap_get(&app->folded_groups, "NoSuchGroup", NULL));
         strlist_free(&names);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_frame_field_groups_wrap_with_the_width_and_keep_reading_order(void)
+static void test_frame_field_groups_wrap_with_the_width_and_keep_reading_order(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
 
     WrapFlow *flow = app->frame_flow;
     CHECK(flow != NULL);
-    if (!flow) {
-        app_test_close(app, &errors);
-        return;
-    }
+    if (!flow) return;
     static const char *const order[6] = {"Timing", "Look", "Boxes", "Sound", "Attack phase", "Signals"};
     CHECK_INT_EQ(wrap_flow_n_items(flow), 6);
     TKC(app->tk, "winfo", "children", wrap_flow_path(flow));
@@ -858,22 +737,15 @@ static void test_frame_field_groups_wrap_with_the_width_and_keep_reading_order(v
         prev_row_y = row_y;
     }
     wrap_flow_layout(flow, 100);
-    app_test_close(app, &errors);
 }
 
-static void test_folding_groups_lets_more_fit_on_a_row(void)
+static void test_folding_groups_lets_more_fit_on_a_row(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
 
     WrapFlow *flow = app->frame_flow;
     CHECK(flow != NULL);
-    if (!flow) {
-        app_test_close(app, &errors);
-        return;
-    }
+    if (!flow) return;
     wrap_flow_layout(flow, 5000);
     tkc_update(app->tk);
     int64_t full = 0;
@@ -898,15 +770,11 @@ static void test_folding_groups_lets_more_fit_on_a_row(void)
     while (smap_next(&app->frame_groups, &it, &key, &val)) fold_group_set_folded(val.p, false, false);
     tkc_update(app->tk);
     wrap_flow_layout(flow, 100);
-    app_test_close(app, &errors);
 }
 
-static void test_undo_and_redo_keep_the_selected_box_and_frame(void)
+static void test_undo_and_redo_keep_the_selected_box_and_frame(App *app)
 {
-    int errors = 0;
-    App *app = open_ryu_updated(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
+    tkc_update(app->tk);
 
     /* Find a state with a non-pushbox slot in a later frame that frame 0 lacks. */
     const ActionEntry *found_act = NULL;
@@ -958,14 +826,12 @@ static void test_undo_and_redo_keep_the_selected_box_and_frame(void)
         CHECK_INT_EQ(app->current_frame_idx, found_frame);
         CHECK_STR_EQ(app->selected_box_slot, found_slot);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- FrameAndBoxFormTests & FramePrioShadowTests (tools/move_editor/test_form_round_trip.py) ---- */
 
 static void select_akuma_special(App *app)
 {
-    CHECK(app_test_load_char(app, 0x1E)); /* Akuma */
     const ActionEntry *sp = NULL;
     for (size_t i = 0; i < app->filtered_actions.n; i++) {
         if (app->filtered_actions.v[i]->group == 21) {
@@ -978,12 +844,8 @@ static void select_akuma_special(App *app)
     tkc_var_set(app->tk, app->var_clone_shared, "0");
 }
 
-static void test_frame_attack_byte_survives_the_form(void)
+static void test_frame_attack_byte_survives_the_form(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     select_akuma_special(app);
     for (int b = 0; b < 256; b++) {
         app_current_frame(app)->atck = b;
@@ -994,15 +856,10 @@ static void test_frame_attack_byte_survives_the_form(void)
         app_on_frame_fields_changed(app);
         CHECK_INT_EQ(app_current_frame(app)->atck, b);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_prio_and_shadow_show_and_apply(void)
+static void test_prio_and_shadow_show_and_apply(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     select_akuma_special(app);
 
     CGFrame *fr = app_current_frame(app);
@@ -1022,15 +879,10 @@ static void test_prio_and_shadow_show_and_apply(void)
     CHECK_INT_EQ(fr->prio, 0x80);
     CHECK_INT_EQ(fr->shadow, 0xFF);
     CHECK(app->dirty_data);
-    app_test_close(app, &errors);
 }
 
-static void test_prio_and_shadow_survive_the_form_for_every_byte_value(void)
+static void test_prio_and_shadow_survive_the_form_for_every_byte_value(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     select_akuma_special(app);
     for (int b = 0; b < 256; b++) {
         CGFrame *fr = app_current_frame(app);
@@ -1047,17 +899,12 @@ static void test_prio_and_shadow_survive_the_form_for_every_byte_value(void)
         CHECK_INT_EQ(fr->prio, b);
         CHECK_INT_EQ(fr->shadow, b);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- New dock tests ---- */
 
-static void test_a_timeline_click_picks_the_frame_and_the_tick(void)
+static void test_a_timeline_click_picks_the_frame_and_the_tick(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
 
     CharSequence seq = {0};
     static const int64_t durs[4] = {4, 0, 6, 10}; /* total = 20 */
@@ -1094,7 +941,6 @@ static void test_a_timeline_click_picks_the_frame_and_the_tick(void)
 
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
 /* ---- The strip and the width it is drawn for ---- */
@@ -1154,35 +1000,26 @@ static char *last_frame_rect(App *app, double *x)
 
 /* A withdrawn root gives the strip a size but no window, and so no <Configure>. Making the window first, as mapping
  * the root does, makes Tk send the <Configure> of the sizes given before and after. */
-static App *open_with_a_sized_strip(int *errors)
+static void sized_strip(App *app)
 {
-    App *app = app_test_open(errors);
-    CHECK(app != NULL);
-    if (!app) return NULL;
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     if (a) CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
     tkc_update(app->tk);
     TKC(app->tk, "winfo", "id", app->timeline);
     tkc_update(app->tk);
-    return app;
 }
 
-static void test_the_strip_fills_its_bar_once_it_has_a_size(void)
+static void test_the_strip_fills_its_bar_once_it_has_a_size(App *app)
 {
-    int errors = 0;
-    App *app = open_with_a_sized_strip(&errors);
-    if (!app) return;
+    sized_strip(app);
     CHECK(strip_width(app) > 200);
     CHECK(strip_is_filled(app));
-    app_test_close(app, &errors);
 }
 
-static void test_a_click_picks_the_frame_drawn_under_the_pointer(void)
+static void test_a_click_picks_the_frame_drawn_under_the_pointer(App *app)
 {
-    int errors = 0;
-    App *app = open_with_a_sized_strip(&errors);
-    if (!app) return;
+    sized_strip(app);
     CHECK_INT_EQ(app->current_frame_idx, 0);
 
     double x = 0.0;
@@ -1203,7 +1040,6 @@ static void test_a_click_picks_the_frame_drawn_under_the_pointer(void)
         CHECK_STR_EQ(tkc_result(app->tk), theme_c(app->theme, "tl_cur"));
     }
     free(rect);
-    app_test_close(app, &errors);
 }
 
 static char *strip_items(App *app)
@@ -1212,11 +1048,9 @@ static char *strip_items(App *app)
     return util_xstrdup(tkc_result(app->tk));
 }
 
-static void test_only_a_new_width_draws_the_strip_again(void)
+static void test_only_a_new_width_draws_the_strip_again(App *app)
 {
-    int errors = 0;
-    App *app = open_with_a_sized_strip(&errors);
-    if (!app) return;
+    sized_strip(app);
     Tkc *tk = app->tk;
     char *before = strip_items(app); /* a redraw makes new items, with new ids */
     CHECK(*before != '\0');
@@ -1242,16 +1076,10 @@ static void test_only_a_new_width_draws_the_strip_again(void)
     CHECK(strcmp(after, before) != 0);
     free(after);
     free(before);
-    app_test_close(app, &errors);
 }
 
-static void test_the_flag1_button_jumps_to_its_attack(void)
+static void test_the_flag1_button_jumps_to_its_attack(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     /* Find a non-empty hit_data index > 0 */
     int64_t target = -1;
@@ -1288,15 +1116,10 @@ static void test_the_flag1_button_jumps_to_its_attack(void)
         CHECK(strstr(tkc_var_get(app->tk, app->var_status), want_hex) != NULL);
         fr->flag1 = saved_flag1;
     }
-    app_test_close(app, &errors);
 }
 
-static void test_prev_tick_steps_back_across_frames(void)
+static void test_prev_tick_steps_back_across_frames(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
 
     CharSequence seq = {0};
     static const int64_t durs[3] = {3, 0, 2};
@@ -1347,15 +1170,10 @@ static void test_prev_tick_steps_back_across_frames(void)
     strlist_free(&lf);
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
-static void test_play_step_advances_by_the_clock(void)
+static void test_play_step_advances_by_the_clock(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
 
     CharSequence seq = {0};
     for (int i = 0; i < 6; i++) {
@@ -1395,17 +1213,11 @@ static void test_play_step_advances_by_the_clock(void)
 
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
-static void test_scaling_a_state_with_nothing_to_scale_still_pushes_undo(void)
+static void test_scaling_a_state_with_nothing_to_scale_still_pushes_undo(App *app)
 {
     /* Dock Q5 (app.py:2837): _scale_current_state_duration pushes undo before knowing whether anything changes. */
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     CharSequence seq = {0};
     SeqItem it = {0};
@@ -1447,16 +1259,10 @@ static void test_scaling_a_state_with_nothing_to_scale_still_pushes_undo(void)
 
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
-static void test_an_effect_state_has_no_invuln_spans(void)
+static void test_an_effect_state_has_no_invuln_spans(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00)); /* Ryu */
 
     /* Find an effect action (group 23) */
     const ActionEntry *eff = NULL;
@@ -1476,16 +1282,10 @@ static void test_an_effect_state_has_no_invuln_spans(void)
         app_refresh_timeline(app);
         CHECK_INT_EQ(timeline_tag_count(app, "invuln_bar"), 0);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_the_move_timeline_shows_at_most_14_chips(void)
+static void test_the_move_timeline_shows_at_most_14_chips(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     McMove *mv = move_catalog_move_new("synthetic_many", "Many States");
     for (int i = 0; i < 20; i++) {
@@ -1513,18 +1313,12 @@ static void test_the_move_timeline_shows_at_most_14_chips(void)
     app->current_move = saved_mv;
     app->current_editor_move = saved_em;
     move_catalog_move_free(mv);
-    app_test_close(app, &errors);
 }
 
 /* ---- Review focus (a), (b), (d), (e), (f) ---- */
 
-static void test_invalid_frame_edit_is_atomic(void)
+static void test_invalid_frame_edit_is_atomic(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     CGFrame *fr = app_current_frame(app);
     CHECK(fr != NULL);
@@ -1566,7 +1360,6 @@ static void test_invalid_frame_edit_is_atomic(void)
     CHECK_INT_EQ(fr->flag1, orig.flag1);
     CHECK_INT_EQ(fr->se, orig.se);
     CHECK_INT_EQ(fr->zoom, orig.zoom);
-    app_test_close(app, &errors);
 }
 
 static jmp_buf test_die_jb;
@@ -1582,7 +1375,6 @@ static void test_suppress_is_reset_after_a_sync_that_stops(void)
     App *app = app_test_open(&errors);
     CHECK(app != NULL);
     if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     /* Turn var_fr_se into an array so writing it inside app_sync_frame_to_ui dies mid-try. */
     TKC(app->tk, "unset", app->var_fr_se);
@@ -1606,13 +1398,8 @@ static void test_suppress_is_reset_after_a_sync_that_stops(void)
     app_test_close(app, &errors);
 }
 
-static void test_a_spin_arrow_applies_once_and_pushes_one_undo(void)
+static void test_a_spin_arrow_applies_once_and_pushes_one_undo(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     char *sp = find_frame_spin(app, app->var_fr_ctr);
     CHECK(sp != NULL);
@@ -1629,16 +1416,10 @@ static void test_a_spin_arrow_applies_once_and_pushes_one_undo(void)
         CHECK_INT_EQ(app_current_frame(app)->ctr, want);
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_enter_then_focus_out_pushes_one_undo(void)
+static void test_enter_then_focus_out_pushes_one_undo(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
 
     char *sp = find_frame_spin(app, app->var_fr_ctr);
     CHECK(sp != NULL);
@@ -1655,16 +1436,10 @@ static void test_enter_then_focus_out_pushes_one_undo(void)
         CHECK_INT_EQ(app_current_frame(app)->ctr, want);
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_stop_play_cancels_the_timer(void)
+static void test_stop_play_cancels_the_timer(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -1688,16 +1463,10 @@ static void test_stop_play_cancels_the_timer(void)
     app_test_pump(app->tk, 200);
     CHECK_INT_EQ(app->current_frame_idx, idx);
     CHECK_INT_EQ(app->current_tick_in_frame, tick);
-    app_test_close(app, &errors);
 }
 
-static void test_a_character_change_stops_the_playback(void)
+static void test_a_character_change_stops_the_playback(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00));
     const ActionEntry *a = first_multi_frame_action(app, 3);
     CHECK(a != NULL);
     CHECK(app_jump_to_state(app, a->group, a->anim_idx, false));
@@ -1708,12 +1477,11 @@ static void test_a_character_change_stops_the_playback(void)
     CHECK(app->is_playing);
     CHECK(app->play_after_id != NULL);
 
-    CHECK(app_test_load_char(app, 0x05)); /* Strider */
+    CHECK(app_test_load_char(app, 0x05));
     CHECK(!app->is_playing);
     CHECK(app->play_after_id == NULL);
     TKC(app->tk, app->btn_play, "cget", "-text");
     CHECK_STR_EQ(tkc_result(app->tk), "Play");
-    app_test_close(app, &errors);
 }
 
 static void test_app_free_while_playing_leaves_no_timer(void)
@@ -1772,13 +1540,8 @@ static void test_app_free_while_playing_leaves_no_timer(void)
     }
 }
 
-static void test_the_timing_summary_reads_as_python_formats_it(void)
+static void test_the_timing_summary_reads_as_python_formats_it(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x05)); /* Strider */
 
     /* Attack without gaps */
     pick_move_dd(app, NULL, "sp_murakumo", "LP", NULL, NULL);
@@ -1822,7 +1585,6 @@ static void test_the_timing_summary_reads_as_python_formats_it(void)
 
     app->current_seq = saved_seq;
     c_data_seq_items_free(&seq.items);
-    app_test_close(app, &errors);
 }
 
 static size_t list_len_cmd(Tkc *tk, const char *a, const char *b, const char *c)
@@ -1855,13 +1617,8 @@ static size_t dock_trace_count(App *app)
     return total;
 }
 
-static void test_200_move_timeline_refreshes_leave_no_pile_up(void)
+static void test_200_move_timeline_refreshes_leave_no_pile_up(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x00)); /* Ryu */
     pick_move_dd(app, NULL, "sp_shouryu", "LP", NULL, NULL);
 
     app_refresh_move_timeline(app);
@@ -1899,7 +1656,6 @@ static void test_200_move_timeline_refreshes_leave_no_pile_up(void)
         CHECK(tooltip_of(app->tips, first_chip) == NULL);
         free(first_chip);
     }
-    app_test_close(app, &errors);
 }
 
 /* ---- Split animations (mvc2-naomi-dc-5hr.7.5.1) ---- */
@@ -1931,24 +1687,16 @@ static int64_t move_anim_total(App *app)
 /* Strider's Legion (22:0) plays pl05_super_00's four frames and then, as the game reads on through the memory, the
  * unreferenced pl05_super_00_loop's two (sprites 276 and 277, 3F each, the second ending and looping). The editor shows
  * those six real frames; Duplicate and Delete work in the declaration that holds the frame, and undo puts it back. */
-static void test_a_split_animation_shows_its_later_declaration(void)
+static void test_a_split_animation_shows_its_later_declaration(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
     AppTestMsgs msgs;
     app_test_record_msgs(app->tk, &msgs);
-    CHECK(app_test_load_char(app, 0x05));
     CHECK(app_jump_to_state(app, 22, 0, false));
     CHECK(app->current_action && app->current_action->seq_name &&
           !strcmp(app->current_action->seq_name, "pl05_super_00"));
     CharSequence *head = seq_named(app, "pl05_super_00"), *loop = seq_named(app, "pl05_super_00_loop");
     CHECK(head && loop && app->current_seq == head);
-    if (!head || !loop || app->current_seq != head) {
-        app_test_close(app, &errors);
-        return;
-    }
+    if (!head || !loop || app->current_seq != head) return;
     CHECK_INT_EQ(seq_frame_count(head), 4);
     CHECK_INT_EQ(seq_frame_count(loop), 2);
 
@@ -2065,54 +1813,40 @@ static void test_a_split_animation_shows_its_later_declaration(void)
     CHECK_INT_EQ(n, seq_frame_count(ouro) + 1);
     if (oloop && n == seq_frame_count(ouro) + 1) CHECK(frs[n - 1] == &oloop->items.v[0].frame);
     free(frs);
-    app_test_close(app, &errors);
 }
 
 /* A sequence that ends with END_OF_DATA (or a CG_NEXT) is just itself: every Ryu and Strider state whose declaration
  * has an END_OF_DATA frame shows exactly that declaration's frames. */
-static void test_a_regular_sequence_shows_only_its_own_frames(void)
+static void test_a_regular_sequence_shows_only_its_own_frames(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    const int64_t chars[2] = {0x00, 0x05};
-    for (int c = 0; c < 2; c++) {
-        CHECK(app_test_load_char(app, chars[c]));
-        size_t checked = 0;
-        for (size_t i = 0; app->char_data && i < app->char_data->actions.n; i++) {
-            const ActionEntry *a = &app->char_data->actions.v[i];
-            CharSequence *s = a->seq_name ? seq_named(app, a->seq_name) : NULL;
-            if (!s) continue;
-            bool ends = false;
-            for (size_t k = 0; k < s->items.n && !ends; k++)
-                ends = s->items.v[k].kind != SEQ_ITEM_FRAME || (s->items.v[k].frame.end & CONST_END_OF_DATA);
-            if (!ends) continue;
-            app->current_seq = s; /* app_current_frames reads only the current sequence and the character */
-            size_t n = 0, want = 0;
-            CGFrame **frs = app_current_frames(app, &n);
-            CGFrame **own = c_data_seq_frames(s, &want);
-            bool same = n == want;
-            for (size_t f = 0; same && f < n; f++) same = frs[f] == own[f];
-            CHECK(same);
-            free(frs);
-            free(own);
-            checked++;
-        }
-        CHECK(checked > 0);
-        app->current_seq = NULL;
-        app_jump_to_state(app, app->char_data->actions.v[0].group, app->char_data->actions.v[0].anim_idx, false);
+    /* the suite runs it once on each of the two characters */
+    size_t checked = 0;
+    for (size_t i = 0; app->char_data && i < app->char_data->actions.n; i++) {
+        const ActionEntry *a = &app->char_data->actions.v[i];
+        CharSequence *s = a->seq_name ? seq_named(app, a->seq_name) : NULL;
+        if (!s) continue;
+        bool ends = false;
+        for (size_t k = 0; k < s->items.n && !ends; k++)
+            ends = s->items.v[k].kind != SEQ_ITEM_FRAME || (s->items.v[k].frame.end & CONST_END_OF_DATA);
+        if (!ends) continue;
+        app->current_seq = s; /* app_current_frames reads only the current sequence and the character */
+        size_t n = 0, want = 0;
+        CGFrame **frs = app_current_frames(app, &n);
+        CGFrame **own = c_data_seq_frames(s, &want);
+        bool same = n == want;
+        for (size_t f = 0; same && f < n; f++) same = frs[f] == own[f];
+        CHECK(same);
+        free(frs);
+        free(own);
+        checked++;
     }
-    app_test_close(app, &errors);
+    CHECK(checked > 0);
+    app->current_seq = NULL;
+    app_jump_to_state(app, app->char_data->actions.v[0].group, app->char_data->actions.v[0].anim_idx, false);
 }
 
-static void test_whole_move_preview_preserves_raw_editor(void)
+static void test_whole_move_preview_preserves_raw_editor(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    CHECK(app_test_load_char(app, 0x05));
     /* An unselected recipe must not leave an invocable stale preview. */
     const EdMove *saved_move = app->current_editor_move;
     app->current_editor_move = NULL;
@@ -2168,56 +1902,108 @@ static void test_whole_move_preview_preserves_raw_editor(void)
         app_close_move_preview(app);
         CHECK_INT_EQ(app_move_preview_total(app), 0);
     }
-    app_test_close(app, &errors);
+}
+
+/* ---- one editor for the suite (app_test.h) ----
+ *
+ * app_test_shared_end puts the character's data back, but not the ui variables these tests set (looping, speed, the
+ * clone option, the box slot) nor the selected slot and attack number: run_on keeps them and puts them back. */
+typedef struct {
+    char *loop, *speed, *clone, *slot;
+    const char *selected_slot;
+    int64_t atck_no;
+} DockUi;
+
+static char *ui_get(App *app, const char *var)
+{
+    return util_xstrdup(tkc_var_get(app->tk, var));
+}
+
+static void ui_put(App *app, const char *var, char **value)
+{
+    tkc_var_set(app->tk, var, *value);
+    free(*value);
+    *value = NULL;
+}
+
+/* Runs one test on the suite's editor showing character id, then hands the editor back. */
+static void run_on(int id, void (*test)(App *))
+{
+    App *app = app_test_shared_get(id);
+    if (!app) return;
+    DockUi ui = {ui_get(app, app->var_loop), ui_get(app, app->var_speed), ui_get(app, app->var_clone_shared),
+                 ui_get(app, app->var_hb_slot), app->selected_box_slot, app->current_atck_no};
+    test(app);
+    app_stop_play(app);
+    ui_put(app, app->var_loop, &ui.loop);
+    ui_put(app, app->var_speed, &ui.speed);
+    ui_put(app, app->var_clone_shared, &ui.clone);
+    ui_put(app, app->var_hb_slot, &ui.slot);
+    app->selected_box_slot = ui.selected_slot;
+    app->current_atck_no = ui.atck_no;
+    app_test_shared_end();
 }
 
 void suite_app_dock(void)
 {
-    test_10_timing_ignores_atk_flag_and_throw_box2();
-    test_11_invuln_on_timeline_and_summary();
-    test_12_throw_prox_box_is_labelled_and_not_active();
-    test_13_spawn_checkbox_toggles_bit_0x80_and_undoes();
-    test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears();
-    test_18b_live_readout_highlights_a_real_advantage_mismatch();
-    test_19_live_readout_assist_and_unmeasured();
-    test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame();
-    test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone();
-    test_frame_field_applies_on_focus_loss();
-    test_unusable_frame_value_turns_the_field_red();
-    test_playback_keys_move_the_frame();
-    test_playback_keys_leave_a_number_field_alone();
-    test_preview_uses_runtime_zero_and_hold_durations();
-    test_playback_skips_zero_duration_rows();
-    test_the_app_callers();
-    test_without_a_stance_the_callers_are_as_before();
-    test_frame_groups_fold_by_click_enter_and_space();
-    test_folded_groups_are_remembered();
-    test_frame_field_groups_wrap_with_the_width_and_keep_reading_order();
-    test_folding_groups_lets_more_fit_on_a_row();
-    test_undo_and_redo_keep_the_selected_box_and_frame();
-    test_frame_attack_byte_survives_the_form();
-    test_prio_and_shadow_show_and_apply();
-    test_prio_and_shadow_survive_the_form_for_every_byte_value();
-    test_a_timeline_click_picks_the_frame_and_the_tick();
-    test_the_strip_fills_its_bar_once_it_has_a_size();
-    test_a_click_picks_the_frame_drawn_under_the_pointer();
-    test_only_a_new_width_draws_the_strip_again();
-    test_the_flag1_button_jumps_to_its_attack();
-    test_prev_tick_steps_back_across_frames();
-    test_play_step_advances_by_the_clock();
-    test_scaling_a_state_with_nothing_to_scale_still_pushes_undo();
-    test_an_effect_state_has_no_invuln_spans();
-    test_the_move_timeline_shows_at_most_14_chips();
-    test_invalid_frame_edit_is_atomic();
-    test_suppress_is_reset_after_a_sync_that_stops();
-    test_a_spin_arrow_applies_once_and_pushes_one_undo();
-    test_enter_then_focus_out_pushes_one_undo();
-    test_stop_play_cancels_the_timer();
-    test_a_character_change_stops_the_playback();
-    test_app_free_while_playing_leaves_no_timer();
-    test_the_timing_summary_reads_as_python_formats_it();
-    test_200_move_timeline_refreshes_leave_no_pile_up();
-    test_a_split_animation_shows_its_later_declaration();
-    test_a_regular_sequence_shows_only_its_own_frames();
-    test_whole_move_preview_preserves_raw_editor();
+    /* One editor for the suite, the tests in an order that keeps a character on screen as long as it can: Ryu (loaded by
+     * app_new), Hiryu (the end of the character-change test loads it), Ryu again (the end of the move-preview test),
+     * Hiryu and Magneto (the timing summary), Spider-Man and Akuma. */
+    run_on(0x00, test_11_invuln_on_timeline_and_summary);
+    run_on(0x00, test_13_spawn_checkbox_toggles_bit_0x80_and_undoes);
+    run_on(0x00, test_18_live_readout_matches_measured_then_edit_highlights_and_undo_clears);
+    run_on(0x00, test_19_live_readout_assist_and_unmeasured);
+    run_on(0x00, test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame);
+    run_on(0x00, test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone);
+    run_on(0x00, test_frame_field_applies_on_focus_loss);
+    run_on(0x00, test_unusable_frame_value_turns_the_field_red);
+    run_on(0x00, test_playback_keys_move_the_frame);
+    run_on(0x00, test_playback_keys_leave_a_number_field_alone);
+    run_on(0x00, test_preview_uses_runtime_zero_and_hold_durations);
+    run_on(0x00, test_playback_skips_zero_duration_rows);
+    run_on(0x00, test_frame_groups_fold_by_click_enter_and_space);
+    run_on(0x00, test_folded_groups_are_remembered);
+    run_on(0x00, test_frame_field_groups_wrap_with_the_width_and_keep_reading_order);
+    run_on(0x00, test_folding_groups_lets_more_fit_on_a_row);
+    run_on(0x00, test_undo_and_redo_keep_the_selected_box_and_frame);
+    run_on(0x00, test_a_timeline_click_picks_the_frame_and_the_tick);
+    run_on(0x00, test_the_strip_fills_its_bar_once_it_has_a_size);
+    run_on(0x00, test_a_click_picks_the_frame_drawn_under_the_pointer);
+    run_on(0x00, test_the_flag1_button_jumps_to_its_attack);
+    run_on(0x00, test_prev_tick_steps_back_across_frames);
+    run_on(0x00, test_play_step_advances_by_the_clock);
+    run_on(0x00, test_scaling_a_state_with_nothing_to_scale_still_pushes_undo);
+    run_on(0x00, test_an_effect_state_has_no_invuln_spans);
+    run_on(0x00, test_the_move_timeline_shows_at_most_14_chips);
+    run_on(0x00, test_invalid_frame_edit_is_atomic);
+    run_on(0x00, test_a_spin_arrow_applies_once_and_pushes_one_undo);
+    run_on(0x00, test_enter_then_focus_out_pushes_one_undo);
+    run_on(0x00, test_stop_play_cancels_the_timer);
+    run_on(0x00, test_200_move_timeline_refreshes_leave_no_pile_up);
+    run_on(0x00, test_a_regular_sequence_shows_only_its_own_frames);
+    run_on(0x00, test_a_character_change_stops_the_playback); /* its load: Hiryu */
+
+    run_on(0x05, test_10_timing_ignores_atk_flag_and_throw_box2);
+    run_on(0x05, test_12_throw_prox_box_is_labelled_and_not_active);
+    run_on(0x05, test_a_split_animation_shows_its_later_declaration);
+    run_on(0x05, test_a_regular_sequence_shows_only_its_own_frames);
+    run_on(0x05, test_whole_move_preview_preserves_raw_editor); /* its loads: Dhalsim, then Ryu */
+    run_on(0x05, test_the_timing_summary_reads_as_python_formats_it); /* its load: Magneto */
+
+    run_on(0x2C, test_18b_live_readout_highlights_a_real_advantage_mismatch);
+
+    run_on(0x0C, test_the_app_callers);
+    run_on(0x0C, test_without_a_stance_the_callers_are_as_before);
+
+    run_on(0x1E, test_frame_attack_byte_survives_the_form);
+    run_on(0x1E, test_prio_and_shadow_show_and_apply);
+    run_on(0x1E, test_prio_and_shadow_survive_the_form_for_every_byte_value);
+
+    /* it re-places the strip: no later test may see that layout, so it is the last of the shared ones */
+    run_on(0x1E, test_only_a_new_width_draws_the_strip_again);
+    app_test_shared_close();
+
+    /* each opens its own editor, after the shared one is closed */
+    test_suppress_is_reset_after_a_sync_that_stops(); /* unsets var_fr_se, which loses its traces */
+    test_app_free_while_playing_leaves_no_timer(); /* app_free with a timer pending, before and after tkc_free */
 }

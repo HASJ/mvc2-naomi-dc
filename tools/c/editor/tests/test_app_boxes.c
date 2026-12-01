@@ -92,13 +92,8 @@ static TkcMsgResult box_msg_hook(void *ctx, TkcMsgKind kind, const char *parent,
 /* MoveEditorVerificationTests.test_07_gui_smoke_and_hitbox_drag (tools/move_editor/test_editor.py:227-253, 260-262) */
 static void test_07_gui_smoke_and_hitbox_drag(void)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x1E)); /* Akuma */
+    App *app = app_test_shared_get(0x1E); /* Akuma */
+    if (!app) return;
     CHECK_INT_EQ(app->char_id, 0x1E);
 
     const ActionEntry *sp_act = NULL;
@@ -128,20 +123,15 @@ static void test_07_gui_smoke_and_hitbox_drag(void)
     CHECK(app_test_load_char(app, 0x34)); /* Sentinel */
     CHECK_INT_EQ(app->char_id, 0x34);
     app_stop_play(app);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* MoveEditorVerificationTests.test_12_throw_prox_box_is_labelled_and_not_active
  * (tools/move_editor/test_editor.py:439-456, box part) */
 static void test_12_throw_prox_box_is_labelled_and_not_active(void)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
-    CHECK(app_test_load_char(app, 0x05)); /* Strider Hiryu */
+    App *app = app_test_shared_get(0x05); /* Strider Hiryu */
+    if (!app) return;
     CHECK(app_jump_to_state(app, 21, 0, false));
     app->current_frame_idx = 0;
     app->current_tick_in_frame = 0;
@@ -160,14 +150,13 @@ static void test_12_throw_prox_box_is_labelled_and_not_active(void)
     CGFrame *fr = app_current_frame(app);
     CHECK(fr != NULL);
     if (fr) CHECK(!app_has_attack_hitbox(app_get_frame_box(app, fr->box)));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* ---- Ported from test_keyboard2.py: BoxKeyTests (all 16 methods) ---- */
 
 static bool box_key_setup(App *app)
 {
-    if (!app_test_load_char(app, 0x00)) return false;
     TKC(app->tk, app->workspaces, "select", app->ws_move);
     tkc_var_set(app->tk, app->var_face_right, "1");
     app->box_burst.active = false;
@@ -479,7 +468,6 @@ static void test_box_keys_do_nothing_without_a_character(App *app)
 
 static bool form_case_setup(App *app, bool jump_held)
 {
-    if (!app_test_load_char(app, 0x1E)) return false; /* Akuma */
     const ActionEntry *sp = NULL;
     for (size_t i = 0; i < app->filtered_actions.n; i++) {
         if (app->filtered_actions.v[i]->group == 21) {
@@ -699,14 +687,8 @@ static void test_lift_spinbox_calls_the_waiting_handler(App *app)
 
 /* ---- New tests for app_boxes.c ---- */
 
-static void test_picking_a_slot_selects_it_and_redraws(void)
+static void test_picking_a_slot_selects_it_and_redraws(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     CHECK(app->cb_hb_slot != NULL);
     TKC(app->tk, app->cb_hb_slot, "current", "2"); /* body_box0 */
@@ -720,17 +702,10 @@ static void test_picking_a_slot_selects_it_and_redraws(void)
     CHECK(app_intvar_get(app->tk, app->var_hb_id, &got_id));
     CHECK_INT_EQ(got_id, idx);
     CHECK(find_screen_rect(app, "body_box0") != NULL);
-    app_test_close(app, &errors);
 }
 
-static void test_a_push_stance_change_selects_the_pushbox(void)
+static void test_a_push_stance_change_selects_the_pushbox(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     char *cb_ps = app_test_find_by_var(app->tk, ".", "TCombobox", app->var_hb_push_stance);
     CHECK(cb_ps != NULL);
@@ -743,19 +718,14 @@ static void test_a_push_stance_change_selects_the_pushbox(void)
         int64_t got_id = -1;
         CHECK(app_intvar_get(app->tk, app->var_hb_id, &got_id));
         CHECK_INT_EQ(got_id, (int64_t)CONST_PUSH_BOX_BASE + 2);
+        TKC(app->tk, cb_ps, "current", "0"); /* the editor is shared: back to Stand */
+        TKC(app->tk, "event", "generate", cb_ps, "<<ComboboxSelected>>");
         free(cb_ps);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_clone_makes_a_private_frame_box(void)
+static void test_clone_makes_a_private_frame_box(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     char *btn = find_by_text(app->tk, ".", "TButton", "Clone FrameBox");
     CHECK(btn != NULL);
@@ -781,17 +751,10 @@ static void test_clone_makes_a_private_frame_box(void)
         CHECK_INT_EQ(app_current_frame(app)->box, old_fb);
         free(btn);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_remove_keeps_the_box_row(void)
+static void test_remove_keeps_the_box_row(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     char *btn_rem = find_by_text(app->tk, ".", "TButton", "Remove Box");
     char *btn_add = find_by_text(app->tk, ".", "TButton", "Add Box");
@@ -839,17 +802,10 @@ static void test_remove_keeps_the_box_row(void)
     }
     free(btn_rem);
     free(btn_add);
-    app_test_close(app, &errors);
 }
 
-static void test_an_id_past_the_table_grows_the_rows_up_to_8191(void)
+static void test_an_id_past_the_table_grows_the_rows_up_to_8191(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     char *sp = app_test_find_by_var(app->tk, ".", "TSpinbox", app->var_hb_id);
     CHECK(sp != NULL);
@@ -874,20 +830,14 @@ static void test_an_id_past_the_table_grows_the_rows_up_to_8191(void)
         }
         free(sp);
     }
-    app_test_close(app, &errors);
 }
 
-static void test_coords_on_an_empty_slot_change_nothing(void)
+static void test_coords_on_an_empty_slot_change_nothing(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     /* Clear atck_box so the slot is empty */
     FrameBox *fb = app_get_frame_box(app, app_current_frame(app)->box);
+    const int64_t atck_raw = app_get_slot_raw(app, fb, "atck_box");
     app_set_slot_raw(app, fb, "atck_box", 0);
     app->selected_box_slot = "atck_box";
     app->dirty_data = false;
@@ -906,22 +856,17 @@ static void test_coords_on_an_empty_slot_change_nothing(void)
         }
         free(sp_x);
     }
-    app_test_close(app, &errors);
+    app_set_slot_raw(app, fb, "atck_box", atck_raw); /* the raw edit is not on the undo stack: put it back by hand */
 }
 
-static void test_a_pushbox_edit_past_the_table_changes_nothing(void)
+static void test_a_pushbox_edit_past_the_table_changes_nothing(App *app)
 {
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    if (!app) {
-        CHECK(0);
-        return;
-    }
     CHECK(box_key_setup(app));
     app->selected_box_slot = "push_box";
     app->selected_push_stance = 0;
     /* Cut hit_boxes below PUSH_BOX_BASE + stance (252) */
     CHECK(app->char_data->hit_boxes.n > 10);
+    const size_t boxes_n = app->char_data->hit_boxes.n;
     app->char_data->hit_boxes.n = 10;
     app->dirty_data = false;
     clear_stacks(app);
@@ -940,58 +885,59 @@ static void test_a_pushbox_edit_past_the_table_changes_nothing(void)
         }
         free(sp_x);
     }
-    app_test_close(app, &errors);
+    app->char_data->hit_boxes.n = boxes_n; /* the rows are still there: cut only by the test */
+}
+
+/* Runs one test on the suite's editor showing character id, then hands the editor back (app_test_shared_end). The
+ * viewer's clone and facing options go back to their defaults, because some tests set them. */
+static void run_on(int id, void (*test)(App *))
+{
+    App *app = app_test_shared_get(id);
+    if (!app) return;
+    test(app);
+    tkc_var_set(app->tk, app->var_clone_shared, "1");
+    tkc_var_set(app->tk, app->var_face_right, "1");
+    app_test_shared_end();
 }
 
 void suite_app_boxes(void)
 {
+    /* One editor for the suite (app_test.h). app_new has loaded Ryu, so the BoxKeyTests and the new tests (all on Ryu) go
+     * first; the tests that edit undo through the editor at the end (app_test_shared_end), a reload only when the
+     * data differs after that. Then Akuma (form tests and the drag), Sentinel (loaded by the drag test) and Hiryu. */
+    run_on(0x00, test_tab_and_shift_tab_cycle_the_boxes_of_the_frame);
+    run_on(0x00, test_arrows_move_the_box_one_unit_in_the_screen_direction);
+    run_on(0x00, test_shift_arrows_move_eight_units);
+    run_on(0x00, test_the_pushbox_moves_with_the_inverted_y);
+    run_on(0x00, test_alt_arrows_resize_by_half_width_and_half_height);
+    run_on(0x00, test_a_box_cannot_be_resized_below_one);
+    run_on(0x00, test_a_burst_of_arrow_presses_is_one_undo_step);
+    run_on(0x00, test_a_different_kind_of_edit_or_a_pause_starts_a_new_undo_step);
+    run_on(0x00, test_arrow_keys_mark_the_character_unsaved);
+    run_on(0x00, test_arrows_clone_a_shared_box_like_a_drag_does);
+    run_on(0x00, test_delete_removes_the_selected_box_and_undo_brings_it_back);
+    run_on(0x00, test_delete_on_the_pushbox_or_an_empty_slot_changes_nothing);
+    run_on(0x00, test_insert_adds_a_box_in_an_empty_slot_and_undo_removes_it);
+    run_on(0x00, test_number_keys_toggle_the_layers_in_the_layer_bar_order);
+    run_on(0x00, test_plus_and_minus_zoom_within_the_spinbox_range);
+    run_on(0x00, test_box_keys_do_nothing_without_a_character);
+    run_on(0x00, test_picking_a_slot_selects_it_and_redraws);
+    run_on(0x00, test_a_push_stance_change_selects_the_pushbox);
+    run_on(0x00, test_clone_makes_a_private_frame_box);
+    run_on(0x00, test_remove_keeps_the_box_row);
+    run_on(0x00, test_an_id_past_the_table_grows_the_rows_up_to_8191);
+    run_on(0x00, test_coords_on_an_empty_slot_change_nothing);
+    run_on(0x00, test_a_pushbox_edit_past_the_table_changes_nothing);
+
+    run_on(0x1E, test_box_flag_words_survive_the_form);
+    run_on(0x1E, test_the_throw_box_and_body3_controls_still_apply);
+    run_on(0x1E, test_lift_word_survives_the_form_and_edits_apply);
+    run_on(0x1E, test_the_note_follows_the_frame);
+    run_on(0x1E, test_lift_edit_undoes_and_clones_a_shared_row);
+    run_on(0x1E, test_lift_number_waits_for_the_box);
+    run_on(0x1E, test_lift_spinbox_calls_the_waiting_handler);
+
     test_07_gui_smoke_and_hitbox_drag();
     test_12_throw_prox_box_is_labelled_and_not_active();
-
-    /* BoxKeyTests (16 methods) share one withdrawn App, reloading Ryu per test as Python does. */
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (app) {
-        test_tab_and_shift_tab_cycle_the_boxes_of_the_frame(app);
-        test_arrows_move_the_box_one_unit_in_the_screen_direction(app);
-        test_shift_arrows_move_eight_units(app);
-        test_the_pushbox_moves_with_the_inverted_y(app);
-        test_alt_arrows_resize_by_half_width_and_half_height(app);
-        test_a_box_cannot_be_resized_below_one(app);
-        test_a_burst_of_arrow_presses_is_one_undo_step(app);
-        test_a_different_kind_of_edit_or_a_pause_starts_a_new_undo_step(app);
-        test_arrow_keys_mark_the_character_unsaved(app);
-        test_arrows_clone_a_shared_box_like_a_drag_does(app);
-        test_delete_removes_the_selected_box_and_undo_brings_it_back(app);
-        test_delete_on_the_pushbox_or_an_empty_slot_changes_nothing(app);
-        test_insert_adds_a_box_in_an_empty_slot_and_undo_removes_it(app);
-        test_number_keys_toggle_the_layers_in_the_layer_bar_order(app);
-        test_plus_and_minus_zoom_within_the_spinbox_range(app);
-        test_box_keys_do_nothing_without_a_character(app);
-        app_test_close(app, &errors);
-    }
-
-    /* FrameAndBoxFormTests + LiftTests share one withdrawn App, reloading Akuma per test as Python does. */
-    errors = 0;
-    app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (app) {
-        test_box_flag_words_survive_the_form(app);
-        test_the_throw_box_and_body3_controls_still_apply(app);
-        test_lift_word_survives_the_form_and_edits_apply(app);
-        test_the_note_follows_the_frame(app);
-        test_lift_edit_undoes_and_clones_a_shared_row(app);
-        test_lift_number_waits_for_the_box(app);
-        test_lift_spinbox_calls_the_waiting_handler(app);
-        app_test_close(app, &errors);
-    }
-
-    test_picking_a_slot_selects_it_and_redraws();
-    test_a_push_stance_change_selects_the_pushbox();
-    test_clone_makes_a_private_frame_box();
-    test_remove_keeps_the_box_row();
-    test_an_id_past_the_table_grows_the_rows_up_to_8191();
-    test_coords_on_an_empty_slot_change_nothing();
-    test_a_pushbox_edit_past_the_table_changes_nothing();
+    app_test_shared_close();
 }

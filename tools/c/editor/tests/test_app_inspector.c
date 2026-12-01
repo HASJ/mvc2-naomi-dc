@@ -3,19 +3,37 @@
 
 void suite_app_inspector(void);
 
-#define OPEN()                          \
-    int errors;                         \
-    App *app = app_test_open(&errors);  \
-    CHECK(app != NULL);                 \
-    if (!app) return;                   \
-    Tkc *tk = app->tk;                  \
-    CHECK(app->insp != NULL);           \
-    if (!app->insp) {                   \
-        app_test_close(app, &errors);   \
-        return;                         \
-    }
+/* The suite's one editor (Ryu, as app_new loads it), borrowed: a test that changes the selected tab or the status line
+ * puts them back (keep_ui / restore_ui) before app_test_shared_end. */
+#define OPEN()                             App *app = app_test_shared_get(0);     CHECK(app != NULL);                    if (!app) return;                      Tkc *tk = app->tk;                     CHECK(app->insp != NULL);              if (!app->insp) {                          app_test_shared_end();                 return;                            }
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk))
+
+/* the ui a test may move: the inspector's selected tab, the workspace tab and the status line */
+typedef struct {
+    char *insp_tab, *workspace, *status;
+} KeptUi;
+
+static KeptUi keep_ui(App *app)
+{
+    Tkc *tk = app->tk;
+    KeptUi k;
+    k.insp_tab = util_xstrdup(R(app->insp, "select"));
+    k.workspace = util_xstrdup(R(app->workspaces, "select"));
+    k.status = util_xstrdup(tkc_var_get(tk, app->var_status));
+    return k;
+}
+
+static void restore_ui(App *app, KeptUi *k)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, app->insp, "select", k->insp_tab);
+    TKC(tk, app->workspaces, "select", k->workspace);
+    app_set_status(app, k->status);
+    free(k->insp_tab);
+    free(k->workspace);
+    free(k->status);
+}
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
 static void test_inspector_has_three_merged_tabs_with_every_old_section(void)
@@ -43,7 +61,7 @@ static void test_inspector_has_three_merged_tabs_with_every_old_section(void)
     CHECK(app->cb_kd_preset != NULL);
     if (app->cb_kd_preset) CHECK_STR_EQ(R("winfo", "exists", app->cb_kd_preset), "1");
     strlist_free(&tabs);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
@@ -52,7 +70,7 @@ static void test_inspector_cells_reflow_by_width(void)
     OPEN();
     CHECK_INT_EQ(app->insp_flows.n, 3);
     if (app->insp_flows.n == 3) {
-        ColumnFlow *flow = app->insp_flows.v[2];
+        ColumnFlow *flow = app->insp_flows.v[2]; /* left laid out for 9000 pixels: the last test of the suite */
         tkc_update(tk);
         int want = COL_FLOW_MIN_CELL_WIDTH;
         for (size_t i = 0; i < column_flow_n_cells(flow); i++) {
@@ -73,14 +91,13 @@ static void test_inspector_cells_reflow_by_width(void)
             }
         }
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
 static void test_inspector_cells_are_made_in_reading_order(void)
 {
     OPEN();
-    (void)tk;
     CHECK_INT_EQ(app->insp_flows.n, 3);
     for (size_t i = 0; i < app->insp_flows.n; i++) {
         ColumnFlow *flow = app->insp_flows.v[i];
@@ -91,13 +108,14 @@ static void test_inspector_cells_are_made_in_reading_order(void)
             CHECK_STR_EQ(cells.v[j], column_flow_cell_at(flow, j));
         strlist_free(&cells);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
 static void test_ctrl_tab_cycles_the_three_tabs(void)
 {
     OPEN();
+    KeptUi kept = keep_ui(app);
     static const char *const want[] = {"Knockback & Bounce", "Gauge, Cancels & Other",
                                        "Hit, Guard & Stun", "Knockback & Bounce"};
     TKC(tk, app->insp, "select", "0");
@@ -108,7 +126,8 @@ static void test_ctrl_tab_cycles_the_three_tabs(void)
         free(selected);
     }
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Inspector: Knockback & Bounce.");
-    app_test_close(app, &errors);
+    restore_ui(app, &kept);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, tools/move_editor/test_polish14.py. */
@@ -131,13 +150,14 @@ static void test_inspector_column_width_follows_the_content(void)
     column_flow_layout(flow, true, 1000);
     CHECK_INT_EQ(column_flow_cols(flow), 2);
     tkc_destroy(tk, column_flow_path(flow));
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* NavigationKeyTests, tools/move_editor/test_keyboard2.py. */
 static void test_ctrl_tab_cycles_the_inspector_tabs_both_ways(void)
 {
     OPEN();
+    KeptUi kept = keep_ui(app);
     TKC(tk, app->workspaces, "select", app->ws_char);
     TKC(tk, app->insp, "select", "0");
     const char *keys[] = {"Control-Tab", "Control-Shift-Tab", "Control-Shift-Tab", "Control-Tab"};
@@ -147,7 +167,8 @@ static void test_ctrl_tab_cycles_the_inspector_tabs_both_ways(void)
         CHECK_STR_EQ(R(app->workspaces, "select"), app->ws_move);
         CHECK_STR_EQ(R(app->insp, "index", "current"), indices[i]);
     }
-    app_test_close(app, &errors);
+    restore_ui(app, &kept);
+    app_test_shared_end();
 }
 
 typedef struct {
@@ -271,7 +292,7 @@ static void test_every_inspector_control_has_its_tooltip(void)
     check_inspector_tips(app, app->insp, expected, sizeof expected / sizeof expected[0], &controls, &labels);
     CHECK_INT_EQ(controls, 59);
     CHECK_INT_EQ(labels, 26);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void test_the_vector_spinbox_and_slider_ranges(void)
@@ -288,17 +309,18 @@ static void test_the_vector_spinbox_and_slider_ranges(void)
     }
     free(spin);
     free(scale);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_inspector(void)
 {
     test_inspector_has_three_merged_tabs_with_every_old_section();
-    test_inspector_cells_reflow_by_width();
     test_inspector_cells_are_made_in_reading_order();
     test_ctrl_tab_cycles_the_three_tabs();
     test_inspector_column_width_follows_the_content();
     test_ctrl_tab_cycles_the_inspector_tabs_both_ways();
     test_every_inspector_control_has_its_tooltip();
     test_the_vector_spinbox_and_slider_ranges();
+    test_inspector_cells_reflow_by_width(); /* last: it leaves the flow laid out for 9000 pixels */
+    app_test_shared_close();
 }

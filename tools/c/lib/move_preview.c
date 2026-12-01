@@ -1,6 +1,7 @@
 #include "move_preview.h"
 #include "frame_data_cmd.h"
 #include "nml_cancels.h"
+#include "routine_run_maximum.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,8 @@ void move_preview_free(MovePreview *p)
     p->wall_action = 0;
     p->corner_whiff = false;
     p->lunch_hover = false;
+    p->maximum = (RrMaximumFacts){0};
+    p->coil_capture = false;
     p->assist_attack = false;
     p->fresh_entry = false;
     p->strike_lk = false;
@@ -29,6 +32,8 @@ void move_preview_free(MovePreview *p)
     p->combo_guarded = false;
     p->air_throw_button = 0;
     p->crouch_throw = false;
+    p->grav = (RrGravFacts){0};
+    p->bee = (RrBeeFacts){0};
 }
 
 static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePreview *out)
@@ -63,6 +68,9 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
      * sprites actually animate. Do not invent those frames or stretch a pose
      * to fill the omitted interval. Report the separate flash duration. */
     out->separate_flash = !flash && run->uncounted.n == 1 && freeze > 0 ? freeze : 0;
+    out->grav = run->grav;
+    out->bee = run->bee;
+    out->maximum = run->maximum;
     return true;
 bad:
     move_preview_free(out);
@@ -397,11 +405,28 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         opts.sp_type = (GenOptionalInt){true, opts.airborne ? 3 : 2};
         opts.routine_2 = (GenOptionalInt){true, 0};
         opts.preview_fresh_entry = true;
+        opts.preview_coil = move_preview_coil_request; /* move_preview_coil.c; NULL for the whiff row */
+        /* The capture's air rows start on the neutral jump's first airborne
+           tick (the whiff row reaches the same scenario by the retry below). */
+        if (opts.preview_coil) opts.preview_jump = opts.airborne;
     }
     opts.preview_kouryuu = kouryuu && !row->states.n;
     opts.preview_strike = strike && !row->states.n;
     if (opts.preview_kouryuu || opts.preview_strike) opts.preview_fresh_entry = true;
     if (opts.preview_strike) opts.level = (GenOptionalInt){true, 0};
+    /* Hyper Grav (special) is previewed as the HK version, atck_level 1 (src/pl_act.c:216-217: LK 0, HK 1;
+     * src/shl2c_03.c:135: magnets fly at 900 instead of 400), so the preview shows the real capture at round-opening
+     * separation. This is a scenario input of the preview only, scoped to Magneto's sp_grav: the recipe, the frame
+     * data, the measured timings and the strict pages keep the catalog's own level. The LK path (400, a miss at
+     * this separation) stays reachable as the tested alternate (the routine_run options with level 0). */
+    if (data->char_id == 0x2c && !opts.airborne && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "spec") && !strcmp(pyjson_get_str(key), "sp_grav"))
+        opts.level = (GenOptionalInt){true, 1};
+    /* Killer Bee Assault is previewed from the round opening against a living Ryu (routine_run_bee.c), so the run
+     * needs the fresh entry's known positions. Scoped to Cammy's ground sp_killerbee. */
+    if (data->char_id == 0x24 && !opts.airborne && key && pyjson_type(key) == PYJSON_STRING &&
+        !strcmp(pyjson_get_str(kind), "hyper") && !strcmp(pyjson_get_str(key), "sp_killerbee"))
+        opts.preview_fresh_entry = true;
     if (!strcmp(pyjson_get_str(kind), "assist")) {
         GenOptionalInt personal = number(r, "personal");
         if (!macro || pyjson_type(macro) != PYJSON_STRING || !personal.present || personal.value < 0 || personal.value > 2) {
@@ -410,9 +435,15 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         }
         opts.assist_macro = pyjson_get_str(macro);
         opts.assist_personal = (int)personal.value;
+        if (data->char_id == 0x2c && opts.assist_personal == 1 &&
+            !strcmp(opts.assist_macro,"pl2c_sp_grav"))
+            opts.preview_fresh_entry = true;
         if (data->char_id == 0x11 && !strcmp(opts.assist_macro,"pl11_sp_heal") && opts.assist_personal == 0)
             opts.preview_fresh_entry = true;
-        if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) opts.preview_fresh_entry = true;
+        if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) {
+            opts.preview_fresh_entry = true;
+            opts.preview_coil = move_preview_coil_request; /* move_preview_coil.c; NULL for the whiff row */
+        }
         if (data->char_id == 0x2f &&
             ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||
              (!strcmp(opts.assist_macro,"pl2f_sp_shuriken") && opts.assist_personal == 1)))
@@ -476,6 +507,17 @@ retry_scenarios:
     /* A released-input path may depend on an unknown rival position. Try a
      * documented forward-held path rather than pretending to know that state. */
     bool forward = false;
+    /* The coil capture (move_preview_coil.c) is one explicit scenario: its
+       input is the scenario's own, so no held-input or other retry. */
+    if (opts.preview_coil) {
+        if (ok) {
+            ok = move_preview_from_run(data, &run, opts.freeze, out);
+            out->neutral_jump = ok && opts.preview_jump;
+            out->fresh_entry = ok && opts.preview_fresh_entry;
+            out->assist_attack = ok && opts.assist_macro;
+        }
+        goto coil_done;
+    }
     if (!ok && !opts.preview_wall_action && !opts.assist_macro) {
         routine_run_result_free(&run);
         run = (RrRoutineRun){0};
@@ -669,7 +711,8 @@ retry_scenarios:
                                     !strcmp(pyjson_get_str(key), "sp_bite"))) ||
          (data->char_id == 0x0b && (!strcmp(pyjson_get_str(key), "sp_slash") ||
                                   !strcmp(pyjson_get_str(key), "sp_cartwheel"))) ||
-         (data->char_id == 0x0c && !strcmp(pyjson_get_str(key), "sp_swing")) ||
+         (data->char_id == 0x0c && (!strcmp(pyjson_get_str(key), "sp_swing") ||
+                                   !strcmp(pyjson_get_str(key), "sp_maximum"))) ||
          (data->char_id == 0x11 && (!strcmp(pyjson_get_str(key), "sp_cerberus") ||
                                    !strcmp(pyjson_get_str(key), "sp_crow"))) ||
          (data->char_id == 0x3a && !strcmp(pyjson_get_str(key), "sp_engo")) ||
@@ -707,6 +750,11 @@ retry_scenarios:
         opts = initial_opts;
         opts.preview_fresh_entry = true;
         opts.preview_corner_whiff = true;
+        if (rr_maximum_up_alternate && data->char_id == 0x0c && key && pyjson_type(key) == PYJSON_STRING &&
+            !strcmp(pyjson_get_str(key), "sp_maximum")) {
+            opts.has_held_switch = true;
+            opts.held_switch = 0x2000;
+        }
         opts.preview_zangief_mecha = data->char_id == 0x01 && !corner_powerbomb_assist &&
             !strcmp(pyjson_get_str(key), "sp_powerbomb@mecha");
         opts.preview_jump = corner_excalibur || corner_dive;
@@ -754,7 +802,8 @@ retry_scenarios:
         out->entry_range = ok ? opts.preview_range : 0;
         out->wall_punch = ok && opts.preview_wall_action == 3;
         out->wall_action = ok ? opts.preview_wall_action : 0;
-        out->corner_whiff = ok && opts.preview_corner_whiff;
+        /* Maximum Spider's connecting route runs at round-opening positions, not at the stage end. */
+        out->corner_whiff = ok && opts.preview_corner_whiff && !out->maximum.present;
         out->lunch_hover = out->corner_whiff && data->char_id==0x3a && opts.sp_type.present && opts.sp_type.value==3 && !opts.assist_macro;
         out->assist_attack = ok && opts.assist_macro;
         out->fresh_entry = ok && opts.preview_fresh_entry;
@@ -763,6 +812,7 @@ retry_scenarios:
         out->sakura_form = ok ? opts.preview_sakura_form : 0;
         out->zangief_mecha = ok && opts.preview_zangief_mecha;
     }
+coil_done:
     if (!ok && reason) {
         const char *msg = "The routine model could not determine a complete animation path.";
         for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
