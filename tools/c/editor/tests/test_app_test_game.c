@@ -277,17 +277,37 @@ static TkcMsgResult record_msg(void *ctx, TkcMsgKind kind, const char *parent, c
     return kind == TKC_MSG_YESNO ? TKC_MSG_NO : kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : TKC_MSG_OK;
 }
 
-static App *open_app(int *errors, int char_id)
+/* what every test of this suite sets on its editor; app_test_shared_end puts the tool hook, game_root and test_spawn back */
+static void setup_app(App *app)
 {
-    App *app = app_test_open(errors);
-    if (!app) return NULL;
     memset(&msgs, 0, sizeof msgs);
     tkc_set_msg_hook(app->tk, record_msg, NULL);
+    editor_data_set_tool_argv(refuse_tool, NULL); /* this suite measures nothing */
     app->game_root = root;
     app->test_temp_parent = temp_parent;
     app->test_spawn = fake_spawn;
-    if (!app_test_load_char(app, char_id)) return app;
+}
+
+/* The suite's one editor, showing char_id. NULL (after a failed CHECK) when it did not open or load. */
+static App *open_app(int char_id)
+{
+    App *app = app_test_shared_get(char_id);
+    if (app) setup_app(app);
     return app;
+}
+
+/* A private editor on pl00 (app_new has loaded it), for the test that closes it. */
+static App *open_private(int *errors)
+{
+    App *app = app_test_open(errors);
+    if (app) setup_app(app);
+    return app;
+}
+
+/* The end of a shared test: the editor goes back to the loaded state. */
+static void end_app(void)
+{
+    app_test_shared_end();
 }
 
 static const char *status(App *app)
@@ -355,11 +375,10 @@ static const EdMove *pick_move_dd(App *app, const char *category, const char *ca
 static void test_08_strider_moves_sync_undo_discard(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors, 0x05);
+    App *app = open_app(0x05);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     CHECK(app->char_data->hit_data.n > 0);
@@ -372,18 +391,17 @@ static void test_08_strider_moves_sync_undo_discard(void)
     CHECK(dat_is_orig(1));
     CHECK_INT_EQ(temp_dirs(), 0);
     if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5;
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one */
 static void test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     char *rerr = NULL;
@@ -421,7 +439,7 @@ static void test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one(
     CHECK_INT_EQ(temp_dirs(), 0);
     free(untouched);
     app_undo(app);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_
@@ -429,11 +447,10 @@ static void test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one(
 static void test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_alone(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     char *ov_path = fmt("%s\\tools\\move_editor\\move_overrides\\char_00.json", test_root());
@@ -470,7 +487,7 @@ static void test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_fil
     }
     free(ov_bytes);
     free(ov_path);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* test_editor.py MoveEditorVerificationTests.test_31_test_in_game_launches_the_dreamcast_exe, and the poll of a game
@@ -479,11 +496,10 @@ static void test_31_test_in_game_launches_the_dreamcast_exe(void)
 {
     reset_files();
     spawn_reset();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     app_test_in_game(app);
@@ -510,7 +526,7 @@ static void test_31_test_in_game_launches_the_dreamcast_exe(void)
     CHECK(!util_file_exists(page));
     CHECK(app->test_backup == NULL && app->test_ml_backup == NULL);
     CHECK_INT_EQ(temp_dirs(), 0);
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* Not ported: the fail-closed seam. With game_root set and no test_spawn, Test in Game starts nothing and restores. */
@@ -518,11 +534,10 @@ static void test_a_test_root_never_starts_the_real_game(void)
 {
     reset_files();
     spawn_reset();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     app->test_spawn = NULL;
@@ -537,7 +552,7 @@ static void test_a_test_root_never_starts_the_real_game(void)
     CHECK(!util_file_exists(page));
     CHECK_INT_EQ(temp_dirs(), 0);
     refused--; /* the one refusal this test asked for */
-    app_test_close(app, &errors);
+    end_app();
 }
 
 /* ---- restore paths: review focus 3 and 4 ---- */
@@ -546,11 +561,10 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
 {
     reset_files();
     spawn_reset();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     CHECK(app->char_data->hit_data.n > 0); /* an edit, so that the patched DAT differs */
@@ -675,10 +689,27 @@ static void test_test_game_restore_on_build_launch_stop_and_exit(void)
     CHECK(dat_is_orig(0));
     CHECK_INT_EQ(temp_dirs(), 0);
 
-    /* the editor closes while the game runs: app_free restores the user's files (a second press after an ended game:
-     * test_a_second_press_after_the_game_ended_restores_first) */
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage -= 5; /* the edit goes back */
+    put_file(release, "go\n");
+    end_app();
+}
+
+/* The editor closes while the game runs: app_free restores the user's files (a second press after an ended game:
+ * test_a_second_press_after_the_game_ended_restores_first). Private editor: the test is about app_free. */
+static void test_closing_the_editor_while_the_game_runs_restores_the_files(void)
+{
     reset_files();
     spawn_reset();
+    int errors = 0;
+    App *app = open_private(&errors);
+    CHECK(app != NULL);
+    if (!app || !app->char_data) {
+        if (app) app_test_close(app, &errors);
+        return;
+    }
+    CHECK(app->char_data->hit_data.n > 0); /* an edit, so that the patched DAT differs */
+    if (app->char_data->hit_data.n) app->char_data->hit_data.v[0].damage += 5;
+    app_sync_hit_data_to_ui(app);
     put_file(page, "old page\n");
     spawn.block = true;
     app_test_in_game(app);
@@ -770,11 +801,10 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
 {
     reset_files();
     spawn_reset();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data || !app->char_data->hit_data.n) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     app->char_data->hit_data.v[0].damage += 5; /* an edit, so that the patched DAT differs */
@@ -872,7 +902,7 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
     retried_then_tested(app);
 
     app->char_data->hit_data.v[0].damage -= 5;
-    app_test_close(app, &errors);
+    end_app();
     reset_files();
 }
 
@@ -880,11 +910,10 @@ static void test_a_second_press_after_the_game_ended_restores_first(void)
 static void test_test_game_prepare_exception_state(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     char *bounce_before = read_all(bounce_src);
@@ -937,7 +966,7 @@ static void test_test_game_prepare_exception_state(void)
     free(missing);
     free(bounce_before);
     put_back_dats();
-    app_test_close(app, &errors);
+    end_app();
 }
 
 static bool rebuild_done(App *app)
@@ -950,8 +979,7 @@ static bool rebuild_done(App *app)
 static void test_restart_recovery(void)
 {
     reset_files();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app) return;
     put_file(page, "old page\n");
@@ -990,7 +1018,8 @@ static void test_restart_recovery(void)
     CHECK(dat_is_orig(0));
     CHECK(file_is(page, "old page\n"));
     CHECK_INT_EQ(temp_dirs(), 0);
-    app_test_close(app, &errors);
+    app->char_data->hit_data.v[0].damage -= 5; /* the edit goes back */
+    end_app();
 }
 
 /* Writers must exclude one another, including through direct callbacks. */
@@ -998,11 +1027,10 @@ static void test_rebuild_and_test_game_exclude_each_other(void)
 {
     reset_files();
     spawn_reset();
-    int errors = 0;
-    App *app = open_app(&errors, 0x00);
+    App *app = open_app(0x00);
     CHECK(app != NULL);
     if (!app || !app->char_data) {
-        if (app) app_test_close(app, &errors);
+        if (app) end_app();
         return;
     }
     char *cmake = fake_cmake(0, true);
@@ -1055,7 +1083,8 @@ static void test_rebuild_and_test_game_exclude_each_other(void)
     CHECK(dat_is_orig(0));
     CHECK_INT_EQ(temp_dirs(), 0);
     app->rebuild_cmake = NULL;
-    app_test_close(app, &errors);
+    app->char_data->hit_data.v[0].damage -= 5; /* the edit goes back */
+    end_app();
     free(cmake);
 }
 
@@ -1106,7 +1135,6 @@ void suite_app_test_game(void)
         return;
     }
     editor_data_set_tool_argv(refuse_tool, NULL); /* this suite measures nothing */
-    test_08_strider_moves_sync_undo_discard();
     test_30_test_in_game_shows_the_edited_page_and_restores_the_old_one();
     test_34_test_in_game_page_shows_an_unsaved_rename_and_leaves_the_file_alone();
     test_31_test_in_game_launches_the_dreamcast_exe();
@@ -1117,6 +1145,9 @@ void suite_app_test_game(void)
     test_restart_recovery();
     test_initialization_interruption();
     test_rebuild_and_test_game_exclude_each_other();
+    test_08_strider_moves_sync_undo_discard(); /* pl05, last: the editor loaded pl00 itself, so pl00 costs no load */
+    app_test_shared_close();
+    test_closing_the_editor_while_the_game_runs_restores_the_files();
     put_file(release, "go\n");
     put_back_dats();
     for (int k = 0; k < 2; k++) free(orig_dat[k]);
