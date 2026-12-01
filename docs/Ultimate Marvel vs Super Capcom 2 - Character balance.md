@@ -20,11 +20,12 @@
   - [] Make it function more consistently in the corner
 
 ## Jill
+
 - [] Zombie summon
   - [] Able to summon sequentially, cancelling summon into summon without recovery, up to three times
     - [] Cannot summon both human zombie types at the same time
     - [] Can repeat a summon zombie once
-      - Examples: 
+      - Examples:
         - Dog, dog, crow
         - Crow, dog, crow
         - Fire zombie, crow, crow
@@ -37,7 +38,7 @@
   - [] Faster recovery
 - [] Charging S.T.A.R.
   - LP version
-    - [] 
+    - []
   - HP version
     - [] Faster charging
     - [] Charged version has faster startup that can combo after 5HK, jMP or jMK
@@ -110,10 +111,10 @@
 
 - Can cancel even normal double jump rising momentum with superhop (pressing `2`)
 - 5HP
-  - [] Super Jump cancellable
-  - [] Change Launch Angle to 31
+  - [x] Super Jump cancellable
+  - [x] Change Launch Angle to 31
 - [] j236x
-  - Allow Strider to move after the special move
+  - [] Allow Strider to move and attack after the special move
 - 236LP
   - [] Reduce startup
   - [] Reduce recovery
@@ -122,36 +123,62 @@
   - [] Ground bounce on hit
   - [] Reduce recovery
 - 623LP
-  - [] Special cancellable
+  - [x] Special cancellable
   - [] Reduce startup
-- 214LK
-  - Massively reduce startup
-  - Jump cancellable on block
-    - Jump has superjump properties (steering)
-  - Tracks/homing but does not follow to superjump height
-- 214HK
-  - Massively reduce startup
-  - Massively reduce recovery
-  - Tracks/homing everywhere and as an assist too
 - 623HP
-  - Full screen
-  - Hard knockdown on hit
-  - Special cancellable
+  - [] Full screen
+  - [] Hard knockdown on hit
+  - [] Special cancellable
+- 214LK
+  - [x] Massively reduce startup
+  - [x] Jump cancellable on block
+    - [x] Jump has superjump properties (steering) but very low height
+  - [x] Tracks/homing but does not follow to superjump height
+- 214HK
+  - [x] Ground bounce
+  - [x] Massively reduce startup
+  - [x] Massively reduce recovery
+  - [x] Tracks/homing everywhere and as an assist too, even outside of the screen e.g. Storm flying upwards from the top of the stage
 - 421x
-  - [] Reduce recovery
+  - [x] Reduce recovery
   - LK/HK versions
-    - [] Allow move and attack
-    - [] Turn towards the opponent's direction
+    - [x] Allow move (air steering) and attack after reappearing
+    - [x] Turn towards the opponent's direction
+- 214P (Wall cling stance)
+  - [] Allow acting much faster after clinging to the wall
+  - [] 46 (Wall change)
+    - [] Speed up
+- 46P (Formation B - Robot Summon)
+  - [x] Reduce recovery
+  - [x] 46P (Formation B - Robot Launch)
+    - [x] Reduce recovery
+    - [x] Allow it to be cancelled, as soon as the robot is launched, into 214P but instead of backwards, Strider goes to the wall he is facing
+- 236LK
+  - [x] Reduce recovery
+- 236HK
+  - [x] Reduce recovery
+  - [x] Soft knockdown on hit
+- 46LK
+  - [x] Massively reduce recovery
+  - [x] Hard knockdown on hit
+- 46HK
+  - [x] Bird drops bomb where the opponent is standing (instead of just in the corner)
+  - [x] Reduce recovery
+  - [x] Hard knockdown on hit
 - 22x
-  - Same as 421x
-  - Homing
-  - Can be used while airborne
-  - Each button has a different position relative to the opponent
-    - [] LP = UpLeft of the opponent
-    - [] HP = UpRight of the opponent
-    - [] LK = DownLeft of the opponent (on the ground, Strider appears at 421K height)
-    - [] HK = DownRight of the opponent (on the ground, Strider appears at 421K height)
+  - [x] Same animation as 421x
+  - [x] Homing
+  - [x] Very low recovery
+  - [x] Always facing the enemy on reappearance
+  - [x] Can be used while airborne
+  - [x] Each button has a different position relative to the opponent
+    - [x] LP = UpLeft of the opponent
+    - [x] HP = UpRight of the opponent
+    - [x] LK = DownLeft of the opponent (on the ground, Strider appears at 421K height)
+    - [x] HK = DownRight of the opponent (on the ground, Strider appears at 421K height)
     - Costs 50% gauge units
+- 236KK
+  - [x] Reduce recovery, allowing Strider to move while the animals are out
 
 # Marvel
 
