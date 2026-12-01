@@ -4392,7 +4392,6 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
     const char *init = NULL, *cond = n->text, *step = NULL;
     char *cond_s = NULL, *step_s = NULL;
     int count = 0;
-    bool first = n->kind == CTK_DO;
     RrStatus st = RS_OK;
 
     if (n->kind == CTK_FOR) {
@@ -4417,7 +4416,7 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
     step_s = step ? util_py_strip(step) : NULL;
 
     for (;;) {
-        if (!first && *cond_s) {
+        if (n->kind != CTK_DO && *cond_s) { /* a do statement tests after its body only (below) */
             CalcVal cv;
             bool ok;
             char *clip;
@@ -4428,7 +4427,6 @@ static RrStatus rr_loop(RrMachine *m, const CtNode *n, CalcMap *vars, const CFun
             if (st != RS_OK) break;
             if (!ok) break;
         }
-        first = false;
         count++;
         if (count > 100000) {
             st = rr_unknown("a loop that does not end");

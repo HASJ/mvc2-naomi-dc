@@ -703,6 +703,16 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
         *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
         return RS_OK;
     }
+    /* shl30_01_head_wind:704-705 steps past the last part it winds and
+       takes that work's overlay address without reading it; after the
+       fourteenth part there is no work. The value stays unknown. */
+    if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl30_01") &&
+        !strcmp(name, "SHL30_01_LW") && n == 1 && args[0].kind == CV_INT && args[0].u.i == 0 && m->cur_func &&
+        !strcmp(m->cur_func, "shl30_01_head_wind")) {
+        *taken = true;
+        *out = calc_none();
+        return RS_OK;
+    }
     if (m->fx && m->fx->cur_file && calc_set_has(m->fx->cur_file->lw_macros, name) && n > 0 && routine_run_is_work(args[0])) {
         *taken = true;
         if (!args[0].u.work->fx) {
