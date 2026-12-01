@@ -21,14 +21,17 @@
   points (144 a level); gauge the side's points, after the payment on a paid line; combo and guard the dash cancels
   counted before this line's own (after the move, on a free-* line); act and sp Ken's act_st and pl_sp_type; contact
   the SP_CONTACT_ bits; hits his combo count; em_guard the opponent's guard_cnt; em_dm whether the opponent is being
-  hit; free (last) the dash cancels counted under neither (a Hadouken's, before its shot touches) that still wait to see
-  what their shot starts.
+  hit; free the dash cancels counted under neither (a Hadouken's, before its shot touches) that still wait to see
+  what their shot starts; row (last) the Hadoukens dash-cancelled on whiff in a row, before this line's own (a
+  free-off line shows it after the cancel that line follows).
     paid         a dash cancel went through and took cost
     no-touch     refused: the special or hyper has not touched yet (contact=0), so a whiff can't be cancelled; the
                  Hadouken is exempt once its shot is out
     no-window    refused: it has touched, but a Shouryuuken is outside its window (623LP once he has left the
                  ground, j623LP past half of the rise, 623HP and j623HP from the frame whose routine sets up the second hit)
     no-count     refused: the combo has had its three, or the guard string its one
+    no-row       refused: a Hadouken on whiff (kind=0) with three Hadoukens already dash-cancelled on whiff in a row
+                 (row=3); it is checked after no-touch and no-window and before no-count and no-gauge, and nothing is paid
     no-gauge     refused: the gauge is short of cost
     combo-end    the game ended the combo (combo_reset): the combo's count is cleared
     combo-off    cleared by the once-a-frame check, no combo under way
@@ -125,6 +128,25 @@
        once. Ken not walking: f=4659 paid kind=0; f=4673 free-off, after the shot landed: the count waited the 14
        frames the shot flew (air_shot_cnt 1); the air shot sets no shot_flag, so without air_shot_cnt it would have
        been dropped at f=4660.
+  Hadouken row (a Hadouken dash-cancelled on whiff, kind=0, counts in hadou_row_cnt; three in a row are allowed and
+  the fourth is no-row; the row goes back to 0 only when Ken recovers from a Hadouken without cancelling it; run
+  once each with -Gauge, Cable idle, Ken not walking). Hadouken 't+2:down,(t+1)+3:right,(t+2)+2:b1', the dash
+  'dash' with 'left' pressed together at t+13 (the back dash: without the 'left' Ken dashes forward and the next
+  shot hits, paid kind=1), t = 4640, 4680, 4720, 4760: a new Hadouken is refused while the last shot is out, so
+  they are 40 frames apart.
+  a) four whiff cancels, then a fifth after an uncancelled one (-Frames 5100; the fifth at t=4840, the fourth
+       left to recover, its dash is refused):
+       f=4654 paid kind=0 cost=48 row=0 (720 to 672); f=4678 free-off row=1
+       f=4694 paid kind=0 row=1; f=4718 free-off row=2
+       f=4734 paid kind=0 row=2; f=4758 free-off row=3
+       f=4774 no-row kind=0 cost=48 gauge=591 row=3 (the gauge is not taken; the fourth Hadouken goes on to its end)
+       f=4854 paid kind=0 gauge=548 row=0 (the fifth: the row went back to 0 when the fourth recovered)
+  b) a Hadouken cancelled into a special is not counted and not limited once the row is full: three whiff cancels
+       as above, then 't+2:down,(t+1)+3:right,(t+2)+2:b1' at t=4760 and the Shouryuuken '4776+2:right,
+       4778+3:down,4779+3:right,4780+2:b1' (not overlapping its first steps: right then down then right), then
+       'dash' every second frame from 4787 (-Frames 5000): f=4780 no-row kind=0 row=3 (the double tap of forward
+       asked for a dash, refused); the Shouryuuken comes out; f=4788 no-touch kind=0 sp=1 contact=0 row=3 (the
+       Shouryuuken whiffs, so the dash is no-touch; the row is still 3: the cancel into it did not count)
   Frame order: the game runs the commands (pl27_com_ck, where the dash is asked for) before the move's routine in
   the same tick, and skips the routine on a hit stop tick (the hit stop is counted down after it). The routine
   takes the HP's second-hit mark (56 on the ground, 57 in the air) after the check, so the check looks one

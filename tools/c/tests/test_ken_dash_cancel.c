@@ -135,6 +135,25 @@ static void test_free(void)
     CHECK_INT_EQ(fr, 0); CHECK_INT_EQ(combo, 2); CHECK_INT_EQ(guard, 1);
 }
 
+/* At most three Hadoukens in a row dash-cancelled on whiff: only a Hadouken cancelled under neither a combo nor a
+   guard string counts and is refused. */
+static void test_hadou_row(void)
+{
+    int row;
+
+    CHECK_INT_EQ(PL27_HADOU_ROW_MAX, 3);
+    /* a Hadouken's free cancel: allowed at 0, 1, 2 and refused from 3 */
+    for (row = 0; row < 3; row++) CHECK(pl27_hadou_row_ok(1, PL27_DASH_FREE, row));
+    for (row = 3; row < 8; row++) CHECK(!pl27_hadou_row_ok(1, PL27_DASH_FREE, row));
+    /* a Hadouken's combo or guard cancel follows those limits: allowed at any row */
+    for (row = 0; row < 8; row++) {
+        CHECK(pl27_hadou_row_ok(1, PL27_DASH_COMBO, row));
+        CHECK(pl27_hadou_row_ok(1, PL27_DASH_GUARD, row));
+    }
+    /* another move's free cancel: allowed at any row */
+    for (row = 0; row < 8; row++) CHECK(pl27_hadou_row_ok(0, PL27_DASH_FREE, row));
+}
+
 /* The rise's first half, in whole gravity steps: the LP launches at 20, the HP at 32. */
 static void test_rise_half(void)
 {
@@ -232,4 +251,5 @@ void suite_ken_dash_cancel(void)
     test_guard_limit();
     test_counts_apart();
     test_free();
+    test_hadou_row();
 }

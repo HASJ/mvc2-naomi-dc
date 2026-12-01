@@ -1,5 +1,5 @@
-/* Ken's dash cancels out of specials and hypers (s_pl27.c): what one costs and how many a combo or a guard
-   string allows. Plain C89 with no game header, so tools/c/tests/test_ken_dash_cancel.c builds it too. */
+/* Ken's dash cancels out of specials and hypers (s_pl27.c): what one costs, how many a combo or a guard
+   string allows and how many Hadoukens in a row may be cancelled on whiff. Plain C89 with no game header, so tools/c/tests/test_ken_dash_cancel.c builds it too. */
 #ifndef PL27_DASH_H
 #define PL27_DASH_H
 
@@ -9,6 +9,7 @@
 #define	PL27_DASH_HYPER_COST	PL27_GAUGE_LEVEL	/* out of a hyper, hit or guarded: a level */
 #define	PL27_DASH_COMBO_MAX		3	/* dash cancels a combo */
 #define	PL27_DASH_GUARD_MAX		1	/* dash cancels a guard string */
+#define	PL27_HADOU_ROW_MAX		3	/* Hadoukens in a row that may be dash-cancelled on whiff */
 
 /* what a dash cancel is counted under */
 #define	PL27_DASH_FREE		0	/* neither (a Hadouken before its shot touches): the price on hit; counted in free_cnt until
@@ -42,6 +43,16 @@ static void pl27_dash_add( int kind, unsigned char *combo_cnt, unsigned char *gu
 	if( kind == PL27_DASH_GUARD ) ( *guard_cnt ) ++ ;
 	else if( kind == PL27_DASH_COMBO ) ( *combo_cnt ) ++ ;
 	else ( *free_cnt ) ++ ;
+}
+
+/* Whether a Hadouken may be dash-cancelled now, by the Hadoukens already dash-cancelled on whiff in a row (row).
+   Only a Hadouken cancelled under neither a combo nor a guard string (PL27_DASH_FREE: its shot is out and
+   nothing of his is under way) is on whiff; one inside a combo or a guard string follows their limits, and any
+   other move is not limited here. The row ends only when he recovers from a Hadouken without cancelling it. */
+static int pl27_hadou_row_ok( int hadou, int kind, int row )
+{
+	if( !hadou || kind != PL27_DASH_FREE ) return 1 ;
+	return row < PL27_HADOU_ROW_MAX ;
 }
 
 /* what pl27_dash_free_ck did */

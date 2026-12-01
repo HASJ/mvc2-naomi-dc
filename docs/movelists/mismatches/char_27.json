@@ -58,7 +58,7 @@
     "code_timers": [
       "shl27_00_init:94 timer1 {'LP': 32, 'HP': 32}",
       "shl27_00_air_init:206 timer1 {'LP': 24, 'HP': 24}",
-      "hadou_move:1402 cancel_timer {'LP': 100, 'HP': 100}"
+      "hadou_move:1435 cancel_timer {'LP': 100, 'HP': 100}"
     ]
   },
   {
@@ -91,7 +91,7 @@
     "code_timers": [
       "shl27_00_init:94 timer1 {'LP': 32, 'HP': 32}",
       "shl27_00_air_init:206 timer1 {'LP': 24, 'HP': 24}",
-      "hadou_move:1402 cancel_timer {'LP': 100, 'HP': 100}"
+      "hadou_move:1435 cancel_timer {'LP': 100, 'HP': 100}"
     ]
   },
   {
@@ -151,7 +151,7 @@
     },
     "note": "",
     "code_timers": [
-      "tatsumaki_rise:1604 timer0 {'LK': 3, 'HK': 3}"
+      "tatsumaki_rise:1637 timer0 {'LK': 3, 'HK': 3}"
     ]
   },
   {
@@ -182,7 +182,7 @@
     },
     "note": "",
     "code_timers": [
-      "tatsumaki_rise:1604 timer0 {'LK': 3, 'HK': 3}"
+      "tatsumaki_rise:1637 timer0 {'LK': 3, 'HK': 3}"
     ]
   },
   {
@@ -214,7 +214,7 @@
     },
     "note": "",
     "code_timers": [
-      "jtatsumaki_init:1738 timer0 {'LK': 1, 'HK': 3}"
+      "jtatsumaki_init:1771 timer0 {'LK': 1, 'HK': 3}"
     ]
   },
   {
@@ -246,7 +246,7 @@
     },
     "note": "",
     "code_timers": [
-      "jtatsumaki_init:1738 timer0 {'LK': 1, 'HK': 3}"
+      "jtatsumaki_init:1771 timer0 {'LK': 1, 'HK': 3}"
     ]
   },
   {
@@ -337,12 +337,12 @@
     },
     "note": "far_clock,keep_rec",
     "code_timers": [
-      "shippu_init:2404 timer0 {'LK': 0, 'HK': 0}",
-      "shippu_kick:2450 timer0 {'LK': 1, 'HK': 1}",
-      "shippu_kick:2462 timer0 {'LK': 0, 'HK': 0}",
-      "shippu_kick:2464 timer1 {'LK': 4, 'HK': 4}",
-      "shippu_rush:2496 timer0 {'LK': 0, 'HK': 0}",
-      "shippu_mash:2593 timer0 {'LK': 6, 'HK': 6}"
+      "shippu_init:2438 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_kick:2484 timer0 {'LK': 1, 'HK': 1}",
+      "shippu_kick:2496 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_kick:2498 timer1 {'LK': 4, 'HK': 4}",
+      "shippu_rush:2530 timer0 {'LK': 0, 'HK': 0}",
+      "shippu_mash:2627 timer0 {'LK': 6, 'HK': 6}"
     ]
   }
 ]

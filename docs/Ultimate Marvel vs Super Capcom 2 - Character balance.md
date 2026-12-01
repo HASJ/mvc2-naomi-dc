@@ -69,6 +69,9 @@
     - A Hadouken (ground or air) cancelled outside both (the shot is out and hasn't touched, no combo or block string under way) costs the on-hit 33%
       - It counts in the combo its shot starts when the shot hits, and as the block string's one when the shot is blocked
       - It isn't counted if the shot is gone (it hit nothing or left the screen) with neither under way
+  - [x] At most three Hadoukens in a row dash-cancelled on whiff
+    - Only dash cancels count and are refused: cancelling a Hadouken into a special or a hyper is not limited
+    - The row ends, and the count goes back to zero, only when Ken recovers from a Hadouken without cancelling it; hits and blocks in between and time do not clear it
 - [x] 623LP launches higher and soft knockdowns
 - [x] Hadouken (ground and air) is cancellable into specials, hypers and dashes from the moment the shot is out
 - [x] 623HP causes a hard knockdown
