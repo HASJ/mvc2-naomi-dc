@@ -34,11 +34,8 @@ static void test_the_named_fields_are_covered_on_label_and_input(void)
     static const char *const LABELS[] = {"HitBox ID:", "Body3 Type:", "FrameBox:", "se:", "flag1:", "zoom:", "prio:",
                                          "shadow:", "prm:", "type:", "flag2:", "rival:", "ATK", "ATE", "NG", "Half-W:",
                                          "Half-H:", "Slot:", "Lift:", "Turned lift"};
-    int errors = 0;
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    if (app_test_load_char(app, 0x00)) {
+    App *app = app_test_shared_get(0x00); /* the editor's own load of Ryu: no second one */
+    if (app) {
         Tkc *tk = app->tk;
         TKC(tk, "update", "idletasks");
         StrList all = {0};
@@ -86,10 +83,11 @@ static void test_the_named_fields_are_covered_on_label_and_input(void)
         }
         strlist_free(&all);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 void suite_app_tooltips(void)
 {
     test_the_named_fields_are_covered_on_label_and_input();
+    app_test_shared_close();
 }

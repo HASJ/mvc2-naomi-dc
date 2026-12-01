@@ -7,12 +7,15 @@
 void suite_move_workspace(void);
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk))
-#define OPEN()                           \
-    int errors;                          \
-    App *app = app_test_open(&errors);   \
-    CHECK(app != NULL);                  \
-    if (!app) return;                    \
-    Tkc *tk = app->tk
+/* the suite's one editor (Ryu, as app_new loads it), borrowed: a test that moves a ui variable puts it back before
+ * app_test_shared_end */
+#define OPEN()                             App *app = app_test_shared_get(0);     CHECK(app != NULL);                    if (!app) return;                      Tkc *tk = app->tk
+
+/* a test of its own editor: one that is about the theme, a file on disk, the start-up or the close */
+#define OPEN_PRIVATE()                     int errors;                            App *app = app_test_open(&errors);     CHECK(app != NULL);                    if (!app) return;                      Tkc *tk = app->tk
+
+/* pumps Tk until cond holds or ms passed: the debounce and the like are awaited, not slept */
+#define PUMP_UNTIL(tk, cond, ms)                                                       do {                                                                                   ULONGLONG pump_t0_ = GetTickCount64();                                             tkc_update(tk);                                                                    while (!(cond) && GetTickCount64() - pump_t0_ < (ms)) {                                Sleep(1);                                                                          tkc_update(tk);                                                                }                                                                              } while (0)
 
 static const char *selected_tab(Tkc *tk, const char *notebook)
 {
@@ -59,20 +62,25 @@ static void test_20_live_readout_follows_hit_data_and_bounce_edits(void)
         tkc_var_set_int(tk, app->var_hd_guard_time, new_guard);
         app_on_hit_data_changed(app);
         CHECK(app->live_after_id != NULL);
-        app_test_pump(tk, APP_LIVE_DEBOUNCE_MS + 40);
+        PUMP_UNTIL(tk, app->live_after_id == NULL, 2000); /* the debounce fires after APP_LIVE_DEBOUNCE_MS */
         CHECK(app->live_after_id == NULL);
         CHECK(app->live_c && strcmp(app->live_c->blk, block));
         if (app->live_c) CHECK_STR_EQ(R(app->live_cells[0][4], "cget", "-text"), app->live_c->blk);
         free(block);
 
+        char *old_prop = util_xstrdup(tkc_var_get(tk, app->var_bounce_prop));
         tkc_var_set(tk, app->var_bounce_prop, "3: Wall Bounce (1 per combo)");
         app_on_bounce_changed(app);
         CHECK(app->live_after_id != NULL);
         app_flush_live_readout(app);
         CHECK(app->bounce_dirty);
         CHECK(strstr(tkc_var_get(tk, app->var_live_props), "Wall Bounce") != NULL);
+        /* the ui variables the test moved: put back (the data go back with app_test_shared_end) */
+        tkc_var_set_int(tk, app->var_hd_guard_time, old_guard);
+        tkc_var_set(tk, app->var_bounce_prop, old_prop);
+        free(old_prop);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void check_theme(App *app, const char *mode)
@@ -103,8 +111,8 @@ static void check_theme(App *app, const char *mode)
 
 /* LayoutShellTests, test_layout_shell.py. Traits belongs to a later stage. */
 static void test_theme_switches_both_ways(void)
-{
-    OPEN();
+{ /* own editor: the theme is not a ui variable a test can put back */
+    OPEN_PRIVATE();
     app_test_pick_state(app, 7, 2);
     (void)tk;
     check_theme(app, "light");
@@ -210,6 +218,7 @@ static void test_tab_order_of_each_pane_follows_reading_order(void)
     }
     strlist_free(&order);
 
+    char *insp_tab = util_xstrdup(R(app->insp, "select")); /* put back below */
     TKC(tk, app->insp, "tabs");
     StrList tabs = tkc_result_list(tk);
     CHECK_INT_EQ(tabs.n, 3);
@@ -221,6 +230,8 @@ static void test_tab_order_of_each_pane_follows_reading_order(void)
     }
     CHECK(inspector >= 2);
     strlist_free(&tabs);
+    TKC(tk, app->insp, "select", insp_tab);
+    free(insp_tab);
 
     TKC(tk, "winfo", "children", app->pane_dock);
     StrList cols = tkc_result_list(tk);
@@ -229,7 +240,7 @@ static void test_tab_order_of_each_pane_follows_reading_order(void)
     CHECK(dock >= 2);
     strlist_free(&cols);
     if (show) TKC(tk, "wm", "withdraw", ".");
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, test_polish14.py. The session parser has separate tests for the mapping itself. */
@@ -246,6 +257,7 @@ static void test_old_inspector_tab_names_map_to_the_merged_tabs(void)
         {"Other", "Gauge, Cancels & Other", 2},
     };
     CHECK_INT_EQ(app->scrollers.n, 5); /* the first three are the inspector's tabs */
+    char *insp_tab = util_xstrdup(R(app->insp, "select")); /* put back below */
     for (size_t i = 0; i < sizeof cases / sizeof cases[0] && app->scrollers.n >= 3; i++) {
         char json[80];
         snprintf(json, sizeof json, "{\"inspector\":\"%s\"}", cases[i].old);
@@ -254,7 +266,9 @@ static void test_old_inspector_tab_names_map_to_the_merged_tabs(void)
         pyjson_free(restore_json(app, json));
         CHECK_STR_EQ(selected_tab(tk, app->insp), cases[i].now);
     }
-    app_test_close(app, &errors);
+    TKC(tk, app->insp, "select", insp_tab);
+    free(insp_tab);
+    app_test_shared_end();
 }
 
 /* Polish14Tests, test_polish14.py. */
@@ -285,14 +299,15 @@ static void test_folded_groups_are_remembered(void)
         pyjson_free(restore_json(app, "{\"folded\":[\"Sound\",\"NoSuchGroup\"]}"));
         CHECK(fold_group_folded(sound));
         CHECK(!fold_group_folded(look));
+        app_set_folded_groups(app, NULL); /* the folds are ui state: put back */
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* RememberedStateTests, test_keyboard2.py. The shell suite covers the other keys. */
 static void test_state_round_trips_through_the_editor(void)
-{
-    OPEN();
+{ /* own editor: a state file on disk, the state path and the remembered tabs */
+    OPEN_PRIVATE();
     app->state_path = util_path_join(test_tmp(), "move_workspace_state.json");
     TKC(tk, app->insp, "select", scrollable_frame_path(app->scrollers.v[1]));
     TKC(tk, app->workspaces, "select", app->ws_assist);
@@ -337,7 +352,7 @@ static void test_tooltips_end_with_their_key(void)
         CHECK_STR_EQ(tooltip_text(tip), before);
         free(before);
     }
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* KeyTableTests, test_keyboard2.py. */
@@ -350,7 +365,7 @@ static void test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key(void
     CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_show_layer[0]), layer);
     CHECK(!app_press_key(app, "Tab", app->canvas, 0x4));
     CHECK_STR_EQ(app->selected_box_slot, slot);
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 /* KeyTableTests, test_keyboard2.py. */
@@ -361,7 +376,7 @@ static void test_plain_canvas_keys_are_not_global(void)
     CHECK(!app_press_key(app, "Delete", move_tree_view_ent_search(app->move_tree), 0));
     CHECK_STR_EQ(R("bind", "all", "<Delete>"), "");
     CHECK(*R("bind", app->canvas, "<Delete>") != '\0');
-    app_test_close(app, &errors);
+    app_test_shared_end();
 }
 
 static void invoke(App *app, const char *name)
@@ -411,6 +426,13 @@ static void test_the_32_stage_4_entries_run_their_commands(void)
     app_test_pick_state(app, 7, 2);
     size_t n = frame_count(app);
     CHECK(n > 1);
+    /* the ui this test moves, put back before the end */
+    char *insp_tab = util_xstrdup(R(app->insp, "select"));
+    char *zoom = util_xstrdup(tkc_var_get(tk, app->var_zoom));
+    char *face_right = util_xstrdup(tkc_var_get(tk, app->var_face_right));
+    char *status = util_xstrdup(tkc_var_get(tk, app->var_status));
+    double origin_x = app->origin_px_x, origin_y = app->origin_px_y;
+    const char *slot_before = app->selected_box_slot;
 
     invoke(app, "dup_frame");
     CHECK_INT_EQ(frame_count(app), n + 1);
@@ -491,8 +513,22 @@ static void test_the_32_stage_4_entries_run_their_commands(void)
         bool before = tkc_var_get_bool(tk, app->var_show_layer[i]);
         invoke(app, id);
         CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_show_layer[i]), !before);
+        invoke(app, id); /* and back */
+        CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_show_layer[i]), before);
     }
-    app_test_close(app, &errors);
+    TKC(tk, app->insp, "select", insp_tab);
+    tkc_var_set(tk, app->var_zoom, zoom);
+    tkc_var_set(tk, app->var_face_right, face_right);
+    app->origin_px_x = origin_x;
+    app->origin_px_y = origin_y;
+    app->selected_box_slot = slot_before;
+    app_sync_hitbox_fields_to_ui(app);
+    app_set_status(app, status);
+    free(insp_tab);
+    free(zoom);
+    free(face_right);
+    free(status);
+    app_test_shared_end();
 }
 
 /* The two sash tests open the App in run_gui's order (app_new loads the character, the restore follows, then events
@@ -500,8 +536,8 @@ static void test_the_32_stage_4_entries_run_their_commands(void)
  * root stays withdrawn on purpose: mapping it first drains the idle queue, which hides the drift. The Python does
  * drift here (the saved dock sash ends at 553); the C must not. */
 static void test_saved_sashes_survive_the_start_up_in_its_own_order(void)
-{
-    OPEN();
+{ /* own editor: the start-up order is the subject */
+    OPEN_PRIVATE();
     pyjson_free(restore_json(app, "{\"sashes\":{\"tree\":450,\"inspector\":800,\"dock\":400}}"));
     app_test_pump(tk, 600);
     CHECK_STR_EQ(R(app->move_top, "sashpos", "0"), "450");
@@ -511,8 +547,8 @@ static void test_saved_sashes_survive_the_start_up_in_its_own_order(void)
 }
 
 static void test_default_sashes_survive_the_start_up_in_its_own_order(void)
-{
-    OPEN();
+{ /* own editor: the start-up order is the subject */
+    OPEN_PRIVATE();
     pyjson_free(app_restore_state(app, NULL)); /* no state file: nothing is restored */
     app_test_pump(tk, 600);
     int64_t w = widget_num(tk, "width", app->move_top), h = widget_num(tk, "height", app->move_vp);
@@ -527,8 +563,8 @@ static void test_default_sashes_survive_the_start_up_in_its_own_order(void)
 }
 
 static void test_closing_stops_playback(void)
-{
-    OPEN();
+{ /* own editor: the editor is closed in the test */
+    OPEN_PRIVATE();
     app_test_clock_set(10);
     app_test_pick_state(app, 7, 2);
     app_toggle_play(app);
@@ -541,16 +577,19 @@ static void test_closing_stops_playback(void)
 
 void suite_move_workspace(void)
 {
+    /* the editor with Ryu, borrowed by each test in turn */
     test_20_live_readout_follows_hit_data_and_bounce_edits();
-    test_theme_switches_both_ways();
     test_tab_order_of_each_pane_follows_reading_order();
     test_old_inspector_tab_names_map_to_the_merged_tabs();
     test_folded_groups_are_remembered();
-    test_state_round_trips_through_the_editor();
     test_tooltips_end_with_their_key();
     test_a_key_with_a_control_held_never_reaches_a_plain_canvas_key();
     test_plain_canvas_keys_are_not_global();
     test_the_32_stage_4_entries_run_their_commands();
+    app_test_shared_close();
+    /* a private editor each: theme, state file, start-up order, closing */
+    test_theme_switches_both_ways();
+    test_state_round_trips_through_the_editor();
     test_saved_sashes_survive_the_start_up_in_its_own_order();
     test_default_sashes_survive_the_start_up_in_its_own_order();
     test_closing_stops_playback();

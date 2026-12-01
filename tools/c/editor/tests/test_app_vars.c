@@ -34,6 +34,9 @@ static int errors;
 
 #define OPEN(tk, app) OPEN_WITH(tk, app, app_test_open_app(tk))
 
+/* the suite's one editor (Ryu, as app_new loads it), borrowed: app_test_shared_end gives it back */
+#define SHARED(tk, app)                     App *app = app_test_shared_get(0);     CHECK(app != NULL);                     if (!app) return;                       Tkc *tk = app->tk
+
 /* A failed first load leaves the model and variables at their construction defaults. */
 static App *open_without_character(Tkc *tk)
 {
@@ -56,6 +59,31 @@ static void close_all(Tkc *tk, App *app)
     app_test_close(app, &errors);
 }
 
+/* One editor with a failed first load, for the tests that only read what a failed load leaves behind (the variables'
+ * defaults, their names, the model): they change nothing, so they borrow it in turn. */
+static App *failed_app;
+
+static App *failed_get(void)
+{
+    if (!failed_app) {
+        Tkc *tk = app_test_open_tk(&errors);
+        CHECK(tk != NULL);
+        if (!tk) return NULL;
+        failed_app = open_without_character(tk);
+    }
+    return failed_app;
+}
+
+static void failed_close(void)
+{
+    if (!failed_app) return;
+    App *app = failed_app;
+    failed_app = NULL;
+    app_test_close(app, &errors);
+}
+
+#define OPEN_FAILED(tk, app)             App *app = failed_get();             CHECK(app != NULL);                  if (!app) return;                    Tkc *tk = app->tk
+
 /* The variable var holds want; "(missing)" when it does not exist */
 static void check_var(Tkc *tk, const char *var, const char *want)
 {
@@ -74,7 +102,7 @@ typedef struct {
 
 static void test_every_variable_has_its_python_default(void)
 {
-    OPEN_WITH(tk, app, open_without_character(tk));
+    OPEN_FAILED(tk, app); /* the defaults a failed first load leaves */
     char bounce[200];
     snprintf(bounce, sizeof bounce, "0: %s (%s)", constants_bounce_props[0].name, constants_bounce_props[0].desc);
     const Want want[] = {
@@ -221,12 +249,11 @@ static void test_every_variable_has_its_python_default(void)
         CHECK_STR_EQ(app->var_show_layer[i], full);
         check_var(tk, app->var_show_layer[i], "1");
     }
-    close_all(tk, app);
 }
 
 static void test_whiff_normal_is_the_gauge_table(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     IntVec tbl = {0};
     c_data_parse_atck_gauge_tbl(test_root(), &tbl);
     CHECK_INT_EQ(app->atck_gauge_tbl.n, tbl.n);
@@ -241,12 +268,13 @@ static void test_whiff_normal_is_the_gauge_table(void)
         check_var(tk, app->var_whiff_normal[i], val);
     }
     VEC_FREE(&tbl);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_rules_are_parsed(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
+    (void)tk;
     BounceVec b = {0};
     CancelVec c = {0};
     c_data_parse_bounce_rules(test_root(), &b);
@@ -257,12 +285,12 @@ static void test_the_rules_are_parsed(void)
     CHECK_INT_EQ(app->cancel_rules.n, c.n);
     c_data_bounce_rules_free(&b);
     c_data_cancel_rules_free(&c);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_the_choice_models(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     CHECK_INT_EQ(choice_model_count(&app->cb_cat), 28);
     CHECK_INT_EQ(1 + CONSTANTS_N_ANIM_GROUPS, 28);
     CHECK_STR_EQ(choice_model_at(&app->cb_cat, 0), "All Categories");
@@ -286,14 +314,14 @@ static void test_the_choice_models(void)
     CHECK_INT_EQ(choice_model_count(&app->cb_version), 1);
     CHECK_INT_EQ(choice_model_count(&app->cb_atck), 128);
     CHECK_INT_EQ(choice_model_current(&app->cb_action), 0);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* tkc_var gives "<name>.2" to a name in use: app_new makes each variable once. Without a character, because a loaded
  * one builds the Assists page, whose three slots share their variables' stems on purpose. */
 static void test_no_variable_name_has_a_number_after_a_dot(void)
 {
-    OPEN_WITH(tk, app, open_without_character(tk));
+    OPEN_FAILED(tk, app);
     TKC(tk, "info", "vars", "::mv::*");
     StrList names = tkc_result_list(tk);
     CHECK(names.n >= 123 + 8 + 4 + 3); /* _init_vars and the status bar's three */
@@ -311,12 +339,12 @@ static void test_no_variable_name_has_a_number_after_a_dot(void)
     }
     CHECK_INT_EQ(numbered, 0);
     strlist_free(&names);
-    close_all(tk, app);
 }
 
 static void test_the_state_of_init(void)
 {
-    OPEN_WITH(tk, app, open_without_character(tk));
+    OPEN_FAILED(tk, app);
+    (void)tk;
     CHECK(app->char_data == NULL);
     CHECK(app->char_catalog == NULL);
     CHECK(app->pl_archive == NULL);
@@ -372,7 +400,6 @@ static void test_the_state_of_init(void)
     app_snapshot_free(NULL);
     app_push_undo(app);
     CHECK_INT_EQ(app->undo_stack.n, 0);
-    close_all(tk, app);
 }
 
 static void test_the_shared_constants(void)
@@ -398,7 +425,7 @@ static void test_the_shared_constants(void)
 /* Python's dict and list of variables have no attribute name a tooltip could find, nor do these names */
 static void test_the_layer_and_whiff_variables_get_no_tooltip(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
     char key[48];
     for (int i = 0; i < 8; i++) {
         snprintf(key, sizeof key, "show_layer_%s", APP_BOX_SLOT_ORDER[i]);
@@ -417,13 +444,16 @@ static void test_the_layer_and_whiff_variables_get_no_tooltip(void)
     TKW(tk, "ttk::checkbutton", named_field_frame, "checkbutton", "-variable", app->var_hd_no_chip);
     CHECK(tooltip_field("hd_no_chip") != NULL);
     CHECK_INT_EQ(tooltips_apply(app->tips, named_field_frame), 1);
-    close_all(tk, app);
+    tkc_destroy(tk, named_field_frame); /* the probe widgets go, the editor is borrowed */
+    tkc_destroy(tk, frm);
+    app_test_shared_end();
 }
 
 /* The status bar keeps the shell's text: the character and nothing unsaved */
 static void test_refresh_statusbar_is_the_shells(void)
 {
-    OPEN(tk, app);
+    SHARED(tk, app);
+    char *status_before = util_xstrdup(tkc_var_get(tk, app->var_status));
     tkc_var_set(tk, app->var_sb_char, "x");
     tkc_var_set(tk, app->var_sb_dirty, "y");
     app_refresh_statusbar(app);
@@ -433,7 +463,9 @@ static void test_refresh_statusbar_is_the_shells(void)
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     app_set_status(app, "Hello.");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Hello.");
-    close_all(tk, app);
+    app_set_status(app, status_before); /* the status line is a ui variable: put back */
+    free(status_before);
+    app_test_shared_end();
 }
 
 /* _get_frame_box, _current_frames and _current_frame are real: they read char_data and current_seq */
@@ -495,10 +527,8 @@ static void test_the_frame_readers(void)
 
 static void test_field_registry_tracks_widget_lifetime(void)
 {
-    App *app = app_test_open(&errors);
-    CHECK(app != NULL);
-    if (!app) return;
-    Tkc *tk = app->tk;
+    SHARED(tk, app);
+    char *status_before = util_xstrdup(tkc_var_get(tk, app->var_status));
     const char *var = tkc_var(tk, "registry");
     const char *entry = TKW(tk, "ttk::entry", ".", "registry", "-textvariable", var);
     CHECK(app_field_of(app, entry) == NULL);
@@ -517,7 +547,9 @@ static void test_field_registry_tracks_widget_lifetime(void)
     found = app_test_find_by_var(tk, ".", "TEntry", var);
     CHECK(found == NULL);
     free(found);
-    app_test_close(app, &errors);
+    app_set_status(app, status_before); /* the status line is a ui variable: put back */
+    free(status_before);
+    app_test_shared_end();
 }
 
 static int fired;
@@ -529,7 +561,7 @@ static void count_fire(void *ctx)
 
 /* app_free cancels the App's timers when it runs before tkc_free; after it, they are gone already */
 static void test_app_free_before_and_after_tkc_free(void)
-{
+{ /* private opens: the test is about app_free and tkc_free, and one of them about a failed load */
     fired = 0;
     {
         OPEN(tk, app);
@@ -564,16 +596,21 @@ static void test_app_free_before_and_after_tkc_free(void)
 
 void suite_app_vars(void)
 {
-    test_every_variable_has_its_python_default();
+    /* the editor with Ryu, borrowed by each test in turn */
     test_whiff_normal_is_the_gauge_table();
     test_the_rules_are_parsed();
     test_the_choice_models();
-    test_no_variable_name_has_a_number_after_a_dot();
-    test_the_state_of_init();
-    test_the_shared_constants();
     test_the_layer_and_whiff_variables_get_no_tooltip();
     test_refresh_statusbar_is_the_shells();
-    test_the_frame_readers();
     test_field_registry_tracks_widget_lifetime();
+    app_test_shared_close();
+    /* the editor whose first load failed, borrowed by the tests that only read it */
+    test_every_variable_has_its_python_default();
+    test_no_variable_name_has_a_number_after_a_dot();
+    test_the_state_of_init();
+    failed_close();
+    test_the_shared_constants();
+    test_the_frame_readers();
+    /* about app_free's order, with a failed load of its own */
     test_app_free_before_and_after_tkc_free();
 }

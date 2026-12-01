@@ -544,8 +544,7 @@ static void test_free_with_work_pending(void)
     start(b);
     int n = 0;
     tkc_after(b, NULL, 20, bump, &n);
-    Sleep(30);
-    pump(b, &n);
+    pump(b, &n); /* waits for the timer itself */
     CHECK_INT_EQ(n, 1);
     CHECK_INT_EQ(late_fires, 0);
     CHECK_INT_EQ(handled, 0);

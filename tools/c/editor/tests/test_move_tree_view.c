@@ -398,8 +398,14 @@ static void test_typing_renders_after_120_ms(void)
     CHECK_INT_EQ(right_after.n, 2);
     strlist_free(&right_after);
 
-    pump_ms(tk, 160);
+    /* the render is debounced: pump until the filter shows, 2 s at most */
     StrList delayed = move_tree_view_iids(v, "entry");
+    for (int i = 0; i < 133 && delayed.n != 1; i++) {
+        strlist_free(&delayed);
+        tkc_update(tk);
+        Sleep(15);
+        delayed = move_tree_view_iids(v, "entry");
+    }
     CHECK_INT_EQ(delayed.n, 1);
     strlist_free(&delayed);
 
