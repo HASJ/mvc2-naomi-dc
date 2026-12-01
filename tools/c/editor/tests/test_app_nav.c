@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "app_test.h"
 #include "c_data.h"
 #include "editor_data.h"
 #include "move_catalog.h"
@@ -21,19 +22,6 @@
 void suite_app_nav(void);
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk)) /* one command, its result */
-
-static int errors; /* dies inside callbacks: none is expected */
-static void on_error(void *ctx, const char *msg)
-{
-    (void)ctx;
-    errors++;
-    fprintf(stderr, "app_nav: a callback died: %s\n", msg);
-}
-
-static bool fake_dark(void)
-{
-    return true;
-}
 
 /* The message boxes: every case answers them here, none is shown */
 typedef struct {
@@ -55,40 +43,46 @@ static TkcMsgResult msg_hook(void *ctx, TkcMsgKind kind, const char *parent, con
     return log->reply;
 }
 
-static Tkc *open_tk(void)
+/* every case answers the message boxes here: a fresh log, "No" for the answer */
+static void use_msg_log(Tkc *tk)
 {
-    char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
-    if (!tk) {
-        fprintf(stderr, "app_nav: Tk did not start: %s\n", err ? err : "?");
-        free(err);
-        return NULL;
-    }
-    tkc_set_error_handler(tk, on_error, NULL);
     memset(&msgs, 0, sizeof msgs);
     msgs.reply = TKC_MSG_NO;
     tkc_set_msg_hook(tk, msg_hook, &msgs);
-    return tk;
 }
 
-/* one withdrawn Tkc and App, or a failed check and a return */
-#define OPEN_WITH(tk, app, start)         \
-    Tkc *tk = open_tk();                  \
-    if (!tk) {                            \
-        CHECK(0);                         \
-        return;                           \
-    }                                     \
-    app_theme_uses_dark = fake_dark;      \
+/* The shared editor (app_test.h, "one editor per suite"), on character id (Ryu unless the case says otherwise): a
+ * case that only reads, picks or edits and gives the editor back with close_all costs no open and no load. */
+#define OPEN_ON(tk, app, id)                    \
+    App *app = app_test_shared_get(id);         \
+    CHECK(app != NULL);                         \
+    if (!app) return;                           \
+    Tkc *tk = app->tk;                          \
+    use_msg_log(tk)
+
+#define OPEN(tk, app) OPEN_ON(tk, app, 0x00)
+
+/* A private editor with its own Tkc: for a case about a failed load, where the editor may be left in a state the
+ * shared one must not inherit. */
+static int errors; /* dies inside callbacks: none is expected */
+
+#define OPEN_PRIVATE_WITH(tk, app, start)       \
+    Tkc *tk = app_test_open_tk(&errors);        \
+    if (!tk) {                                  \
+        CHECK(0);                               \
+        return;                                 \
+    }                                           \
+    use_msg_log(tk);                            \
     App *app = (start)
 
-#define OPEN(tk, app) OPEN_WITH(tk, app, app_new(tk, test_root()))
+#define OPEN_PRIVATE(tk, app) OPEN_PRIVATE_WITH(tk, app, app_test_open_app(tk))
 
+/* the end of a case: the shared editor goes back to the loaded state, a private one is closed in order (root, App, Tk) */
 static void close_all(Tkc *tk, App *app)
 {
-    app_free(app);
-    tkc_free(tk);
-    CHECK_INT_EQ(errors, 0);
-    errors = 0;
+    (void)tk;
+    if (app == app_test_shared_state()->app) app_test_shared_end();
+    else app_test_close(app, &errors);
 }
 
 /* a check the rest of the case needs: on failure the case ends */
@@ -253,7 +247,7 @@ static void check_areas(int line, const App *app, const char *want)
 static void test_load_char_fills_the_model(void)
 {
     OPEN(tk, app);
-    LOAD(tk, app, 0x00); /* Ryu */
+    LOAD(tk, app, 0x00); /* the load is the subject: Ryu again, whatever the editor showed */
     CHECK_INT_EQ(app->char_id, 0);
     char *label = app_char_label(0);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_char), label);
@@ -337,8 +331,7 @@ static void check_kept(int line, Tkc *tk, const App *app, const Kept *k, int fai
 /* A load that fails, or dies, at its first read or at its last one leaves the old character whole */
 static void test_a_failed_load_keeps_the_old_character(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_PRIVATE(tk, app); /* a deliberately failed load: the editor is not handed on */
     Kept k = keep(tk, app);
     /* no such character: load_character fails */
     CHECK(!app_load_char(app, -1, false));
@@ -377,8 +370,7 @@ static void test_a_failed_load_keeps_the_old_character(void)
 /* test_editor.py MoveEditorVerificationTests.test_33_unsaved_override_edits_count_as_unsaved */
 static void test_33_unsaved_override_edits_count_as_unsaved(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     PyJson *traits = pyjson_new_array();
     pyjson_arr_append(traits, pyjson_new_cstr("Changed in memory"));
     pyjson_obj_set(app->overrides, "traits", traits);
@@ -397,8 +389,7 @@ static void test_33_unsaved_override_edits_count_as_unsaved(void)
 /* load_char's askyesno: No (and a hook's Cancel) keeps the character and its edits, Yes discards them */
 static void test_the_unsaved_prompt(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     char *label0 = app_char_label(0);
     app->dirty_data = true;
     const TkcMsgResult replies[] = {TKC_MSG_NO, TKC_MSG_CANCEL};
@@ -440,9 +431,9 @@ static void test_the_unsaved_prompt(void)
 /* _on_char_selected: the box's hex number before ':' loads that character (with the prompt) */
 static void test_on_char_selected(void)
 {
-    OPEN(tk, app);
+    OPEN_ON(tk, app, 0x01); /* the box names another character than the one shown: selecting it loads it */
     char *label = app_char_label(0);
-    tkc_var_set(tk, app->var_char, label); /* the same character, not loaded yet: it loads */
+    tkc_var_set(tk, app->var_char, label);
     app_on_char_selected(app);
     free(label);
     REQUIRE(tk, app, app->char_data != NULL);
@@ -470,8 +461,7 @@ static void test_on_char_selected(void)
 /* test_editor.py MoveEditorVerificationTests.test_38_form_selector_exists_only_for_characters_with_forms */
 static void test_38_form_selector_exists_only_for_characters_with_forms(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00); /* Ryu */
+    OPEN_ON(tk, app, 0x00); /* Ryu */
     CHECK_STR_EQ(R("winfo", "manager", app->frm_form), "");
     LOAD(tk, app, 0x22); /* Sakura */
     CHECK_STR_EQ(R("winfo", "manager", app->frm_form), "pack");
@@ -493,8 +483,7 @@ static void test_38_form_selector_exists_only_for_characters_with_forms(void)
 /* set_form clamps; the palette box sets palette_idx; a NULL widget path is skipped */
 static void test_set_form_palette_and_missing_widgets(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     app_set_form(app, 7);
     CHECK_INT_EQ(app->form_idx, 1);
     CHECK_INT_EQ(cb_form_current(tk, app), 1);
@@ -520,13 +509,13 @@ static void test_set_form_palette_and_missing_widgets(void)
     app->cb_pal = cb_pal;
     app_set_form(app, 1); /* Ryu has no forms */
     CHECK_INT_EQ(app->form_idx, 0);
+    app->palette_idx = 0; /* the palette the box had before the case */
     close_all(tk, app);
 }
 
 static void test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     CHECK_INT_EQ(app->form_idx, 0);
     REQUIRE(tk, app, pick_em(app, "dark", "sp_hadou@dark", "LP") != NULL); /* 236+LP, states 21:45..48 */
     CHECK_INT_EQ(app->form_idx, 1);
@@ -536,8 +525,7 @@ static void test_40_picking_a_dark_move_switches_the_form_selector_and_the_palet
 
 static void test_41_picking_a_normal_move_switches_back_to_the_normal_form(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     REQUIRE(tk, app, pick_em(app, "dark", "sp_hadou@dark", "LP") != NULL);
     CHECK_INT_EQ(app->form_idx, 1);
     REQUIRE(tk, app, pick_em(app, "normal", "sp_hadou", "LP") != NULL); /* 214+LP */
@@ -548,8 +536,7 @@ static void test_41_picking_a_normal_move_switches_back_to_the_normal_form(void)
 
 static void test_42_a_shared_move_leaves_the_form_where_it_is_and_a_manual_pick_still_works(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     const EdMove *shared = NULL;
     for (size_t i = 0; i < app->editor_moves.n && !shared; i++)
         if (!app->editor_moves.v[i].form_index.present && app->editor_moves.v[i].states.n)
@@ -570,8 +557,7 @@ static void test_42_a_shared_move_leaves_the_form_where_it_is_and_a_manual_pick_
 
 static void test_43_a_character_without_forms_ignores_the_form_of_a_move(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     bool none = true;
     const EdMove *first = NULL;
     for (size_t i = 0; i < app->editor_moves.n; i++) {
@@ -587,8 +573,7 @@ static void test_43_a_character_without_forms_ignores_the_form_of_a_move(void)
 
 static void test_44_a_dark_catalog_move_from_other_switches_the_form(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     CHECK_INT_EQ(app->form_idx, 0);
     const McMove *mv = select_other(app, "sp_chouhatsu", "dark");
     REQUIRE(tk, app, mv != NULL);
@@ -608,14 +593,14 @@ static void test_44_a_dark_catalog_move_from_other_switches_the_form(void)
 
 static void test_45_a_catalog_move_from_other_without_a_form_leaves_the_selector(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22);
+    OPEN_ON(tk, app, 0x22);
     for (int start = 0; start < 2; start++) {
         app_set_form(app, start);
         REQUIRE(tk, app, select_other(app, "sp_chouhatsu", NULL) != NULL);
         CHECK_INT_EQ(app->form_idx, start);
         CHECK_INT_EQ(cb_form_current(tk, app), start);
     }
+    app_set_form(app, 0); /* the selector back on the normal form */
     close_all(tk, app);
 }
 
@@ -624,8 +609,7 @@ static void test_45_a_catalog_move_from_other_without_a_form_leaves_the_selector
 /* The category filter, a header row of the list, and a jump out of the filter */
 static void test_action_list_category_and_headers(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     tkc_var_set(tk, app->var_category, "21: Specials");
     app_refresh_action_list(app, false);
     REQUIRE(tk, app, app->filtered_actions.n > 0);
@@ -684,8 +668,7 @@ static void test_action_list_category_and_headers(void)
  * summary reads, and the two jumps (the summary itself is the cancel section's) */
 static void test_09b_redirected_normal_shows_its_chain(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     bool has203 = false, has201 = false;
     for (size_t i = 0; i < app->plain_redirect.n; i++) {
         const AppPlainRedirect *r = &app->plain_redirect.v[i];
@@ -709,7 +692,10 @@ static App *open_without_character(Tkc *tk)
 {
     char *missing = util_path_join(test_tmp(), "app_nav_no_such_folder/sub");
     src_stage_set_temp_dir(missing);
+    bool (*saved_theme)(void) = app_theme_uses_dark;
+    app_theme_uses_dark = app_test_dark;
     App *app = app_new(tk, test_root());
+    app_theme_uses_dark = saved_theme;
     src_stage_set_temp_dir(test_tmp());
     CHECK(util_startswith(tkc_var_get(tk, app->var_status), "Could not load 00: Ryu: "));
     CHECK(strstr(tkc_var_get(tk, app->var_status), missing) != NULL);
@@ -720,7 +706,7 @@ static App *open_without_character(Tkc *tk)
 /* No catalog: the Move dropdown reads (None), the version one All versions. */
 static void test_the_dropdowns_without_a_character(void)
 {
-    OPEN_WITH(tk, app, open_without_character(tk));
+    OPEN_PRIVATE_WITH(tk, app, open_without_character(tk)); /* a load that fails on purpose: a private editor */
     char *status = util_xstrdup(tkc_var_get(tk, app->var_status));
     app_refresh_move_dropdown(app);
     CHECK_INT_EQ(choice_model_count(&app->cb_move), 1);
@@ -748,8 +734,7 @@ static void test_the_dropdowns_without_a_character(void)
 /* test_editor.py MoveEditorVerificationTests.test_14_move_dropdown_groups_by_category_in_order */
 static void test_14_move_dropdown_groups_by_category_in_order(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00); /* Ryu */
+    OPEN_ON(tk, app, 0x00); /* Ryu */
     StrList heads = headers(app);
     const char *want[] = {"Normals", "Command Normals", "Throws", "Specials", "Hypers", "Assists", "Other"};
     CHECK_INT_EQ(heads.n, 7); /* catalog moves the page does not list stay reachable, last */
@@ -788,8 +773,7 @@ static void test_14_move_dropdown_groups_by_category_in_order(void)
 /* test_editor.py MoveEditorVerificationTests.test_15_unused_move_is_tagged */
 static void test_15_unused_move_is_tagged(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x22); /* Sakura */
+    OPEN_ON(tk, app, 0x22); /* Sakura */
     int shouou = 0, tagged = 0, unused = 0, moves = 0;
     for (size_t i = 0; i < app->move_dd.n; i++) {
         const AppMoveDdRow *r = &app->move_dd.v[i];
@@ -813,8 +797,7 @@ static void test_15_unused_move_is_tagged(void)
 /* test_editor.py MoveEditorVerificationTests.test_16_strider_followups_between_specials_and_hypers */
 static void test_16_strider_followups_between_specials_and_hypers(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x05); /* Strider Hiryu */
+    OPEN_ON(tk, app, 0x05); /* Strider Hiryu */
     StrList heads = headers(app);
     int fu = index_of(&heads, "Follow-ups");
     CHECK(fu > 0);
@@ -836,8 +819,7 @@ static void test_16_strider_followups_between_specials_and_hypers(void)
 /* test_editor.py MoveEditorVerificationTests.test_17_picking_a_move_opens_its_state_and_a_state_maps_back */
 static void test_17_picking_a_move_opens_its_state_and_a_state_maps_back(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00); /* Ryu */
+    OPEN_ON(tk, app, 0x00); /* Ryu */
     /* a normal opens its state and has no catalog move */
     REQUIRE(tk, app, PICK(app, .category = "Normals", .label = "Stand LP") != NULL);
     CHECK_ACTION(app, 7, 0);
@@ -882,8 +864,7 @@ static void test_17_picking_a_move_opens_its_state_and_a_state_maps_back(void)
 
 static void test_grouped_hyper_selection(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x05);
+    OPEN_ON(tk, app, 0x05);
     const EdMove *em = PICK(app, .catalog_key = "sp_legion", .category = "Hypers");
     REQUIRE(tk, app, em != NULL);
     CHECK(em->grouped_hyper);
@@ -907,8 +888,7 @@ static void test_grouped_hyper_selection(void)
 /* The (All / None) row clears the move; a move with no state of its own says so */
 static void test_the_none_row_and_a_move_without_states(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     REQUIRE(tk, app, PICK(app, .catalog_key = "sp_hadou", .vkey = "HP") != NULL);
     choice_model_set_current(&app->cb_move, 0);
     app_on_move_selected(app);
@@ -933,8 +913,7 @@ static void test_the_none_row_and_a_move_without_states(void)
  * discard and the test patch are other sections') */
 static void test_08_strider_moves_sync_undo_discard(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x05); /* Strider Hiryu */
+    OPEN_ON(tk, app, 0x05); /* Strider Hiryu */
     REQUIRE(tk, app, app->char_catalog != NULL);
     /* 1. Ame no Murakumo: LP -> 0x30, HP -> 0x32 */
     const McMove *mura = move_catalog_catalog_move_by_key(app->char_catalog, "sp_murakumo");
@@ -981,8 +960,7 @@ static void test_08_strider_moves_sync_undo_discard(void)
 /* test_editor.py MoveEditorVerificationTests.test_35_command_normal_selects_its_hit_data */
 static void test_35_command_normal_selects_its_hit_data(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00); /* Ryu */
+    OPEN_ON(tk, app, 0x00); /* Ryu */
     tkc_var_set(tk, app->var_sync_action_hit, "1");
     const char *inputs[] = {"6+HP", "6+HK"}; /* Collarbone Breaker (20:0), Forward Heavy Kick (20:1) */
     for (size_t i = 0; i < 2; i++) {
@@ -1003,8 +981,7 @@ static void test_35_command_normal_selects_its_hit_data(void)
 static void test_the_app_callers(void)
 {
     static const int64_t air_swing[3][2] = {{21, 14}, {21, 15}, {21, 16}};
-    OPEN(tk, app);
-    LOAD(tk, app, 0x0C); /* Spider-Man */
+    OPEN_ON(tk, app, 0x0C); /* Spider-Man */
     const McMove *swing = move_catalog_catalog_move_by_key(app->char_catalog, "sp_swing");
     const McMove *webball = move_catalog_catalog_move_by_key(app->char_catalog, "sp_webball");
     REQUIRE(tk, app, swing && webball);
@@ -1070,8 +1047,7 @@ static void test_the_app_callers(void)
 /* The hit row list, the Sync toggle and the spin box */
 static void test_the_hit_row_list_and_spin(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     size_t n = app->char_data->hit_data.n;
     REQUIRE(tk, app, n > 5);
     const char *row0 = choice_model_at(&app->cb_atck, 0);
@@ -1125,8 +1101,7 @@ static void test_the_hit_row_list_and_spin(void)
 /* _add_hit_data_entry: the first empty row from 0x12, else a new one */
 static void test_add_hit_data_entry(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     for (int round = 0; round < 2; round++) {
         HitDataVec *hd = &app->char_data->hit_data;
         size_t n = hd->n, slot = n;
@@ -1178,11 +1153,10 @@ static void push_op(SrcStage *st, const char *kind)
 static void test_unsaved_areas_and_the_status_bar(void)
 {
     OPEN(tk, app);
-    CHECK_AREAS(app, ""); /* nothing loaded */
+    CHECK_AREAS(app, ""); /* a clean editor */
     app->dirty_src_c = true;
     CHECK_AREAS(app, "source");
     app->dirty_src_c = false;
-    LOAD(tk, app, 0x00);
     CHECK_AREAS(app, "");
     app->dirty_data = true;
     app_refresh_statusbar(app);
@@ -1206,8 +1180,8 @@ static void test_unsaved_areas_and_the_status_bar(void)
     char *label = app_char_label(0);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), label);
     free(label);
-    /* a load clears them all */
-    LOAD(tk, app, 0x01);
+    /* a load clears them all (Ryu again: the next case starts from it) */
+    LOAD(tk, app, 0x00);
     CHECK_AREAS(app, "");
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_dirty), "No unsaved changes");
     app->normal_whiff_dirty = true;
@@ -1239,12 +1213,11 @@ static void test_has_attack_hitbox_and_pick_primary_state(void)
     GenState none = app_pick_primary_state(app, NULL, 0);
     CHECK(none.group == 0 && none.anim == 0 && !none.effect);
     const GenState st[] = {{21, 0, true}, {999, 1, false}, {998, 2, false}};
-    GenState g = app_pick_primary_state(app, st, 3); /* no character: the first non-effect state */
+    GenState g = app_pick_primary_state(app, st, 3); /* no state of these ids in the character: the first non-effect one */
     CHECK(g.group == 999 && g.anim == 1);
     const GenState eff[] = {{21, 0, true}, {21, 1, true}};
     g = app_pick_primary_state(app, eff, 2);
     CHECK(g.group == 21 && g.anim == 0);
-    LOAD(tk, app, 0x00);
     /* Ryu's Shoryuken HP (21, 3) has attack frames: picked over a state that has none */
     const GenState sh[] = {{0, 0, false}, {21, 3, false}};
     g = app_pick_primary_state(app, sh, 2);
@@ -1278,13 +1251,12 @@ static void test_pick_primary_mc_state(void)
     CHECK(app_pick_primary_mc_state(app, &empty) == NULL);
     const int64_t st[][3] = {{21, 0, 1}, {999, 1, 0}, {998, 2, 0}};
     McStatePtrs v = mc_states(st, 3);
-    CHECK(app_pick_primary_mc_state(app, &v) == v.v[1]); /* no character: the first non-effect state */
+    CHECK(app_pick_primary_mc_state(app, &v) == v.v[1]); /* no state of these ids in the character: the first non-effect one */
     mc_states_free(&v);
     const int64_t eff[][3] = {{21, 0, 1}, {21, 1, 1}};
     v = mc_states(eff, 2);
     CHECK(app_pick_primary_mc_state(app, &v) == v.v[0]); /* only effects: the first */
     mc_states_free(&v);
-    LOAD(tk, app, 0x00);
     /* Ryu's Shoryuken HP (21, 3) has attack frames: picked over a state that has none, and over a later equal one */
     const int64_t sh[][3] = {{0, 0, 0}, {21, 3, 0}, {21, 3, 0}};
     v = mc_states(sh, 3);
@@ -1296,8 +1268,7 @@ static void test_pick_primary_mc_state(void)
 /* A NULL em, mv, act or vkey does nothing */
 static void test_null_arguments(void)
 {
-    OPEN(tk, app);
-    LOAD(tk, app, 0x00);
+    OPEN_ON(tk, app, 0x00);
     const ActionEntry *act = app->current_action;
     tkc_var_set(tk, app->var_status, "unchanged");
     app_pick_editor_move(app, NULL);
@@ -1316,35 +1287,39 @@ static void test_null_arguments(void)
 
 void suite_app_nav(void)
 {
-    test_load_char_fills_the_model();
-    test_a_failed_load_keeps_the_old_character();
+    /* the shared editor, grouped by character: Ryu (the editor opens on him), then Sakura, Strider and Spider-Man;
+     * the cases that load on purpose sit where the character they need is the one shown */
     test_33_unsaved_override_edits_count_as_unsaved();
     test_the_unsaved_prompt();
-    test_on_char_selected();
+    test_action_list_category_and_headers();
+    test_09b_redirected_normal_shows_its_chain();
+    test_14_move_dropdown_groups_by_category_in_order();
+    test_17_picking_a_move_opens_its_state_and_a_state_maps_back();
+    test_the_none_row_and_a_move_without_states();
+    test_35_command_normal_selects_its_hit_data();
+    test_the_hit_row_list_and_spin();
+    test_add_hit_data_entry();
+    test_null_arguments();
+    test_has_attack_hitbox_and_pick_primary_state();
+    test_pick_primary_mc_state();
+    test_43_a_character_without_forms_ignores_the_form_of_a_move();
+    test_unsaved_areas_and_the_status_bar();
     test_38_form_selector_exists_only_for_characters_with_forms();
     test_set_form_palette_and_missing_widgets();
+    test_load_char_fills_the_model();
+    test_on_char_selected();
     test_40_picking_a_dark_move_switches_the_form_selector_and_the_palette();
     test_41_picking_a_normal_move_switches_back_to_the_normal_form();
     test_42_a_shared_move_leaves_the_form_where_it_is_and_a_manual_pick_still_works();
-    test_43_a_character_without_forms_ignores_the_form_of_a_move();
     test_44_a_dark_catalog_move_from_other_switches_the_form();
     test_45_a_catalog_move_from_other_without_a_form_leaves_the_selector();
-    test_action_list_category_and_headers();
-    test_09b_redirected_normal_shows_its_chain();
-    test_the_dropdowns_without_a_character();
-    test_14_move_dropdown_groups_by_category_in_order();
     test_15_unused_move_is_tagged();
     test_16_strider_followups_between_specials_and_hypers();
-    test_17_picking_a_move_opens_its_state_and_a_state_maps_back();
     test_grouped_hyper_selection();
-    test_the_none_row_and_a_move_without_states();
     test_08_strider_moves_sync_undo_discard();
-    test_35_command_normal_selects_its_hit_data();
     test_the_app_callers();
-    test_the_hit_row_list_and_spin();
-    test_add_hit_data_entry();
-    test_unsaved_areas_and_the_status_bar();
-    test_has_attack_hitbox_and_pick_primary_state();
-    test_pick_primary_mc_state();
-    test_null_arguments();
+    app_test_shared_close();
+    /* a private editor each: loads that fail on purpose */
+    test_a_failed_load_keeps_the_old_character();
+    test_the_dropdowns_without_a_character();
 }

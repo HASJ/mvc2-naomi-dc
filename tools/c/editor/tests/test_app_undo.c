@@ -26,55 +26,16 @@ void suite_app_undo(void);
 
 #define R(...) (TKC(tk, __VA_ARGS__), tkc_result(tk))
 
-static int errors;
-static void on_error(void *ctx, const char *msg)
-{
-    (void)ctx;
-    errors++;
-    fprintf(stderr, "app_undo: callback died: %s\n", msg);
-}
-
-static bool fake_dark(void)
-{
-    return false;
-}
-
-static Tkc *open_tk(void)
-{
-    char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
-    if (!tk) {
-        fprintf(stderr, "app_undo: Tk did not start: %s\n", err ? err : "?");
-        free(err);
-        return NULL;
-    }
-    tkc_set_error_handler(tk, on_error, NULL);
-    return tk;
-}
-
-#define OPEN(tk, app)                \
-    Tkc *tk = open_tk();             \
-    if (!tk) {                       \
-        CHECK(0);                    \
-        return;                      \
-    }                                \
-    app_theme_uses_dark = fake_dark; \
-    App *app = app_new(tk, test_root())
-
-static void close_all(Tkc *tk, App *app)
-{
-    app_free(app);
-    tkc_free(tk);
-    CHECK_INT_EQ(errors, 0);
-    errors = 0;
-}
-
-/* The runner puts source mirrors under test_tmp(). */
-static void load_model(App *app, int char_id)
-{
-    CHECK(app_load_char(app, char_id, false));
-    CHECK(app->char_data != NULL && app->saved_baseline != NULL);
-}
+/* The suite shares one editor (app_test.h, "one editor per suite"): the tests are grouped by character, 0x00 first (the
+ * editor opens on it), then 0x05, then 0x1E, so the suite loads two characters. The runner puts the source mirrors
+ * under test_tmp(). */
+#define OPEN(app, char_id)                          \
+    App *app = app_test_shared_get(char_id);        \
+    CHECK(app != NULL);                             \
+    if (!app) return;                               \
+    CHECK(app->char_data != NULL && app->saved_baseline != NULL); \
+    Tkc *tk = app->tk;                              \
+    (void)tk
 
 static const char *menu_entry_state(App *app, const char *name)
 {
@@ -139,9 +100,7 @@ static int64_t read_stage_prop(const SrcStage *st, const char *id)
 /* Port of MoveEditorTests.test_08_strider_moves_sync_undo_discard (item 5) from tools/move_editor/test_editor.py */
 static void test_08_strider_moves_sync_undo_discard(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x05); /* Strider Hiryu */
-    CHECK(app->char_data != NULL);
+    OPEN(app, 0x05); /* Strider Hiryu */
     CHECK(app->char_data->hit_data.n > 0x4C);
 
     /* Position at Excalibur LP (atck_no 0x4C, group 21), matching item 4 -> item 5 of test_08 */
@@ -159,7 +118,7 @@ static void test_08_strider_moves_sync_undo_discard(void)
     }
     CHECK(act != NULL && act->group == 21);
     if (!act) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     select_action_by_ptr(app, act);
@@ -205,14 +164,13 @@ static void test_08_strider_moves_sync_undo_discard(void)
     CHECK_INT_EQ(app->char_data->hit_data.v[0x4C].damage, orig_dmg + 5);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Undid last change.");
 
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* Stage 3 plan case: 60-step cap, redo_stack clear on new edit, and btn_undo/btn_redo + Edit menu states */
 static void test_undo_cap_60_and_redo_clear(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x05);
+    OPEN(app, 0x00); /* any character with hit row 0x30 */
     CHECK(app->char_data->hit_data.n > 0x30);
 
     /* Initially stacks are empty and both toolbar buttons and Edit menu entries are disabled */
@@ -276,14 +234,13 @@ static void test_undo_cap_60_and_redo_clear(void)
     CHECK_STR_EQ(menu_entry_state(app, "undo"), "disabled");
     CHECK_STR_EQ(menu_entry_state(app, "redo"), "normal");
 
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* Stage 3 plan case: round-trip every collection, src_stage ops, overrides, selection context and dirty flags */
 static void test_snapshot_restores_all_collections(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x05);
+    OPEN(app, 0x05);
     CharSourceData *cd = app->char_data;
 
     /* Pick a sequence with at least 2 frames so non-zero frame_idx round-trip, frame edits and clamping are tested */
@@ -492,15 +449,14 @@ static void test_snapshot_restores_all_collections(void)
     CHECK_INT_EQ(app->current_frame_idx, (int64_t)cur_nf - 1);
 
     free(orig_hd_cmt);
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 /* Verify Discard Action reverts sequence frames, FrameBox, HitBox, HitData (candidates + no_active_hit_data),
  * baseline/unsaved BounceRules, and action whiffs while leaving dirty flags and other actions untouched */
 static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x05);
+    OPEN(app, 0x05);
     CharSourceData *cd = app->char_data;
 
     /* Find an action with a non-zero hitbox slot, at least one valid attack candidate, and whiff entries */
@@ -543,7 +499,7 @@ static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
     }
     CHECK(act != NULL && seq != NULL && fb_idx >= 0 && hb_idx > 0);
     if (!act || !seq || fb_idx < 0 || hb_idx <= 0) {
-        close_all(tk, app);
+        app_test_shared_end();
         return;
     }
     CHECK(act->atck_candidates.n > 0);
@@ -585,12 +541,13 @@ static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
     }
     CHECK(other_seq != NULL && other_fb_idx >= 0);
 
-    /* Seed a saved baseline bounce rule for (0x05, aid), then re-capture saved_baseline like load_model */
+    /* Seed a saved baseline bounce rule for (0x05, aid), then re-capture saved_baseline as a load does. The editor's own
+     * baseline is kept and put back at the end: the shared editor goes back to it after the test. */
+    EditorSnapshot *loaded_baseline = app->saved_baseline;
     size_t orig_bounce_n = app->bounce_rules.n;
     BounceRule base_br = {0x05, aid, 1, 2, 0, 4.5, util_xstrdup("saved baseline bounce")};
     size_t base_br_idx = app->bounce_rules.n;
     VEC_PUSH(&app->bounce_rules, base_br);
-    app_snapshot_free(app->saved_baseline);
     app->saved_baseline = app_capture_snapshot(app);
     CHECK(app->saved_baseline != NULL);
 
@@ -699,14 +656,15 @@ static void test_discard_reverts_frames_boxes_bounce_and_whiffs(void)
     CHECK_INT_EQ(cd->hit_data.v[other_aid].damage, orig_other_dmg);
     CHECK_INT_EQ(other_seq->items.v[other_fr_pos].frame.ctr, orig_other_ctr + 13);
 
-    close_all(tk, app);
+    app_snapshot_free(app->saved_baseline);
+    app->saved_baseline = loaded_baseline;
+    app_test_shared_end();
 }
 
 /* Verify forget_burst_snap clears box_burst when the snapshot it points to is popped or evicted past 60 */
 static void test_forget_burst_snap(void)
 {
-    OPEN(tk, app);
-    load_model(app, 0x05);
+    OPEN(app, 0x00);
 
     /* Case 1: popping the pointed-to snapshot via app_undo clears box_burst; popping another leaves it */
     app_push_undo(app);
@@ -735,12 +693,12 @@ static void test_forget_burst_snap(void)
     CHECK(!app->box_burst.active);
     CHECK(app->box_burst.snap == NULL);
 
-    close_all(tk, app);
+    app_test_shared_end();
 }
 
 static void test_null_and_unloaded_guards(void)
 {
-    OPEN(tk, app);
+    OPEN(app, 0x00);
     CHECK(app_capture_snapshot(NULL) == NULL);
     app_snapshot_free(NULL);
     app_restore_snapshot(NULL, NULL);
@@ -750,16 +708,20 @@ static void test_null_and_unloaded_guards(void)
     app_redo(NULL);
     app_discard_selected_action(NULL);
     app_update_undo_buttons(NULL);
-    if (!app->char_data) {
-        CHECK(app_capture_snapshot(app) == NULL);
-        app_push_undo(app);
-        CHECK_INT_EQ(app->undo_stack.n, 0);
-        app_undo(app);
-        app_redo(app);
-        app_discard_selected_action(app);
-        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
-    }
-    close_all(tk, app);
+    /* app_new loads Ryu, so an editor with no character is made by taking the model away for these calls */
+    CharSourceData *model = app->char_data;
+    app->char_data = NULL;
+    app_set_status(app, "Ready.");
+    CHECK(app_capture_snapshot(app) == NULL);
+    app_push_undo(app);
+    CHECK_INT_EQ(app->undo_stack.n, 0);
+    app_undo(app);
+    app_redo(app);
+    app_discard_selected_action(app);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Ready.");
+    app->char_data = model;
+    tkc_after_cancel(tk, &app->live_after_id); /* app_push_undo scheduled the live readout of a model that was away */
+    app_test_shared_end();
 }
 
 /* A minimal, entirely private fixture tests both the staged image and the
@@ -848,11 +810,8 @@ static bool select_special(App *app)
 
 static void test_statusbar_first_frame_field_edit(void)
 {
-    int errs = 0;
-    App *app = app_test_open(&errs);
-    CHECK(app != NULL);
-    if (!app) return;
-    if (app_test_load_char(app, 0x1E) && app_test_pick_state(app, 7, 0)) { /* Akuma */
+    OPEN(app, 0x1E); /* Akuma */
+    if (app_test_pick_state(app, 7, 0)) {
         CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
         CGFrame *fr = app_current_frame(app);
         CHECK(fr != NULL);
@@ -864,16 +823,14 @@ static void test_statusbar_first_frame_field_edit(void)
             check_undo_after(app);
         }
     }
-    app_test_close(app, &errs);
+    app_test_shared_end();
 }
 
 static void test_statusbar_first_box_edit(void)
 {
-    int errs = 0;
-    App *app = app_test_open(&errs);
-    CHECK(app != NULL);
-    if (!app) return;
-    if (app_test_load_char(app, 0x1E) && select_special(app)) {
+    OPEN(app, 0x1E);
+    if (select_special(app)) {
+        char *clone_shared = util_xstrdup(tkc_var_get(app->tk, app->var_clone_shared));
         tkc_var_set(app->tk, app->var_clone_shared, "0");
         CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
         bool on = tkc_var_get_bool(app->tk, app->var_hb_throw_bit);
@@ -882,20 +839,18 @@ static void test_statusbar_first_box_edit(void)
         CHECK(app->dirty_data);
         CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (character data)");
         check_undo_after(app);
+        tkc_var_set(app->tk, app->var_clone_shared, clone_shared); /* a ui variable: put back */
+        free(clone_shared);
     } else {
         CHECK(0);
     }
-    app_test_close(app, &errs);
+    app_test_shared_end();
 }
 
 static void test_statusbar_first_hit_data_edit(void)
 {
-    int errs = 0;
-    App *app = app_test_open(&errs);
-    CHECK(app != NULL);
-    if (!app) return;
-    if (app_test_load_char(app, 0x1E) && select_special(app) && !app->no_active_hit_data &&
-        app_current_hit_data(app)) {
+    OPEN(app, 0x1E);
+    if (select_special(app) && !app->no_active_hit_data && app_current_hit_data(app)) {
         CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
         int64_t dmg = app_current_hit_data(app)->damage;
         tkc_var_set_int(app->tk, app->var_hd_damage, dmg < 255 ? dmg + 1 : dmg - 1);
@@ -906,48 +861,48 @@ static void test_statusbar_first_hit_data_edit(void)
     } else {
         CHECK(0);
     }
-    app_test_close(app, &errs);
+    app_test_shared_end();
 }
 
 static void test_statusbar_first_override_edit(void)
 {
-    int errs = 0;
-    App *app = app_test_open(&errs);
-    CHECK(app != NULL);
-    if (!app) return;
+    OPEN(app, 0x00); /* Ryu */
     const EdMove *had = NULL;
-    if (app_test_load_char(app, 0x00)) { /* Ryu */
-        for (size_t i = 0; i < app->editor_moves.n && !had; i++) {
-            const EdMove *m = &app->editor_moves.v[i];
-            if (!strcmp(m->catalog_key, "sp_hadou") && !strcmp(m->vkey, "LP")) had = m;
-        }
-        CHECK(had != NULL);
-        if (had) app_pick_editor_move(app, had);
+    for (size_t i = 0; i < app->editor_moves.n && !had; i++) {
+        const EdMove *m = &app->editor_moves.v[i];
+        if (!strcmp(m->catalog_key, "sp_hadou") && !strcmp(m->vkey, "LP")) had = m;
     }
+    CHECK(had != NULL);
+    if (had) app_pick_editor_move(app, had);
     if (had && app->current_editor_move == had) {
         CHECK_STR_EQ(sb_dirty(app), "No unsaved changes");
         SmapVal v;
         CHECK(smap_get(&app->ov_vars, "name", &v));
+        char *name = util_xstrdup(tkc_var_get(app->tk, v.p));
         tkc_var_set(app->tk, v.p, "Fireball");
         app_override_field_edited(app, "name");
         CHECK(app_overrides_dirty(app));
         CHECK_STR_EQ(sb_dirty(app), "Unsaved: 1 (movelist page)");
         check_undo_after(app);
+        tkc_var_set(app->tk, v.p, name); /* a ui variable: put back */
+        free(name);
     }
-    app_test_close(app, &errs);
+    app_test_shared_end();
 }
 
 void suite_app_undo(void)
 {
+    /* the editor opens on Ryu: those tests first, then Strider, then Akuma */
+    test_statusbar_first_override_edit();
+    test_undo_cap_60_and_redo_clear();
+    test_forget_burst_snap();
+    test_null_and_unloaded_guards();
+    test_08_strider_moves_sync_undo_discard();
+    test_snapshot_restores_all_collections();
+    test_discard_reverts_frames_boxes_bounce_and_whiffs();
     test_statusbar_first_frame_field_edit();
     test_statusbar_first_box_edit();
     test_statusbar_first_hit_data_edit();
-    test_statusbar_first_override_edit();
-    test_08_strider_moves_sync_undo_discard();
-    test_undo_cap_60_and_redo_clear();
-    test_snapshot_restores_all_collections();
-    test_discard_reverts_frames_boxes_bounce_and_whiffs();
-    test_forget_burst_snap();
-    test_null_and_unloaded_guards();
+    app_test_shared_close();
     test_disk_baseline_refuses_inaccessible_and_changed_files();
 }
