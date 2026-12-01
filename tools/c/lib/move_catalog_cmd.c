@@ -121,6 +121,7 @@ char *move_catalog_format_command(const char *kind, int64_t window, const char *
     char *buttons = util_xstrdup("");
     StrBuf sb;
     StrList digits = {0};
+    bool neutral_between = false; /* a neutral step (the key `0`) after the first direction: the second tap of a double tap */
     char *motion, *result;
 
     if (!strcmp(kind, "seq")) {
@@ -164,6 +165,8 @@ char *move_catalog_format_command(const char *kind, int64_t window, const char *
             if (t) {
                 strlist_push(&digits, t);
                 free(t);
+            } else if (digits.n == 1 && keys[k].n == 1 && !strcmp(keys[k].v[0], "0")) {
+                neutral_between = true;
             }
         }
     }
@@ -180,7 +183,7 @@ char *move_catalog_format_command(const char *kind, int64_t window, const char *
         motion = sb_take(&sb);
     } else {
         bool two_taps = !strcmp(kind, "nml") && digits.n == 2;
-        if (two_taps)
+        if (two_taps && !neutral_between)
             for (size_t i = 0; i < digits.n; i++)
                 if (!strstr("46", digits.v[i])) two_taps = false; /* `d in "46"` is a substring test */
         motion = strlist_join(&digits, two_taps ? "," : "");

@@ -2012,9 +2012,9 @@ static const Mc2Case MC2_CASES[] = {
      "", NULL}},
     {"b:05", "build_catalog", NULL, NULL, 5,
      (const char *const[]){"{\"use_overrides\": true, \"keys\": [], \"actions\": false}", NULL},
-     (const char *const[]){"catalog char=05 moves=17 overrides_used=T\n"
+     (const char *const[]){"catalog char=05 moves=18 overrides_used=T\n"
      "forms none\n"
-     "keys [\"sp_murakumo\" \"sp_warp\" \"sp_ouroboros\" \"sp_gram\" \"sp_lgram\" \"sp_jgram\" \"sp_kabe\" \"sp_formation_a\" \"sp_legion\" \"sp_jexcalibur\" \"sp_ragnarok\" \"sp_vajra\" \"sp_formation_c\" \"sp_formation_b\" \"sp_formation_b_shot\" \"sp_chouhatsu\" \"sp_snapback\"]\n"
+     "keys [\"sp_murakumo\" \"sp_warp\" \"sp_ouroboros\" \"sp_gram\" \"sp_lgram\" \"sp_jgram\" \"sp_kabe\" \"sp_formation_a\" \"sp_legion\" \"sp_jexcalibur\" \"sp_ragnarok\" \"sp_vajra\" \"sp_formation_c\" \"sp_formation_b\" \"sp_formation_b_shot\" \"sp_chouhatsu\" \"sp_snapback\" \"sp_hwarp\"]\n"
      "", NULL}},
     {"b:0c", "build_catalog", NULL, NULL, 12,
      (const char *const[]){"{\"use_overrides\": true, \"keys\": [\"sp_webball\", \"sp_swing\"], \"actions\": false}", NULL},

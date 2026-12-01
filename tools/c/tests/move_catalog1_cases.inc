@@ -585,6 +585,13 @@ static const Mc1Case MC1_CASES[] = {
     {"_format_command", "_format_command", 0, "", -1, "nml", "", "KEY_BACK\001KEY_FORWARD\001KEY_ATCK", 0, 0, 0, {0},
      "= \"4,6+any button\" pks=[0 1]\n"
      "", NULL},
+    /* Strider's Homing Warp: the neutral step between the two downs is the second tap, whatever the direction */
+    {"_format_command", "_format_command", 0, "", -1, "nml", "", "KEY_DOWN\0010\001KEY_DOWN\001KEY_ATCK", 0, 0, 0, {0},
+     "= \"2,2+any button\" pks=[0 1]\n"
+     "", NULL},
+    {"_format_command", "_format_command", 0, "", -1, "nml", "", "KEY_DOWN\001KEY_DOWN\001KEY_ATCK", 0, 0, 0, {0},
+     "= \"22+any button\" pks=[0 1]\n"
+     "", NULL},
     {"_format_command", "_format_command", 0, "", -1, "tame", "", "KEY_BACK\001KEY_FORWARD\001KEY_PUNCH", 0, 0, 0, {0},
      "= \"[4]6+P\" pks=[0]\n"
      "", NULL},
