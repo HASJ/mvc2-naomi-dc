@@ -8,7 +8,10 @@
   route with -Point 27 puts Ken against Cable, the fight under way by frame 4500. Build and install first
   (cmake --build ports/build; cmake --install ports/build --prefix ports/build-dist).
 
-  -Press   the MVC2_PRESS string for the fight: [n][+dur]:[p1:|p2:]key,...  (b1 LP, b2 HP, b4 LK, b5 HK, dash)
+  -Press   the MVC2_PRESS string for the fight: [n][+dur]:[p1:|p2:]key,...  (b1 LP, b2 HP, b4 LK, b5 HK, dash).
+           n is the host frame the key goes down at and dur how many host frames it stays down: 't+2:right' is
+           "from frame t, held 2 frames" (frames t and t+1), not "at t+2". A press from frame P is first read by
+           the game at frame P+1 (the KENDASH f of the line it causes)
   -Frames  MVC2_FRAMES, the run's length in frames
   -Gauge   MVC2_KEN_DASH_GAUGE=1: Ken's side starts with a full gauge (5 levels, 720 points) to pay from
   -Disc    the game data's folder (MVC2_DC_DISC), for a build-dist with no disc folder of its own (a worktree's)
@@ -19,6 +22,10 @@
   counted before this line's own; act and sp Ken's act_st and pl_sp_type; contact the SP_CONTACT_ bits; hits his
   combo count; em_guard the opponent's guard_cnt; em_dm whether the opponent is being hit.
     paid         a dash cancel went through and took cost
+    no-touch     refused: the special or hyper has not touched yet (contact=0), so a whiff can't be cancelled; the
+                 Hadouken is exempt once its shot is out
+    no-window    refused: it has touched, but a Shouryuuken is outside its window (623LP once he has left the
+                 ground, j623LP past half of the rise, 623HP and j623HP from the frame whose routine sets up the second hit)
     no-count     refused: the combo has had its three, or the guard string its one
     no-gauge     refused: the gauge is short of cost
     combo-end    the game ended the combo (combo_reset): the combo's count is cleared
@@ -29,7 +36,9 @@
 .NOTES
   Recipes and results (v0.6.25.30.0), all with -Gauge unless said. MVC2_PRESS counts host frames, about 1.2 game
   frames each. P1 walks up with '4500+110:right'; P2 guards crouching with '4600+500:p2:down,4600+500:p2:right'.
-  A "loop" repeats its keys every period, t being each start.
+  A "loop" repeats its keys every period, t being each start. In 'n+d:key', n is the frame the key goes down at
+  and d the frames it is held ('t+2:right' is right held from frame t for 2 frames; '(t+4)+2:b1' is LP down from
+  frame t+4 for 2 frames).
   - Shouryuuken loop, period 12 from 4640: 't+2:right,(t+2)+3:down,(t+3)+3:right,(t+4)+2:b1,(t+7)+2:dash,(t+10)+1:dash'
       on hit       paid kind=1 cost=48 (720 to 672); combo-end clears the count when Cable recovers (he is sent
                    across the screen, so the loop doesn't combo)
@@ -45,6 +54,57 @@
   - Shouryuu Reppa 't+2:down,(t+1)+3:right,(t+2)+2:b1,(t+2)+2:b2' with 'dash' every 2 frames from t+8:
       guarded at 4640   paid kind=2 cost=144 (720, less the hyper's level, to 432)
       on hit at 4820    paid kind=1 cost=144 (to 144), P2's guard keys ending at 4770
+
+  Touch and window rules (run once each; Ken walks up with '4500+110:left' or ':right', P2 idle unless said). The
+  dash is pressed every second host frame ('n+1:dash'); "press P" is the dash press from host frame P, read at
+  f=P+1. A KENDASH line's f is that read frame. The game runs 5 ticks (game frames) to 4 host frames: the host
+  frames that are a multiple of 4 (4648, 4652, ...) run two ticks, both logged as that f. A press is a new key
+  only on the first tick of its host frame, so a dash can never be read on the second tick of such a frame.
+  a) 623LP on the ground against Cable, '4640+2:right,4642+3:down,4643+3:right,4644+2:b1':
+       one dash press, 4647+1:dash: f=4648 no-touch kind=0 cost=48 contact=0 (the LP has not touched yet)
+       dash every second frame from 4647: f=4648 no-touch, f=4650 paid kind=1 cost=48 (720 to 672) contact=1
+         hits=1: the window is open from the touch until he leaves the ground
+       dash every second frame from 4661 (the 623LP has left the ground): every press no-window kind=1 contact=1
+  b) 623HP ('4500+110:right,4640+2:right,4642+3:down,4643+3:right,4644+2:b2'; a per-tick log of the run with no
+       dash, one tick a line: g0 f=4645 command and init; g1 f=4646 atck_no 52, no attack box; g2 f=4647 the routine
+       takes mark 55; g3 f=4648 55 touched (hit stop 10, contact set), g3..g12 the routine is skipped (hit stop
+       10..1); g13 f=4656 hit stop 0, the animation frame has 1 tick left; g14 f=4656 (second tick) the routine takes mark 56,
+       and 56 touches the same tick (g15 f=4657: hit stop 10 again); the third hit's mark 57 comes at f=4668):
+       4655+1:dash, read at g13 (the first tick of f=4656, the frame before the one that sets up 56): paid kind=1
+       cost=48. A dash cannot be read at g14 (second tick of f=4656). The same run with the whole move one host
+       frame later ('4641+2:right,4643+3:down,4644+3:right,4645+2:b2', 4656+1:dash): the mark-56 tick falls on
+       f=4657, a single tick, and the dash read there is no-window kind=1 (hend=0 at the check, sp_mark_next 56)
+  c) j623LP (up 4640+2, right 4643+2, down 4645+3, right 4646+3, b1 4647+2): touched at f=4652 (spd.y 18.21, 17
+       gravity steps of 20). dash press 4661: f=4662 paid (14 steps left); press 4662: f=4663 no-window (13 steps)
+  d) j623HP ('4500+110:right,4640+2:up,4641+2:right,4643+3:down,4644+3:right,4645+2:b2'; its animation has three
+       marks, 56, 57, 57; the init's atck_no 80 (0x50) has no attack box on any frame before the first mark). Per
+       tick with no dash: f=4647..4649 atck_no 80, no attack box (routine_2 1 then 2); f=4649 the routine takes mark
+       56 (first hit); f=4650 56 touched (hit stop 10 to f=4658, contact set from f=4651); f=4660 (second tick)
+       the routine takes mark 57 (second hit, touched at once); f=4670 mark 57 again (third hit). The first hit is
+       56 and the second 57, as on the ground the second is 56 (55 first). The window runs from f=4650 to the
+       frame before the mark-57 tick:
+       4659+1:dash, read at the first tick of f=4660 (the frame before): paid kind=1 cost=48 (720 to 672)
+       The same run one host frame later ('4641+2:up,4642+2:right,4644+3:down,4645+3:right,4646+2:b2',
+       4660+1:dash): the mark-57 tick is f=4661, a single tick, and the dash read there is no-window kind=1
+  e) whiffs, one run each, with Ken walking away from Cable ('4500+110:left'), dash every second frame from 4647
+       (4650 for the air ones): 623LP, 623HP, j623LP, j623HP and Shinryuuken (down 4640+2, right 4641+3, b4+b5 at
+       4642+2): every KENDASH line is no-touch contact=0, kind=0 (cost 48, 144 for the hyper); nothing is paid
+     guarded (P2 holds '4600+500:p2:down,4600+500:p2:right'; 623LP at 4640 with 4647+2:dash, a second at 4652,
+       dash every second frame from 4659): f=4648 no-touch kind=0; f=4656 paid kind=2 cost=144 (720 to 576)
+       contact=2; f=4660 no-touch kind=2; f=4662..4672 no-count kind=2 guard=1; f=4680.. no-window kind=2;
+       f=4684 guard-off, then no-window kind=2 guard=0 on every press: a refused Shouryuuken stays refused after
+       the guard stun ends, it is never paid by the gap
+  f) the old bug, Ken next to Cable ('4500+110:right,4640+2:b1,4642+2:right,4644+3:down,4645+3:right,4646+2:b1',
+       dash from 4649, every second frame): a jab that hit, cancelled into 623LP, dashed before the Shouryuuken
+       touched: f=4650, 4652, 4654 no-touch kind=1 cost=48 contact=0 hits=1 (it was paid at f=4650 before). The
+       same with 4646+2:b2 (623HP): f=4650, 4652, 4654 no-touch, f=4656 paid contact=1 hits=2 once the HP's first
+       hit touched; with Shouryuu Reppa ('4642+2:down,4643+3:right,4644+2:b1,4644+2:b2') and Shinryuuken ('...,
+       b4,b5'), dash from 4647: f=4648..4656 no-touch kind=1 cost=144 contact=0 hits=1 every time
+  Frame order: the game runs the commands (pl27_com_ck, where the dash is asked for) before the move's routine in
+  the same tick, and skips the routine on a hit stop tick (the hit stop is counted down after it). The routine
+  takes the HP's second-hit mark (56 on the ground, 57 in the air) after the check, so the check looks one
+  animation frame ahead (sp_mark_next): the tick before the one whose routine takes the mark is the window's last.
+  The hit that takes the mark touches in the same tick, so no tick is left between the mark and its touch.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Press,

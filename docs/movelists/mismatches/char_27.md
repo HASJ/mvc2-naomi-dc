@@ -27,7 +27,7 @@ Input `236+LP`, status OK.
 | blk | -18 | -18 |  |
 - code timer: `shl27_00_init:92 timer1 {'LP': 32, 'HP': 32}`
 - code timer: `shl27_00_air_init:200 timer1 {'LP': 24, 'HP': 24}`
-- code timer: `hadou_move:1340 cancel_timer {'LP': 100, 'HP': 100}`
+- code timer: `hadou_move:1387 cancel_timer {'LP': 100, 'HP': 100}`
 
 ## Ken (27): Hadouken (HP) `sp_hadou:HP`
 
@@ -42,7 +42,7 @@ Input `236+HP`, status OK.
 | blk | -21 | -21 |  |
 - code timer: `shl27_00_init:92 timer1 {'LP': 32, 'HP': 32}`
 - code timer: `shl27_00_air_init:200 timer1 {'LP': 24, 'HP': 24}`
-- code timer: `hadou_move:1340 cancel_timer {'LP': 100, 'HP': 100}`
+- code timer: `hadou_move:1387 cancel_timer {'LP': 100, 'HP': 100}`
 
 ## Ken (27): Shouryuuken (HP) `sp_shouryuu:HP`
 
@@ -67,7 +67,7 @@ Input `214+LK`, status OK.
 | rec | 32 | 32 |  |
 | hit | KD | KD |  |
 | blk | -16 | -36 | -20 |
-- code timer: `tatsumaki_rise:1540 timer0 {'LK': 3, 'HK': 3}`
+- code timer: `tatsumaki_rise:1589 timer0 {'LK': 3, 'HK': 3}`
 
 ## Ken (27): Tatsumaki Senpuukyaku (HK) `sp_tatsumaki:HK`
 
@@ -80,7 +80,7 @@ Input `214+HK`, status OK.
 | rec | 44 | 44 |  |
 | hit | KD | KD |  |
 | blk | -28 | -62 | -34 |
-- code timer: `tatsumaki_rise:1540 timer0 {'LK': 3, 'HK': 3}`
+- code timer: `tatsumaki_rise:1589 timer0 {'LK': 3, 'HK': 3}`
 
 ## Ken (27): Tatsumaki Senpuukyaku in the air (LK) `sp_jtatsumaki:LK`
 
@@ -93,7 +93,7 @@ Input `air 214+LK`, status OK.
 | rec | 6 | 18 | +12 |
 | hit | - | +17 |  |
 | blk | - | +16 |  |
-- code timer: `jtatsumaki_init:1674 timer0 {'LK': 1, 'HK': 3}`
+- code timer: `jtatsumaki_init:1723 timer0 {'LK': 1, 'HK': 3}`
 
 ## Ken (27): Tatsumaki Senpuukyaku in the air (HK) `sp_jtatsumaki:HK`
 
@@ -106,7 +106,7 @@ Input `air 214+HK`, status OK.
 | rec | 6 | 2 | -4 |
 | hit | - | +17 |  |
 | blk | - | +16 |  |
-- code timer: `jtatsumaki_init:1674 timer0 {'LK': 1, 'HK': 3}`
+- code timer: `jtatsumaki_init:1723 timer0 {'LK': 1, 'HK': 3}`
 
 ## Ken (27): Shouryuu Reppa `sp_reppa:*`
 
@@ -148,9 +148,9 @@ Input `214+KK`, status OK.
 | blk | -24 | -24 |  |
 
 Harness note: far_clock,keep_rec
-- code timer: `shippu_init:2337 timer0 {'LK': 0, 'HK': 0}`
-- code timer: `shippu_kick:2383 timer0 {'LK': 1, 'HK': 1}`
-- code timer: `shippu_kick:2395 timer0 {'LK': 0, 'HK': 0}`
-- code timer: `shippu_kick:2397 timer1 {'LK': 4, 'HK': 4}`
-- code timer: `shippu_rush:2429 timer0 {'LK': 0, 'HK': 0}`
-- code timer: `shippu_mash:2526 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `shippu_init:2389 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shippu_kick:2435 timer0 {'LK': 1, 'HK': 1}`
+- code timer: `shippu_kick:2447 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shippu_kick:2449 timer1 {'LK': 4, 'HK': 4}`
+- code timer: `shippu_rush:2481 timer0 {'LK': 0, 'HK': 0}`
+- code timer: `shippu_mash:2578 timer0 {'LK': 6, 'HK': 6}`

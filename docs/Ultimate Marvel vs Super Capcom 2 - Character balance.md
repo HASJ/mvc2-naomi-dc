@@ -55,6 +55,13 @@
   - Neutral dashes forward; 7 and 8 don't dash
 - [x] Can cancel specials and hypers into dashes and air dashes
   - Only after the move has touched (hit or blocked)
+    - A move that whiffs can't be cancelled, and a move cancelled into from a normal that hit counts as whiffing until it touches itself (the Hadouken is the one exception, see below)
+  - Shouryuuken has its own window:
+    - 623LP: until Ken leaves the ground
+    - j623LP: only in the first half of the rise
+    - 623HP and j623HP: from the first hit's touch until the frame before the second hit starts; the LP limits don't apply
+      - Both have three hits. The start frames of both carry no attack box (atck_no 52 on the ground, 80 in the air). On the ground the first hit is atck_no 55, the second 56 and the third 57; in the air the first is 56 and the second and third are 57
+    - A first hit that missed leaves no window at all
   - [x] Cancelling a special into a dash costs 33% gauge units (a third of a level) on hit and three times that, 100%, when blocked
   - [x] Cancelling a hyper costs 100% gauge units, on hit or blocked
   - [/] At most three dash cancels per combo and one per block string

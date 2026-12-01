@@ -84,8 +84,97 @@ static void test_counts_apart(void)
     CHECK_INT_EQ(guard, 0);
 }
 
+/* The rise's first half, in whole gravity steps: the LP launches at 20, the HP at 32. */
+static void test_rise_half(void)
+{
+    int s0 = PL27_JSHOURYUU_STEPS(0);
+    int s1 = PL27_JSHOURYUU_STEPS(1);
+    int s;
+
+    CHECK_INT_EQ(s0, 20);
+    CHECK_INT_EQ(s1, 32);
+    CHECK_INT_EQ(pl27_rise_left(20), 210);
+    for (s = 20; s >= 14; s--) CHECK(pl27_rise_half_ck(s, s0));
+    for (s = 13; s >= 1; s--) CHECK(!pl27_rise_half_ck(s, s0));
+    for (s = 32; s >= 23; s--) CHECK(pl27_rise_half_ck(s, s1));
+    for (s = 22; s >= 1; s--) CHECK(!pl27_rise_half_ck(s, s1));
+}
+
+/* args: touched, air, hp, routine_2, hit_end, steps, steps0 */
+static int ok(int touched, int air, int hp, int r2, int hit_end, int steps, int steps0)
+{
+    return pl27_shouryuu_dash_ok(touched, air, hp, r2, hit_end, steps, steps0);
+}
+
+/* 623LP: until he leaves the ground (routine_2 1 is the ground, 2 up, 3 down, 4 landed). */
+static void test_shouryuu_lp_ground(void)
+{
+    CHECK(ok(1, 0, 0, 0, 0, 0, 0));
+    CHECK(ok(1, 0, 0, 1, 0, 0, 0));
+    CHECK(!ok(1, 0, 0, 2, 0, 0, 0));
+    CHECK(!ok(1, 0, 0, 3, 0, 0, 0));
+    CHECK(!ok(1, 0, 0, 4, 0, 0, 0));
+    /* the air steps mean nothing on the ground */
+    CHECK(!ok(1, 0, 0, 2, 0, 20, 20));
+    /* a whiff: refused with everything else allowed */
+    CHECK(!ok(0, 0, 0, 1, 0, 0, 0));
+}
+
+/* j623LP: on the ground of the start, and the first half of the rise. */
+static void test_shouryuu_lp_air(void)
+{
+    int s0 = PL27_JSHOURYUU_STEPS(0);
+
+    CHECK(ok(1, 1, 0, 1, 0, s0, s0));
+    CHECK(ok(1, 1, 0, 2, 0, 20, s0));
+    CHECK(ok(1, 1, 0, 2, 0, 14, s0));
+    CHECK(!ok(1, 1, 0, 2, 0, 13, s0));
+    CHECK(!ok(1, 1, 0, 2, 0, 1, s0));
+    CHECK(!ok(1, 1, 0, 3, 0, 20, s0));
+    CHECK(!ok(1, 1, 0, 4, 0, 20, s0));
+    /* a whiff */
+    CHECK(!ok(0, 1, 0, 1, 0, s0, s0));
+    CHECK(!ok(0, 1, 0, 2, 0, 20, s0));
+}
+
+/* 623HP: once the first hit has touched, up to the frame before the second hit (hit_end), wherever he is. */
+static void test_shouryuu_hp_ground(void)
+{
+    CHECK(ok(1, 0, 1, 1, 0, 0, 0));
+    CHECK(ok(1, 0, 1, 2, 0, 0, 0));
+    CHECK(ok(1, 0, 1, 3, 0, 0, 0));
+    CHECK(!ok(1, 0, 1, 1, 1, 0, 0));
+    CHECK(!ok(1, 0, 1, 2, 1, 0, 0));
+    CHECK(!ok(1, 0, 1, 3, 1, 0, 0));
+    /* a first hit that missed leaves no window: the second hit set up closes it, no touch never opens it */
+    CHECK(!ok(0, 0, 1, 1, 0, 0, 0));
+    CHECK(!ok(0, 0, 1, 2, 0, 0, 0));
+    CHECK(!ok(0, 0, 1, 1, 1, 0, 0));
+}
+
+/* j623HP: the init (0x50) has no active frame, so its first hit is the first mark (56) and its second the next (57):
+   the window runs from the 56's touch to the frame before 57 is set up (hit_end). The LP's half-rise limit does not apply. */
+static void test_shouryuu_hp_air(void)
+{
+    int s1 = PL27_JSHOURYUU_STEPS(1);
+
+    CHECK(ok(1, 1, 1, 2, 0, s1, s1));
+    CHECK(ok(1, 1, 1, 2, 0, 22, s1));
+    CHECK(ok(1, 1, 1, 2, 0, 3, s1));
+    CHECK(ok(1, 1, 1, 3, 0, 0, s1));
+    CHECK(!ok(1, 1, 1, 2, 1, s1, s1));
+    CHECK(!ok(1, 1, 1, 3, 1, 0, s1));
+    CHECK(!ok(0, 1, 1, 2, 0, s1, s1));
+    CHECK(!ok(0, 1, 1, 1, 0, s1, s1));
+}
+
 void suite_ken_dash_cancel(void)
 {
+    test_rise_half();
+    test_shouryuu_lp_ground();
+    test_shouryuu_lp_air();
+    test_shouryuu_hp_ground();
+    test_shouryuu_hp_air();
     test_prices();
     test_kind();
     test_combo_limit();

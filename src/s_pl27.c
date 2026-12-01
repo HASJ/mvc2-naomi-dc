@@ -153,6 +153,30 @@ static int guard_stun_ck( PLAYER_WORK *pl_w )
 	return pl_w->act_st == N_GUARD || pl_w->act_st == N_AIR_GUARD ;
 }
 
+/*==============================================================*/
+/*			The cg_prm the animation brings on the move's next	*/
+/*			pl_char_move, 0 for none. The routine only runs on	*/
+/*			a frame without hit stop (pl_main.c), and each frame	*/
+/*			runs pl27_com_ck before it: this is the mark the	*/
+/*			routine is about to take when a dash is asked for.	*/
+/*			Steps the way pl_char_move does, on a copy			*/
+/*==============================================================*/
+static int sp_mark_next( PLAYER_WORK *pl_w )
+{
+	Sint8 *p = pl_w->cg_adrs ;
+	Sint8 ctr = pl_w->cg_ctr ;
+	Sint8 end = pl_w->cg_end_flag ;
+
+	if( pl_w->hit_stop || --ctr ) return 0 ;
+	do {
+		p += sizeof( CHAR_DATA ) ;
+		if( end & CG_END ) p = ( Sint8 * )( pl_w->char_adrs + ( ( CHAR_DATA * )p )->loop_ofs ) ;
+		ctr = p[2] ;
+		end = p[3] ;
+	} while( !ctr ) ;
+	return p[0] ;
+}
+
 #ifdef HOST_PORT
 /* MVC2_KEN_DASH_TRACE=1: a log line for each dash out of a special or hyper, each one refused and each
    count cleared, for headless checks (ports/tools/ken_dash_trace.ps1). gauge is the side's in points, after
@@ -251,7 +275,10 @@ static void dash_cnt_ck( PLAYER_WORK *pl_w )
 
 /*==============================================================*/
 /*			Notes whether the special or hyper under way has	*/
-/*			touched, through the hits that clear hit_flag		*/
+/*			touched, through the hits that clear hit_flag.		*/
+/*			Nothing counts before the move has started			*/
+/*			(routine_2 0): no special or hyper is cancellable	*/
+/*			on whiff											*/
 /*==============================================================*/
 static void sp_contact_set( PLAYER_WORK *pl_w )
 {
@@ -268,6 +295,12 @@ static void sp_contact_set( PLAYER_WORK *pl_w )
 	}
 	dash_test_gauge( pl_w ) ;
 	dash_cnt_ck( pl_w ) ;
+	if( no != 0xff && !pl_w->routine_2 ){
+		/* the move has not started: its init, and so its own HIT_RESET, has not run. hit_flag is still the
+		   hit of the move it was cancelled out of (a normal in its hit stop): not this move's touch */
+		lw->sp_contact = 0 ;
+		return ;
+	}
 	if( no == 0xff || !pl_w->hit_flag ) return ;
 	lw->sp_contact |= ( pl_w->hit_flag & HR_GUARD ) ? SP_CONTACT_GUARD : SP_CONTACT_HIT ;
 }
@@ -293,7 +326,8 @@ static int sp_dash_kind( PLAYER_WORK *pl_w )
 /*			Takes the gauge for a dash out of the special or	*/
 /*			hyper under way and returns what it is counted		*/
 /*			under, or -1 for no dash: the move has no dash		*/
-/*			cancel or hasn't touched, its combo or guard		*/
+/*			cancel or hasn't touched (or, for a Shouryuuken,	*/
+/*			is outside its window), its combo or guard			*/
 /*			string has had its dash cancels (three, one), or	*/
 /*			the gauge is short. In gauge points (144 a level),	*/
 /*			a special costs a third of a level and, guarded,	*/
@@ -302,9 +336,8 @@ static int sp_dash_kind( PLAYER_WORK *pl_w )
 static int sp_dash_pay( PLAYER_WORK *pl_w )
 {
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
-	int kind, cost ;
+	int kind, cost, air, steps ;
 
-	if( !lw->sp_contact ) return -1 ;
 	if( pl_w->act_st == N_SUPER ){
 		switch( pl_w->pl_sp_type ){
 		case pl27_sp_reppa :
@@ -329,6 +362,20 @@ static int sp_dash_pay( PLAYER_WORK *pl_w )
 	}
 	kind = sp_dash_kind( pl_w ) ;
 	cost = pl27_dash_cost( pl_w->act_st == N_SUPER, kind ) ;
+	if( !lw->sp_contact ){
+		dash_trace( pl_w, "no-touch", kind, cost ) ;
+		return -1 ;
+	}
+	if( pl_w->act_st != N_SUPER && ( pl_w->pl_sp_type == pl27_sp_shouryuu || pl_w->pl_sp_type == pl27_sp_jshouryuu ) ){
+		air = pl_w->pl_sp_type == pl27_sp_jshouryuu ;
+		steps = ( int )( pl_w->spd.y / DOT_Y( PL27_JSHOURYUU_GRAV ) + 0.5f ) ;
+		if( !pl27_shouryuu_dash_ok( 1, air, pl_w->atck_level != 0, pl_w->routine_2,
+		  lw->sp_hit_end || sp_mark_next( pl_w ) == ( air ? pl27_at_shouryuu_3 : pl27_at_shouryuu_2 ),
+		  steps, PL27_JSHOURYUU_STEPS( pl_w->atck_level != 0 ) ) ){
+			dash_trace( pl_w, "no-window", kind, cost ) ;
+			return -1 ;
+		}
+	}
 	if( !pl27_dash_ok( kind, lw->dash_combo_cnt, lw->dash_guard_cnt ) ){
 		dash_trace( pl_w, "no-count", kind, cost ) ;
 		return -1 ;
@@ -1368,6 +1415,7 @@ static void shouryuu_hit( PLAYER_WORK *pl_w, PL27_LOCAL_W *lw )
 	if( lw->hit_cnt > 0 && lw->guard_cnt > 0 && pl_w->cg_prm ){
 		no = pl_w->cg_prm ;
 		pl_w->cg_prm = 0 ;
+		if( no == pl27_at_shouryuu_2 ) lw->sp_hit_end = 1 ;	/* the second hit (55 was the first) is set up, touched or not */
 		if( pl_w->hit_flag ){
 			if( pl_w->hit_flag & HR_GUARD ){
 				if( -- lw->guard_cnt <= 0 ) return ;
@@ -1425,6 +1473,7 @@ static void shouryuu_init( PLAYER_WORK *pl_w, PL27_LOCAL_W *lw )
 	pl_w->acc.y = -DOT_Y( 0.5f ) ;
 	pl_w->atck_no = pl_w->atck_level + 51 ;
 	HIT_RESET( pl_w ) ;
+	lw->sp_hit_end = 0 ;
 	lw->hit_cnt = shouryuu_hits[pl_w->atck_level * 2] ;
 	lw->guard_cnt = shouryuu_hits[pl_w->atck_level * 2 + 1] ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
@@ -2223,14 +2272,15 @@ static void jshouryuu_init( PLAYER_WORK *pl_w )
 {
 	Float spd ;
 
+	( ( PL27_LOCAL_W * )pl_w->tlocal )->sp_hit_end = 0 ;
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 10 ) ;
 	spd = pl_w->atck_level ? DOT_X( 10.0f ) : DOT_X( 8.0f ) ;
 	pl_w->spd.x = pl_w->pl_dir ? spd : -spd ;
 	pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.375f ) : DOT_X( 0.375f ) ;
-	pl_w->spd.y = pl_w->atck_level ? DOT_Y( 16.0f ) : DOT_Y( 10.0f ) ;
-	pl_w->acc.y = -DOT_Y( 0.5f ) ;
+	pl_w->spd.y = pl_w->atck_level ? DOT_Y( PL27_JSHOURYUU_UP_HP ) : DOT_Y( PL27_JSHOURYUU_UP_LP ) ;
+	pl_w->acc.y = -DOT_Y( PL27_JSHOURYUU_GRAV ) ;
 	pl_w->atck_no = pl27_at_jshouryuu ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 21 ) ;
@@ -2258,6 +2308,8 @@ static void jshouryuu_rise( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl_w->cg_prm ;
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_prm = 0 ;
+		/* the init's 0x50 has no active frame: the first mark (56) is the first hit, the second (57) the second */
+		if( pl_w->atck_no == pl27_at_shouryuu_3 ) ( ( PL27_LOCAL_W * )pl_w->tlocal )->sp_hit_end = 1 ;
 	}
 	if( pl_w->spd.y < 0.0f ){
 		pl_w->routine_2 ++ ;
