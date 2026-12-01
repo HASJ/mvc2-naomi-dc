@@ -288,6 +288,30 @@ static void test_coil_drain_staging(void)
     free(tmp);
 }
 
+/* Closing a stage forgets the source files char_props kept from its mirror (a new mirror folder per load) and keeps the
+ * ones of every other root. */
+static void test_close_forgets_the_mirror_files(void)
+{
+    char *tmp = cp_temp_repo(0x05, "cache_forget");
+    SrcStage stage;
+    CharProps cp = {0};
+    size_t own;
+    char_props_clear_cache();
+    CHECK(char_props_read_character(tmp, 0x05, &cp, &E));
+    char_props_free(&cp);
+    own = char_props_cache_count();
+    CHECK(own > 0);
+    CHECK(src_stage_open(&stage, tmp, 0x05, &E));
+    CHECK(src_stage_properties(&stage, &cp, &E));
+    char_props_free(&cp);
+    CHECK(char_props_cache_count() > own);
+    src_stage_close(&stage);
+    CHECK_INT_EQ(char_props_cache_count(), own);
+    char_props_clear_cache();
+    rm_tree(tmp);
+    free(tmp);
+}
+
 /* ---- test_frame_data.py ---- */
 
 static void test_the_stage_reads_its_mirror(void)
@@ -833,6 +857,7 @@ void suite_src_stage(void)
     test_describe_and_refusals();
     test_20_stage_op_preflight_commit();
     test_coil_drain_staging();
+    test_close_forgets_the_mirror_files();
     test_the_stage_reads_its_mirror();
     test_25_stage_preflight_backup_commit_on_a_scratch_repo();
     test_timer_op_and_a_refusal_stages_nothing();

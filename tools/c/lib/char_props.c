@@ -95,6 +95,31 @@ void char_props_clear_cache(void)
     VEC_FREE(&cp_files);
 }
 
+/* Drops the entries of the files under root (a mirror folder that is about to be deleted). The CharProps it gave out
+ * own their strings, so nothing outlives the entries. */
+void char_props_forget_root(const char *root)
+{
+    char *base = backup_git_path_norm(root);
+    size_t n = strlen(base), keep = 0;
+    for (size_t i = 0; i < cp_files.n; i++) {
+        CpFile *f = &cp_files.v[i];
+        if (!strncmp(f->path, base, n) && (f->path[n] == '\\' || f->path[n] == '/')) {
+            free(f->path);
+            free(f->text);
+            free(f->masked);
+        } else {
+            cp_files.v[keep++] = *f;
+        }
+    }
+    cp_files.n = keep;
+    free(base);
+}
+
+size_t char_props_cache_count(void)
+{
+    return cp_files.n;
+}
+
 /* _file: (text, masked text) of root/rel. The pointers stay valid until the file's bytes change and it is read
  * again. */
 static bool cp_file(const char *root, const char *rel, const char **text, const char **masked, SrcPatchErr *err)
