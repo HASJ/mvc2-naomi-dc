@@ -33,7 +33,9 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
   depth, `test_29` runs the whole save instead of `_measure_after_save`). One replaces a Python-only mechanism with the C
   one (`test_a_failed_or_crashed_rebuild_reports_the_error`: a program that cannot start instead of a raised exception).
   The `test_key_actions.c` copies of the NavigationKeyTests run on a built sample tree; the real-character checks of the
-  same cases are in `test_app_keys.c`, so these are full matches.
+  same cases are in `test_app_keys.c`, so these are full matches. The copies of `test_escape_closes_the_goto_box`,
+  `test_tree_keys_select_fold_and_unfold` and `test_enter_in_the_tree_picks_the_move` were removed from
+  `test_key_actions.c` (the `test_app_keys.c` ones assert the same on the real character: its Enter test counts the picks).
 - Result: **176** ported as named functions (6 of them added in this stage for gaps G1-G4), **14** ported as commented
   blocks inside a larger function, **0 MISSING**. Total 190. One case runs on a different fixture (P2 below).
 
@@ -148,9 +150,9 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
 | 171 | `NavigationKeyTests.test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row`, `test_key_actions.c` `test_ctrl_p_opens_the_goto_box_and_enter_selects_a_row` | Ported |
 | 190 | `NavigationKeyTests.test_the_goto_box_lists_moves_animations_and_hit_rows` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_the_goto_box_lists_moves_animations_and_hit_rows`, `test_key_actions.c` `test_the_goto_box_lists_moves_animations_and_hit_rows` | Ported |
 | 207 | `NavigationKeyTests.test_goto_with_a_search_active_clears_it_to_find_the_row` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_goto_with_a_search_active_clears_it_to_find_the_row` | Ported |
-| 218 | `NavigationKeyTests.test_escape_closes_the_goto_box` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_escape_closes_the_goto_box`, `test_key_actions.c` `test_escape_closes_the_goto_box` | Ported |
-| 225 | `NavigationKeyTests.test_tree_keys_select_fold_and_unfold` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_tree_keys_select_fold_and_unfold`, `test_key_actions.c` `test_tree_keys_select_fold_and_unfold` | Ported |
-| 244 | `NavigationKeyTests.test_enter_in_the_tree_picks_the_move` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_enter_in_the_tree_picks_the_move`, `test_key_actions.c` `test_enter_in_the_tree_picks_the_move` | Ported |
+| 218 | `NavigationKeyTests.test_escape_closes_the_goto_box` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_escape_closes_the_goto_box` | Ported |
+| 225 | `NavigationKeyTests.test_tree_keys_select_fold_and_unfold` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_tree_keys_select_fold_and_unfold` | Ported |
+| 244 | `NavigationKeyTests.test_enter_in_the_tree_picks_the_move` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_enter_in_the_tree_picks_the_move` | Ported |
 | 270 | `FrameCommandKeyTests.test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame` | setUp/setUpClass (inherited) | `test_app_dock.c` `test_ctrl_d_duplicates_and_ctrl_delete_removes_the_frame` | Ported |
 | 281 | `FrameCommandKeyTests.test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone` | setUp/setUpClass (inherited) | `test_app_dock.c` `test_ctrl_d_and_ctrl_delete_leave_a_text_field_alone` | Ported |
 | 288 | `FrameCommandKeyTests.test_ctrl_r_reloads_the_character` | setUp/setUpClass (inherited) | `test_app_keys.c` `test_ctrl_r_reloads_the_character`, `test_app_save.c` `test_ctrl_r_reloads_the_character` | Ported |
@@ -266,7 +268,7 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
 
 | Line | Case | Window from | C check | Status |
 |---|---|---|---|---|
-| 92 | `TooltipCoverageTests.test_every_widget_has_a_tooltip` | setUp/setUpClass (inherited) | `test_key_actions.c` `test_every_widget_has_a_tooltip` | Ported. Completed in this stage: the walk runs on the empty editor and after loading each of 00, 1C, 22 and 0B (P1) |
+| 92 | `TooltipCoverageTests.test_every_widget_has_a_tooltip` | setUp/setUpClass (inherited) | `test_key_actions.c` `test_every_widget_has_a_tooltip` | Ported. Completed in this stage: the walk runs on the editor as opened (Ryu) and after loading each of 1C, 22 and 0B on the shared editor (P1) |
 | 98 | `TooltipCoverageTests.test_the_named_fields_are_covered_on_label_and_input` | setUp/setUpClass (inherited) | `test_app_tooltips.c` `test_the_named_fields_are_covered_on_label_and_input` | Ported (gap G4, this stage) |
 | 132 | `TooltipCoverageTests.test_assist_rows_and_timer_rows_get_tips_when_rebuilt` | setUp/setUpClass (inherited) | `test_app_assists.c` `test_assist_rows_and_timer_rows_get_tips_when_rebuilt` | Ported |
 | 145 | `TooltipCoverageTests.test_a_widget_that_is_not_listed_is_reported` | setUp/setUpClass (inherited) | `test_key_actions.c` `test_a_widget_that_is_not_listed_is_reported` | Ported |
@@ -300,8 +302,8 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
 - **P1** `TooltipCoverageTests.test_every_widget_has_a_tooltip` (`test_tooltips.py`), C `test_key_actions.c`
   `test_every_widget_has_a_tooltip`. The C walked only the editor with no character loaded. The Python loads each of
   `CHARS = (0x00, 0x1C, 0x22, 0x0B)` into a new editor and walks it. Completed in this stage (Sensor's approval of
-  2026-11-28): the C keeps the empty-editor walk and adds one new editor per character, with a check that it loads and one
-  that no widget lacks a tooltip. No tooltip is missing.
+  2026-11-28): the C walks the shared editor as app_new leaves it (Ryu, which was also the old "empty editor": app_new loads 00) and
+  after loading each of 1C, 22 and 0B, with a check that it loads and one that no widget lacks a tooltip. No tooltip is missing.
 - **P2** `MoveTreeViewRowTests.test_a_noted_item_shows_its_note_after_the_raw_name` (`test_move_tree_view.py`), C
   `test_move_tree_view.c` `test_a_noted_item_shows_its_note_after_the_raw_name`. The Python takes a noted item of the real
   `1F` "Throws" folder. The C checks the same display rule (the raw column starts with the raw name and contains the
