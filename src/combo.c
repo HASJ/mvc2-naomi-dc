@@ -6,6 +6,8 @@
 extern void training_note_combo_reset_host( int at_side ) ;
 #endif
 
+extern void pl27_dash_combo_end( PLAYER_WORK *at_w );
+
 static Uint8 bcd_add( Uint8 a, Uint8 b );
 static Uint32 bcd_conv( Sint32 n );
 
@@ -130,6 +132,7 @@ void combo_reset( PLAYER_WORK *pl_w )
 	at_w->combo_kind = 0 ;
 	at_w->air_combo_cnt = 0 ;
 	at_w->fwd_hk_cancel_used = 0 ;
+	pl27_dash_combo_end( at_w ) ;
 	at_w->combo_hit_types = 0 ;
 	at_w->combo_hit_type_old = at_w->combo_hit_type ;
 	at_w->combo_hit_type = 0 ;

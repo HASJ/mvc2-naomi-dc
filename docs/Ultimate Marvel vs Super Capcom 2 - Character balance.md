@@ -27,9 +27,11 @@
   - Neutral dashes forward; 7 and 8 don't dash
 - [x] Can cancel specials and hypers into dashes and air dashes
   - Only after the move has touched (hit or blocked)
-  - [x] Cancelling blocked specials into dashes costs 50% gauge units
-  - [x] Cancelling hypers cost 100% gauge units
-  - [x] At most three dash cancels per combo (or block string)
+  - [x] Cancelling a special into a dash costs 33% gauge units (a third of a level) on hit and three times that, 100%, when blocked
+  - [x] Cancelling a hyper costs 100% gauge units, on hit or blocked
+  - [x] At most three dash cancels per combo and one per block string
+    - Counted apart; each count starts again when its combo or block string ends
+    - A Hadouken cancelled outside both (the shot is out and hasn't touched, no combo under way) isn't counted and costs the on-hit 33%
 - [x] 623LP launches higher and soft knockdowns
 - [x] Hadouken (ground and air) is cancellable into specials, hypers and dashes from the moment the shot is out
 - [x] 623HP causes a hard knockdown

@@ -4,6 +4,13 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl27_def.h"
+#include "pl27_dash.h"
+
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+#endif
 
 void pl27_main( PLAYER_WORK *pl_w );
 void pl27_com_ck( PLAYER_WORK *pl_w );
@@ -26,6 +33,8 @@ void pl27_sp_gattai( PLAYER_WORK *pl_w );
 void pl27_sp_assist( PLAYER_WORK *pl_w );
 void pl27_sp_zero( PLAYER_WORK *pl_w );
 void pl27_air_dash( PLAYER_WORK *pl_w );
+void pl27_dash_combo_end( PLAYER_WORK *at_w );
+void pl27_dash_guard_set( PLAYER_WORK *dm_w );
 
 extern Sint16 air_dash_y_tbl[];
 
@@ -95,6 +104,7 @@ static Uint8 shippu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
 static void sp_contact_set( PLAYER_WORK *pl_w );
+static int dash_gauge_pay( PLAYER_WORK *pl_w, Sint16 no );
 static Uint8 air_dash_ck( PLAYER_WORK *pl_w );
 static Uint8 sp_dash_cancel_ck( PLAYER_WORK *pl_w );
 
@@ -134,16 +144,109 @@ void pl27_com_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			Whether a combo or guard string is under way: the	*/
-/*			opponent is reeling or still in guard stun			*/
+/*			Whether pl_w is in guard stun: it has guarded a		*/
+/*			hit and is still in the guard it set				*/
 /*==============================================================*/
-static int combo_on_ck( PLAYER_WORK *pl_w )
+static int guard_stun_ck( PLAYER_WORK *pl_w )
 {
+	if( !pl_w || !pl_w->guard_cnt ) return 0 ;
+	return pl_w->act_st == N_GUARD || pl_w->act_st == N_AIR_GUARD ;
+}
+
+#ifdef HOST_PORT
+/* MVC2_KEN_DASH_TRACE=1: a log line for each dash out of a special or hyper, each one refused and each
+   count cleared, for headless checks (ports/tools/ken_dash_trace.ps1). gauge is the side's in points, after
+   the payment on a paid line; combo and guard are the dash cancels counted before the line's own */
+static void dash_trace( PLAYER_WORK *pl_w, const char *ev, int kind, int cost )
+{
+	static int on = -1 ;
+	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 	PLAYER_WORK *em = pl_w->target_w ;
 
-	if( !em ) return 0 ;
-	if( em->routine_1 == PL_DAMAGE ) return 1 ;
-	return em->guard_cnt != 0 ;
+	if( on < 0 ) on = host_env_on( "MVC2_KEN_DASH_TRACE" ) ;
+	if( !on ) return ;
+	host_log( "KENDASH f=%u pl=%d ev=%s kind=%d cost=%d gauge=%d combo=%d guard=%d act=%d sp=%d contact=%d hits=%d em_guard=%d em_dm=%d",
+		host_frame(), pl_w->pl_no, ev, kind, cost, *pl_w->gauge_level * PL27_GAUGE_LEVEL + *pl_w->gauge,
+		lw->dash_combo_cnt, lw->dash_guard_cnt, pl_w->act_st, pl_w->pl_sp_type, lw->sp_contact, pl_w->combo_cnt,
+		em ? em->guard_cnt : -1, em ? em->routine_1 == PL_DAMAGE : -1 ) ;
+}
+
+/* MVC2_KEN_DASH_GAUGE=1 in a test run (MVC2_FRAMES set): fills his side's gauge once, the first frame he
+   reads commands, so a headless check can pay for the dash cancels it measures */
+static void dash_test_gauge( PLAYER_WORK *pl_w )
+{
+	static int todo = -1 ;
+
+	if( todo < 0 ) todo = host_env_on( "MVC2_KEN_DASH_GAUGE" ) && host_env_on( "MVC2_FRAMES" ) ;
+	if( !todo ) return ;
+	todo = 0 ;
+	*pl_w->gauge_level = 5 ;
+	*pl_w->gauge = 0 ;
+}
+#else
+#define	dash_trace( pl_w, ev, kind, cost )
+#define	dash_test_gauge( pl_w )
+#endif
+
+/****************************************************************/
+/*			A combo of at_w's side has ended (combo_reset):		*/
+/*			the dash cancels of a combo are counted afresh		*/
+/****************************************************************/
+void pl27_dash_combo_end( PLAYER_WORK *at_w )
+{
+	PLAYER_WORK *pl_w ;
+	PL27_LOCAL_W *lw ;
+	int i ;
+
+	for( i = 0 ; i < 3 ; i ++ ){
+		pl_w = vs_sys_work.team_w[at_w->pl_no][i] ;
+		if( pl_w->pl_type != PL_KEN ) continue ;
+		lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+		if( lw->dash_combo_cnt ) dash_trace( pl_w, "combo-end", PL27_DASH_COMBO, 0 ) ;
+		lw->dash_combo_cnt = 0 ;
+	}
+}
+
+/****************************************************************/
+/*			dm_w is about to guard a hit (guard_set). Out of	*/
+/*			guard stun, that starts a guard string: the dash	*/
+/*			cancels of one are counted afresh					*/
+/****************************************************************/
+void pl27_dash_guard_set( PLAYER_WORK *dm_w )
+{
+	PLAYER_WORK *pl_w ;
+	PL27_LOCAL_W *lw ;
+	int i ;
+
+	if( guard_stun_ck( dm_w ) ) return ;
+	for( i = 0 ; i < 3 ; i ++ ){
+		pl_w = vs_sys_work.team_w[dm_w->pl_no ^ 1][i] ;
+		if( pl_w->pl_type != PL_KEN ) continue ;
+		lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+		if( lw->dash_guard_cnt ) dash_trace( pl_w, "guard-start", PL27_DASH_GUARD, 0 ) ;
+		lw->dash_guard_cnt = 0 ;
+	}
+}
+
+/*==============================================================*/
+/*			Clears the counts of dash cancels while nothing		*/
+/*			is under way: no combo of his, the opponent out		*/
+/*			of guard stun. pl27_dash_combo_end and				*/
+/*			pl27_dash_guard_set clear them on the frame a new	*/
+/*			combo or guard string follows the last				*/
+/*==============================================================*/
+static void dash_cnt_ck( PLAYER_WORK *pl_w )
+{
+	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+
+	if( lw->dash_combo_cnt && !pl_w->combo_cnt ){
+		dash_trace( pl_w, "combo-off", PL27_DASH_COMBO, 0 ) ;
+		lw->dash_combo_cnt = 0 ;
+	}
+	if( lw->dash_guard_cnt && !guard_stun_ck( pl_w->target_w ) ){
+		dash_trace( pl_w, "guard-off", PL27_DASH_GUARD, 0 ) ;
+		lw->dash_guard_cnt = 0 ;
+	}
 }
 
 /*==============================================================*/
@@ -163,43 +266,79 @@ static void sp_contact_set( PLAYER_WORK *pl_w )
 		lw->sp_contact_no = no ;
 		lw->sp_contact = 0 ;
 	}
-	if( !combo_on_ck( pl_w ) ) lw->dash_cancel_cnt = 0 ;
+	dash_test_gauge( pl_w ) ;
+	dash_cnt_ck( pl_w ) ;
 	if( no == 0xff || !pl_w->hit_flag ) return ;
-	lw->sp_contact |= ( pl_w->hit_flag & HR_GUARD ) ? 2 : 1 ;
+	lw->sp_contact |= ( pl_w->hit_flag & HR_GUARD ) ? SP_CONTACT_GUARD : SP_CONTACT_HIT ;
 }
 
 /*==============================================================*/
-/*			The gauge a dash out of the special or hyper under	*/
-/*			way costs, in gauge points (144 a level): -1 if it	*/
-/*			can't be cancelled. Only after it has touched: a	*/
-/*			special that hit is free, a guarded one half a		*/
-/*			level, a hyper a level								*/
+/*			What a dash out of the special or hyper under way	*/
+/*			is counted under (pl27_dash.h): the guard string	*/
+/*			if the opponent is in guard stun or the move has	*/
+/*			only been guarded, else the combo if one of his		*/
+/*			is under way										*/
 /*==============================================================*/
-static Sint16 sp_dash_cost( PLAYER_WORK *pl_w )
+static int sp_dash_kind( PLAYER_WORK *pl_w )
 {
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+	int guard ;
+
+	guard = guard_stun_ck( pl_w->target_w )
+	  || ( lw->sp_contact & ( SP_CONTACT_HIT | SP_CONTACT_GUARD ) ) == SP_CONTACT_GUARD ;
+	return pl27_dash_kind( guard, pl_w->combo_cnt != 0 ) ;
+}
+
+/*==============================================================*/
+/*			Takes the gauge for a dash out of the special or	*/
+/*			hyper under way and returns what it is counted		*/
+/*			under, or -1 for no dash: the move has no dash		*/
+/*			cancel or hasn't touched, its combo or guard		*/
+/*			string has had its dash cancels (three, one), or	*/
+/*			the gauge is short. In gauge points (144 a level),	*/
+/*			a special costs a third of a level and, guarded,	*/
+/*			a level; a hyper a level either way					*/
+/*==============================================================*/
+static int sp_dash_pay( PLAYER_WORK *pl_w )
+{
+	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+	int kind, cost ;
 
 	if( !lw->sp_contact ) return -1 ;
-	if( lw->dash_cancel_cnt >= 3 ) return -1 ;	/* three a combo */
 	if( pl_w->act_st == N_SUPER ){
 		switch( pl_w->pl_sp_type ){
 		case pl27_sp_reppa :
 		case pl27_sp_shinryuu :
 		case pl27_sp_shippu :
-			return 144 ;
+			break ;
+		default :
+			return -1 ;
 		}
+	} else {
+		switch( pl_w->pl_sp_type ){
+		case pl27_sp_hadou :
+		case pl27_sp_jhadou :
+		case pl27_sp_shouryuu :
+		case pl27_sp_jshouryuu :
+		case pl27_sp_tatsumaki :
+		case pl27_sp_jtatsumaki :
+			break ;
+		default :
+			return -1 ;
+		}
+	}
+	kind = sp_dash_kind( pl_w ) ;
+	cost = pl27_dash_cost( pl_w->act_st == N_SUPER, kind ) ;
+	if( !pl27_dash_ok( kind, lw->dash_combo_cnt, lw->dash_guard_cnt ) ){
+		dash_trace( pl_w, "no-count", kind, cost ) ;
 		return -1 ;
 	}
-	switch( pl_w->pl_sp_type ){
-	case pl27_sp_hadou :
-	case pl27_sp_jhadou :
-	case pl27_sp_shouryuu :
-	case pl27_sp_jshouryuu :
-	case pl27_sp_tatsumaki :
-	case pl27_sp_jtatsumaki :
-		return ( lw->sp_contact & 1 ) ? 0 : 72 ;
+	if( !dash_gauge_pay( pl_w, cost ) ){
+		dash_trace( pl_w, "no-gauge", kind, cost ) ;
+		return -1 ;
 	}
-	return -1 ;
+	dash_trace( pl_w, "paid", kind, cost ) ;
+	return kind ;
 }
 
 /*==============================================================*/
@@ -232,7 +371,7 @@ static Uint8 air_dash_dir_tbl[16] = { 2, 1, 2, 0, 4, 5, 6, 0, 0, 0, 10, 0, 0, 0,
 static Uint8 air_dash_ck( PLAYER_WORK *pl_w )
 {
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
-	Sint16 cost = 0 ;
+	int kind ;
 	Uint8 dir ;
 	Float y ;
 
@@ -249,12 +388,11 @@ static Uint8 air_dash_ck( PLAYER_WORK *pl_w )
 	if( !pl_dash_sw_ck( pl_w ) ) return 0 ;
 	if( !( dir = air_dash_dir_tbl[( pl_w->pl_sw_new & KEY_LEVER ) >> 10] ) ) return 0 ;
 	if( pl_w->act_st == N_SPECIAL || pl_w->act_st == N_SUPER ){
-		if( ( cost = sp_dash_cost( pl_w ) ) < 0 ) return 0 ;
+		if( ( kind = sp_dash_pay( pl_w ) ) < 0 ) return 0 ;
+		pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt ) ;
 	} else if( !pl_nml_atck_kara_ok( pl_w ) ){
 		if( !sp_ok_ck( pl_w ) ) return 0 ;
 	}
-	if( !dash_gauge_pay( pl_w, cost ) ) return 0 ;
-	if( pl_w->act_st == N_SPECIAL || pl_w->act_st == N_SUPER ) lw->dash_cancel_cnt ++ ;
 	pl_w->cg_atck_flag = 0 ;
 	pl_w->atck_flag = 0 ;
 	pl_w->dir = dir ;
@@ -270,20 +408,20 @@ static Uint8 air_dash_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 sp_dash_cancel_ck( PLAYER_WORK *pl_w )
 {
-	Sint16 cost ;
+	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
+	int kind ;
 
 	if( pl_w->act_st != N_SPECIAL && pl_w->act_st != N_SUPER ) return 0 ;
 	if( pl_w->routine_1 != PL_NORM ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
 	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
-	if( ( cost = sp_dash_cost( pl_w ) ) < 0 ) return 0 ;
-	if( !dash_gauge_pay( pl_w, cost ) ) return 0 ;
+	if( ( kind = sp_dash_pay( pl_w ) ) < 0 ) return 0 ;
 	pl_w->cg_atck_flag = 0 ;
 	pl_w->atck_flag = 0 ;
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
 	if( !pl_dash_set( pl_w ) ) return 0 ;
-	( ( PL27_LOCAL_W * )pl_w->tlocal )->dash_cancel_cnt ++ ;
+	pl27_dash_add( kind, &lw->dash_combo_cnt, &lw->dash_guard_cnt ) ;
 	return 1 ;
 }
 
@@ -1201,7 +1339,7 @@ static void hadou_move( PLAYER_WORK *pl_w, PL27_LOCAL_W *lw )
 		shl27_00_set( pl_w, 0 ) ;
 		pl_w->cancel_timer = 100 ;	/* cancellable from the moment the shot is out */
 		( ( PL27_LOCAL_W * )pl_w->tlocal )->sp_contact_no = pl_w->pl_sp_type ;
-		( ( PL27_LOCAL_W * )pl_w->tlocal )->sp_contact = 1 ;
+		( ( PL27_LOCAL_W * )pl_w->tlocal )->sp_contact = SP_CONTACT_SHOT ;
 	}
 }
 
@@ -1633,7 +1771,7 @@ static void jhadou_move( PLAYER_WORK *pl_w, PL27_LOCAL_W *lw )
 		shl27_00_set( pl_w, 1 ) ;
 		pl_w->cancel_timer = 100 ;	/* cancellable from the moment the shot is out */
 		lw->sp_contact_no = pl_w->pl_sp_type ;
-		lw->sp_contact = 1 ;
+		lw->sp_contact = SP_CONTACT_SHOT ;
 	}
 }
 

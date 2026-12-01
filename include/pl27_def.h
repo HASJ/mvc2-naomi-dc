@@ -42,9 +42,15 @@ typedef struct PL27_LOCAL_W {
 	Uint8	guard_cnt;	/* Shouryuuken: hits left that are guarded */
 	Uint8	shot_flag;	/* the hadouken (shl27_00 type 0) is out */
 	Sint8	unk_3;
-	Uint8	sp_contact;	/* the special or hyper under way has touched: 1 a hit, 2 a guard */
+	Uint8	sp_contact;	/* the special or hyper under way has touched: SP_CONTACT_ bits */
 	Uint8	sp_contact_no;	/* which one: pl_sp_type, 0x80 for N_SUPER, 0xff none */
-	Uint8	dash_cancel_cnt;	/* dash cancels out of specials and hypers this combo (at most 3) */
+	Uint8	dash_combo_cnt;	/* dash cancels out of specials and hypers in the combo under way (pl27_dash.h) */
+	Uint8	dash_guard_cnt;	/* and in the guard string under way */
 } PL27_LOCAL_W;
+
+/* sp_contact */
+#define	SP_CONTACT_HIT		1	/* it has hit */
+#define	SP_CONTACT_GUARD	2	/* it has been guarded */
+#define	SP_CONTACT_SHOT		4	/* its shot is out (the Hadouken): it can be cancelled before it touches */
 
 #endif
