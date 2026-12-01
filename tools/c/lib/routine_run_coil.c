@@ -1,5 +1,6 @@
 /* routine_run_coil: see routine_run_coil.h. */
 #include "routine_run_coil.h"
+#include "routine_run_coil_jump.h"
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
@@ -42,6 +43,8 @@ struct RrCoil {
     int32_t hold_start;              /* Omega's first coil_hold tick (s_pl30.c:1259), after the hit stop */
     bool drain_read;                 /* drain_src/drain_use were read */
     int64_t drain_src[4], drain_use[4]; /* shl30_01_dm amounts: interpreted source, previewed source */
+    bool jumps;                      /* the scenario's Ryu performs his vertical jump (sc.victim_jump == 1) */
+    RrCoilJump vj;                   /* Ryu's vertical jump frames while free (routine_run_coil_jump.c) */
     RrCoilTrace tr;
 };
 
@@ -277,11 +280,22 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     float ex = -fx.u.f;
     if (sc->victim_dx < 0 || sc->victim_dx > 400)
         return rr_unknown("coil capture: Ryu's distance is outside the scenario");
-    /* The victim model is a standing Ryu: his idle loop, PL_DAMAGE and
-       PL_CAUGHT. His jump (pl_act.c's jump routines, his jump rows and
-       boxes per tick, a capture in the air) has no model. */
-    if (sc->victim_jump || sc->victim_jump_at)
-        return rr_unknown("coil capture: a jumping Ryu is not modeled");
+    /* Standing Ryu (victim_jump == 0) or Ryu's vertical jump from the
+       round-opening X (victim_jump == 1, routine_run_coil_jump.c). */
+    if (sc->victim_jump < 0 || sc->victim_jump > 1)
+        return rr_unknown("coil capture: Ryu's jump kind is outside the scenario");
+    if (!sc->victim_jump && sc->victim_jump_at)
+        return rr_unknown("coil capture: Ryu's jump start tick requires a jump");
+    if (sc->victim_jump && (sc->victim_jump_at < 0 || sc->victim_jump_at > 600))
+        return rr_unknown("coil capture: Ryu's jump start tick is outside the scenario");
+    if (sc->victim_jump && sc->victim_dx)
+        return rr_unknown("coil capture: a jumping Ryu starts at the round-opening X");
+    c->jumps = sc->victim_jump == 1;
+    if (c->jumps) {
+        const char *why = NULL;
+        if (!rr_coil_jump_init(&c->vj, c->ryu, calc_root(), &why))
+            return rr_unknown("coil capture: %s", why);
+    }
     if (sc->victim_dx) ex = fx.u.f + (opts->facing ? 1.0f : -1.0f) * (float)sc->victim_dx * 1.6666666f;
     c->eye = c->goal = 0.0f;   /* the round opens with the eye between the two (scr.c scr_x_normal's fixed point) */
     c->cam_ok = true;
@@ -568,18 +582,23 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     if (hd->piyo) poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
     put(e, "dm_dir", hd->vector); put(e, "dm_lv", hd->power);
     if (ano & 0x80) poison(e, "dm_dir");
-    /* pl_dmg.c:418-421, 246-253: no knock-away attribute, a stun count
-       left (piyo 0), no snap partner; Ryu stands on the ground, so the
-       reaction is dm_tbl[STAND][0], dm_zuri (pl_dmg.c:1242-1249), which
-       keeps dm_no 0 and the standing stance. Omega Red has no bounce rule
-       (pl_bounce.c:40-52). */
+    /* pl_dmg.c:418-421, 246-254, 320: no knock-away attribute, a stun count
+       left (piyo 0), no snap partner, no AERIAL_FINISH (0x40). On the ground
+       (stance 0) dm_tbl[0][0] is dm_zuri (dm_no 0, keeps STANCE_STAND); in
+       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1276-1290 ->
+       dm_blow_set -> dm_air_char_set: dm_no 1, ukemi_flag 120, keeps
+       STANCE_AIR, which pl_sp_catch_ck accepts on the next tick). Omega Red
+       has no bounce rule (pl_bounce.c:40-52). */
     {
-        int64_t attr, stun;
+        int64_t attr, stun, stance;
         if (!geti(head, "atck_attr", &attr) && !getz(head, "atck_attr", &attr)) return rr_unknown("coil head attribute unknown");
-        if (!geti(e, "stun_cnt", &stun)) return rr_unknown("coil victim stun count unknown");
-        if ((attr & 0x0400) || (hd->damage_type & DM_NO_MASK) != 0 || !stun || hd->piyo)
-            return rr_unknown("coil head reaction outside dm_zuri");
-        put(e, "dm_no", 0); put(e, "recover_ng_flag", 0);
+        if (!geti(e, "stun_cnt", &stun) || !geti(e, "pl_stance", &stance)) return rr_unknown("coil victim stun count unknown");
+        if ((attr & 0x0400) || (hd->damage_type & DM_NO_MASK) != 0 || !stun || hd->piyo ||
+            (stance != 0 && (stance != 2 || (hd->hit_flag & 0x40))))
+            return rr_unknown("coil head reaction outside dm_zuri / dm_buttobi");
+        put(e, "dm_no", stance == 2 ? 1 : 0);
+        put(e, "recover_ng_flag", 0);
+        if (stance == 2) put(e, "ukemi_flag", 120);
     }
     put(e, "stun_reset_timer", 60);
     put(e, "fly_flag", 0);
@@ -663,7 +682,10 @@ RrStatus rr_coil_contact(RrMachine *m)
     int n = 0, k = 0;
     RrContact first = {0};
     bool agree = true;
-    for (size_t r = c->idle_first; r <= c->idle_last; r++, k++) {
+    size_t r0 = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->idle_first;
+    size_t r1_row = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->idle_last;
+    if (r0 >= c->ryu->rows.n || r1_row >= c->ryu->rows.n) return rr_unknown("coil victim animation row out of bounds");
+    for (size_t r = r0; r <= r1_row; r++, k++) {
         RrContact ct;
         RrStatus st = rr_contact_boxes(m, head, e, m->data, fb, c->ryu, c->ryu->rows.v[r].box, &ct);
         if (st != RS_OK) return st;
@@ -710,7 +732,17 @@ RrStatus rr_coil_victim_tick(RrMachine *m)
 {
     struct RrCoil *c = m->preview_coil;
     if (!c) return RS_OK;
-    if (!c->contact || c->released) return RS_OK;
+    if (!c->contact) {
+        if (!c->jumps) return RS_OK;
+        const char *why = NULL;
+        if (!rr_coil_jump_frame(&c->vj, m->tick - 1 == c->sc.victim_jump_at, &why))
+            return rr_unknown("coil capture: %s", why);
+        put(c->victim, "act_st", c->vj.act);
+        put(c->victim, "pl_stance", c->vj.stance);
+        c->victim->cur = (int32_t)c->vj.cur;
+        return rrf_fset(m, c->victim, "pos.y", calc_f32(c->vj.y));
+    }
+    if (c->released) return RS_OK;
     RrWork *e = c->victim, *f = m->fighter;
     int64_t hs, r1, timer;
     if (!geti(e, "hit_stop", &hs) || !geti(e, "routine_1", &r1)) return rr_unknown("coil victim state unknown");

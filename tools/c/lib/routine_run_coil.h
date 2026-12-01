@@ -1,5 +1,6 @@
 /* routine_run_coil: Omega Red's Carbonadium Coil capture scenario.
- * A standing Ryu at the ordinary round-opening X is struck by the live coil
+ * Ryu at the ordinary round-opening X — standing, or performing his vertical
+ * jump (victim_jump = 1, routine_run_coil_jump.c) — is struck by the live coil
  * head (shl30_01), then captured, drained, thrown and released through the
  * game's own routines (src/shl30_01.c, src/s_pl30.c, src/hit.c, src/pl_dmg.c).
  * Every value outside the interpreter is read from source or the DAT. */

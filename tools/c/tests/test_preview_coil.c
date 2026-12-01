@@ -8,12 +8,16 @@
 #include "editor_data.h"
 #include "calc_core.h"
 #include "routine_run_coil.h"
+#include "routine_run_coil_jump.h"
 #include "char_props.h"
 #include "src_stage.h"
 #include "test.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#define CHECK_FLT_NEAR(a, b, eps) CHECK(fabsf((a) - (b)) <= (eps))
 
 void suite_preview_coil(void);
 
@@ -73,6 +77,7 @@ static MovePreviewStatus coil_build(CoilChar *c, const EdMove *row, RrCoilScenar
 
 typedef struct {
     const char *label;
+    int jump, jump_at;
     int punch_at, kick_at;
     int ticks, spans;
     int group, first_anim, last_anim, last_first; /* the recovery animation and its first tick */
@@ -86,6 +91,8 @@ static void check_case(CoilChar *c, const CoilCase *k)
     const EdMove *row = coil_row(c, "Specials", k->label);
     if (!row) return;
     RrCoilScenario sc = rr_coil_scenario_default();
+    sc.victim_jump = k->jump;
+    sc.victim_jump_at = k->jump_at;
     sc.punch_at = k->punch_at;
     sc.kick_at = k->kick_at;
     MovePreview p = {0};
@@ -134,32 +141,42 @@ static void check_case(CoilChar *c, const CoilCase *k)
     free(reason);
 }
 
-/* LP (ground) and HK (air) at the round-opening separation: no input,
- * the punch drain (victim HP 2, red 1 per event) and the kick drain
- * (victim meter 2, Omega 1 per event), each pressed on the first
- * coil_hold tick. */
+/* LP (ground) and HK (air) against standing Ryu, and HP (ground) and LK
+ * (air) against vertically jumping Ryu (victim_jump = 1, victim_jump_at = 0)
+ * at the round-opening separation: no input, the punch drain (victim HP 2,
+ * red 1 per event) and the kick drain (victim meter 2, Omega 1 per event),
+ * each pressed on the first coil_hold tick. */
 static void test_coil_captures(CoilChar *c)
 {
     static const CoilCase cases[] = {
-        {"Carbonadium Coil (LP)", -1, -1, 106, 20, 21, 4, 5, 79, 30, 31, -1, 76, 0, 0, 13, 140, 141, 8},
-        {"Carbonadium Coil (LP)", 0, -1, 134, 27, 21, 4, 5, 107, 30, 31, 46, 104, 7, 0, 13, 126, 134, 8},
-        {"Carbonadium Coil (LP)", -1, 0, 134, 27, 21, 4, 5, 107, 30, 31, 46, 104, 0, 7, 20, 140, 141, 0},
-        {"Kuuchuu Carbonadium Coil (HK)", -1, -1, 89, 18, 21, 26, 27, 78, 26, 27, -1, 72, 0, 0, 13, 140, 141, 8},
-        {"Kuuchuu Carbonadium Coil (HK)", 0, -1, 117, 25, 21, 26, 27, 106, 26, 27, 42, 100, 7, 0, 13, 126, 134, 8},
-        {"Kuuchuu Carbonadium Coil (HK)", -1, 0, 117, 25, 21, 26, 27, 106, 26, 27, 42, 100, 0, 7, 20, 140, 141, 0},
+        {"Carbonadium Coil (LP)", 0, 0, -1, -1, 106, 20, 21, 4, 5, 79, 30, 31, -1, 76, 0, 0, 13, 140, 141, 8},
+        {"Carbonadium Coil (LP)", 0, 0, 0, -1, 134, 27, 21, 4, 5, 107, 30, 31, 46, 104, 7, 0, 13, 126, 134, 8},
+        {"Carbonadium Coil (LP)", 0, 0, -1, 0, 134, 27, 21, 4, 5, 107, 30, 31, 46, 104, 0, 7, 20, 140, 141, 0},
+        {"Carbonadium Coil (HP)", 1, 0, -1, -1, 115, 22, 21, 2, 3, 88, 34, 35, -1, 80, 0, 0, 13, 140, 141, 8},
+        {"Carbonadium Coil (HP)", 1, 0, 0, -1, 143, 29, 21, 2, 3, 116, 34, 35, 50, 108, 7, 0, 13, 126, 134, 8},
+        {"Carbonadium Coil (HP)", 1, 0, -1, 0, 143, 29, 21, 2, 3, 116, 34, 35, 50, 108, 0, 7, 20, 140, 141, 0},
+        {"Kuuchuu Carbonadium Coil (LK)", 1, 0, -1, -1, 101, 21, 21, 24, 25, 90, 36, 37, -1, 82, 0, 0, 13, 140, 141, 8},
+        {"Kuuchuu Carbonadium Coil (LK)", 1, 0, 0, -1, 129, 28, 21, 24, 25, 118, 36, 37, 52, 110, 7, 0, 13, 126, 134, 8},
+        {"Kuuchuu Carbonadium Coil (LK)", 1, 0, -1, 0, 129, 28, 21, 24, 25, 118, 36, 37, 52, 110, 0, 7, 20, 140, 141, 0},
+        {"Kuuchuu Carbonadium Coil (HK)", 0, 0, -1, -1, 89, 18, 21, 26, 27, 78, 26, 27, -1, 72, 0, 0, 13, 140, 141, 8},
+        {"Kuuchuu Carbonadium Coil (HK)", 0, 0, 0, -1, 117, 25, 21, 26, 27, 106, 26, 27, 42, 100, 7, 0, 13, 126, 134, 8},
+        {"Kuuchuu Carbonadium Coil (HK)", 0, 0, -1, 0, 117, 25, 21, 26, 27, 106, 26, 27, 42, 100, 0, 7, 20, 140, 141, 0},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) check_case(c, &cases[i]);
 }
 
-/* The whiff rows of the same entries are untouched by the capture path. */
+/* The five whiff rows of the same entries are untouched by the capture path. */
 static void test_coil_whiff_rows_unchanged(CoilChar *c)
 {
-    static const struct { const char *label; int ticks, spans; } rows[] = {
-        {"Carbonadium Coil (LP)", 97, 20},
-        {"Kuuchuu Carbonadium Coil (HK)", 49, 11},
+    static const struct { const char *category, *label; int ticks, spans; } rows[] = {
+        {"Specials", "Carbonadium Coil (LP)", 97, 20},
+        {"Specials", "Carbonadium Coil (HP)", 98, 20},
+        {"Specials", "Kuuchuu Carbonadium Coil (LK)", 74, 17},
+        {"Specials", "Kuuchuu Carbonadium Coil (HK)", 49, 11},
+        {"Assists", "Carbonadium Coil", 97, 20},
     };
     for (size_t i = 0; i < sizeof rows / sizeof *rows; i++) {
-        const EdMove *row = coil_row(c, "Specials", rows[i].label);
+        const EdMove *row = coil_row(c, rows[i].category, rows[i].label);
         if (!row) continue;
         MovePreview p = {0};
         char *reason = NULL;
@@ -242,7 +259,7 @@ typedef struct {
     int chain_at;
     unsigned chain_lever;
     bool chain_kick;
-    int dx;
+    int dx, jump, jump_at;
     int ticks, spans;
     int first_anim, throw_anim, throw_first, end_anim, end_first; /* coil_act_tbl / coil_end_tbl and their first ticks */
     int contact, capture, drain, throw_tick, slam, release, type;
@@ -262,6 +279,8 @@ static void check_throw(CoilChar *c, const ThrowCase *k)
     sc.chain_lever = (uint16_t)k->chain_lever;
     sc.chain_kick = k->chain_kick;
     sc.victim_dx = k->dx;
+    sc.victim_jump = k->jump;
+    sc.victim_jump_at = k->jump_at;
     MovePreview p = {0};
     RrCoilTrace tr;
     char *reason = NULL;
@@ -313,33 +332,42 @@ static void check_throw(CoilChar *c, const ThrowCase *k)
 }
 
 #define LP "Carbonadium Coil (LP)"
+#define HP "Carbonadium Coil (HP)"
+#define LK "Kuuchuu Carbonadium Coil (LK)"
 #define HK "Kuuchuu Carbonadium Coil (HK)"
 
 static void test_coil_throws(CoilChar *c)
 {
     static const ThrowCase cases[] = {
         /* punch throws, shl30_01_chase_0: the stick picks the path (coil_lever_tbl, s_pl30.c:1195) */
-        {"Specials", LP, -1, 0, 0x0400, false, -1, 0, false, 0, 89, 17, 4, 12, 42, 13, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, -1, 0, 0x0800, false, -1, 0, false, 0, 89, 17, 4, 12, 42, 13, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, -1, 0, 0x1000, false, -1, 0, false, 0, 88, 17, 4, 14, 42, 15, 81, 30, 31, -1, 43, -1, 77, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, -1, 0, 0x2000, false, -1, 0, false, 0, 90, 17, 4, 8, 42, 9, 83, 30, 31, -1, 43, -1, 79, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, -1, 0, 0x1800, false, -1, 0, false, 0, 82, 16, 4, 18, 42, 19, 77, 30, 31, -1, 43, -1, 73, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x0400, false, -1, 0, false, 0, 0, 0, 89, 17, 4, 12, 42, 13, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x0800, false, -1, 0, false, 0, 0, 0, 89, 17, 4, 12, 42, 13, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x1000, false, -1, 0, false, 0, 0, 0, 88, 17, 4, 14, 42, 15, 81, 30, 31, -1, 43, -1, 77, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x2000, false, -1, 0, false, 0, 0, 0, 90, 17, 4, 8, 42, 9, 83, 30, 31, -1, 43, -1, 79, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x1800, false, -1, 0, false, 0, 0, 0, 82, 16, 4, 18, 42, 19, 77, 30, 31, -1, 43, -1, 73, 1, 0, 13, 140, 141, 8},
         /* a later press, and a press after a punch drain has begun */
-        {"Specials", LP, -1, 5, 0x0400, false, -1, 0, false, 0, 94, 19, 4, 12, 47, 13, 87, 30, 31, -1, 48, -1, 83, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, 0, 20, 0x0400, false, -1, 0, false, 0, 108, 22, 4, 12, 62, 13, 101, 30, 31, 46, 63, -1, 97, 1, 0, 13, 134, 138, 8},
+        {"Specials", LP, -1, 5, 0x0400, false, -1, 0, false, 0, 0, 0, 94, 19, 4, 12, 47, 13, 87, 30, 31, -1, 48, -1, 83, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, 0, 20, 0x0400, false, -1, 0, false, 0, 0, 0, 108, 22, 4, 12, 62, 13, 101, 30, 31, 46, 63, -1, 97, 1, 0, 13, 134, 138, 8},
         /* kick throws, shl30_01_enter_1 and chase_1 */
-        {"Specials", LP, -1, 0, 0x0400, true, -1, 0, false, 0, 92, 18, 4, 12, 42, 13, 85, 30, 31, -1, 43, -1, 81, 1, 0, 13, 140, 141, 8},
-        {"Specials", LP, -1, 0, 0x2000, true, -1, 0, false, 0, 89, 17, 4, 8, 42, 9, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x0400, true, -1, 0, false, 0, 0, 0, 92, 18, 4, 12, 42, 13, 85, 30, 31, -1, 43, -1, 81, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x2000, true, -1, 0, false, 0, 0, 0, 89, 17, 4, 8, 42, 9, 82, 30, 31, -1, 43, -1, 78, 1, 0, 13, 140, 141, 8},
         /* the slam: a second press while the down path's last records run
            (hold tick 30) brings Ryu to the ground, hurts him by
            pl30_at_coil_throw and throws him again by coil_turn */
-        {"Specials", LP, -1, 0, 0x1000, false, 30, 0x0800, false, 0, 123, 25, 4, 14, 42, 13, 116, 30, 31, -1, 43, 76, 112, 1, 10, 21, 130, 134, 16},
-        /* the air Coil's throw (jcoil_act, s_pl30.c:1503-1516) */
-        {"Specials", HK, -1, 0, 0x0400, false, -1, 0, false, 0, 83, 16, 26, 34, 38, 35, 81, 26, 27, -1, 39, -1, 74, 1, 0, 13, 140, 141, 8},
-        {"Specials", HK, -1, 0, 0x0400, true, -1, 0, false, 0, 87, 16, 26, 34, 38, 35, 85, 26, 27, -1, 39, -1, 78, 1, 0, 13, 140, 141, 8},
+        {"Specials", LP, -1, 0, 0x1000, false, 30, 0x0800, false, 0, 0, 0, 123, 25, 4, 14, 42, 13, 116, 30, 31, -1, 43, 76, 112, 1, 10, 21, 130, 134, 16},
+        /* HP throws and slam against a vertically jumping Ryu (victim_jump = 1, victim_jump_at = 0) */
+        {"Specials", HP, -1, 0, 0x0400, false, -1, 0, false, 0, 1, 0, 99, 19, 2, 12, 46, 13, 92, 34, 35, -1, 47, -1, 83, 1, 0, 13, 140, 141, 8},
+        {"Specials", HP, -1, 0, 0x1000, false, -1, 0, false, 0, 1, 0, 98, 19, 2, 14, 46, 15, 91, 34, 35, -1, 47, -1, 82, 1, 0, 13, 140, 141, 8},
+        {"Specials", HP, -1, 0, 0x0400, true, -1, 0, false, 0, 1, 0, 104, 19, 2, 12, 46, 13, 97, 34, 35, -1, 47, -1, 88, 1, 0, 13, 140, 141, 8},
+        {"Specials", HP, -1, 0, 0x1000, false, 30, 0x0800, false, 0, 1, 0, 134, 27, 2, 14, 46, 13, 127, 34, 35, -1, 47, 81, 118, 1, 10, 21, 130, 134, 16},
+        /* the air Coil's throws (jcoil_act, s_pl30.c:1503-1516): LK against jumping Ryu, HK against standing Ryu */
+        {"Specials", LK, -1, 0, 0x0400, false, -1, 0, false, 0, 1, 0, 95, 19, 24, 34, 48, 35, 93, 36, 37, -1, 49, -1, 84, 1, 0, 13, 140, 141, 8},
+        {"Specials", LK, -1, 0, 0x0400, true, -1, 0, false, 0, 1, 0, 100, 19, 24, 34, 48, 35, 98, 36, 37, -1, 49, -1, 89, 1, 0, 13, 140, 141, 8},
+        {"Specials", HK, -1, 0, 0x0400, false, -1, 0, false, 0, 0, 0, 83, 16, 26, 34, 38, 35, 81, 26, 27, -1, 39, -1, 74, 1, 0, 13, 140, 141, 8},
+        {"Specials", HK, -1, 0, 0x0400, true, -1, 0, false, 0, 0, 0, 87, 16, 26, 34, 38, 35, 85, 26, 27, -1, 39, -1, 78, 1, 0, 13, 140, 141, 8},
         /* the partner: coil_hold throws at once (team_type 8 -> coil_act(0)),
            and a partner's release is catch_type 16 (shl30_01.c:1131-1132) */
-        {"Assists", "Carbonadium Coil", -1, -1, 0, false, -1, 0, false, 0, 88, 15, 4, 16, 42, 17, 81, 30, 31, -1, 43, -1, 77, 16, 0, 13, 140, 141, 8},
+        {"Assists", "Carbonadium Coil", -1, -1, 0, false, -1, 0, false, 0, 0, 0, 88, 15, 4, 16, 42, 17, 81, 30, 31, -1, 43, -1, 77, 16, 0, 13, 140, 141, 8},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) check_throw(c, &cases[i]);
 }
@@ -350,11 +378,11 @@ static void test_coil_throw_guards(CoilChar *c)
 {
     /* A second press before the path's last records (hold tick 2) is not
        read by shl30_01_catch_set: the plain down throw, no slam. */
-    static const ThrowCase early = {"Specials", LP, -1, 0, 0x1000, false, 2, 0x0800, false, 0,
+    static const ThrowCase early = {"Specials", LP, -1, 0, 0x1000, false, 2, 0x0800, false, 0, 0, 0,
                                     88, 17, 4, 14, 42, 15, 81, 30, 31, -1, 43, -1, 77, 1, 0, 13, 140, 141, 8};
     check_throw(c, &early);
-    const EdMove *lp = coil_row(c, "Specials", LP), *hp = coil_row(c, "Specials", "Carbonadium Coil (HP)");
-    const EdMove *lk = coil_row(c, "Specials", "Kuuchuu Carbonadium Coil (LK)");
+    const EdMove *lp = coil_row(c, "Specials", LP), *hp = coil_row(c, "Specials", HP);
+    const EdMove *lk = coil_row(c, "Specials", LK);
     const EdMove *as = coil_row(c, "Assists", "Carbonadium Coil");
     if (!lp || !hp || !lk || !as) return;
     MovePreview p = {0};
@@ -388,15 +416,82 @@ static void test_coil_throw_guards(CoilChar *c)
         CHECK(!p.coil_capture);
         CHECK_INT_EQ(p.total, 0);
         free(reason); reason = NULL; move_preview_free(&p);
-        /* A jumping Ryu has no model and is refused, on either field. */
-        for (int j = 0; j < 2; j++) {
-            sc = rr_coil_scenario_default();
-            if (j) sc.victim_jump_at = 4; else sc.victim_jump = 1;
-            CHECK_INT_EQ(coil_build(c, miss[i], sc, &p, &tr, &reason), MOVE_PREVIEW_INTERPRETER_FAILED);
-            CHECK(reason && strstr(reason, "a jumping Ryu is not modeled"));
+    }
+    /* Invalid jump scenario inputs are refused cleanly. */
+    static const struct { int jump, at, dx; const char *why; } bad[] = {
+        {-1, 0, 0, "Ryu's jump kind is outside the scenario"},
+        {2, 0, 0, "Ryu's jump kind is outside the scenario"},
+        {0, 4, 0, "Ryu's jump start tick requires a jump"},
+        {1, -1, 0, "Ryu's jump start tick is outside the scenario"},
+        {1, 601, 0, "Ryu's jump start tick is outside the scenario"},
+        {1, 0, 100, "a jumping Ryu starts at the round-opening X"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        sc = rr_coil_scenario_default();
+        sc.victim_jump = bad[i].jump;
+        sc.victim_jump_at = bad[i].at;
+        sc.victim_dx = bad[i].dx;
+        CHECK_INT_EQ(coil_build(c, hp, sc, &p, &tr, &reason), MOVE_PREVIEW_INTERPRETER_FAILED);
+        CHECK(reason && strstr(reason, bad[i].why));
+        CHECK(!p.coil_capture);
+        free(reason); reason = NULL; move_preview_free(&p);
+    }
+    CHECK(move_preview_coil_request == NULL);
+}
+
+/* Connecting windows for HP and air LK against vertically jumping Ryu:
+ * HP connects for victim_jump_at 0..37 (0..18 on the outgoing head, 19..37
+ * rising into the extended/retracting head) and misses at 38+.
+ * Air LK connects for victim_jump_at 0..40 (0..9 falling onto the held head,
+ * 10..19 meeting the outgoing head, 20..40 rising into the head) and misses
+ * at 41+. */
+static void test_coil_jump_windows(CoilChar *c)
+{
+    static const struct { const char *label; int at; bool hit; int ticks, spans, contact, capture, release; } checks[] = {
+        {HP, 0, true, 115, 22, 34, 35, 80},
+        {HP, 18, true, 115, 22, 34, 35, 80},
+        {HP, 19, true, 118, 23, 37, 38, 83},
+        {HP, 37, true, 141, 28, 59, 60, 105},
+        {HP, 38, false, 0, 0, -1, -1, -1},
+        {HP, 100, false, 0, 0, -1, -1, -1},
+        {LK, 0, true, 101, 21, 36, 37, 82},
+        {LK, 10, true, 85, 17, 24, 25, 70},
+        {LK, 19, true, 85, 17, 24, 25, 70},
+        {LK, 40, true, 111, 24, 45, 46, 91},
+        {LK, 41, false, 0, 0, -1, -1, -1},
+        {LK, 100, false, 0, 0, -1, -1, -1},
+    };
+    for (size_t i = 0; i < sizeof checks / sizeof *checks; i++) {
+        const EdMove *row = coil_row(c, "Specials", checks[i].label);
+        if (!row) continue;
+        RrCoilScenario sc = rr_coil_scenario_default();
+        sc.victim_jump = 1;
+        sc.victim_jump_at = checks[i].at;
+        MovePreview p = {0};
+        RrCoilTrace tr;
+        char *reason = NULL;
+        MovePreviewStatus st = coil_build(c, row, sc, &p, &tr, &reason);
+        if (checks[i].hit) {
+            if (st != MOVE_PREVIEW_MODELED)
+                fprintf(stderr, "coil %s jump_at=%d: %s\n", checks[i].label, checks[i].at, reason ? reason : "unknown");
+            CHECK_INT_EQ(st, MOVE_PREVIEW_MODELED);
+            if (st == MOVE_PREVIEW_MODELED) {
+                CHECK(p.coil_capture);
+                CHECK_INT_EQ(p.total, checks[i].ticks);
+                CHECK_INT_EQ(p.spans.n, checks[i].spans);
+                CHECK_INT_EQ(tr.contact_tick, checks[i].contact);
+                CHECK_INT_EQ(tr.capture_tick, checks[i].capture);
+                CHECK_INT_EQ(tr.release_tick, checks[i].release);
+                CHECK_INT_EQ(tr.release_type, 7);
+            }
+        } else {
+            CHECK_INT_EQ(st, MOVE_PREVIEW_INTERPRETER_FAILED);
+            CHECK(reason && strstr(reason, "the head never reached Ryu"));
             CHECK(!p.coil_capture);
-            free(reason); reason = NULL; move_preview_free(&p);
+            CHECK_INT_EQ(p.total, 0);
         }
+        move_preview_free(&p);
+        free(reason);
     }
     CHECK(move_preview_coil_request == NULL);
 }
@@ -539,9 +634,85 @@ static void test_coil_drain_limits(CoilChar *c)
     check_drain(c, test_root(), &no_ko, "no KO");
 }
 
+/* Ryu's vertical jump alone (routine_run_coil_jump.c), the stick up on
+ * frame 1 only. jump_spd_tbl[0..3] (src/chrmove.c:196) is 2432, -108, 0, 0:
+ * spd.y 2432 * 2.142857 / 256 = 20.357141 and acc.y -108 * 2.142857 / 256
+ * = -0.904018 (jump_spd_from, pl_sub.c:783-784). Char_Jump 0 opens with one
+ * row of cg_type 1 and cg_ctr 4 (flat row 22): pl_act_set runs him twice on
+ * frame 1 (pl_act.c:1307, pl_team.c:197-200), so that row lasts frames 1 to
+ * 3 on the ground (act_jump, pl_main.c:527-541) and frame 4 is the first in
+ * the air. After n air frames y = n * spd + acc * n * (n - 1) / 2
+ * (pl_jump_move, pl_sub.c:880-881), which first is not above the ground at
+ * n = 47: frame 50 lands (pl_land_ck, pl_act.c:1043-1065). Char_Jump 3 is
+ * one row of cg_ctr 6, so frame 55 is its last and frame 56 stands again
+ * (act_land, pl_main.c:569-584). */
+static void test_coil_victim_jump(void)
+{
+    CharSourceData cd = {0};
+    char *err = NULL;
+    bool loaded = c_data_load_character(test_root(), 0, &cd, &err);
+    CHECK(loaded); free(err);
+    if (!loaded) return;
+    FdPlDatCharData ryu = {0};
+    frame_data_from_char_data(0, &cd, &ryu);
+    RrCoilJump j;
+    const char *why = NULL;
+    CHECK(rr_coil_jump_init(&j, &ryu, test_root(), &why));
+    CHECK_FLT_NEAR(j.jump_spd, 20.357141f, 1e-5f);
+    CHECK_FLT_NEAR(j.jump_acc, -0.904018f, 1e-6f);
+    CHECK_INT_EQ(j.act, RR_CJ_STAND);
+    CHECK_INT_EQ(j.cur, -1);
+    static const struct { int frame, act, stance, row; float y; } want[] = {
+        {1, RR_CJ_JUMP, RR_CJ_STANCE_STAND, 22, 0.0f},
+        {3, RR_CJ_JUMP, RR_CJ_STANCE_STAND, 22, 0.0f},
+        {4, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 23, 20.357141f},
+        {5, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 23, 39.810265f},
+        {10, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 24, 123.515610f},
+        {26, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 26, 239.497757f},   /* the top: n = 23 */
+        {27, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 27, 239.062485f},
+        {49, RR_CJ_JUMP_AIR, RR_CJ_STANCE_AIR, 29, 0.770088f},     /* n = 46; the row Char_Jump 0's END loops to */
+        {50, RR_CJ_LAND, RR_CJ_STANCE_STAND, 51, 0.0f},
+        {55, RR_CJ_LAND, RR_CJ_STANCE_STAND, 51, 0.0f},
+        /* pl_act_set( N_STAND ) runs him twice too: the idle's first row
+           (cg_ctr 3) is stepped once on frame 56 and ends with frame 57 */
+        {56, RR_CJ_STAND, RR_CJ_STANCE_STAND, 0, 0.0f},
+        {57, RR_CJ_STAND, RR_CJ_STANCE_STAND, 0, 0.0f},
+        {58, RR_CJ_STAND, RR_CJ_STANCE_STAND, 1, 0.0f},
+    };
+    size_t k = 0;
+    int air = 0;
+    for (int f = 1; f <= 60; f++) {
+        bool ok = rr_coil_jump_frame(&j, f == 1, &why);
+        CHECK(ok);
+        if (!ok) break;
+        air += j.stance == RR_CJ_STANCE_AIR;
+        if (k < sizeof want / sizeof *want && want[k].frame == f) {
+            CHECK_INT_EQ(j.act, want[k].act);
+            CHECK_INT_EQ(j.stance, want[k].stance);
+            CHECK_INT_EQ(j.cur, want[k].row);
+            CHECK_FLT_NEAR(j.y, want[k].y, 2e-3f);
+            k++;
+        }
+    }
+    CHECK_INT_EQ(k, sizeof want / sizeof *want);
+    CHECK_INT_EQ(air, 46);         /* frames 4 to 49 */
+    CHECK_INT_EQ(j.start, 1);
+    CHECK_INT_EQ(j.land, 50);
+    /* every jump row carries the one body record, the landing the idle's */
+    for (int r = 22; r <= 29; r++) CHECK_INT_EQ(ryu.rows.v[r].box, 92);
+    CHECK_INT_EQ(ryu.rows.v[51].box, 1);
+    /* a model for Ryu only */
+    FdPlDatCharData other = ryu;
+    other.char_id = 0x30;
+    CHECK(!rr_coil_jump_init(&j, &other, test_root(), &why));
+    frame_data_free(&ryu);
+    c_data_free(&cd);
+}
+
 void suite_preview_coil(void)
 {
     calc_root_set(test_root());
+    test_coil_victim_jump();
     CoilChar omega;
     if (!coil_char_load(0x30, &omega)) return;
     test_coil_captures(&omega);
@@ -549,6 +720,7 @@ void suite_preview_coil(void)
     test_coil_scope(&omega);
     test_coil_throws(&omega);
     test_coil_throw_guards(&omega);
+    test_coil_jump_windows(&omega);
     test_coil_short_chain(&omega);
     test_coil_edited_drain(&omega);
     test_coil_drain_limits(&omega);
