@@ -58,7 +58,7 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
 | 204 | `CharacterWorkspaceTests.test_peak_and_air_time_follow_the_fields_as_typed` | setUp/setUpClass (inherited) | `test_char_panel.c` `test_peak_and_air_time_follow_the_fields_as_typed` | Ported |
 | 225 | `CharacterWorkspaceTests.test_an_edit_moves_the_peak_and_undo_puts_everything_back` | setUp/setUpClass (inherited) | `test_char_panel.c` `test_an_edit_moves_the_peak_and_undo_puts_everything_back` | Ported |
 | 243 | `CharacterWorkspaceTests.test_a_constant_edit_is_staged_on_its_line` | setUp/setUpClass (inherited) | `test_char_panel.c` `test_a_constant_edit_is_staged_on_its_line` | Ported |
-| 259 | `CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy` | setUp/setUpClass (inherited) | `test_app_save.c` `test_save_writes_the_right_line_of_a_scratch_copy`, `test_char_panel.c` `test_save_writes_the_right_line_of_a_scratch_copy` | Ported |
+| 259 | `CharacterWorkspaceTests.test_save_writes_the_right_line_of_a_scratch_copy` | setUp/setUpClass (inherited) | `test_app_save.c` `test_save_writes_the_right_line_of_a_scratch_copy` | Ported |
 | 283 | `CharacterWorkspaceTests.test_switching_character_asks_first_when_a_property_is_staged` | setUp/setUpClass (inherited) | `test_app_save.c` `test_switching_character_asks_first_when_a_property_is_staged`, `test_char_panel.c` `test_switching_character_asks_first_when_a_property_is_staged` | Ported |
 
 ## `tools/move_editor/test_editor.py` (38)
@@ -302,8 +302,9 @@ Baseline `166f251` (`v0.6.24.89.2`). Found by reading the sources only: no Pytho
 - **P1** `TooltipCoverageTests.test_every_widget_has_a_tooltip` (`test_tooltips.py`), C `test_key_actions.c`
   `test_every_widget_has_a_tooltip`. The C walked only the editor with no character loaded. The Python loads each of
   `CHARS = (0x00, 0x1C, 0x22, 0x0B)` into a new editor and walks it. Completed in this stage (Sensor's approval of
-  2026-11-28): the C walks the shared editor as app_new leaves it (Ryu, which was also the old "empty editor": app_new loads 00) and
-  after loading each of 1C, 22 and 0B, with a check that it loads and one that no widget lacks a tooltip. No tooltip is missing.
+  2026-11-28): the C walks the shared editor as app_new leaves it (Ryu: the old "empty editor" was the same, since
+  app_new loads 00) and after loading each of 1C, 22 and 0B, with a check that it loads and one that no widget lacks a
+  tooltip. No tooltip is missing.
 - **P2** `MoveTreeViewRowTests.test_a_noted_item_shows_its_note_after_the_raw_name` (`test_move_tree_view.py`), C
   `test_move_tree_view.c` `test_a_noted_item_shows_its_note_after_the_raw_name`. The Python takes a noted item of the real
   `1F` "Throws" folder. The C checks the same display rule (the raw column starts with the raw name and contains the

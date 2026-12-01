@@ -779,51 +779,6 @@ static int changed_lines(const char *a_root, const char *b_root, const char *rel
     return changed;
 }
 
-/* CharacterWorkspaceTests, tools/move_editor/test_char_workspace.py. _write_src_stage is Save's: this commits the
- * stage with the library as it does, drops the ops and refreshes the panels. */
-static void test_save_writes_the_right_line_of_a_scratch_copy(void)
-{
-    OPEN(0x00);
-    char *tmp = scratch_repo(0x00);
-    type_value(app, "walk_fwd", "1100");
-    type_value(app, "size_top", "100");
-    CHECK_INT_EQ(app->src_stage->ops.n, 2);
-    SrcStageOpVec saved = src_stage_ops_copy(app->src_stage->ops.v, app->src_stage->ops.n);
-    SrcOp ops[2] = {SRC_OP("prop", "walk_fwd"), SRC_OP("prop", "size_top")};
-    for (size_t i = 0; i < saved.n && i < 2; i++) ops[i] = saved.v[i].op;
-    SrcPatchErr err = {0};
-    src_stage_close(app->src_stage);
-    bool opened = src_stage_open(app->src_stage, tmp, 0x00, &err);
-    CHECK(opened);
-    if (opened) {
-        CHECK(src_stage_reset(app->src_stage, ops, saved.n < 2 ? saved.n : 2, &err));
-        StrList written = {0};
-        CHECK(src_stage_commit(app->src_stage, &written, &err));
-        CHECK_INT_EQ(written.n, 2);
-        strlist_free(&written);
-        CHECK(src_stage_reset(app->src_stage, NULL, 0, &err));
-        CHECK_INT_EQ(app->src_stage->ops.n, 0);
-        app_refresh_src_panels(app, false);
-        CharProps cp = {0};
-        CHECK(char_props_read_character(tmp, 0x00, &cp, &err));
-        const CharProp *walk_fwd = char_props_get(&cp, "walk_fwd"), *size_top = char_props_get(&cp, "size_top");
-        CHECK(walk_fwd && walk_fwd->value == 1100);
-        CHECK(size_top && size_top->value == 100);
-        char_props_free(&cp);
-        /* one number in each table, no other line */
-        CHECK_INT_EQ(changed_lines(test_root(), tmp, "src/chrmove.c"), 1);
-        CHECK_INT_EQ(changed_lines(test_root(), tmp, "src/chrdef.c"), 1);
-        CHECK_STR_EQ(value_of(app, "walk_fwd"), "1100");
-    }
-    if (err.msg) fprintf(stderr, "char_panel: %s\n", err.msg);
-    src_patch_err_free(&err);
-    src_stage_ops_free(&saved);
-    free(tmp);
-    (void)tk;
-    app_test_shared_taint(); /* the stage was closed and opened on the scratch copy: the next get reloads */
-    app_test_shared_end();
-}
-
 typedef struct {
     TkcMsgResult answer;
     int asked;
@@ -1182,7 +1137,6 @@ void suite_char_panel(void)
     test_air_dash_columns_follow_the_family();
     test_own_routine_character_shows_constants_and_file_lines();
     test_char_refreshing_guard_and_rebuild_hygiene();
-    test_save_writes_the_right_line_of_a_scratch_copy();
     test_switching_character_asks_first_when_a_property_is_staged();
     test_coil_drain_fields();
     test_destroying_the_character_page_leaves_nothing_behind();
