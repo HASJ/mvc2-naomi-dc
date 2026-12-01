@@ -4,7 +4,7 @@ Strider Hiryu (0x05) — Full Page
 Unique traits
 -------------
   * Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.
-  * Formation A summons a running tiger with LK or a flying robot with HK; Formation B sends the panther.
+  * Formation A summons a running tiger with LK or a flying bird with HK; Formation B calls the robot; Formation C drops the bomb.
   * Warp has no hitbox: the button picks where he reappears (LP behind near, HP behind far, LK above near, HK above far).
   * Vajra vanishes at the top of a leap and drops on the opponent from above; LK and HK differ only in the horizontal reappear distance.
   * Ouroboros lasts 240F.
@@ -15,7 +15,7 @@ Assists
   ------+---------------------+------------+-----------+-----------------------------------------------------------------------------------
   Alpha | Ame no Murakumo (H) | Ground     | Legion    | Pos:+64, Dmg:14, Mid, HKD, GB, Slash that dashes in
   Beta  | Vajra (H)           | Variety    | Legion    | Pos:+80, Dmg:17, Mid, KD, GB, Invuln:8-13F, Vanishes first and drops in from above
-  Gamma | Formation A (H)     | Projectile | Legion    | Pos:+80, Dmg:16, Mid, Launch, Projectile, Tiger or robot is the projectile
+  Gamma | Formation A (H)     | Projectile | Legion    | Pos:+80, Dmg:16, Mid, Launch, Projectile, Tiger or bird is the projectile
 
 Normals
 -------
@@ -49,39 +49,39 @@ Command Normals
 
 Specials
 --------
-  Move                              | Input        | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------------------------------+--------------+----+-----+-----+--------+-----+-----+------------------------------------
-  Ame no Murakumo (LP)              | 236+LP       | 24 | 4   | 31  | KD     | -17 | [M] | Ground Bounce
-  Ame no Murakumo (HP)              | 236+HP       | 35 | 4   | 31  | KD     | -17 | [M] | Ground Bounce,Calc:Rec
-  Warp (Teleport) (LP)              | 421+LP       | -  | -   | 32  | -      | -   | [M] | Invuln:18-32F
-  Warp (Teleport) (HP)              | 421+HP       | -  | -   | 32  | -      | -   | [M] | Invuln:18-32F
-  Warp (Teleport) (LK)              | 421+LK       | -  | -   | 66  | -      | -   | [M] | Invuln:18-32F
-  Warp (Teleport) (HK)              | 421+HK       | -  | -   | 66  | -      | -   | [M] | Invuln:18-32F
-  Gram (LP)                         | 623+LP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Gram (HP)                         | 623+HP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Low Gram (LK)                     | 623+LK       | 20 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Low Gram (HK)                     | 623+HK       | 20 | 4   | 35  | Launch | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
-  Air Gram (LP)                     | air 623+LP   | 19 | 4   | 36  | Launch | -13 | [M] |
-  Air Gram (HP)                     | air 623+HP   | 19 | 4   | 36  | Launch | -13 | [M] | Wall Bounce
-  Kabe Hari Tsuki (LP)              | 214+LP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
-  Kabe Hari Tsuki (HP)              | 214+HP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
-    > Wall Punch                    | [Wall] P     | 7  | 4   | 20  | Launch | -2  | [M] | Calc:Hit/Blk
-    > Wall Kick (LK)                | [Wall] LK    | 17 | 4   | 20  | Launch | -   | [M] | Calc:Hit
-    > Wall Kick (HK)                | [Wall] HK    | 17 | 4   | 20  | Launch | -   | [M] | Ground Bounce,Calc:Hit
-    > Wall Slide Kick               | [Wall] 2+K   | 9  | 20  | 14  | Launch | -   | [M] | Calc:Hit
-    > Wall Dash                     | [Wall] 4,6   | -  | -   | 65  | -      | -   | [M] | Dur:240F
-    > Wall Release                  | [Wall] 6     | -  | -   | 31  | -      | -   | [M] |
-    > Wall Climb Up/Down            | [Wall] 8 / 2 | -  | -   | 40  | -      | -   | [C] |
-  Formation A (Animal / Robot) (LK) | 236+LK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
-  Formation A (Animal / Robot) (HK) | 236+HK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
-  Excalibur (LP)                    | air 236+LP   | 17 | 32  | 72  | KD     | -62 | [M] |
-  Excalibur (HP)                    | air 236+HP   | 17 | 24  | 49  | Launch | -19 | [M] |
-  Excalibur (LK)                    | air 236+LK   | 17 | 9   | 20  | Launch | -16 | [M] |
-  Excalibur (HK)                    | air 236+HK   | 17 | 24  | 38  | Launch | -20 | [M] |
-  Vajra                             | 214+K        | 48 | 17  | 20  | KD     | -   | [M] | Ground Bounce,Invuln:8-13F,Calc:Hit
-  Formation C                       | [4]6+K       | 50 | 1   | 38  | Launch | -44 | [M] | Projectile,Calc:Hit/Blk
-  Formation B (Send Panther) (LP)   | [4]6+LP      | -  | -   | 36  | -      | -   | [M] | Projectile
-  Formation B (Send Panther) (HP)   | [4]6+HP      | -  | -   | 36  | -      | -   | [M] | Projectile
+  Move                            | Input        | St | Act | Rec | Hit    | Blk | Src | Properties
+  --------------------------------+--------------+----+-----+-----+--------+-----+-----+------------------------------------
+  Ame no Murakumo (LP)            | 236+LP       | 24 | 4   | 31  | KD     | -17 | [M] | Ground Bounce
+  Ame no Murakumo (HP)            | 236+HP       | 35 | 4   | 31  | KD     | -17 | [M] | Ground Bounce,Calc:Rec
+  Warp (Teleport) (LP)            | 421+LP       | -  | -   | 32  | -      | -   | [M] | Invuln:18-32F
+  Warp (Teleport) (HP)            | 421+HP       | -  | -   | 32  | -      | -   | [M] | Invuln:18-32F
+  Warp (Teleport) (LK)            | 421+LK       | -  | -   | 66  | -      | -   | [M] | Invuln:18-32F
+  Warp (Teleport) (HK)            | 421+HK       | -  | -   | 66  | -      | -   | [M] | Invuln:18-32F
+  Gram (LP)                       | 623+LP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
+  Gram (HP)                       | 623+HP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
+  Low Gram (LK)                   | 623+LK       | 20 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
+  Low Gram (HK)                   | 623+HK       | 20 | 4   | 35  | Launch | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
+  Air Gram (LP)                   | air 623+LP   | 19 | 4   | 36  | Launch | -13 | [M] |
+  Air Gram (HP)                   | air 623+HP   | 19 | 4   | 36  | Launch | -13 | [M] | Wall Bounce
+  Kabe Hari Tsuki (LP)            | 214+LP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
+  Kabe Hari Tsuki (HP)            | 214+HP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
+    > Wall Punch                  | [Wall] P     | 7  | 4   | 20  | Launch | -2  | [M] | Calc:Hit/Blk
+    > Wall Kick (LK)              | [Wall] LK    | 17 | 4   | 20  | Launch | -   | [M] | Calc:Hit
+    > Wall Kick (HK)              | [Wall] HK    | 17 | 4   | 20  | Launch | -   | [M] | Ground Bounce,Calc:Hit
+    > Wall Slide Kick             | [Wall] 2+K   | 9  | 20  | 14  | Launch | -   | [M] | Calc:Hit
+    > Wall Dash                   | [Wall] 4,6   | -  | -   | 65  | -      | -   | [M] | Dur:240F
+    > Wall Release                | [Wall] 6     | -  | -   | 31  | -      | -   | [M] |
+    > Wall Climb Up/Down          | [Wall] 8 / 2 | -  | -   | 40  | -      | -   | [C] |
+  Formation A (Tiger / Bird) (LK) | 236+LK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
+  Formation A (Tiger / Bird) (HK) | 236+HK       | 14 | 1   | 26  | Launch | +2  | [M] | Projectile,Calc:Hit/Blk
+  Excalibur (LP)                  | air 236+LP   | 17 | 32  | 72  | KD     | -62 | [M] |
+  Excalibur (HP)                  | air 236+HP   | 17 | 24  | 49  | Launch | -19 | [M] |
+  Excalibur (LK)                  | air 236+LK   | 17 | 9   | 20  | Launch | -16 | [M] |
+  Excalibur (HK)                  | air 236+HK   | 17 | 24  | 38  | Launch | -20 | [M] |
+  Vajra                           | 214+K        | 48 | 17  | 20  | KD     | -   | [M] | Ground Bounce,Invuln:8-13F,Calc:Hit
+  Formation C (Bomb)              | [4]6+K       | 50 | 1   | 38  | Launch | -44 | [M] | Projectile,Calc:Hit/Blk
+  Formation B (Robot) (LP)        | [4]6+LP      | -  | -   | 36  | -      | -   | [M] | Projectile
+  Formation B (Robot) (HP)        | [4]6+HP      | -  | -   | 36  | -      | -   | [M] | Projectile
 
 Hypers
 ------

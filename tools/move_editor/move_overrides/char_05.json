@@ -2,7 +2,7 @@
   "full_page": true,
   "traits": [
     "Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.",
-    "Formation A summons a running tiger with LK or a flying robot with HK; Formation B sends the panther.",
+    "Formation A summons a running tiger with LK or a flying bird with HK; Formation B calls the robot; Formation C drops the bomb.",
     "Warp has no hitbox: the button picks where he reappears (LP behind near, HP behind far, LK above near, HK above far).",
     "Vajra vanishes at the top of a leap and drops on the opponent from above; LK and HK differ only in the horizontal reappear distance.",
     "Ouroboros lasts 240F."
@@ -15,7 +15,7 @@
       "notes": "Vanishes first and drops in from above"
     },
     "gamma": {
-      "notes": "Tiger or robot is the projectile"
+      "notes": "Tiger or bird is the projectile"
     }
   },
   "command_normals": [
@@ -79,9 +79,9 @@
       ]
     },
     "sp_formation_a": {
-      "name": "Formation A (Animal / Robot)",
+      "name": "Formation A (Tiger / Bird)",
       "notes": [
-        "21:17 is Strider's summon animation. LK spawns the running tiger (23:16..23:21, Hit 0x44); HK spawns the flying robot (23:35, Hit 0x5d)."
+        "21:17 is Strider's summon animation. LK spawns the running tiger (23:16..23:21, Hit 0x44); HK spawns the flying bird (23:35, Hit 0x5d)."
       ],
       "state_order": [
         "21:17",
@@ -94,7 +94,7 @@
       ]
     },
     "sp_formation_b_shot": {
-      "name": "Formation B (Send Panther)",
+      "name": "Formation B (Send Robot)",
       "states_add": [
         [
           21,
@@ -231,13 +231,16 @@
       ]
     },
     "sp_formation_b": {
-      "name": "Formation B (Send Panther)",
+      "name": "Formation B (Robot)",
       "measure": {
         "*": {
           "distance": "close",
           "non_attack": true
         }
       }
+    },
+    "sp_formation_c": {
+      "name": "Formation C (Bomb)"
     }
   },
   "state_labels": {
@@ -250,7 +253,7 @@
     "23:16": "Formation A (LK): tiger enters [projectile]",
     "23:17": "Formation A (LK): tiger runs [projectile]",
     "23:21": "Formation A (LK): tiger leaps off on hit [projectile]",
-    "23:35": "Formation A (HK): robot swoops [projectile]",
+    "23:35": "Formation A (HK): bird swoops [projectile]",
     "21:28": "Vajra: start-up crouch",
     "21:31": "Vajra: leap up",
     "21:35": "Vajra: vanish at top",
@@ -273,7 +276,7 @@
     "0x30": "Ame no Murakumo – Light Punch (LP)",
     "0x32": "Ame no Murakumo – Heavy Punch (HP)",
     "0x44": "Formation A (LK) – Running Tiger [projectile]",
-    "0x5d": "Formation A (HK) – Flying Robot [projectile]",
+    "0x5d": "Formation A (HK) – Flying Bird [projectile]",
     "0x4b": "Vajra – Dive Kick (LK & HK)"
   }
 }

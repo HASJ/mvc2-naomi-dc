@@ -337,10 +337,10 @@ static Uint8 formation_b_ck( PLAYER_WORK *pl_w )
 	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
 
 	if( !com_tame_ck( pl_w, com_formation_b, &pl_w->com_w ) ) return 0 ;
-	if( pl_w->pl_stance == STANCE_AIR && !lw->panther_flag ) return 0 ;
-	if( !lw->panther_flag ) pl_w->pl_sp_type = pl05_sp_formation_b ;
+	if( pl_w->pl_stance == STANCE_AIR && !lw->robot_flag ) return 0 ;
+	if( !lw->robot_flag ) pl_w->pl_sp_type = pl05_sp_formation_b ;
 	else {
-		if( lw->panther_go_flag ) return 0 ;
+		if( lw->robot_go_flag ) return 0 ;
 		pl_w->pl_sp_type = pl05_sp_formation_b_shot ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w ) ;
@@ -3291,7 +3291,7 @@ static void formation_b_init( PLAYER_WORK *pl_w );
 static void formation_b_move( PLAYER_WORK *pl_w );
 
 /*==============================================================*/
-/*			Formation B: calls the panther that waits by him	*/
+/*			Formation B: calls the robot that waits by him	*/
 /*==============================================================*/
 static void sp_formation_b( PLAYER_WORK *pl_w )
 {
@@ -3333,7 +3333,7 @@ static void formation_b_shot_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw );
 static void formation_b_shot_move( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw );
 
 /*==============================================================*/
-/*			Formation B again: sends the waiting panther off	*/
+/*			Formation B again: sends the waiting robot off	*/
 /*==============================================================*/
 static void sp_formation_b_shot( PLAYER_WORK *pl_w )
 {
@@ -3379,7 +3379,7 @@ static void formation_b_shot_move( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 	}
 	if( !pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		lw->panther_go_flag = 1 ;
+		lw->robot_go_flag = 1 ;
 		pl_w->unk_27b = 0 ;
 		pl_w->cancel_timer = 16 ;
 	}
@@ -4185,15 +4185,15 @@ void	pl05_sp_zero( PLAYER_WORK *pl_w )
 
 /****************************************************************/
 /*			Clears the character's own work, keeping			*/
-/*			panther_flag once the round is under way			*/
+/*			robot_flag once the round is under way			*/
 /****************************************************************/
 void	pl05_tlocal_init( PLAYER_WORK *pl_w )
 {
 	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
-	Uint8 keep = vs_sys_work.vs_st >= VS_END_WAIT ? lw->panther_flag : 0 ;
+	Uint8 keep = vs_sys_work.vs_st >= VS_END_WAIT ? lw->robot_flag : 0 ;
 
 	memset( lw, 0, sizeof( pl_w->tlocal ) ) ;
-	lw->panther_flag = keep ;
+	lw->robot_flag = keep ;
 }
 
 /*==============================================================*/

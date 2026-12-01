@@ -36,7 +36,7 @@
 #define	pl05_at_legion				0x45	/* Legion (hyper) and its running animals (shl05_02 type 1) */
 #define	pl05_at_ouroboros_shot		0x46	/* The shot the Ouroboros options fire (shl05_01) */
 #define	pl05_at_ragnarok			0x47	/* Ragnarok (hyper): the rush */
-#define	pl05_at_formation_b			0x48	/* Formation B and its charging panther (shl05_02 type 4); sp_formation_b_shot sets it too */
+#define	pl05_at_formation_b			0x48	/* Formation B and its charging robot (shl05_02 type 4); sp_formation_b_shot sets it too */
 #define	pl05_at_ragnarok_end		0x4a	/* Ragnarok's copies' last, aimed slash (shl05_04) */
 #define	pl05_at_vajra				0x4b	/* Vajra: leap, warp above the far side, dive */
 #define	pl05_at_formation_c			0x52	/* Formation C, on Strider and the bird's bomb (shl05_03 type 2) */
@@ -47,13 +47,13 @@
 #define	pl05_at_vc_murakumo			0x5a	/* Ame no Murakumo as a variable counter */
 #define	pl05_at_vc_vajra			0x5b	/* Vajra as a variable counter */
 #define	pl05_at_vc_formation_a		0x5c	/* Formation A as a variable counter, on Strider and its animal (shl05_02 type 0) */
-#define	pl05_at_formation_a_h		0x5d	/* Formation A, heavy: the robot (shl05_02 type 6) */
+#define	pl05_at_formation_a_h		0x5d	/* Formation A, heavy: the bird (shl05_02 type 6) */
 
 /* the character's own work, in tlocal */
 typedef struct PL05_LOCAL_W {
 	Uint8	option_flag;	/* 00: the Ouroboros options (shl05_00) are out */
-	Sint8	panther_flag;	/* 01: the panther (shl05_02 type 4) waits by him */
-	Uint8	panther_go_flag;	/* 02: set when the panther is sent off */
+	Sint8	robot_flag;	/* 01: the robot (shl05_02 type 4) waits by him */
+	Uint8	robot_go_flag;	/* 02: set when the robot is sent off */
 	Uint8	bird_flag;		/* 03: the bird (shl05_03) is out */
 	Uint8	away_flag;		/* 04: set while an entrance has him off screen */
 	Uint8	rush_cnt;		/* 05: hits left of the rush (sp_jexcalibur) */

@@ -1,5 +1,5 @@
-/* Strider's effect 02 (character 05's shot 02): the animals and the robot that run in from the
-   screen's edge (types 0 to 2, 5 and 6), and the one that charges from Strider himself (type 4). */
+/* Strider's effect 02 (character 05's shot 02): the animals and the bird that come in from the
+   screen's edge (types 0 to 2, 5 and 6), and the robot that charges from Strider himself (type 4). */
 #include "player.h"
 #include "pl_char.h"
 #include "pl05_def.h"
@@ -208,8 +208,8 @@ static void shl05_02_init4( PLAYER_WORK *ew )
 	shl05_02_master_pos( ew ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	pl_lw->panther_go_flag = 0 ;
-	pl_lw->panther_flag = -1 ;
+	pl_lw->robot_go_flag = 0 ;
+	pl_lw->robot_flag = -1 ;
 	ew->size_top = 56 ;
 	ew->size_bottom = 56 ;
 	ew->size_front = 80 ;
@@ -643,9 +643,9 @@ static void shl05_02_4_wait( PLAYER_WORK *ew )
 {
 	shl05_02_master_pos( ew ) ;
 	pl_char_move( ew ) ;
-	if( pl_lw->panther_go_flag ){
+	if( pl_lw->robot_go_flag ){
 		ew->routine_1 ++ ;
-		pl_lw->panther_go_flag = 1 ;
+		pl_lw->robot_go_flag = 1 ;
 		ew->atck_no = pl05_at_formation_b ;
 		HIT_RESET( ew ) ;
 		ew->spd.x = ew->disp_dir ? DOT_X( 9.125f ) : -DOT_X( 9.125f ) ;
@@ -661,7 +661,7 @@ static void shl05_02_4_wait( PLAYER_WORK *ew )
 		shl05_02_4_end( ew ) ;
 		return ;
 	}
-	if( !pl_lw->panther_flag ) shl05_02_4_end( ew ) ;
+	if( !pl_lw->robot_flag ) shl05_02_4_end( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -689,7 +689,7 @@ static void shl05_02_4_fly( PLAYER_WORK *ew )
 /*==============================================================*/
 static void shl05_02_4_end( PLAYER_WORK *ew )
 {
-	pl_lw->panther_flag = 0 ;
+	pl_lw->robot_flag = 0 ;
 	shl05_02_end( ew ) ;
 }
 
