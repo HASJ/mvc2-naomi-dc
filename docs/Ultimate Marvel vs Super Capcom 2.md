@@ -17,7 +17,7 @@ Checklists marked with...
 - Buff rather than nerf
 - Unique characteristics shouldn't be nerfed, such as Sentinel's lasers doing chip damage, unless they cause a game breaking bug
 - Remove infinites, preference is for dynamic combos
-  - Tentatively, loops shouldn't repeat more than three times, albeit there could be exceptions
+  - Tentatively, loops shouldn't repeat more than five times, albeit there could be exceptions
 
 # Roadmap
 
@@ -31,6 +31,7 @@ Checklists marked with...
 | 0.8 | All assists rebalanced |
 | 0.8.50 | An adaptable AI that learns the game |
 | 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
+| 0.9.50 | An anti-infinite rule: same move proration |
 | 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
 | 1.1 | Versus CPU improvements and survival mode |
 | 1.2 | Netplay and leaderboards server online |
@@ -76,6 +77,7 @@ Items that belong to no version yet are under Unscheduled.
     - Define what "refinement" is with a proper plan of action
       - [/] Animation and sound effects are lacking
   - [] Devise a solution for the wall bounce infinites
+    - Planned for v0.9.50: the anti-infinite rule takes the bounce off a flagged move that is repeated in a combo (see "Anti-infinite: same move proration")
     - [?] After the first wall bounce, stop the victims from hitting the wall and just cause a soft knockdown (unless the move has a hard knockdown property)
 - Movement
   - [] Dashes maintain more momentum after being cancelled with a `2` input
@@ -360,6 +362,39 @@ Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move edito
   - [] Character packing and ROM tools: `tools/{chrpack,mvc2rom}.py`
   - Use C11; preserve existing command-line interfaces, data formats, outputs and supported workflows. Port and run the tests, check output parity where applicable, and update build rules, launchers and documentation before deleting the obsolete Python implementations.
   - Completion requires no remaining tracked Python scripts or Python dependency in the repository's tool workflows; verify all affected native and cross-host build paths.
+
+# v0.9.50: Anti-infinite
+
+- [] Anti-infinite: same move proration
+  - Designed on 2026-12-01, after BlazBlue's Same Move Proration
+  - Purpose: end infinites without limiting combo routes. A flagged move that is repeated in one combo loses its properties step by step until it stops comboing. The combo has to end: damage scaling alone lets a player loop to a time-out win
+  - [] Only flagged moves are counted
+  - [] A flagged move keeps its full properties for its first five uses in a combo
+  - [] From the sixth use on, each use takes away the strongest property the move still has. The engine derives the steps from the move's own properties:
+    1. A ground or wall bounce, forced or not, is lost. The move keeps its own knockdown
+    2. A hard knockdown becomes a soft knockdown
+    3. A hit with no air tech becomes techable
+    4. Techable hit stun gets shorter
+    5. The move stops comboing
+    - A move starts at the first step that applies to it: a plain air normal starts at step 4
+    - Example: a forced ground bounce with a soft knockdown bounces on uses 1 to 5, gives a soft knockdown on the 6th and techable hit stun on the 7th, then less hit stun on each use until it stops comboing
+  - [] Hyper combos are exempt from every step
+  - [] Installs on a list of exempt installs (Hayato's, for example) are exempt while they last
+    - The list is apart from the hyper mark (`A_HYPER` on a hit), which also changes a hit's damage scaling, gauge and guard
+  - Not decided:
+    - [?] The flags and the list of exempt installs are a rules table that the move editor edits, like the bounce rules
+    - [?] The five is a default, and each flagged move can have its own number
+    - [?] A use counts once per move, not once per hit
+    - [?] A group number, so that the versions of one move (LP, MP and HP) share a count
+    - [?] Uses made during an exempt install are not counted
+    - [?] Step 5 is a forced flip-out (reaction 3, the one a spent `stun_cnt` gives). A victim flips out only while falling, so shorter hit stun alone may never free one that a loop keeps rising
+    - [?] Step 4 lasts one use, not three (the hit stun halved on each use)
+    - [?] Standing push-back needs new code for step 4: its hit stun is the length of the animation
+    - [?] Freeze, shock, dizzy crumple and curse reactions become a techable launch on a degraded use, as a freeze on a frozen fighter does in the original game
+    - [?] The original game's stun count stays as the backstop for loops with no flagged move. It would refill when the combo ends, not after 60 frames without a hit
+    - [?] Manual tech: techable hit stun needs an input to recover, and some moves keep the automatic timing. It would come as a separate change after the steps above. The last step, the stun count's flip-out and a character nobody controls stay automatic
+  - Out of scope: touch of death combos through hyper combos and DHCs. That is a damage problem: see "Increase damage scaling" in v0.5
+  - The telemetry flag "the same move sequence repeating" (Unscheduled) is how loops with no flagged move are found
 
 # v1.0: UI/UX and options
 
