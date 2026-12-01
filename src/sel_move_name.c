@@ -92,6 +92,7 @@ static const SEL_MOVE_NAME sel_move_name_05[] = {
 	{ 16, "Formation B" },	/* pl05_sp_formation_b_shot */
 	{ 17, "Taunt" },	/* pl05_sp_chouhatsu */
 	{ 22, "Snapback" },	/* pl05_sp_snapback */
+	{ 23, "Homing Warp" },	/* pl05_sp_hwarp */
 	{ -1, 0 }
 } ;
 static const SEL_MOVE_NAME sel_move_name_06[] = {

@@ -20,6 +20,7 @@
 #define	pl05_sp_formation_b_shot		16
 #define	pl05_sp_chouhatsu		17	/* The taunt */
 #define	pl05_sp_snapback		22	/* The snapback */
+#define	pl05_sp_hwarp			23	/* Homing Warp: 2, 2 + button, reappears by the opponent for half a gauge level */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl05_at_dfwd_hk				0x12	/* Crouch HK with the stick forward */
@@ -68,6 +69,7 @@ typedef struct PL05_LOCAL_W {
 	Uint8	unk_0e[0x10 - 0x0e];
 	Float	end_x;			/* 10: where an entrance ends */
 	Float	end_y;			/* 14: and its height */
+	COM_WORK	hwarp_w;	/* 18: the Homing Warp command (all the work in PLAYER_WORK are taken) */
 } PL05_LOCAL_W;
 
 #endif

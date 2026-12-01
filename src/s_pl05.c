@@ -55,6 +55,9 @@ static Uint16 com_lgram[] = { 3, COM_GROUND, pl05_sp_lgram, 0, KEY_FORWARD, KEY_
 static Uint16 com_jgram[] = { 3, COM_AIR, pl05_sp_jgram, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Gram (in the air) */
 static Uint16 com_vajra[] = { 3, COM_GROUND, pl05_sp_vajra, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Vajra */
 static Uint16 com_warp[] = { 3, COM_GROUND, pl05_sp_warp, 0, KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_ATCK } ;	/* Warp */
+/* Homing Warp: down, down (the neutral between is the second tap) and any attack button; on the ground or in the air */
+#define	HWARP_GAUGE_COST	72	/* half a gauge level, taken when the command comes out; with less in the gauge it does not */
+static Uint16 com_hwarp[] = { 3, 0, pl05_sp_hwarp, 0, KEY_DOWN, 0, KEY_DOWN, KEY_ATCK } ;
 static Uint16 com_formation_a[] = { 3, COM_GROUND, pl05_sp_formation_a, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Formation A */
 static Uint16 com_formation_b[] = { 32, 0, pl05_sp_formation_b, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* Formation B */
 static Uint16 com_formation_c[] = { 32, COM_GROUND, pl05_sp_formation_c, 0, KEY_BACK, KEY_FORWARD, KEY_KICK } ;	/* Formation C */
@@ -99,6 +102,7 @@ static Uint8 gram_ck( PLAYER_WORK *pl_w );
 static Uint8 lgram_ck( PLAYER_WORK *pl_w );
 static Uint8 jgram_ck( PLAYER_WORK *pl_w );
 static Uint8 warp_ck( PLAYER_WORK *pl_w );
+static Uint8 hwarp_ck( PLAYER_WORK *pl_w );
 static Uint8 kabe_ck( PLAYER_WORK *pl_w );
 static Uint8 murakumo_ck( PLAYER_WORK *pl_w );
 static Uint8 formation_a_ck( PLAYER_WORK *pl_w );
@@ -137,6 +141,7 @@ void pl05_com_ck( PLAYER_WORK *pl_w )
 	if( lgram_ck( pl_w ) ) return ;
 	if( jgram_ck( pl_w ) ) return ;
 	if( warp_ck( pl_w ) ) return ;
+	if( hwarp_ck( pl_w ) ) return ;
 	if( kabe_ck( pl_w ) ) return ;
 	if( murakumo_ck( pl_w ) ) return ;
 	if( formation_a_ck( pl_w ) ) return ;
@@ -249,6 +254,29 @@ static Uint8 warp_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_warp ;
 	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Homing Warp: down, down and a button, on the		*/
+/*			ground or in the air								*/
+/*==============================================================*/
+static Uint8 hwarp_ck( PLAYER_WORK *pl_w )
+{
+	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
+	Sint16 total ;
+
+	if( !com_nml_ck( pl_w, com_hwarp, &lw->hwarp_w ) ) return 0 ;
+	total = ( Sint16 )( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
+	if( total < HWARP_GAUGE_COST ) return 0 ;
+	total -= HWARP_GAUGE_COST ;
+	*pl_w->gauge_level = ( Sint8 )( total / 144 ) ;
+	*pl_w->gauge = total % 144 ;
+	com_sw_set( pl_w, &lw->hwarp_w ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl05_sp_hwarp ;
+	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
 
@@ -1472,6 +1500,7 @@ static void lose_move( PLAYER_WORK *pl_w )
 
 static void sp_murakumo( PLAYER_WORK *pl_w );
 static void sp_warp( PLAYER_WORK *pl_w );
+static void sp_hwarp( PLAYER_WORK *pl_w );
 static void sp_ouroboros( PLAYER_WORK *pl_w );
 static void sp_gram( PLAYER_WORK *pl_w );
 static void sp_lgram( PLAYER_WORK *pl_w );
@@ -1498,6 +1527,7 @@ void pl05_sp_atck( PLAYER_WORK *pl_w )
 		sp_murakumo, sp_murakumo, sp_murakumo, sp_warp, sp_ouroboros, sp_gram, sp_lgram, sp_jgram,
 		sp_kabe, sp_formation_a, sp_legion, sp_jexcalibur, sp_ragnarok, sp_vajra, sp_formation_c, sp_formation_b,
 		sp_formation_b_shot, sp_chouhatsu, sp_murakumo, sp_murakumo, sp_murakumo, sp_murakumo, sp_snapback,
+		sp_hwarp,
 	} ;
 
 	pl_sp_tbl[pl_w->pl_sp_type]( pl_w ) ;
@@ -1676,6 +1706,116 @@ static void warp_fall( PLAYER_WORK *pl_w )
 static void warp_land( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ) pl_stand_ret( pl_w ) ;
+}
+
+static void hwarp_init( PLAYER_WORK *pl_w );
+static void hwarp_out( PLAYER_WORK *pl_w );
+static void hwarp_in( PLAYER_WORK *pl_w );
+
+/* Homing Warp: where he reappears, in screen terms from the opponent's position at that moment.
+   LP up-left, HP up-right, LK down-left, HK down-right. */
+#define	HWARP_OUT_FRAMES	12	/* the vanish, in frames; the Warp's is 20 and both then hold the reappear pose for WARP_IN_FRAMES */
+#define	HWARP_DX	DOT_X( 80.0f )	/* the sideways distance from the opponent (Vajra's dive starts the same 80 dots from the opponent) */
+#define	HWARP_UP_Y	DOT_Y( 64.0f )	/* up: this far above the opponent's feet */
+#define	HWARP_LOW_Y	DOT_Y( 32.0f )	/* down: level with the opponent's feet, but never lower than the 421K Warp's reappearance height */
+#define	HWARP_WALL	285.0f	/* how far from the camera's eye the screen's walls are (pl_wall_ck) */
+
+/*==============================================================*/
+/*			The vanish pose plays at twice the speed, so that	*/
+/*			its hidden frames come in the shorter vanish		*/
+/*==============================================================*/
+static Sint8 hwarp_char_move( PLAYER_WORK *pl_w )
+{
+	if( pl_char_move( pl_w ) < 0 ) return -1 ;
+	return pl_char_move( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Put him by the opponent: the side by the light or	*/
+/*			heavy button, the height by the punch or kick,		*/
+/*			kept inside the screen's walls and the stage		*/
+/*==============================================================*/
+static void hwarp_home_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *tw = pl_w->target_w ;
+	Float height = tw->pos.y - pl_w->ground_y ;
+	Float x = tw->pos.x + ( pl_w->atck_level ? HWARP_DX : -HWARP_DX ) ;
+	Float lo = scr_work.eye[0].x - HWARP_WALL ;
+	Float hi = scr_work.eye[0].x + HWARP_WALL ;
+	Float top = scr_work.stage_top - DOT_Y( 96.0f ) ;
+
+	if( lo < scr_work.stage_left + 35.0f ) lo = scr_work.stage_left + 35.0f ;
+	if( hi > scr_work.stage_right - 35.0f ) hi = scr_work.stage_right - 35.0f ;
+	if( x < lo ) x = lo ;
+	if( x > hi ) x = hi ;
+	if( height < 0.0f ) height = 0.0f ;
+	if( !pl_w->atck_pk ) height += HWARP_UP_Y ;
+	else if( height < HWARP_LOW_Y ) height = HWARP_LOW_Y ;
+	pl_w->pos.x = x ;
+	pl_w->pos.y = pl_w->ground_y + height ;
+	if( pl_w->pos.y > top ) pl_w->pos.y = top ;
+}
+
+/*==============================================================*/
+/*			Homing Warp: the Warp's vanish and reappear, the	*/
+/*			reappear by the opponent							*/
+/*==============================================================*/
+static void sp_hwarp( PLAYER_WORK *pl_w )
+{
+	static void ( *hwarp_jmp[])( PLAYER_WORK *pl_w ) = {
+		hwarp_init, hwarp_out, hwarp_in,
+	} ;
+
+	hwarp_jmp[pl_w->routine_2]( pl_w ) ;
+}
+
+/*==============================================================*/
+static void hwarp_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_2 ++ ;
+	pl_dir_set( pl_w ) ;
+	if( pl_w->pl_stance != STANCE_AIR ){
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_sp_ef_set( pl_w ) ;
+	}
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = 0.0f ;
+	pl_w->timer0 = HWARP_OUT_FRAMES ;
+	pl_char_set( pl_w, Char_Special, 2 ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void hwarp_out( PLAYER_WORK *pl_w )
+{
+	if( hwarp_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ){
+		pl_w->routine_2 ++ ;
+		pl_w->timer0 = WARP_IN_FRAMES ;
+		pl_w->jump_atk_cnt = JATK_ONE ;
+		pl_air_set( pl_w ) ;
+		hwarp_home_set( pl_w ) ;
+		pl_dir_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 3 ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void hwarp_in( PLAYER_WORK *pl_w )
+{
+	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ){
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		/* he steers and acts in the air like a super jump's fall, facing the opponent */
+		pl_w->sjump_flag = 2 ;
+		pl_w->sjump_cnt = 7 ;
+		pl_w->hop_stop_cnt = 0 ;
+		pl_w->hop_active = 0 ;
+		pl_jump_ret( pl_w ) ;
+	}
 }
 
 static void ouroboros_init( PLAYER_WORK *pl_w );
