@@ -529,9 +529,18 @@ static void keep_close_all(void) {
 #define async_wait(gd) ((void)0)
 #endif
 
+/* the PC's CHD read in place all the same (its files could not be unpacked) */
+static int chd_in_place;
+
+void dc_gd_chd_in_place(void) {
+    chd_in_place = 1;
+}
+
 /* the disc read in place from its image, when there is one that can be. The handhelds read the folder's files,
    unpacked from an image at the first start, unless MVC2_DISC_IN_PLACE=1 (an image but a CHD) or MVC2_DISC_CHD=1
-   (a CHD too); MVC2_DISC_CHD=0 refuses a CHD elsewhere, and MVC2_DISC_FILES=1 takes the folder's files */
+   (a CHD too). The PC unpacks a CHD too, whose hunks read in place cost a load's frame, unless MVC2_DISC_CHD=1 or
+   its files could not be unpacked; the MiSTer reads it unless MVC2_DISC_CHD=0. MVC2_DISC_FILES=1 takes the folder's
+   files */
 int dc_gd_mount(const char* disc_path) {
     const char* files = getenv("MVC2_DISC_FILES");
     const char* chd = getenv("MVC2_DISC_CHD");
@@ -541,8 +550,10 @@ int dc_gd_mount(const char* disc_path) {
     if (!chd_ok && (in_place == NULL || atoi(in_place) == 0)) {
         files = "1";
     }
-#else
+#elif defined(MVC2_MISTER)
     int chd_ok = chd == NULL || atoi(chd) != 0;
+#else
+    int chd_ok = chd != NULL ? atoi(chd) != 0 : chd_in_place;
 #endif
     if (files != NULL && atoi(files) != 0) {
         dc_image_unmount();

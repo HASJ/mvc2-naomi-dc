@@ -468,10 +468,17 @@ static int unpack_disc(const char* dir) {
     unpacking = image != NULL ? image : "";
     err = dc_image_unpack(dir, unpack_progress);
 #else
-    (void)image;
     err = dc_image_unpack(dir, unpack_progress);
     if (SDL_GetKeyboardFocus() != NULL) {
         SDL_SetWindowTitle(SDL_GetKeyboardFocus(), "Marvel vs. Capcom 2");
+    }
+    if (err != NULL && image != NULL) {
+        /* a CHD that can't be unpacked (its folder read-only or full) read in place, as before */
+        dc_gd_chd_in_place();
+        if (dc_gd_mount(dir)) {
+            host_log("disc: %s not unpacked (%s): read in place", image, err);
+            return 1;
+        }
     }
 #endif
     missing = err == NULL ? dc_disc_missing(dir) : NULL;

@@ -127,23 +127,23 @@ void nlaGetCreditData(NLA_CREDIT_INFO* info) {
     *info = credits;
 }
 
+/* as the board's library: the credits a start or continue costs are taken when there are enough */
 int nlaCheckCreditEnough(int pl, int sequence) {
+    uint32_t need = credit_conf_data.Sequence[sequence & 7];
     if (credit_conf_data.CoinFlag == NLA_FREEPLAY) {
         return 1;
     }
-    return credits.Player[pl & 1].Credit >= credit_conf_data.Sequence[sequence & 7];
+    if (credits.Player[pl & 1].Credit < need) {
+        return 0;
+    }
+    credits.Player[0].Credit -= need;       /* a common chute */
+    credits.Player[1].Credit = credits.Player[0].Credit;
+    return 1;
 }
 
+/* the sequence the next start pays for: it takes nothing */
 void nlaChangeCreditSequence(int pl, int sequence) {
-    uint32_t need = credit_conf_data.Sequence[sequence & 7];
-    if (credit_conf_data.CoinFlag == NLA_FREEPLAY) {
-        return;
-    }
-    if (credits.Player[0].Credit >= need) {
-        credits.Player[0].Credit -= need;
-        credits.Player[1].Credit = credits.Player[0].Credit;
-    }
-    (void)pl;
+    (void)pl, (void)sequence;
 }
 
 static char* user_backup;

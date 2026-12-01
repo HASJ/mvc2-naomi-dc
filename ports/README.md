@@ -20,7 +20,9 @@ For the Dreamcast version, on the PC, the 3DS and the PSP alike, put any one of 
 | track 3 alone, raw or as an ISO        | `Marvel vs. Capcom 2 (USA) (Track 3).bin`, `mvc2.iso`   |
 | the files already extracted            | `1ST_READ.BIN` and the rest                             |
 
-On the PC an image is read where it is; the 3DS and the PSP unpack it into `disc` at the first start. A CHD made with
+On the PC a GDI, CUE or ISO is read where it is and a CHD is unpacked into `disc` at the first start (read in place, a
+CHD's unpacking holds up each scene's load; it is still read in place when `disc` can't be written); the 3DS and the
+PSP unpack any image. A CHD made with
 zstd (`chdman createcd -c cdzs,cdfl`) unpacks fastest.
 
 Library routines the port lacks are stubs that say so in the log (`port/tools/gen_host.py`).
@@ -247,7 +249,7 @@ At start-up `mvc2` looks for each version's data, checking that the files are th
   read in place through a directory of track 3's ISO 9660 file system kept in memory (`port/dc/dc_image.c`): a
   `.chd` (libchdr), a `.gdi` with its tracks, a `.cue` with its `.bin`s, an `.iso` of track 3 or track 3's
   `.bin` alone. The handhelds unpack it into the folder once instead (`MVC2_DISC_IN_PLACE=1` reads it in place,
-  `MVC2_DISC_CHD=1` a CHD too), each file written as `NAME.part` and renamed, `1ST_READ.BIN` last, so a stopped
+  `MVC2_DISC_CHD=1` a CHD too), and the PC a CHD (`MVC2_DISC_CHD=1` reads it in place), each file written as `NAME.part` and renamed, `1ST_READ.BIN` last, so a stopped
   unpack starts again.
 
 With one found, that one runs. With both, it asks which to play, once, and keeps the answer in `mvc2.cfg`

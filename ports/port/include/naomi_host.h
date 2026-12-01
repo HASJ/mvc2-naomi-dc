@@ -125,6 +125,7 @@ long dc_gd_read_file(const char* name, void* buf, long max);  /* a whole file; i
 const char* dc_gd_path(const char* name);   /* a file's path on the host */
 void dc_vmu_flush(void);    /* the memory card written now, if MVC2_VMU_LATER=1 has held it back */
 int dc_gd_mount(const char* disc_path);     /* 1 when the disc is read in place from its image there */
+void dc_gd_chd_in_place(void);              /* a CHD there read in place from now on */
 /* the image read in place (dc_image.c): chd_ok, a CHD too; a file's place; its bytes from off, safe on any thread */
 int dc_image_mount(const char* disc_path, int chd_ok);
 void dc_image_unmount(void);
