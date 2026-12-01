@@ -21,10 +21,10 @@ RES	05	cmd_3_hk	OK	18	16	16	16	KD	-14	far_whiff
 RES	05	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	05	sp_murakumo:LP	OK	24	4	4	31	KD	-17	far_whiff
 RES	05	sp_murakumo:HP	OK	35	4	4	31	KD	-17	far_clock,keep_rec
-RES	05	sp_warp:LP	OK	-	-	-	32	-	-	non_attack
-RES	05	sp_warp:HP	OK	-	-	-	32	-	-	non_attack
-RES	05	sp_warp:LK	OK	-	-	-	66	-	-	non_attack
-RES	05	sp_warp:HK	OK	-	-	-	66	-	-	non_attack
+RES	05	sp_warp:LP	OK	-	-	-	23	-	-	non_attack
+RES	05	sp_warp:HP	OK	-	-	-	23	-	-	non_attack
+RES	05	sp_warp:LK	OK	-	-	-	42	-	-	non_attack
+RES	05	sp_warp:HK	OK	-	-	-	42	-	-	non_attack
 RES	05	sp_gram:LP	OK	22	0	0	0	Launch	-	st_only,keep_act,keep_rec
 RES	05	sp_gram:HP	OK	22	0	0	0	Launch	-	st_only,keep_act,keep_rec
 RES	05	sp_lgram:LK	OK	20	0	0	0	Launch	-	st_only,keep_act,keep_rec
@@ -40,16 +40,16 @@ RES	05	sp_kabe>wall_slide_kick	OK	9	20	20	14	-	-	whiffed,unblocked
 RES	05	sp_kabe>wall_dash	OK	-	-	-	65	-	-	non_attack
 RES	05	sp_kabe>wall_release	OK	-	-	-	31	-	-	non_attack
 RES	05	sp_kabe>wall_climb	SKIP	-	-	-	-	-	-	
-RES	05	sp_formation_a:LK	OK	14	1	1	26	-	-	whiffed,unblocked
-RES	05	sp_formation_a:HK	OK	14	1	1	26	-	-	whiffed,unblocked
+RES	05	sp_formation_a:LK	OK	14	1	1	18	-	-	whiffed,unblocked
+RES	05	sp_formation_a:HK	OK	14	1	1	18	-	-	whiffed,unblocked
 RES	05	sp_jexcalibur:LP	OK	17	32	32	72	KD	-62	air_low
 RES	05	sp_jexcalibur:HP	OK	17	24	24	49	Launch	-19	air_low
 RES	05	sp_jexcalibur:LK	OK	17	9	9	20	Launch	-16	
 RES	05	sp_jexcalibur:HK	OK	17	24	24	38	Launch	-20	
 RES	05	sp_vajra:*	OK	48	17	17	20	-	-	whiffed,unblocked
-RES	05	sp_formation_c:*	OK	50	1	1	38	-	-	whiffed,unblocked
-RES	05	sp_formation_b:LP	OK	-	-	-	36	-	-	non_attack
-RES	05	sp_formation_b:HP	OK	-	-	-	36	-	-	non_attack
+RES	05	sp_formation_c:*	OK	50	1	1	18	-	-	whiffed,unblocked
+RES	05	sp_formation_b:LP	OK	-	-	-	24	-	-	non_attack
+RES	05	sp_formation_b:HP	OK	-	-	-	24	-	-	non_attack
 RES	05	sp_ouroboros:*	OK	29	1	1	23	-	-	
-RES	05	sp_legion:*	OK	24	1	1	139	KD	-30	st_from_hit
+RES	05	sp_legion:*	OK	24	1	1	44	KD	+65	st_from_hit
 RES	05	sp_ragnarok:*	OK	33	24	24	24	KD	-7	far_whiff

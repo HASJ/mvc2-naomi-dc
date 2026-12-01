@@ -1575,6 +1575,10 @@ static void warp_in( PLAYER_WORK *pl_w );
 static void warp_fall( PLAYER_WORK *pl_w );
 static void warp_land( PLAYER_WORK *pl_w );
 
+/* the frames the warp holds the reappear pose and the kick warp's landing, in place of the full 9F and 15F */
+#define	WARP_IN_FRAMES	3
+#define	WARP_LAND_FRAMES	5
+
 /*==============================================================*/
 /*			A warp to the far side, or overhead with the		*/
 /*			kick												*/
@@ -1606,8 +1610,10 @@ static void warp_init( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void warp_out( PLAYER_WORK *pl_w )
 {
-	if( pl_char_move( pl_w ) < 0 ){
+	/* the vanish pose is cut at 20F (timer0, set in warp_init) instead of its 23F */
+	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ){
 		pl_w->routine_2 ++ ;
+		pl_w->timer0 = WARP_IN_FRAMES ;
 		pl_w->jump_atk_cnt = JATK_ONE ;
 		pl_air_set( pl_w ) ;
 		pl_w->pos.y = pl_w->pos.y + ( pl_w->atck_pk ? DOT_Y( 32.0f ) : DOT_Y( 128.0f ) ) ;
@@ -1620,7 +1626,8 @@ static void warp_out( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void warp_in( PLAYER_WORK *pl_w )
 {
-	if( pl_char_move( pl_w ) < 0 ){
+	/* the reappear pose is cut at WARP_IN_FRAMES instead of its 9F */
+	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ){
 		pl_w->routine_2 ++ ;
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
@@ -1647,6 +1654,7 @@ static void warp_fall( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
+	pl_w->timer0 = WARP_LAND_FRAMES ;
 	pl_land_ef_set( pl_w ) ;
 	pl_char_set( pl_w, Char_Jump, 3 ) ;
 }
@@ -1654,7 +1662,7 @@ static void warp_fall( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void warp_land( PLAYER_WORK *pl_w )
 {
-	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ) pl_stand_ret( pl_w ) ;
 }
 
 static void ouroboros_init( PLAYER_WORK *pl_w );
@@ -2680,7 +2688,7 @@ static void legion_wait( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		pl_w->cg_type = 0 ;
-		pl_w->timer0 = 111 ;
+		pl_w->timer0 = 48 ;
 		pl_w->stop_move_flag = 0 ;
 		pl_w->stop_move_timer = 0 ;
 		ofs.x = 25.0f ;
@@ -2702,7 +2710,7 @@ static void legion_move( PLAYER_WORK *pl_w )
 		pl_w->delay_timer = 0 ;
 		pl_w->hyper_bg = 0 ;
 		pl_w->hyper_bg_tm = 0 ;
-		pl_w->timer0 = 40 ;
+		pl_w->timer0 = 8 ;
 		return ;
 	}
 	if( pl_w->cg_type ){
@@ -3246,6 +3254,10 @@ static void vajra_land( PLAYER_WORK *pl_w )
 static void formation_c_init( PLAYER_WORK *pl_w );
 static void formation_c_move( PLAYER_WORK *pl_w );
 
+/* how long Strider holds the summon pose, by button, of its 89F: the measured recovery after the bomb falls is about 17F (LK) and 25F (HK) */
+#define	FORMATION_C_LK_FRAMES	68
+#define	FORMATION_C_HK_FRAMES	76
+
 /*==============================================================*/
 /*			Formation C: calls the bird that drops a bomb		*/
 /*==============================================================*/
@@ -3270,6 +3282,7 @@ static void formation_c_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.y = 0.0f ;
+	pl_w->timer0 = pl_w->atck_level ? FORMATION_C_HK_FRAMES : FORMATION_C_LK_FRAMES ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, 49 ) ;
 }
@@ -3277,7 +3290,8 @@ static void formation_c_init( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void formation_c_move( PLAYER_WORK *pl_w )
 {
-	if( pl_char_move( pl_w ) < 0 ){
+	/* the pose is cut at timer0 (set in formation_c_init) instead of its 89F */
+	if( pl_char_move( pl_w ) < 0 || --pl_w->timer0 <= 0 ){
 		pl_stand_ret( pl_w ) ;
 		return ;
 	}
