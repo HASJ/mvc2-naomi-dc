@@ -105,8 +105,8 @@ Sint16 shl30_01_circle[32][4] = {
 	{ -1, -6, 2, 6 },
 } ;
 
-/* a one-frame animation for the parts, which only gives their box */
-static CHAR_DATA shl30_01_char = { 0, { 0 }, 0x2e } ;
+/* a one-frame animation for the parts, which only gives their box: frame_box_no, the last field */
+static CHAR_DATA shl30_01_char = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2e } ;
 
 /* a record of the coil's path, by the animation's code */
 typedef struct SHL30_01_DATA {

@@ -946,9 +946,8 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         !strcmp(obj.u.opaque->label,"shl30_01_char") && !strcmp(name,"frame_box_no") &&
         m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01")) {
         /* shl30_01.c:109: the dedicated collision record, not the short sprite row.
-         * Before 94c6b82 flattened CHAR_DATA's byte array into named fields,
-         * its third initializer was the Uint16 frame_box_no at offset 0x12. */
-        PyReMatch *match = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_01_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+         * Its twelfth and last initializer is the Uint16 frame_box_no at offset 0x12. */
+        PyReMatch *match = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_01_char\\s*=\\s*\\{\\s*(?:0\\s*,\\s*){11}0x2e\\s*\\}",0),
             m->fx->cur_file->stripped,0,PYRE_END);
         if (!match || m->data->frame_boxes.n <= 0x2e) { pyre_match_free(match); return rr_unknown("unreviewed Coil collision record"); }
         pyre_match_free(match);
@@ -1897,7 +1896,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file &&
             !strcmp(m->fx->cur_file->stem,"shl30_03") && inner->kind == RX_ID &&
             !strcmp(inner->s,"shl30_03_char")) {
-            PyReMatch *decl = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_03_char\\s*=\\s*\\{\\s*0\\s*,\\s*\\{\\s*0\\s*\\}\\s*,\\s*0x2e\\s*\\}",0),
+            PyReMatch *decl = pyre_search(pyre_cached("static\\s+CHAR_DATA\\s+shl30_03_char\\s*=\\s*\\{\\s*(?:0\\s*,\\s*){11}0x2e\\s*\\}",0),
                 m->fx->cur_file->stripped,0,PYRE_END);
             if (!decl) return rr_unknown("unreviewed Strike static collision record");
             pyre_match_free(decl);
