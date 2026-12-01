@@ -1821,6 +1821,7 @@ run:
     rro.preview_jump_min_height = opts.preview_jump_min_height;
     rro.preview_fresh_entry = opts.preview_fresh_entry;
     rro.preview_strike = opts.preview_strike;
+    rro.preview_coil = opts.preview_coil;
     rro.preview_special_button = opts.preview_special_button;
     rro.preview_sakura_form = opts.preview_sakura_form;
     rro.preview_release_after_command = opts.preview_release_after_command;
@@ -2123,6 +2124,12 @@ run:
                 if (opts.preview && i > first_state) {
                     const RrRunState *prev = &out->states.v[i - 1];
                     bool last = i + 1 == out->states.n;
+                    /* s_pl30.c:1196-1197, 1383-1384: coil_act and coil_end_set pick the
+                     * captured throw's animation by the stick (coil_act_tbl, coil_end_tbl and
+                     * the air tables); only the capture scenario reaches them. */
+                    if (data->char_id == 0x30 && opts.preview_coil && s->group == 21 &&
+                        ((s->anim >= 8 && s->anim <= 19) || (s->anim >= 0x1e && s->anim <= 0x29) ||
+                         s->anim == 0x36 || s->anim == 0x37)) continue;
                     /* s_pl3a.c:sp_engo sets 21:5 then 21:6 when its
                      * actual countdown reaches zero. The static scan
                      * misses the timer-driven recovery in the punch row. */

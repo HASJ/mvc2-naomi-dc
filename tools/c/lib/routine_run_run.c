@@ -15,6 +15,7 @@
 #include "routine_run_grav.h"
 #include "routine_run_maximum.h"
 #include "char_props.h"
+#include "routine_run_coil.h"
 
 static void heal_data_free(void *p)
 {
@@ -520,7 +521,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         if (st == RS_OK) {
             CalcVal hs = routine_run_work_get(fighter, s_hs);
             if (m->maximum) st = rr_maximum_hit_stop(m, &stopped);
-            else if ((m->preview_throw_target || m->bee) && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
+            else if ((m->preview_throw_target || m->bee || m->preview_coil) && hs.kind == CV_INT && hs.u.i > 0 && !calc_set_has(fighter->poisoned, s_hs)) {
                 /* pl_main.c:259-266: catch_flag only for a fighter in PL_CATCH, which the throw model's always is. */
                 stopped = true;
                 st = routine_run_work_set(m, fighter, s_hs, calc_int(hs.u.i - 1));
@@ -557,6 +558,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                 }
             }
         }
+        if (st == RS_OK && m->preview_coil) st = rr_coil_after_main(m); /* routine_run_coil.c */
         if (st == RS_MOVE_END) {
             /* Hyper Grav: the fighter's move is over, the magnets (and the held opponent) are not. Run the
              * surviving effect works to work_free; this does not change the fighter's busy time. */
@@ -681,6 +683,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
                     for (RrWork *w = m->fx->top[i]; w; w = w->fx->behind)
                         if (w->fx->stem == stem || !strcmp(w->fx->stem,"pls30_00")) return rr_unknown("Coil chain or ground effect still has live work at move end");
             }
+            if (m->preview_coil && (st = rr_coil_finish(m)) != RS_OK) return st;
             if (m->preview_throw_target && !m->preview_throw_released) {
                 /* s_pl10.c:2510-2518 can release and return to jump on
                  * the same tick. pl_caught (pl_main.c:1902-1904) handles
@@ -711,6 +714,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             return rr_unknown("normal continuation left its original action before completion");
         if (m->preview_throw_target && (st = rr_ground_throw_tick(m)) != RS_OK) return st;
         if (m->bee && (st = rr_bee_after(m, t, stopped)) != RS_OK) return st;
+        if (m->preview_coil && (st = rr_coil_victim_tick(m)) != RS_OK) return st;
         if (wall_action == 5) {
             /* pl_main.c:297, pl_sub.c:1093-1105: after the action,
              * clamp to the ordinary walls and publish contact for the
@@ -1100,6 +1104,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             st = routine_run_work_set(m, m->fighter, calc_sym("old_act_st"), calc_int(3));
         }
     }
+    /* After the jump start: the air Coil's setup reads the airborne Omega. */
+    if (st == RS_OK && opts.preview_coil) st = rr_coil_setup(m, &opts, entry);
     if (st == RS_OK && opts.preview && opts.preview_fresh_entry && opts.normal_init &&
         opts.airborne == 0 && opts.normal_stance == 0 && opts.has_facing &&
         (opts.facing == 0 || opts.facing == 1) &&

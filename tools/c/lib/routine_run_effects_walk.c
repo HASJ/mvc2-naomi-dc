@@ -14,6 +14,7 @@
 #include "routine_run_grav.h"
 #include "routine_run_maximum.h"
 #include "routine_run_priv.h"
+#include "routine_run_coil.h"
 #include <math.h>
 
 /* all_move.c: W_DM runs after the ordinary shot lists, not in freeze. */
@@ -55,7 +56,8 @@ RrStatus rrx_c_work_get(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     bool damage = m->preview && kind == RRX_W_DM &&
         (!strcmp(f->stem,"dm00_01") || !strcmp(f->stem,"dm00_09") ||
          (m->preview_corner_whiff && m->data->char_id == 0x0c && m->entry &&
-          !strcmp(m->entry,"sp_maximum") && !strcmp(f->stem,"dm00_05")));
+          !strcmp(m->entry,"sp_maximum") && !strcmp(f->stem,"dm00_05")) ||
+         (m->preview_coil && !strcmp(f->stem,"dm00_06")));   /* the coil drain's shake, routine_run_coil.c */
     if (kind != RRX_W_SHL && kind != RRX_W_SHL_ST && kind != RRX_W_PLS && kind != RRX_W_PLS_ST && !damage) {
         return rr_unknown("work_get into list %lld, which the run does not walk", (long long)kind);
     }
@@ -596,7 +598,8 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     if (!stopped && rrx_fighter_box(m)) fx->contact = true;
 
     had_hs = calc_map_get(m->fighter->fields, s_hs, &saved_hs);
-    calc_map_set(m->fighter->fields, s_hs, fx->contact && !m->preview ? calc_none() : calc_int(0));
+    /* The coil capture keeps Omega's real hit stop: shl30_02.c:198 waits on it. */
+    if (!m->preview_coil) calc_map_set(m->fighter->fields, s_hs, fx->contact && !m->preview ? calc_none() : calc_int(0));
 
     if (m->preview_dynamic_camera) {
         st = stopped ? rrx_walk(m,fx,WALK_STOP,2) : rrx_walk(m,fx,WALK_FREE,4);
@@ -609,7 +612,8 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     m->stop_lo = saved_lo;
     m->stop_hi = saved_hi;
     fx->fx_stop = false;
-    if (had_hs) calc_map_set(m->fighter->fields, s_hs, saved_hs);
+    if (m->preview_coil) {}
+    else if (had_hs) calc_map_set(m->fighter->fields, s_hs, saved_hs);
     else calc_map_del(m->fighter->fields, s_hs);
 
     if (st != RS_OK) return st;
@@ -637,6 +641,8 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
         }
         if(st!=RS_OK) { VEC_FREE(&alive); return st; }
     }
+    if (m->preview_coil && (st = rr_coil_end_tick(m)) != RS_OK) { VEC_FREE(&alive); return st; }
+    if (!stopped && m->preview_coil && (st = rr_coil_contact(m)) != RS_OK) { VEC_FREE(&alive); return st; }
     for (size_t i = 0; i < alive.n; i++) {
         RrWork *w = alive.v[i];
         bool shows = rrx_shows_box(m, w);

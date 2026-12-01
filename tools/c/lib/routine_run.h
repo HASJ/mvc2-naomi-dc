@@ -432,6 +432,7 @@ struct RrMachine {
     struct RrMaximum *maximum; /* routine_run_maximum.c: Maximum Spider's connecting route, else NULL */
     RrWork *preview_lunch_works[41];
     size_t preview_lunch_count;
+    struct RrCoil *preview_coil; /* routine_run_coil.c: Carbonadium Coil capture scenario */
     RrWork *preview_throw_target;
     const FdPlDatCharData *preview_throw_data;
     const uint8_t *preview_throw_grips; /* Ryu's 128 eight-byte DAT grip records */
@@ -716,6 +717,7 @@ typedef struct RrRunOpts {
     bool preview_normal_continuations;
     int64_t normal_stance, normal_pk, normal_type, normal_no, normal_lever;
     const RrComboRoute *preview_combo; /* borrowed for this run only */
+    const struct RrCoilScenario *preview_coil; /* routine_run_coil.h; borrowed for this run only */
 } RrRunOpts;
 /* Character and button whose grounded catch/hold/release path was reviewed. */
 bool routine_run_ground_throw_supported(int64_t char_id, unsigned button);

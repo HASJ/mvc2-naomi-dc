@@ -160,6 +160,7 @@ typedef struct GenRunOpts {
     bool preview_fresh_entry; /* explicit fresh-round nonflight fallback */
     bool preview_kouryuu; /* source-selected first uppercut, no catalog states */
     bool preview_strike; /* human LK entry into Commando Strike */
+    const struct RrCoilScenario *preview_coil; /* routine_run_coil.h: explicit coil capture scenario */
     unsigned preview_special_button; /* 1 punch, 2 kick; exact command variant */
     unsigned preview_sakura_form; /* 0 unspecified, 1 normal, 2 dark */
     bool preview_release_after_command;

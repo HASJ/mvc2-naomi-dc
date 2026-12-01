@@ -22,6 +22,7 @@ void move_preview_free(MovePreview *p)
     p->corner_whiff = false;
     p->lunch_hover = false;
     p->maximum = (RrMaximumFacts){0};
+    p->coil_capture = false;
     p->assist_attack = false;
     p->fresh_entry = false;
     p->strike_lk = false;
@@ -404,6 +405,10 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         opts.sp_type = (GenOptionalInt){true, opts.airborne ? 3 : 2};
         opts.routine_2 = (GenOptionalInt){true, 0};
         opts.preview_fresh_entry = true;
+        opts.preview_coil = move_preview_coil_request; /* move_preview_coil.c; NULL for the whiff row */
+        /* The capture's air rows start on the neutral jump's first airborne
+           tick (the whiff row reaches the same scenario by the retry below). */
+        if (opts.preview_coil) opts.preview_jump = opts.airborne;
     }
     opts.preview_kouryuu = kouryuu && !row->states.n;
     opts.preview_strike = strike && !row->states.n;
@@ -435,7 +440,10 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
             opts.preview_fresh_entry = true;
         if (data->char_id == 0x11 && !strcmp(opts.assist_macro,"pl11_sp_heal") && opts.assist_personal == 0)
             opts.preview_fresh_entry = true;
-        if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) opts.preview_fresh_entry = true;
+        if (data->char_id == 0x30 && !strcmp(opts.assist_macro,"pl30_sp_coil") && opts.assist_personal == 0) {
+            opts.preview_fresh_entry = true;
+            opts.preview_coil = move_preview_coil_request; /* move_preview_coil.c; NULL for the whiff row */
+        }
         if (data->char_id == 0x2f &&
             ((!strcmp(opts.assist_macro,"pl2f_sp_rapid") && opts.assist_personal == 0) ||
              (!strcmp(opts.assist_macro,"pl2f_sp_shuriken") && opts.assist_personal == 1)))
@@ -499,6 +507,17 @@ retry_scenarios:
     /* A released-input path may depend on an unknown rival position. Try a
      * documented forward-held path rather than pretending to know that state. */
     bool forward = false;
+    /* The coil capture (move_preview_coil.c) is one explicit scenario: its
+       input is the scenario's own, so no held-input or other retry. */
+    if (opts.preview_coil) {
+        if (ok) {
+            ok = move_preview_from_run(data, &run, opts.freeze, out);
+            out->neutral_jump = ok && opts.preview_jump;
+            out->fresh_entry = ok && opts.preview_fresh_entry;
+            out->assist_attack = ok && opts.assist_macro;
+        }
+        goto coil_done;
+    }
     if (!ok && !opts.preview_wall_action && !opts.assist_macro) {
         routine_run_result_free(&run);
         run = (RrRoutineRun){0};
@@ -793,6 +812,7 @@ retry_scenarios:
         out->sakura_form = ok ? opts.preview_sakura_form : 0;
         out->zangief_mecha = ok && opts.preview_zangief_mecha;
     }
+coil_done:
     if (!ok && reason) {
         const char *msg = "The routine model could not determine a complete animation path.";
         for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
