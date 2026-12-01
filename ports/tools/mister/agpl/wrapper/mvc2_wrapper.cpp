@@ -39,6 +39,7 @@
 const char *version = "$VER:" VDATE;
 
 volatile sig_atomic_t g_child_pid = -1;
+void mvc2_release_console();
 
 namespace {
 
@@ -103,11 +104,30 @@ void ctrl_clear()
 }
 
 // keep fbcon from drawing into fb0, where the game puts its frames
-void console_graphics(bool on)
+void acquire_console()
 {
-	if (g_vt_fd < 0) g_vt_fd = open("/dev/tty0", O_RDWR | O_CLOEXEC);
-	if (g_vt_fd >= 0 && ioctl(g_vt_fd, KDSETMODE, on ? KD_GRAPHICS : KD_TEXT))
-		logf("KDSETMODE %d failed: %s", on, strerror(errno));
+	int fd = open("/dev/tty0", O_RDWR | O_NOCTTY | O_CLOEXEC);
+	if (fd < 0) return;
+	int mode;
+	if (ioctl(fd, KDGETMODE, &mode))
+	{
+		logf("KDGETMODE failed: %s", strerror(errno));
+		close(fd);
+		return;
+	}
+	// A VT already in graphics mode belongs to the program that set it.
+	if (mode != KD_TEXT)
+	{
+		close(fd);
+		return;
+	}
+	if (ioctl(fd, KDSETMODE, KD_GRAPHICS))
+	{
+		logf("KD_GRAPHICS failed: %s", strerror(errno));
+		close(fd);
+		return;
+	}
+	g_vt_fd = fd;
 }
 
 void joy_open()
@@ -232,7 +252,7 @@ void game_stop()
 {
 	ctrl_clear();
 	if (!g_gl) user_io_status_set("[9]", 0);
-	console_graphics(false);
+	mvc2_release_console();
 }
 
 [[noreturn]] void back_to_menu()
@@ -435,6 +455,16 @@ int game_wait(pid_t pid, bool *restart, bool *quit)
 
 }  // namespace
 
+// Called on game exit and before Main replaces this process on a core change.
+void mvc2_release_console()
+{
+	if (g_vt_fd < 0) return;
+	if (ioctl(g_vt_fd, KDSETMODE, KD_TEXT))
+		logf("KD_TEXT failed: %s", strerror(errno));
+	close(g_vt_fd);
+	g_vt_fd = -1;
+}
+
 int main(int argc, char *argv[])
 {
 	cpu_set_t set;
@@ -508,7 +538,7 @@ int main(int argc, char *argv[])
 		pinedra_settings();
 		menu_core_entry = 1;  // the OSD's way out: Pinedra's core has no Exit
 	}
-	console_graphics(true);
+	acquire_console();
 	if (!g_gl) user_io_status_set("[9]", 1);
 	input_set_joy_passthrough(1);
 
