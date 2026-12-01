@@ -48,9 +48,14 @@ JOB	sp_jexcalibur:HP	SPEC	air 236+HP	auto	close,air:12
 JOB	sp_jexcalibur:LK	SPEC	air 236+LK	auto	close,air:12
 JOB	sp_jexcalibur:HK	SPEC	air 236+HK	auto	close,air:12
 JOB	sp_vajra:*	SPEC	214+LK	auto	close
-JOB	sp_formation_c:*	SPEC	[4]6+LK	auto	close,charge_back:50
+JOB	sp_formation_c:LK	SPEC	[4]6+LK	auto	close,charge_back:50
+JOB	sp_formation_c:HK	SPEC	[4]6+HK	auto	close,charge_back:50
 JOB	sp_formation_b:LP	SPEC	[4]6+LP	none	close,charge_back:50,non_attack
 JOB	sp_formation_b:HP	SPEC	[4]6+HP	none	close,charge_back:50,non_attack
+JOB	sp_hwarp:LP	SPEC	2,2+LP	none	mid,gauge:1,non_attack
+JOB	sp_hwarp:HP	SPEC	2,2+HP	none	mid,gauge:1,non_attack
+JOB	sp_hwarp:LK	SPEC	2,2+LK	none	mid,gauge:1,non_attack
+JOB	sp_hwarp:HK	SPEC	2,2+HK	none	mid,gauge:1,non_attack
 JOB	sp_ouroboros:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_legion:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_ragnarok:*	HYPER	623+PP	auto	close,gauge:3

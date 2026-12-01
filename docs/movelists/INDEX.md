@@ -10,7 +10,7 @@ computed from `PLXX_DAT.BIN`.
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 34 | 2 |
 | 03 | [Morrigan](char_03_morrigan.txt) | full | 30 | 30 | 0 |
 | 04 | [Anakaris](char_04_anakaris.txt) | full | 37 | 34 | 0 |
-| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 54 | 51 | 2 |
+| 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 59 | 55 | 3 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 36 | 30 | 1 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 30 | 0 |
 | 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 28 | 2 |
