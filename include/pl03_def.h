@@ -91,6 +91,10 @@ static inline const PL03_AIM *pl03_aim( int ang )
    moved, so it does nothing. */
 #define	PL03_AIR_DASH_MOVE		2
 
+/* In a combo (her combo count above 0) she may cancel her shot moves into a dash this many times (shot_dash_ck, both stances and every dash
+   together); a further cancel is refused and the move plays on. Out of a combo there is no limit. The Shadow Blade's dash cancel is not counted. */
+#define	PL03_SHOT_DASH_COMBO_MAX	3
+
 /* the character's own work, in tlocal */
 typedef struct PL03_LOCAL_W {
 	PLAYER_WORK	*em_w;		/* the opponent caught */
@@ -117,6 +121,7 @@ typedef struct PL03_LOCAL_W {
 	Uint8	shot_out;		/* the shot of the Soul Fist or Soul Drain she is doing (any of the six) is out: its dash cancel window is open (shot_dash_ck) */
 	Uint8	shot_gen;		/* which shot owns shot_flag: every shot keeps this number in its sub_type when it is made, and a shot's end frees shot_flag only if the numbers match; a dash cancel adds one, so the shots it leaves flying cannot free the next one's flag */
 	Uint16	dash_lever;		/* the stick a dash cancel was made with: the air dash that is starting goes that way (dash_up is set) */
+	Uint8	shot_dash_cnt;	/* the dash cancels out of a shot move she has made in this combo (shot_dash_ck, PL03_SHOT_DASH_COMBO_MAX); pl03_main sets it to 0 once her combo count is 0, and pl03_tlocal_init clears it with the rest on a tag-in */
 } PL03_LOCAL_W;
 
 #endif

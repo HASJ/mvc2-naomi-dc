@@ -590,6 +590,7 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 		pl_bounce_used_get( i, &gb, &wb ) ;
 		f->gb_used = ( unsigned char )gb ;
 		f->wb_used = ( unsigned char )wb ;
+		f->shot_dash_cnt = ( w->pl_type == 3 ) ? ( ( const PL03_LOCAL_W * )w->tlocal )->shot_dash_cnt : 0 ;
 
 		if( w->be_flag ){
 			f->actionable = ( unsigned char )tr_fighter_actionable( w ) ;

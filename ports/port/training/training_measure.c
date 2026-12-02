@@ -438,7 +438,10 @@ static void tm_tick(uint32_t p1_bits) {
                the bounces the combo has spent) */
             const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
             const MVC2_TR_DUMMY_FIGHTER* d2 = &g_di.fighters[g_p2_wn];
-            fprintf(tm_trace_out(), "P1 k=%d act=%d x=%.2f y=%.2f\n", g_probe_k, p1->act_st, p1->x, p1->y); /* P1 to two decimals: the T line rounds to whole units */
+            /* P1 to two decimals: the T line rounds to whole units; cc is the combo P1 is making (its side's combo total), sd the
+               dash cancels out of her shot moves that Morrigan has made in it (0 for any other character) */
+            fprintf(tm_trace_out(), "P1 k=%d act=%d x=%.2f y=%.2f cc=%d sd=%d\n", g_probe_k, p1->act_st, p1->x, p1->y, g_snap.sides[0].combo_count,
+                    p1->shot_dash_cnt);
             fprintf(tm_trace_out(), "P2 k=%d r1=%d r2=%d dm=%d st=%d act=%d vit=%d x=%.1f y=%.1f anim=%04x gb=%d wb=%d hs=%d at=%d gt=%d g1=%d\n", g_probe_k, p2->routine_1,
                     d2->routine_2, d2->dm_no, d2->pl_stance, p2->act_st, p2->vital, p2->x, p2->y, (unsigned)p2->anim_no, p2->gb_used, p2->wb_used,
                     p2->in_hitstop, d2->can_air_tech, d2->can_ground_tech, g_snap.sides[0].gauge_level * 144 + g_snap.sides[0].gauge);

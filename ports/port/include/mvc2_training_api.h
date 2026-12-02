@@ -66,6 +66,7 @@ typedef struct MVC2_TR_FIGHTER {
     float         x, y;              /* stage coordinates */
     unsigned short anim_no;          /* the animation pl_char_set() last set: group << 8 | number (CHAR_NO). A chained normal is
                                         a new animation; a later atck_no change inside one animation keeps the same value */
+    unsigned char shot_dash_cnt;     /* Morrigan (char_no 3) only, else 0: the dash cancels out of her shot moves made in this combo (PL03_SHOT_DASH_COMBO_MAX is the limit) */
 } MVC2_TR_FIGHTER;
 
 typedef struct MVC2_TR_SIDE {

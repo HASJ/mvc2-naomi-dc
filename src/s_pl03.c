@@ -494,6 +494,7 @@ void pl03_main( PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	pl03_mirror_main( pl_w ) ;
+	if( pl_w->combo_cnt <= 0 ) lw->shot_dash_cnt = 0 ;	/* the combo is over: the shot dash cancels start over (shot_dash_ck) */
 	if( lw->dash_up && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_AIR_DASH ) ) lw->dash_up = 0 ;	/* the cancelled dash never started */
 	if( lw->shot_out && !shot_move_ck( pl_w ) ) lw->shot_out = 0 ;	/* the move is over, or was cut off: no more dash cancel */
 	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && ( pl_w->pl_sp_type == pl03_sp_jhsoul || pl_w->pl_sp_type == pl03_sp_jdrain ) ) )
@@ -1749,6 +1750,14 @@ static Uint8 shot_move_ck( PLAYER_WORK *pl_w )
 	return 0 ;
 }
 
+/* a dash cancel made in a combo is one of its PL03_SHOT_DASH_COMBO_MAX */
+static void shot_dash_count( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->combo_cnt > 0 && lw->shot_dash_cnt < 255 ) lw->shot_dash_cnt ++ ;
+}
+
 /*--------------------------------------------------------------*/
 /*			The six shot moves (the Soul Fist, the Diagonal		*/
 /*			Soul Fist and the Soul Drain on the ground, their	*/
@@ -1772,7 +1781,13 @@ static Uint8 shot_move_ck( PLAYER_WORK *pl_w )
 /*			new owner number is taken (shl03_00_flag_free), so	*/
 /*			the shots flying cannot free the next one's flag;	*/
 /*			the air shots' once-a-jump mark (jump_com_cnt) is	*/
-/*			reset by the air dash's own start (act_air_dash)	*/
+/*			reset by the air dash's own start (act_air_dash).	*/
+/*			In a combo (her combo count above 0) only			*/
+/*			PL03_SHOT_DASH_COMBO_MAX cancels are allowed, ground	*/
+/*			and air together (lw->shot_dash_cnt, back to 0 by	*/
+/*			pl03_main when the combo is over); the next is		*/
+/*			refused and the move plays on. No limit out of a	*/
+/*			combo. A tag-in clears the count (pl03_tlocal_init)	*/
 /*--------------------------------------------------------------*/
 static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
 {
@@ -1785,6 +1800,7 @@ static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
 	if( !( kind = shot_move_ck( pl_w ) ) ) return 0 ;
 	if( ( kind == 2 ) != ( pl_w->pl_stance == STANCE_AIR ) ) return 0 ;	/* a landing in the middle of the air move */
 	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
+	if( pl_w->combo_cnt > 0 && lw->shot_dash_cnt >= PL03_SHOT_DASH_COMBO_MAX ) return 0 ;	/* the combo's last cancel is spent: the move plays on */
 	lever = pl_w->pl_sw_new & KEY_LEVER ;
 	if( kind == 2 ){
 		if( pl_w->target_w->fly_screen_flag ) return 0 ;
@@ -1804,6 +1820,7 @@ static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
 		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
 		pl_dash_set( pl_w ) ;		/* dash_w.dir is the stick's back (pl_dash_ck) */
 		pl_w->pl_now_lvbt &= ~KEY_ATCK ;	/* the press is the dash's: the dash routine, which runs this tick, would take it for a normal */
+		shot_dash_count( pl_w ) ;
 		return 1 ;
 	}
 	pl_w->dash_w.ok_flag = 0 ;
@@ -1816,6 +1833,7 @@ static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
 	if( !pl_act_set( pl_w, N_AIR_DASH ) ) return 0 ;
 	lw->dash_up = 1 ;				/* air_dash_start reads the stick again a few ticks on: the cancel's all the same */
 	lw->dash_lever = lever ;
+	shot_dash_count( pl_w ) ;
 	return 1 ;
 }
 
