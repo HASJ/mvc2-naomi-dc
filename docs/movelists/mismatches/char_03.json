@@ -180,8 +180,8 @@
       "shl03_03_illusion_appear:109 timer0 {'LK': 1, 'HK': 1}",
       "shl03_03_illusion_land:192 timer0 {'LK': 30, 'HK': 30}",
       "shl03_03_jillusion_appear:230 timer0 {'LK': 1, 'HK': 1}",
-      "illusion_wait:2200 timer0 {'LK': 40, 'HK': 40}",
-      "jillusion_wait:2600 timer0 {'LK': 30, 'HK': 30}"
+      "illusion_wait:2270 timer0 {'LK': 40, 'HK': 40}",
+      "jillusion_wait:2670 timer0 {'LK': 30, 'HK': 30}"
     ]
   },
   {
@@ -219,9 +219,9 @@
       "pls03_00_a_fly:202 timer0 {'LP': 4, 'HP': 4}",
       "pls03_00_a_fly:204 timer0 {'LP': 1, 'HP': 1}",
       "pls03_00_a_fly:206 timer0 {'LP': 1, 'HP': 1}",
-      "shower_init:1859 timer0 {'LP': 114, 'HP': 114}",
-      "shower_wait:1882 timer0 {'LP': 44, 'HP': 44}",
-      "shower_pose:1909 timer0 {'LP': 70, 'HP': 70}"
+      "shower_init:1929 timer0 {'LP': 114, 'HP': 114}",
+      "shower_wait:1952 timer0 {'LP': 44, 'HP': 44}",
+      "shower_pose:1979 timer0 {'LP': 70, 'HP': 70}"
     ]
   },
   {
@@ -254,7 +254,66 @@
     },
     "note": "st_from_hit",
     "code_timers": [
-      "silhouette_wait:2116 timer0 {'LP': 300, 'HP': 300}"
+      "silhouette_wait:2186 timer0 {'LP': 300, 'HP': 300}"
     ]
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_dsoul:LP",
+    "move": "Diagonal Soul Fist (LP)",
+    "input": "214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "35",
+      "hit": "+2",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null,
+      "hit": 2
+    },
+    "note": "unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_dsoul:HP",
+    "move": "Diagonal Soul Fist (HP)",
+    "input": "214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "16",
+      "act": "-",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "16",
+      "act": "1",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
   }
 ]

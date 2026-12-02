@@ -68,6 +68,7 @@ extern const Sint32 pl03_stand_04[], pl03_stand_00[], pl03_stand_02[], pl03_stan
 	pl03_special_02[], pl03_special_04[], pl03_special_05[], pl03_special_06[], pl03_special_07[],
 	pl03_special_08[], pl03_special_09[], pl03_special_10[], pl03_special_11[], pl03_special_12[],
 	pl03_special_13[], pl03_special_14[], pl03_special_15[], pl03_special_16[], pl03_special_17[],
+	pl03_special_18[], pl03_special_19[],
 	pl03_super_00[], pl03_super_01[], pl03_super_02[], pl03_super_03[], pl03_super_03_loop[],
 	pl03_super_04[], pl03_super_05[], pl03_super_06[], pl03_super_06_loop[], pl03_super_07[],
 	pl03_super_07_loop[], pl03_super_08[], pl03_super_09[], pl03_catch_10[], pl03_catch_10_loop[],
@@ -244,6 +245,7 @@ const Sint32 *const pl03_special_tbl[] = {
 	pl03_special_00, pl03_special_00, pl03_special_02, pl03_special_02, pl03_special_04, pl03_special_05,
 	pl03_special_06, pl03_special_07, pl03_special_08, pl03_special_09, pl03_special_10, pl03_special_11,
 	pl03_special_12, pl03_special_13, pl03_special_14, pl03_special_15, pl03_special_16, pl03_special_17,
+	pl03_special_18, pl03_special_19,
 	0,
 };
 
@@ -1708,6 +1710,38 @@ const Sint32 pl03_special_17[] = {
 	CG_FRAME(    0,    0,    4,           0,   343, 0x90,   0x46,              ATE,  0x00,    0,    0,   0,     0,      0,  45 ),
 	CG_FRAME(    0,    0,    4, END_OF_DATA,   344, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0,      0,   5 ),
 	CG_NEXT( pl03_special_17 ),
+};
+
+/* Char_Special 18: Soul Fist body aimed 30 degrees (Char_Special 0 with sprites 943-947, the upper body turned 30 degrees) */
+const Sint32 pl03_special_18[] = {
+	CG_FRAME(    0,    0,    4,           0,   575, 0x90,   0x15,              ATK,  0x00,    0,    0,   0,     0,      0,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   576, 0x90,   0x59,       ATK | 0x11,  0x00, 0x14,    0,   0,     0, 0x0100,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   943, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0200,  49 ),
+	CG_FRAME(    0,    1,    3,           0,   944, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0300,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   944, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0400,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   944, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0500,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   945, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0600,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   946, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0700,  49 ),
+	CG_FRAME(    0,    0,    8,           0,   947, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   323, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4, END_OF_DATA,   324, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_NEXT( pl03_special_18 ),
+};
+
+/* Char_Special 19: Soul Fist body aimed 60 degrees (Char_Special 0 with sprites 948-952, the upper body turned 60 degrees) */
+const Sint32 pl03_special_19[] = {
+	CG_FRAME(    0,    0,    4,           0,   575, 0x90,   0x15,              ATK,  0x00,    0,    0,   0,     0,      0,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   576, 0x90,   0x59,       ATK | 0x11,  0x00, 0x14,    0,   0,     0, 0x0100,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   948, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0200,  49 ),
+	CG_FRAME(    0,    1,    3,           0,   949, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0300,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   949, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0400,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   949, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0500,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   950, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0600,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   951, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0700,  49 ),
+	CG_FRAME(    0,    0,    8,           0,   952, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   323, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4, END_OF_DATA,   324, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_NEXT( pl03_special_19 ),
 };
 
 /* Char_Super 0 */

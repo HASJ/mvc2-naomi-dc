@@ -55,6 +55,7 @@ static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_soul[] = { 3, COM_GROUND, pl03_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Soul Fist */
+static Uint16 com_dsoul[] = { 3, COM_GROUND, pl03_sp_dsoul, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Diagonal Soul Fist (on the ground only) */
 static Uint16 com_jsoul[] = { 3, COM_AIR, pl03_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Soul Fist in the air */
 static Uint16 com_blade[] = { 3, COM_GROUND, pl03_sp_blade, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Shadow Blade */
 static Uint16 com_jblade[] = { 3, COM_AIR, pl03_sp_blade, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Shadow Blade in the air */
@@ -93,6 +94,7 @@ static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 
 static Uint8 soul_ck( PLAYER_WORK *pl_w );
 static Uint8 jsoul_ck( PLAYER_WORK *pl_w );
+static Uint8 dsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 blade_ck( PLAYER_WORK *pl_w );
 static Uint8 jblade_ck( PLAYER_WORK *pl_w );
 static Uint8 vector_ck( PLAYER_WORK *pl_w );
@@ -132,6 +134,7 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( jsoul_ck( pl_w ) ) return ;
 	if( soul_ck( pl_w ) ) return ;
 	if( vector_ck( pl_w ) ) return ;
+	if( dsoul_ck( pl_w ) ) return ;		/* after Vector Drain: 63214 + P holds 214 + P */
 	if( shell_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
@@ -151,6 +154,25 @@ static Uint8 soul_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_soul ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Diagonal Soul Fist: the soul fist up at 30 or 60	*/
+/*			degrees, on the ground only; a shot in flight stops	*/
+/*			another, as for the ordinary one					*/
+/*==============================================================*/
+static Uint8 dsoul_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( !com_nml_ck( pl_w, com_dsoul, &pl_w->com_w10 ) ) return 0 ;
+	if( lw->shot_flag ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_dsoul ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -1376,6 +1398,7 @@ static void win_move( PLAYER_WORK *pl_w )
 
 static void sp_soul( PLAYER_WORK *pl_w );
 static void sp_blade( PLAYER_WORK *pl_w );
+static void sp_dsoul( PLAYER_WORK *pl_w );
 static void sp_vector( PLAYER_WORK *pl_w );
 static void sp_illusion( PLAYER_WORK *pl_w );
 static void sp_shower( PLAYER_WORK *pl_w );
@@ -1392,7 +1415,7 @@ void pl03_sp_atck( PLAYER_WORK *pl_w )
 		sp_soul,				/* 01 Soul Fist */
 		sp_blade,				/* 02 Shadow Blade */
 		sp_vector,					/* 03 Vector Drain */
-		sp_soul,				/* 04 */
+		sp_dsoul,				/* 04 Diagonal Soul Fist */
 		sp_soul,				/* 05 */
 		sp_illusion,					/* 06 Darkness Illusion (hyper) */
 		sp_shower,					/* 07 Finishing Shower (hyper) */
@@ -1481,6 +1504,53 @@ static void soul_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		if( shl03_00_set( pl_w, 0, 0 ) ){
+			lw->shot_flag = 1 ;
+			pl_voice_req( pl_w, 30 ) ;
+		}
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		lw->bat_mode = 0 ;
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+/*			Diagonal Soul Fist: the same body animation turned	*/
+/*			up, Char_Special 18 (30 degrees) and 19 (60)		*/
+/*--------------------------------------------------------------*/
+static void dsoul_init( PLAYER_WORK *pl_w );
+static void dsoul_move( PLAYER_WORK *pl_w );
+
+static void sp_dsoul( PLAYER_WORK *pl_w )
+{
+	static void ( *dsoul_jmp[])( PLAYER_WORK *pl_w ) = {
+		dsoul_init, dsoul_move,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 10 ;
+	dsoul_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void dsoul_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_soul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	sp_stand_set( pl_w ) ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_w->char_no.b.no = 18 + pl_w->atck_level ;
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+}
+
+static void dsoul_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		if( shl03_00_set( pl_w, 2, 0 ) ){
 			lw->shot_flag = 1 ;
 			pl_voice_req( pl_w, 30 ) ;
 		}

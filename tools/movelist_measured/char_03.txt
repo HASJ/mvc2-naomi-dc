@@ -29,3 +29,5 @@ RES	03	sp_shell:*	OK	13	37	37	0	+21	+14	keep_act,until_land,keep_rec
 RES	03	sp_illusion:*	OK	30	1	1	280	KD	-39	st_from_hit,contact_cut,keep_act,keep_rec
 RES	03	sp_shower:*	OK	33	1	1	128	KD	-40	st_from_hit
 RES	03	sp_silhouette:*	OK	19	1	1	74	KD	-39	st_from_hit
+RES	03	sp_dsoul:LP	OK	16	1	1	35	+2	-	unblocked
+RES	03	sp_dsoul:HP	OK	16	1	1	35	-	-	whiffed,unblocked

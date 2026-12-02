@@ -6,6 +6,7 @@
 #define	pl03_sp_soul			1	/* Soul Fist */
 #define	pl03_sp_blade			2	/* Shadow Blade */
 #define	pl03_sp_vector			3	/* Vector Drain */
+#define	pl03_sp_dsoul			4	/* Diagonal Soul Fist (up at 30 or 60 degrees) */
 #define	pl03_sp_illusion		6	/* Darkness Illusion (hyper) */
 #define	pl03_sp_shower			7	/* Finishing Shower (hyper) */
 #define	pl03_sp_chouhatsu		8	/* The taunt */

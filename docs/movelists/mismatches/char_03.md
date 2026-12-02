@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Morrigan (03)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Morrigan (03): Hop Kick `cmd_6_hk`
 
@@ -82,8 +82,8 @@ Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `shl03_03_illusion_appear:109 timer0 {'LK': 1, 'HK': 1}`
 - code timer: `shl03_03_illusion_land:192 timer0 {'LK': 30, 'HK': 30}`
 - code timer: `shl03_03_jillusion_appear:230 timer0 {'LK': 1, 'HK': 1}`
-- code timer: `illusion_wait:2200 timer0 {'LK': 40, 'HK': 40}`
-- code timer: `jillusion_wait:2600 timer0 {'LK': 30, 'HK': 30}`
+- code timer: `illusion_wait:2270 timer0 {'LK': 40, 'HK': 40}`
+- code timer: `jillusion_wait:2670 timer0 {'LK': 30, 'HK': 30}`
 
 ## Morrigan (03): Finishing Shower `sp_shower:*`
 
@@ -104,9 +104,9 @@ Harness note: st_from_hit
 - code timer: `pls03_00_a_fly:202 timer0 {'LP': 4, 'HP': 4}`
 - code timer: `pls03_00_a_fly:204 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `pls03_00_a_fly:206 timer0 {'LP': 1, 'HP': 1}`
-- code timer: `shower_init:1859 timer0 {'LP': 114, 'HP': 114}`
-- code timer: `shower_wait:1882 timer0 {'LP': 44, 'HP': 44}`
-- code timer: `shower_pose:1909 timer0 {'LP': 70, 'HP': 70}`
+- code timer: `shower_init:1929 timer0 {'LP': 114, 'HP': 114}`
+- code timer: `shower_wait:1952 timer0 {'LP': 44, 'HP': 44}`
+- code timer: `shower_pose:1979 timer0 {'LP': 70, 'HP': 70}`
 
 ## Morrigan (03): Silhouette Blade `sp_silhouette:*`
 
@@ -121,4 +121,32 @@ Input `623+PP`, status OK.
 | blk | -49 | -39 | +10 |
 
 Harness note: st_from_hit
-- code timer: `silhouette_wait:2116 timer0 {'LP': 300, 'HP': 300}`
+- code timer: `silhouette_wait:2186 timer0 {'LP': 300, 'HP': 300}`
+
+## Morrigan (03): Diagonal Soul Fist (LP) `sp_dsoul:LP`
+
+Input `214+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 16 | 16 |  |
+| act | - | 1 |  |
+| rec | 35 | 35 |  |
+| hit | +0 | +2 | +2 |
+| blk | -7 | -7 |  |
+
+Harness note: unblocked
+
+## Morrigan (03): Diagonal Soul Fist (HP) `sp_dsoul:HP`
+
+Input `214+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 16 | 16 |  |
+| act | - | 1 |  |
+| rec | 35 | 35 |  |
+| hit | +0 | +0 |  |
+| blk | -7 | -7 |  |
+
+Harness note: whiffed,unblocked

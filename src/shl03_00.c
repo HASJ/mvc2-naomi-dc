@@ -1,5 +1,6 @@
 /* Morrigan's Soul Fist (character 03's shot 00): thrown straight from the ground, or down and
-   forward from the air until it reaches her ground; it flies until it hits or leaves the screen. */
+   forward from the air until it reaches her ground, or up and forward at 30 or 60 degrees (the
+   Diagonal Soul Fist, type 2); it flies until it hits or leaves the screen. */
 #include "player.h"
 #include "pl_char.h"
 #include "pl03_def.h"
@@ -102,10 +103,51 @@ static void shl03_00_jsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Diagonal, from the ground: up and forward at 30 or	*/
+/*			60 degrees by strength (the fist her turned body	*/
+/*			sprites hold). The speed is the straight one's, split	*/
+/*			by the angle; the fireball is turned to point along	*/
+/*			its flight (rot[2], a 16-bit angle: the art faces	*/
+/*			left, so a negative angle raises it; the draw code	*/
+/*			mirrors it with the facing)							*/
+/*==============================================================*/
+static void shl03_00_dsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	static Sint32 shl03_00_spd[] = { 0x50000, 0x60000 } ;	/* by strength, in 16.16: the straight shot's */
+	static Float shl03_00_cos[] = { 0.8660254f, 0.5f } ;	/* 30 and 60 degrees */
+	static Float shl03_00_sin[] = { 0.5f, 0.8660254f } ;
+	static Sint32 shl03_00_rot[] = { -0x1555, -0x2aab } ;	/* the turn of the flight sprite */
+	/* where the shot starts, in dots forward and up from her feet: the straight shot's (32, 48) turned about her
+	   hip (44 dots behind her and 41 up, the pivot the turned body sprites were made with) by the angle */
+	static Float shl03_00_start[][2] = { { 18.0f, 85.0f }, { -12.0f, 110.0f } } ;
+	int lv = ew->atck_level ;
+
+	BODY_SIZE_SET( ew, 0x20202424 ) ;
+	ew->atck_flag = HIT_ON | HIT_SHOT ;
+	ew->dm_flag = HIT_ON | HIT_SHOT ;
+	ew->atck_no = pl03_at_soul ;
+	HIT_RESET( ew ) ;
+	ew->pos.x = DOT_X( shl03_00_start[lv][0] ) ;
+	ew->spd.x = shl03_00_spd[lv] * shl03_00_cos[lv] * 1.6666666f / 65536.0f ;
+	ew->spd.y = shl03_00_spd[lv] * shl03_00_sin[lv] * 2.142857f / 65536.0f ;
+	if( ew->disp_dir ) ew->pos.x = ew->pos.x + pl_w->pos.x ;
+	else {
+		ew->pos.x = -ew->pos.x + pl_w->pos.x ;
+		ew->spd.x = -ew->spd.x ;
+	}
+	ew->pos.y = pl_w->pos.y + DOT_Y( shl03_00_start[lv][1] ) ;
+	ew->acc.x = ew->acc.y = 0.0f ;
+	ew->rot[2] = shl03_00_rot[lv] & 0xffff ;
+	ew->char_no.b.grp = 21 ;
+	ew->char_no.b.no = 11 ;
+	pl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no ) ;
+}
+
+/*==============================================================*/
 static void shl03_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static void ( *shl03_00_init_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
-		shl03_00_soul_init, shl03_00_jsoul_init,
+		shl03_00_soul_init, shl03_00_jsoul_init, shl03_00_dsoul_init,
 	} ;
 
 	ew->routine_0 ++ ;
@@ -219,11 +261,54 @@ static void shl03_00_jsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	shl03_00_jsoul_jmp[ew->routine_1]( ew, pl_w ) ;
 }
 
+/*==============================================================*/
+/*			Diagonal: as the straight one, turned, and gone		*/
+/*			when it leaves the screen on any side				*/
+/*==============================================================*/
+static void shl03_00_dsoul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( ew->hit_flag || ew->hit_box_no ){
+		lw->shot_flag = 0 ;
+		ew->routine_1 ++ ;
+		ew->rot[2] = 0 ;
+		ew->char_no.b.grp = 21 ;
+		ew->char_no.b.no = 12 ;
+		pl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no ) ;
+		return ;
+	}
+	ew->pos.x += ew->spd.x ;
+	ew->spd.x += ew->acc.x ;
+	ew->pos.y += ew->spd.y ;
+	ew->spd.y += ew->acc.y ;
+	pl_char_move( ew ) ;
+	hit_work_set( ew ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void shl03_00_dsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	static void ( *shl03_00_dsoul_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
+		shl03_00_dsoul_fly, shl03_00_soul_hit,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	ew->sub_prio = -6 ;
+	if( !scr_in_ck( ew ) ){
+		lw->shot_flag = 0 ;
+		ew->routine_0 ++ ;
+		ew->disp_flag = 0 ;
+		return ;
+	}
+	shl03_00_dsoul_jmp[ew->routine_1]( ew, pl_w ) ;
+}
+
 /*--------------------------------------------------------------*/
 static void shl03_00_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static void ( *shl03_00_move_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
-		shl03_00_soul_move, shl03_00_jsoul_move,
+		shl03_00_soul_move, shl03_00_jsoul_move, shl03_00_dsoul_move,
 	} ;
 
 	shl03_00_move_jmp[ew->type]( ew, pl_w ) ;
