@@ -52,9 +52,9 @@ bool rr_coil_jump_init(RrCoilJump *j, const FdPlDatCharData *ryu, const char *ro
     memset(j, 0, sizeof *j);
     j->d = ryu;
     j->cur = -1;
-    /* jump_spd_from (pl_sub.c:778-801): Ryu is pl_type 0 and a vertical
+    /* jump_spd_from (pl_sub.c:793-816): Ryu is pl_type 0 and a vertical
        jump is jump_dir -1, so the record is jump_spd_tbl[0..3]; no speed-up
-       and no dash before it. pl_jump_move (pl_sub.c:874-905) keeps spd.x
+       and no dash before it. pl_jump_move (pl_sub.c:889-920) keeps spd.x
        inside jump_limit_tbl[0..1]. */
     if (!ryu || ryu->char_id != 0 || !root ||
         !char_props_table_values(root, "src/chrmove.c", "jump_spd_tbl", &speed, &err) ||
@@ -123,7 +123,7 @@ static bool player_move(RrCoilJump *j, bool up, bool *again, const char **why)
     case RR_CJ_JUMP_AIR: {
         /* act_jump_air, pl_main.c:546-564: no button, no guard, Ryu has
            no wall jump or air jump (pl_def.h:43-46, air_jump_max_tbl);
-           pl_char_move, pl_jump_move (pl_sub.c:880-881), pl_land_ck
+           pl_char_move, pl_jump_move (pl_sub.c:895-896), pl_land_ck
            (pl_act.c:1043-1065) and pl_land_set (1100-1120). */
         if (!char_move(j, &end)) { *why = "Ryu's jump animation is broken"; return false; }
         volatile float y = j->y + j->spd_y, s = j->spd_y + j->acc_y;

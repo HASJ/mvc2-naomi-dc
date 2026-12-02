@@ -32,7 +32,7 @@ struct RrCoil {
     bool contact, captured, released;
     int64_t gauge[2], level[2];      /* 0 Omega, 1 Ryu: *pl_w->gauge, *pl_w->gauge_level */
     int64_t omega_renda_lo, omega_renda_hi, omega_renda_max_lo, omega_renda_max_hi;
-    int64_t victim_renda_lo;         /* hold_renda_set: at least 1 (pl_sub.c:1256) */
+    int64_t victim_renda_lo;         /* hold_renda_set: at least 1 (pl_sub.c:1271) */
     float partner_x;                 /* the assist: the point partner, standing at the round-opening X */
     float eye, goal;                 /* scr_work.eye[0].x and eye_goal.x as the last scr_move left them */
     int x_mode;                      /* scr_work.x_mode */
@@ -161,7 +161,7 @@ static RrStatus camera_step(RrMachine *m, struct RrCoil *c)
     return RS_OK;
 }
 
-/* pl_wall_ck (pl_sub.c:1074-1105) on Omega or the held Ryu, against the
+/* pl_wall_ck (pl_sub.c:1089-1120) on Omega or the held Ryu, against the
    tracked eye. */
 static RrStatus coil_wall_ck(RrMachine *m, struct RrCoil *c, RrWork *w)
 {
@@ -240,7 +240,7 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     c->idle_first = (size_t)row;
     c->ryu = d;
     /* Round init gives every fighter scale 1.0 and pl_scale = scale
-       (pl_sub.c:384-386,400); the head copies Omega's scale
+       (pl_sub.c:386-388,402); the head copies Omega's scale
        (shl30_01.c:417-422). */
     static const char *const sc_f[] = {"scale.x", "scale.y", "scale.z", "pl_scale.x", "pl_scale.y", "pl_scale.z"};
     for (size_t i = 0; i < sizeof sc_f / sizeof *sc_f; i++) {
@@ -250,7 +250,7 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
         if (s2 != RS_OK) return s2;
     }
     RrWork *f = m->fighter;
-    /* The scenario's fight state (pl_sub.c:354 clears hit_flag; a fresh
+    /* The scenario's fight state (pl_sub.c:356 clears hit_flag; a fresh
        work is zeroed, so catch_flag and hit_box_no start at 0). */
     put(f, "vital_new", sc->omega_vital); put(f, "vital_red", sc->omega_red);
     int64_t v;
@@ -313,7 +313,7 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
         "change_req", "wall_flag", "catch_flag", "hit_flag"};
     for (size_t i = 0; i < sizeof zero / sizeof *zero; i++) put(e, zero[i], 0);
     put(e, "dm_flag", 0x80);   /* pl_main.c: -128 at the end of a free player's tick */
-    put(e, "stun_cnt", 80);    /* round init, pl_sub.c:380 */
+    put(e, "stun_cnt", 80);    /* round init, pl_sub.c:382 */
     put(e, "auto_guard_timer", 0); put(e, "stun_ng_flag", 0); put(e, "down_lift_flag", 0);
     put(e, "vital_new", sc->victim_vital); put(e, "vital_red", sc->victim_red);
     put(e, "combo_damage", sc->victim_vital);
@@ -374,7 +374,7 @@ static RrStatus drain_amount(RrMachine *m, struct RrCoil *c, const char *name, i
 
 /* ---- gauges and vitality (pl_dmg.c) ---- */
 
-/* gauge_add, pl_dmg.c:649-687 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
+/* gauge_add, pl_dmg.c:748-786 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
 static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t r1, tt, hb;
@@ -405,7 +405,7 @@ static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
     return RS_OK;
 }
 
-/* pl_gauge_add, pl_dmg.c:640-646 */
+/* pl_gauge_add, pl_dmg.c:739-745 */
 static RrStatus pl_gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t sp, r1;
@@ -415,7 +415,7 @@ static RrStatus pl_gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
     return gauge_add(c, w, side, no);
 }
 
-/* dm_red_set, pl_dmg.c:2085-2116: TARGET_DC, no shared vital, red rule 0. */
+/* dm_red_set, pl_dmg.c:2184-2215: TARGET_DC, no shared vital, red rule 0. */
 static RrStatus red_set(RrWork *w, int64_t dmg)
 {
     int64_t team, red;
@@ -430,7 +430,7 @@ static RrStatus red_set(RrWork *w, int64_t dmg)
     return RS_OK;
 }
 
-/* dm_vital_disp, pl_dmg.c:2415-2428 (TARGET_DC) */
+/* dm_vital_disp, pl_dmg.c:2514-2527 (TARGET_DC) */
 static RrStatus vital_disp(struct RrCoil *c, RrWork *w, int64_t dmg)
 {
     int64_t combo, vital;
@@ -443,7 +443,7 @@ static RrStatus vital_disp(struct RrCoil *c, RrWork *w, int64_t dmg)
     return RS_OK;
 }
 
-/* vital_add / vital_sub, pl_dmg.c:2121-2136,2164-2180 */
+/* vital_add / vital_sub, pl_dmg.c:2220-2235,2263-2279 */
 static RrStatus vital_add(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red;
@@ -467,7 +467,7 @@ static RrStatus vital_add(struct RrCoil *c, RrWork *w, int64_t no)
     return RS_OK;
 }
 
-/* hold_damage, pl_dmg.c:2200-2226 */
+/* hold_damage, pl_dmg.c:2299-2325 */
 static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red, ko;
@@ -485,9 +485,9 @@ static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
     return vital_disp(c, w, no);
 }
 
-/* ---- the hit (hit.c:132-219,382-403; pl_dmg.c:167-470) ---- */
+/* ---- the hit (hit.c:136-223,386-408; pl_dmg.c:187-563) ---- */
 
-/* dm_calc, pl_dmg.c:430-470: a human attacker, a point (team_no 0)
+/* dm_calc, pl_dmg.c:523-563: a human attacker, a point (team_no 0)
    Ryu with no power-ups, standard damage level and handicap (unit
    rates, chrdef.c:110-113) and no Variable Combination. */
 static int64_t dm_calc(const HitData *hd, int64_t dm_hit_cnt, int64_t vital, int64_t dmg)
@@ -520,7 +520,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     if (!hd) return rr_unknown("coil head hit data missing");
     if ((hd->atck_kind & A_HYPER) || hd->damage < 0 || hd->hit_stop <= 0 || hd->hit_stop > 127)
         return rr_unknown("coil head hit data outside the reviewed special hit");
-    /* hit_set, hit.c:141-171 */
+    /* hit_set, hit.c:145-175 */
     put(head, "at_box_no", ct->attack_box);
     put_work(e, "dm_hit_w", head);
     put_work(head, "em_w", e);
@@ -531,17 +531,17 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     put(e, "hit_box_no", ct->body_kind);
     put(e, "dm_box_no", ct->body_box);
     if (!box_agree) { poison(e, "hit_box_no"); poison(e, "dm_box_no"); }
-    /* hit_data_set, hit.c:186-198; Ryu's dm_flag has HIT_PL, so 199-218 are skipped */
+    /* hit_data_set, hit.c:190-202; Ryu's dm_flag has HIT_PL, so 199-218 are skipped */
     if (af & HIT_PL) return rr_unknown("coil head is not a shot");
     put(head, "hit_stop", hd->hit_stop);
     if (!(af & HIT_OWNER)) return rr_unknown("coil head does not report to Omega");
     put(f, "hit_flag", hf);
     put_work(f, "em_w", e);
-    /* pl_hit_ck, hit.c:382-403 */
+    /* pl_hit_ck, hit.c:386-408 */
     put(e, "dm_atck_no", ano);
     put_work(e, "dm_at_w", f);
     poison(e, "dm_at_dir"); poison(e, "dm_pl_dir");
-    /* pl_damage, pl_dmg.c:175-340: no shot hold, no armour character,
+    /* pl_damage, pl_dmg.c:196-361: no shot hold, no armour character,
        no guard (no input, VS mode, no training dummy). */
     put(e, "dm_elem_old", 0); put(e, "dm_elem", 0);
     put(e, "hit_stop", hd->hit_stop); put(head, "hit_stop", hd->hit_stop); put(f, "hit_stop", hd->hit_stop);
@@ -560,7 +560,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
         poison(f, "combo_kind"); poison(f, "combo_kind_old");
     }
     put(e, "combo_reset_flag", 0xff);
-    /* dm_data_set, pl_dmg.c:346-425 */
+    /* dm_data_set, pl_dmg.c:367-426 */
     put(e, "dm_kind", hd->damage_kind); put(e, "snap_partner", 0);
     int64_t dmg = hd->damage;
     if (dmg) dmg = dm_calc(hd, dm_hit_cnt, vital, dmg);
@@ -582,10 +582,10 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     if (hd->piyo) poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
     put(e, "dm_dir", hd->vector); put(e, "dm_lv", hd->power);
     if (ano & 0x80) poison(e, "dm_dir");
-    /* pl_dmg.c:418-421, 246-254, 320: no knock-away attribute, a stun count
+    /* pl_dmg.c:419-422, 246-254, 320: no knock-away attribute, a stun count
        left (piyo 0), no snap partner, no AERIAL_FINISH (0x40). On the ground
        (stance 0) dm_tbl[0][0] is dm_zuri (dm_no 0, keeps STANCE_STAND); in
-       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1276-1290 ->
+       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1375-1389 ->
        dm_blow_set -> dm_air_char_set: dm_no 1, ukemi_flag 120, keeps
        STANCE_AIR, which pl_sp_catch_ck accepts on the next tick). Omega Red
        has no bounce rule (pl_bounce.c:40-52). */
@@ -602,7 +602,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     }
     put(e, "stun_reset_timer", 60);
     put(e, "fly_flag", 0);
-    /* dm_gauge_add, pl_dmg.c:709-741 */
+    /* dm_gauge_add, pl_dmg.c:808-840 */
     {
         int64_t no = hd->shc & 63, gno;
         if (!no) {
@@ -647,7 +647,7 @@ RrStatus rr_coil_end_tick(RrMachine *m)
 }
 
 /* hit_ck_side's view of this tick: the live head against Ryu's idle
-   body (hit.c:52-98). Every phase of the idle loop must agree. */
+   body (hit.c:56-102). Every phase of the idle loop must agree. */
 RrStatus rr_coil_contact(RrMachine *m)
 {
     struct RrCoil *c = m->preview_coil;
@@ -843,7 +843,7 @@ bool rr_coil_input(RrMachine *m, RrWork *w, const char *name, CalcVal *out, RrSt
     return true;
 }
 
-/* renda_get, pl_sub.c:1319-1327 */
+/* renda_get, pl_sub.c:1334-1342 */
 static int64_t renda_get(struct RrCoil *c, RrWork *w, int tick)
 {
     if (w != NULL && c->assist) return 0;
@@ -1144,7 +1144,7 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
     }
     if (!strcmp(name, "PL_CK")) {
         /* pl_def.h:37 tests pl_bit, which round init sets to the bit of
-           pl_type (pl_sub.c:382-383); only the held Ryu is asked
+           pl_type (pl_sub.c:384-385); only the held Ryu is asked
            (dm00_06.c:82, the Captain America shield case). */
         int64_t pt;
         if (n != 2 || a0 != e || args[1].kind != CV_INT || !geti(e, "pl_type", &pt))
@@ -1214,7 +1214,7 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         return st;
     }
     if (!strcmp(name, "pl_wall_ck")) {
-        /* pl_sub.c:1074-1105 on Omega, the head or the held Ryu */
+        /* pl_sub.c:1089-1120 on Omega, the head or the held Ryu */
         if (n != 1 || (a0 != f && a0 != e && !(is_head(a0) && a0 == c->head)))
             return rr_unknown("coil wall check on an unmodeled work");
         return coil_wall_ck(m, c, a0);
@@ -1233,14 +1233,14 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         return RS_OK;
     }
     if (!strcmp(name, "hold_renda_ck")) {
-        /* pl_sub.c:1279-1288: Ryu gives no input */
+        /* pl_sub.c:1294-1303: Ryu gives no input */
         int64_t vital;
         if (a0 != e || !geti(e, "vital_new", &vital)) return rr_unknown("coil hold renda unknown");
         *out = calc_int(!vital || c->victim_renda_lo <= 0);
         return RS_OK;
     }
     if (!strcmp(name, "catch_renda_ck")) {
-        /* pl_sub.c:1308-1313 */
+        /* pl_sub.c:1323-1328 */
         if (a0 != f) return rr_unknown("coil catch renda unknown");
         int64_t k = renda_get(c, f, m->tick);
         c->omega_renda_lo -= k; c->omega_renda_hi -= k;
@@ -1448,7 +1448,7 @@ static RrStatus coil_catch_set(RrMachine *m, struct RrCoil *c)
     return RS_OK;
 }
 
-/* catch_damage (pl_dmg.c:2229-2235): catch_hit_set (2040-2058) over
+/* catch_damage (pl_dmg.c:2328-2334): catch_hit_set (2040-2058) over
    dm_data_set (346-425) and dm_gauge_add (709-741), Omega the attacker. */
 static RrStatus coil_catch_damage(RrMachine *m, struct RrCoil *c)
 {

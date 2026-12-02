@@ -21,7 +21,7 @@ typedef struct RrCoilJump {
     int64_t cur;              /* his flat animation row; -1 while the idle loop's phase is not known */
     int ctr;                  /* cg_ctr of that row */
     float y, spd_y, acc_y;    /* pos.y - ground_y (ground_y is 0), spd.y, acc.y */
-    float jump_spd, jump_acc; /* the take-off values of jump_spd_from (pl_sub.c:778-801) */
+    float jump_spd, jump_acc; /* the take-off values of jump_spd_from (pl_sub.c:793-816) */
     int32_t frames;           /* frames run */
     int32_t start, land;      /* the frame (1-based) the jump started on and the one he landed on; 0 for none */
 } RrCoilJump;

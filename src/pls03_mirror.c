@@ -7,7 +7,11 @@
    way). It strikes with her own boxes and hit data, as her (work_no), and cannot be
    struck, pushed or thrown. Its body counts against the opponent's as hers does (pl03_mirror_push_hold,
    at the end of this file): while it follows, her walking or jumping into him moves her and not him,
-   and every other push moves him as before. The install costs a level to start, then drains a level every 600
+   and every other push moves him as before. Its own attacks (its body's, not its twin shots') do damage, gauge,
+   mark and sound only: no stun, push, launch, bounce or other change in the opponent, and a guard
+   of them gives the chip only (mirror_mark MIRROR_MARK_BODY, hit.c and pl_damage_mirror in
+   pl_dmg.c); they add nothing to the combo count or the damage scaling, and a hit that would
+   take the last of the vital goes the ordinary way, so the knock-out is the usual one. The install costs a level to start, then drains a level every 600
    frames until the gauge is empty; 22PP again ends it at no cost, and so does any other hyper
    combo of hers. The install's state is in her tlocal (pl03_mirror.h), nothing in file-scope
    variables, so two Morrigans keep their own. */
@@ -38,13 +42,15 @@ static int mirror_env( int *cache, const char *name )
 	if( *cache < 0 ) *cache = host_env_on( name ) ;
 	return *cache ;
 }
-static int env_test = -1, env_trace = -1, env_no_auto = -1, env_hit_her = -1, env_hit_early = -1, env_no_push = -1 ;
+static int env_test = -1, env_trace = -1, env_no_auto = -1, env_hit_her = -1, env_hit_early = -1, env_no_push = -1, env_only = -1, env_low = -1 ;
 #define	MIRROR_TEST		mirror_env( &env_test, "MVC2_MIRROR_TEST" )		/* the install is on from the fight's start */
 #define	MIRROR_TRACE	mirror_env( &env_trace, "MVC2_MIRROR_TRACE" )	/* a line a frame in mvc2.log */
 #define	MIRROR_NO_AUTO	mirror_env( &env_no_auto, "MVC2_MIRROR_NO_AUTO_GAUGE" )	/* training's auto gauge off while it is on */
 #define	MIRROR_HIT_HER	mirror_env( &env_hit_her, "MVC2_MIRROR_HIT_HER" )	/* the opponent's standing LP strikes her 150 frames into the double's following */
 #define	MIRROR_HIT_EARLY	mirror_env( &env_hit_early, "MVC2_MIRROR_HIT_EARLY" )	/* the same 48 frames in, leaving her a point of gauge */
 #define	MIRROR_NO_PUSH	mirror_env( &env_no_push, "MVC2_MIRROR_NO_PUSH" )	/* her body shoves the opponent as it did before the double had a position box */
+#define	MIRROR_ONLY_DOUBLE	mirror_env( &env_only, "MVC2_MIRROR_ONLY_DOUBLE" )	/* her own attacks never strike: only the double does (a test of its damage-only hits) */
+#define	MIRROR_LOW_VITAL	mirror_env( &env_low, "MVC2_MIRROR_LOW_VITAL" )	/* the opponent has 3 points of vital left, and the training knocks out (a test of a knock-out by the double) */
 #else
 #define	MIRROR_TEST		0
 #define	MIRROR_TRACE	0
@@ -52,6 +58,8 @@ static int env_test = -1, env_trace = -1, env_no_auto = -1, env_hit_her = -1, en
 #define	MIRROR_HIT_HER	0
 #define	MIRROR_HIT_EARLY	0
 #define	MIRROR_NO_PUSH	0
+#define	MIRROR_ONLY_DOUBLE	0
+#define	MIRROR_LOW_VITAL	0
 #endif
 
 /*==============================================================*/
@@ -108,6 +116,7 @@ static PLAYER_WORK *mirror_copy_set( PLAYER_WORK *pl_w )
 	ew->pl_no = pl_w->pl_no ;
 	ew->work_no = pl_w->work_no ;
 	ew->ef_no = 0x0380 ;
+	ew->mirror_mark = MIRROR_MARK_BODY ;	/* its hits do damage only (hit.c, pl_damage_mirror) */
 	mw->copy_w = ew ;
 	return ew ;
 }
@@ -338,6 +347,13 @@ static void mirror_copy_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	   throw the opponent out her way, not back through her */
 	ew->atck_flag = pl_w->atck_flag && pl_w->act_st != N_SUPER ? HIT_ON | HIT_OWN_DIR : 0 ;
 	ew->dm_flag = 0 ;
+	if( MIRROR_ONLY_DOUBLE ) pl_w->atck_flag = 0 ;	/* a test: hers never strikes, the double's does */
+#ifdef HOST_PORT
+	if( MIRROR_LOW_VITAL && pl_w->target_w && !pl_w->target_w->ko_flag ){	/* a test: 3 points of vital, and the training knocks out */
+		Sys->no_ko_flag = 0 ;
+		if( pl_w->target_w->vital_new > 3 ) pl_w->target_w->vital_new = 3 ;
+	}
+#endif
 }
 
 /*==============================================================*/
@@ -387,10 +403,25 @@ static void mirror_shots( PLAYER_WORK *ew, PLAYER_WORK *pl_w, int twin )
 	PLAYER_WORK *sw ;
 
 	for( sw = work_top[W_SHL] ; sw ; sw = sw->behind_w ){
-		if( sw->ef_no != MIRROR_SHOT_EF_NO || sw->master_w != pl_w || sw->mirror_mark ) continue ;
+		if( sw->ef_no != MIRROR_SHOT_EF_NO || sw->master_w != pl_w ) continue ;
+		if( MIRROR_ONLY_DOUBLE && sw->mirror_mark == 1 ) sw->atck_flag = 0 ;	/* a test: her own shots never strike either */
+		if( sw->mirror_mark ) continue ;
 		sw->mirror_mark = 1 ;
 		if( twin && sw->routine_0 == 1 && !sw->routine_1 ) mirror_shot_set( ew, pl_w, sw ) ;
 	}
+}
+
+/*--------------------------------------------------------------*/
+/* MVC2_MIRROR_TRACE: a MIRROR_HIT line for each hit of the double's body (pl_damage_mirror): how 1 damage only, 2 guarded (the chip),
+   0 the ordinary way (a knock-out), and the opponent's vital before and after and where he stands */
+void pl03_mirror_hit_log( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, int how, int vit_old )
+{
+#ifdef HOST_PORT
+	if( !MIRROR_TRACE ) return ;
+	host_log( "MIRROR_HIT f=%u how=%d atck=%d vit=%d->%d r1=%d dm=%d st=%d x=%.1f y=%.1f copy=(%.1f) combo=%d dmhit=%d",
+		host_frame(), how, at_w->atck_no, vit_old, dm_w->vital_new, dm_w->routine_1, dm_w->dm_no, dm_w->pl_stance,
+		dm_w->pos.x, dm_w->pos.y, at_w->pos.x, pl_work[at_w->work_no].combo_cnt, dm_w->dm_hit_cnt ) ;
+#endif
 }
 
 /*--------------------------------------------------------------*/

@@ -6,7 +6,7 @@
  },
  "01:sp_blizzard:*": {
   "cause": "The run gives act 51 and rec 46 as measured. The re-arms leave atck_attr at 0, so each guarded hit slides the defender by the attack's facing, and whether the later boxes reach is a question of boxes and distance; the reader gives None and the block column keeps the old number.",
-  "source": "src/pl_dmg.c:750,931-959; tools/move_editor/rearm.py:699",
+  "source": "src/pl_dmg.c:849,1030-1058; tools/move_editor/rearm.py:699",
   "kind": "situational"
  }
 }

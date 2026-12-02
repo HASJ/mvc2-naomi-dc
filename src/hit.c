@@ -3,6 +3,10 @@
 #include "player.h"
 
 extern void clash_mark_set( PLAYER_WORK *pl_w, PLAYER_WORK *em );
+extern void pl_damage_mirror( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );	/* pl_dmg.c */
+
+/* a hit of Morrigan's Mirror Image double's body: damage only (pl_damage_mirror) */
+#define MIRROR_BODY_HIT( at_w, dm_w )	( ( at_w )->mirror_mark == MIRROR_MARK_BODY && !ABYSS_CK( dm_w ) )
 
 /* attacks (atck_flag) against works (dm_flag) by their kinds: 1 where they never meet */
 static const Uint8 hit_ng_tbl[4][4] = {
@@ -189,14 +193,14 @@ static void hit_data_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 		no &= 0x7f ;
 		hd = hd + no ;
 		at_w->hit_data_adrs = hd ;
-		at_w->hit_stop = hd->hit_stop ;
+		if( !MIRROR_BODY_HIT( at_w, dm_w ) ) at_w->hit_stop = hd->hit_stop ;
 		if( at_w->atck_flag & HIT_OWNER ){
 			ow = &pl_work[at_w->work_no] ;
 			ow->hit_flag = at_w->hit_flag ;
 			ow->em_w = dm_w ;
 		}
 	}
-	if( !( dm_w->dm_flag & HIT_PL ) ){
+	if( !( dm_w->dm_flag & HIT_PL ) && !MIRROR_BODY_HIT( at_w, dm_w ) ){	/* the double's hit leaves the one hit as it is: pl_damage_mirror takes what it needs */
 		hd = at_w->hit_data_tbl ;
 		no = at_w->atck_no ;
 		no &= 0x7f ;
@@ -390,6 +394,7 @@ static void pl_hit_ck( void )
 			if( pl_w->be_flag && pl_w->hit_box_no ){
 				at_w = pl_w->dm_hit_w ;
 				if( at_w->atck_flag & HIT_TOUCH ) pl_w->hit_box_no |= 0x40 ;
+				else if( MIRROR_BODY_HIT( at_w, pl_w ) ) pl_damage_mirror( pl_w, at_w ) ;
 				else {
 					pl_w->dm_atck_no = at_w->atck_no ;
 					pl_w->dm_at_w = em = &pl_work[at_w->work_no] ;

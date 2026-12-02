@@ -586,7 +586,7 @@ retry_scenarios:
              !strcmp(pyjson_get_str(key), "sp_inferno") &&
              strstr(msg, "inferno_move:") && strstr(msg, "lever &"))) needs_release = true;
     }
-    /* pl_sub.c:766-770: a button released on the tick following the
+    /* pl_sub.c:781-785: a button released on the tick following the
      * activation has neither a held bit nor a new press edge. Do not
      * guess the original activation edge on tick one. No new presses,
      * no held direction, and no repeated mash/release durations invented. */

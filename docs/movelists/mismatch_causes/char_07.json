@@ -11,7 +11,7 @@
  },
  "07:sp_fatal:*": {
   "cause": "The owner is not frozen by the shot's hit stop, now applied to the first hit. The hyper makes two works that re-arm their hit, and the measured block belongs to a hit 46 ticks after the measured hit tick. The effect run (entry 4.3c) gives the shot's last hit tick.",
-  "source": "src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:183-185",
+  "source": "src/shl07_02.c:17-18,72,93,168; src/pl_dmg.c:177-179",
   "kind": "residual"
  },
  "07:sp_tornado:HP": {

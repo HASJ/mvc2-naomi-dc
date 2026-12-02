@@ -6,12 +6,12 @@
  },
  "29:sp_punch:HP": {
   "cause": "The model puts the block on the first boxed tick of animation 21:10. In the close pass the box appears at trace tick 41 and the block starts at tick 46. The five later ticks reduce Juggernaut's remaining move time by five, giving -48 instead of -53.",
-  "source": "src/s_pl29.c:1040-1075; src/hit.c:226; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:2187,2207,2291,2339",
+  "source": "src/s_pl29.c:1040-1075; src/hit.c:230; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:2187,2207,2291,2339",
   "kind": "situational"
  },
  "29:sp_punch:LP": {
   "cause": "The model puts the block on the first boxed tick of animation 21:8. At the harness spacing the first box is at trace tick 32 and the first block is at tick 40. The eight later ticks leave eight fewer ticks of Juggernaut's move after contact, giving -26 instead of -34.",
-  "source": "src/s_pl29.c:1040-1075; src/hit.c:226; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:1346,1378,1462,1488",
+  "source": "src/s_pl29.c:1040-1075; src/hit.c:230; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:1346,1378,1462,1488",
   "kind": "situational"
  },
  "29:sp_quake:HP": {

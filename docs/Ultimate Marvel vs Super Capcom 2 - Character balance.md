@@ -342,6 +342,11 @@
         - The copy is always as far beyond the opponent as she is before him, so its box touches him only when hers does. What it comes to: while the copy follows her, her body no longer shoves him. When she walks, dashes or jumps into him he stays where he is and she is held at contact, as against an opponent at a wall
         - The knock-back of her hits, launches, throws and his own movement move him as before, and when he walks into her she is pushed as before
         - Built as that rule in the push between the two point characters (`pl_push`, `src/pl_sub.c`; `pl03_mirror_push_hold`): he keeps only the share of a push that his own movement caused, and she takes the rest. Not while Lilith flies out or back
+      - [x] The copy's own attacks deal damage only (ruling of 2026-12-02): its normals and Shadow Blade take the life their hit takes, with the hit's spark and sound, and nothing else. No hit stun, no hit stop, no push back, no launch, wall bounce or knockdown, and no change to the reaction he is already in. Example: with `5HK`, Morrigan's hit launches him and the copy's `5HK` only adds its damage
+        - The copy's shots are the exception: its Soul Fists and Soul Drains hit as ordinary shots from his back, with their hit stun and push back, so they push him toward Morrigan
+        - Guarded, a body attack of the copy takes its chip damage only: no block stun and no push
+        - A damage-only hit adds nothing to the combo counter or to the damage scaling, and builds gauge as before. One that takes the last of his life knocks him out the ordinary way
+        - Built as a mark on the copy's body attacks (`mirror_mark` 3, `MIRROR_MARK_BODY`): `src/hit.c` skips the hit's stop and stun for it and `pl_damage_mirror` (`src/pl_dmg.c`) takes the life
       - The copy also copies her pose and place while she is hit or thrown about. It does not throw, and it does not strike during her hypers or her snapback
       - The snapback is not counted as a hyper: it does not end the install
       - The gauge does not drain during a hyper's freeze; outside it the drain is exact, 144 points in 600 frames

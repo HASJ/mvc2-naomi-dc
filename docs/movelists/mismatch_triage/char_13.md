@@ -4,7 +4,7 @@
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `13:sp_sublimation:*` | Ruby Heart: Sublimation | blk +23 | timers | Sublimation's pillar re-arms its strike (row 63: hit stop 12, blockstun 18) on every tick where the global game timer is a multiple of 14, for as long as it rises and stays up, and it ignores its own hit stop, so it can hit again 14 ticks after any re-arm whatever the hit stop. The model counts one hit on tick 34 of 47 ticks, +16 on block; the measured +39 puts the last hit 23 ticks later than the model's, which takes at least one later re-arm. Which game-timer ticks fall in the pillar's life, and so how many hits land and when, depends on the timer's phase when Ruby Heart starts the move. (situational, `src/shl13_00.c:241-272,1053-1097; src/s_pl13.c:1547-1556; src/pl_dmg.c:184-185`) |
+| `13:sp_sublimation:*` | Ruby Heart: Sublimation | blk +23 | timers | Sublimation's pillar re-arms its strike (row 63: hit stop 12, blockstun 18) on every tick where the global game timer is a multiple of 14, for as long as it rises and stays up, and it ignores its own hit stop, so it can hit again 14 ticks after any re-arm whatever the hit stop. The model counts one hit on tick 34 of 47 ticks, +16 on block; the measured +39 puts the last hit 23 ticks later than the model's, which takes at least one later re-arm. Which game-timer ticks fall in the pillar's life, and so how many hits land and when, depends on the timer's phase when Ruby Heart starts the move. (situational, `src/shl13_00.c:241-272,1053-1097; src/s_pl13.c:1547-1556; src/pl_dmg.c:178-179`) |
 
 ## proj-spawn (1)
 

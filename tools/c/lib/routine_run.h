@@ -133,7 +133,7 @@ typedef struct RrMaximumFacts {
     int32_t stop_ticks; /* the fighter's hit stop ticks, all hits */
     int32_t fly_tick;   /* the hit that set the opponent's fly_screen_flag */
     int32_t end_tick;   /* the tick the move returned on */
-    bool end_by_stage_end; /* pl_stage_end_ck's pl_stand_ret ended it (pl_sub.c:1203-1222) */
+    bool end_by_stage_end; /* pl_stage_end_ck's pl_stand_ret ended it (pl_sub.c:1218-1237) */
     int32_t vital;      /* the opponent's health floor after the last hit */
     int32_t track_n;    /* per tick, after the frame's hit check: */
     float fx[RR_MAXIMUM_TRACK], fy[RR_MAXIMUM_TRACK], rx[RR_MAXIMUM_TRACK], ry[RR_MAXIMUM_TRACK];

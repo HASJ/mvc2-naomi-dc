@@ -1792,7 +1792,7 @@ static int tm_chain_special_fail(const TM_JOB* job, const TM_PASS* p, TM_RESULT*
 static void tm_run_probe(const TM_JOB* job, TM_RESULT* res) {
     int f, was_stunned = 0, calm = 0;
 
-    training_dummy_set_opt(TDUMMY_OPT_GUARD, TDUMMY_GUARD_OFF);
+    training_dummy_set_opt(TDUMMY_OPT_GUARD, tm_setup_int(job->setup, "guard:", TDUMMY_GUARD_OFF)); /* a probe leaves P2 unguarded unless the setup says guard:<n> (1 stand, 2 crouch, 3 auto) */
     training_dummy_reset_runtime(0);
     if (!tm_reset_and_setup(job, 0)) {
         res->status = "TIMEOUT";

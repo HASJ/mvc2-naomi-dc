@@ -500,7 +500,7 @@ void app_gauge_free(App *app);
    - Wide group (`wide=true`, `app->char_wide`, `289-293`):
      - Title: `"Shared by every character (read-only)"`.
      - `app->char_note`: `"Speed-up multipliers: a sped-up character's jump rises x1.25, falls x1.5 and moves sideways "
-       "x1.1 (jump_spd_from, src/pl_sub.c:787-790), and walks x1.25 (pl_walk_spd_set, src/pl_sub.c:825). They are the "
+       "x1.1 (jump_spd_from, src/pl_sub.c:802-805), and walks x1.25 (pl_walk_spd_set, src/pl_sub.c:840). They are the "
        "same for every character, so they are not editable here."`, `Muted.TLabel`, `wraplength=900`, `justify=left`,
        tip `tooltip_field("char_shared_note")`.
    - Call `app_char_layout(app, true, 0)`.

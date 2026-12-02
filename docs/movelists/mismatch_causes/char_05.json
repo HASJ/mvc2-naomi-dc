@@ -11,12 +11,12 @@
  },
  "05:sp_jexcalibur:HK": {
   "cause": "The whiff rush enters animation 21:23 at x=-213 and reaches the camera boundary at x=331 while still 120 units above the floor. The rush takes the wall exit into 21:53, sustaining its box for 24 ticks. The model's eight active frames omit the rush time up to that boundary.",
-  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1093-1103; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:4090,4210,4250",
+  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1108-1118; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:4090,4210,4250",
   "kind": "situational"
  },
  "05:sp_jexcalibur:HP": {
   "cause": "The whiff rush enters animation 21:26 at x=-213 and reaches the camera boundary at x=331, where the wall check sends it to 21:53 while it is still airborne. The model totals eight active frames from the animation data. The runtime rush sustains its box for 24 ticks up to the wall branch, a difference of 16.",
-  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1093-1103; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:2096,2216,2267",
+  "source": "src/s_pl05.c:2782-2841; src/pl_sub.c:1108-1118; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-05.txt:2096,2216,2267",
   "kind": "situational"
  },
  "05:sp_jexcalibur:LK": {

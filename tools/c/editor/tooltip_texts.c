@@ -238,7 +238,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "x40, NG 0x20) together are cg_atck_flag & CG_ATCK_ALL: while any is set the player is 'in an attack', and "
         "commands marked COM_ATCK_NG are refused (src/pl_com.c:1242). The jump cancel and the hyper cancel on hit o"
         "nly work while the phase is exactly ATK (src/pl_com.c:405, 1350).\n"
-        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:515,523.",
+        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:608,616.",
     },
     {
         "fr_ate",
@@ -260,7 +260,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "A number the animation hands to the character's move code (cg_flag1, 'set by the animation'). Most charact"
         "ers' routines read it and reset it to 0: for multi-hit moves it is the next hit's HIT_DATA number (atck_no"
         " = cg_flag1, e.g. Ryu's Shinkuu Tatsumaki, src/s_pl00.c:shinkuu_tatsu_hit); for Sentinel, Abyss and heavy-"
-        "armor forms a non-zero flag1 makes the screen shake (src/pl_sub.c:814). The shared engine gives it no othe"
+        "armor forms a non-zero flag1 makes the screen shake (src/pl_sub.c:829). The shared engine gives it no othe"
         "r meaning.\nRead by: the character files src/s_plXX.c and effect files (67 files reference cg_flag1).",
     },
     {
@@ -303,7 +303,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "fr_type",
         "A signed byte the frame passes to the program (cg_type). The shared engine only tests whether the low 4 bi"
         "ts are non-zero in a few places (src/pl_main.c:531,751, src/pl_act.c:295) and treats cg_type != 0 as a pau"
-        "se for walking heavy characters (src/pl_sub.c:819); every other meaning is character-specific (src/s_plXX."
+        "se for walking heavy characters (src/pl_sub.c:834); every other meaning is character-specific (src/s_plXX."
         "c, src/plsXX_YY.c). Bit 0x80 is the projectile or effect spawn marker the editor uses (spawn 0x80 box).\n"
         "Read by: src/pl_main.c:act_jump and act_sjump (low 4 bits), src/pl_act.c:pl_air_jump_ck, src/pl_sub.c:pl_w"
         "alk_spd_set, and each character's src/s_plXX.c / src/plsXX_YY.c (cg_type).",

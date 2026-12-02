@@ -153,7 +153,7 @@ The baseline: `MVC2_SKIP_HOP_TRACE=1 python tools/gen_movelists.py --out-root <s
 - **G6 D, code timers:** Sentinel fly +2, the air tatsumaki (8 rows), Dan `sp_densetsu` (rec 143 against M 376; G6 A made it worse, from 108). Also the rows the catalog can't tell from stages (Return Fire 0x11, the Roll item 0x1d, Revenge HP 0x24, M 41-60). They belong with item 4's timer decision.
 - **G7:** 7b (17 rows, untraced) and 7c/7d (airtime from physics).
 - **The 0x81 hit-stop gap.**
-  - `pl_frame_jump` (`pl_sub.c:1591-1612`) can also step back a frame (0x8N). But modelling it exactly gave 824 mismatches against 807. It matched 431 of 492 ground normals; the current rule matches 444.
+  - `pl_frame_jump` (`pl_sub.c:1606-1627`) can also step back a frame (0x8N). But modelling it exactly gave 824 mismatches against 807. It matched 431 of 492 ground normals; the current rule matches 444.
   - So we keep "only 0x80 steps" (`FRAME_JUMP_PRM`), and this stays open.
 - **Mecha Zangief's lariats** (from Probe):
   - They are buttons-only (`sw_now_ck` 0x0300/0x0060, `s_pl01.c` ~196-250), so `build_moves` skips them. The catalog entries `sp_lariat@mecha` and `sp_qlariat@mecha` exist (`move_catalog.py:1213/:1265`).

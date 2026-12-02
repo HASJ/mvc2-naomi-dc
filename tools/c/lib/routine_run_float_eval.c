@@ -2154,7 +2154,7 @@ RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned 
         goto done;
     }
     const int64_t *p = speed.v + cid * 12 + direction * 4, *lim = limits.v + cid * 2;
-    /* pl_act.c:1373-1397 and pl_sub.c:778-806. Normal jump, no speed boost.
+    /* pl_act.c:1373-1397 and pl_sub.c:793-821. Normal jump, no speed boost.
      * The attack may start on the first airborne tick, before pl_jump_move. */
     CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
     if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1) || p[0] <= 0 || p[1] >= 0) {
@@ -2172,7 +2172,7 @@ RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned 
                       (float)p[1] * 2.142857f / 256.0f, sx, ax};
     for (size_t i = 0; i < sizeof values / sizeof *values; i++)
         if ((st = rrf_fset(m, w, names[i], calc_f32(values[i]))) != RS_OK) goto done;
-    /* pl_sub.c:375-400, pl_data_tbl.c:150-152. Ordinary playable
+    /* pl_sub.c:377-402, pl_data_tbl.c:150-152. Ordinary playable
      * neutral takeoff at ground y=0, with the normal body scale. The
      * source body table is required before any geometric helper may
      * read these dimensions. Leave missing/unsupported geometry unknown. */
@@ -2270,10 +2270,10 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     float jump_lo = m->preview_jump_lo, jump_hi = m->preview_jump_hi;
     if (drill) {
         /* drill_fly supplies its own airborne rates, not a normal takeoff.
-         * pl_sub.c:883-905 still applies the ordinary jump speed clamp. */
+         * pl_sub.c:898-920 still applies the ordinary jump speed clamp. */
         CharPropsInts limits = {0};
         SrcPatchErr err = {0};
-        /* pl_jump_move indexes the table by pl_type * 2 (pl_sub.c:894);
+        /* pl_jump_move indexes the table by pl_type * 2 (pl_sub.c:909);
          * both drill characters have pl_type equal to their character id. */
         size_t lim = (size_t)m->data->char_id * 2;
         bool valid = char_props_table_values(m->preview_source_root,"src/chrmove.c","jump_limit_tbl",&limits,&err) &&
@@ -2291,7 +2291,7 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     if (jump_field_is(w, "jump_move_flag", 1)) return RS_OK;
     if (!jump_field_is(w, "jump_move_flag", 0)) return rr_unknown("unknown jump_move_flag");
     put_field(w, "jump_move_flag", 1);
-    /* pl_sub.c:879-905: position before velocity, once per tick. */
+    /* pl_sub.c:894-920: position before velocity, once per tick. */
     CalcVal y = rrf_fget(m, w, "pos.y"), sy = rrf_fget(m, w, "spd.y");
     CalcVal ay = rrf_fget(m, w, "acc.y"), x = rrf_fget(m, w, "pos.x"), sx = rrf_fget(m, w, "spd.x");
     CalcVal next;
@@ -2319,7 +2319,7 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     return rrf_fset(m, w, "pos.x", next);
 }
 
-/* pl_sub.c:1739: abs(target.x - fighter.x) > range. At normal attack
+/* pl_sub.c:1754: abs(target.x - fighter.x) > range. At normal attack
  * entry, test both explicit relative-distance scenarios. The caller checks
  * the selected animation against the recipe. No target coordinates are
  * fabricated; later distance checks or a second check remain unsupported. */
@@ -2339,7 +2339,7 @@ static RrStatus c_preview_far_ck(const RrCall *self, RrMachine *m, RrWork *w,
     return RS_OK;
 }
 
-/* pl_sub.c:1752-1759: the near scenario is inside both bounds;
+/* pl_sub.c:1767-1774: the near scenario is inside both bounds;
  * the far scenario is already beyond the horizontal bound. No later
  * opponent position or second range decision is inferred. */
 static RrStatus c_preview_far_xy_ck(const RrCall *self, RrMachine *m, RrWork *w,
@@ -2385,7 +2385,7 @@ static RrStatus c_preview_sjump_top(const RrCall *self, RrMachine *m, RrWork *w,
     (void)self; (void)a;
     if (!m->preview_jump || w != m->fighter || n != 1 || !jump_field_is(w, "sjump_flag", 0))
         return rr_unknown("pl_sjump_top_ck requires a modeled jump state");
-    *out = calc_none(); /* pl_sub.c:1051-1056: the branch is only for sjump_flag == 1. */
+    *out = calc_none(); /* pl_sub.c:1066-1071: the branch is only for sjump_flag == 1. */
     return RS_OK;
 }
 
@@ -2612,7 +2612,7 @@ static RrStatus after_fighter(RrMachine *m, int tick)
     CalcVal fly = calc_int(0);
     calc_map_get(w->fields, calc_sym("fly_flag"), &fly);
     if (!(fly.kind == CV_INT && fly.u.i == 0)) {
-        /* pl_main.c:297-299, pl_sub.c:1074-1092: ordinary wall check
+        /* pl_main.c:297-299, pl_sub.c:1089-1107: ordinary wall check
          * raises a flying fighter toward ground + DOT_Y(16), or lowers
          * it toward the grounded rival. The neutral fresh Beat route
          * has no wall exemption, catch or directional movement. */
@@ -2661,11 +2661,11 @@ static void result(RrMachine *m, RrRoutineRun *res)
 
 static const RrInertEntry float_inert[] = {
     {"pl_land_ef_set", "copies the position into a local point and makes the landing dust and its sound; writes nothing of "
-                       "the fighter; src/pl_sub.c:1633-1641, src/ef_dust.c:92-98"},
+                       "the fighter; src/pl_sub.c:1648-1656, src/ef_dust.c:92-98"},
     {"pl_smoke_set", "reads the frame counter, spd.x and the height, and makes slide dust in W_EF (slide_dust_set); writes "
-                     "nothing of the fighter; src/pl_sub.c:1648-1654, src/ef_dust.c:148-165"},
+                     "nothing of the fighter; src/pl_sub.c:1663-1669, src/ef_dust.c:148-165"},
     {"pl_smoke_set2", "reads the frame counter and makes slide dust in W_EF; writes nothing of the fighter; "
-                      "src/pl_sub.c:1659-1663, src/ef_dust.c:148-165"},
+                      "src/pl_sub.c:1674-1678, src/ef_dust.c:148-165"},
 };
 
 void routine_run_float_install(RrHooks *h)
