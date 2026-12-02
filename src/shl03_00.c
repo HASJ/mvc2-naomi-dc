@@ -191,7 +191,10 @@ static void shl03_00_dsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	BODY_SIZE_SET( ew, 0x20202424 ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	ew->atck_no = pl03_at_soul ;
+	/* the 60 degree shot of the Diagonal Soul Fist (type 2, HP; the double's twin of 236HP is the same) has a hit row of its own,
+	   a copy of the straight shot's, so that pl_bounce.c can give it alone a soft knockdown; the 30 degree and the Soul Drain's
+	   45 degree shot (type 5) keep the shared row */
+	ew->atck_no = ( ew->type == 2 && lv == 1 ) ? pl03_at_dsoul_h : pl03_at_soul ;
 	HIT_RESET( ew ) ;
 	ew->pos.x = DOT_X( shl03_00_start[ang][0] ) ;
 	ew->spd.x = shl03_00_spd[lv] * pl03_aim( ang )->cos * 1.6666666f / 65536.0f ;

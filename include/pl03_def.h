@@ -40,6 +40,7 @@
 #define	pl03_at_shower_hit		0x46	/* A Finishing Shower head's hit on its animation's mark */
 #define	pl03_at_shower_next		0x47	/* Finishing Shower shots put out by an effect (pls03_00): head, tail and burst */
 #define	pl03_at_silhouette		0x48	/* Silhouette Blade (hyper, sp_silhouette) */
+#define	pl03_at_dsoul_h			0x4d	/* Diagonal Soul Fist on the ground at 60 degrees (HP; shl03_00 type 2, level 1): the straight shot's row copied, so that a soft knockdown (pl_bounce.c) can single it out */
 
 /* Horizontal Aerial Soul Fist: the whole body is drawn turned by this angle (a 16-bit angle, 0x1555 is 30 degrees;
    the art faces left, so the turn is negative) about a point this many dots above her feet (rot_ofs_y is up when

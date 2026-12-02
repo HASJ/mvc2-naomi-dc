@@ -92,6 +92,7 @@ static const SOFT_DOWN_RULE soft_down_rules[] = {
 	{ PL_MORRIGAN, 0x33 },
 	{ PL_MORRIGAN, 0x34 },
 	{ PL_MORRIGAN, 0x35 },
+	{ PL_MORRIGAN, pl03_at_dsoul_h },	/* Morrigan 214HP, the 60 degree Diagonal Soul Fist, and the double's twin of her 236HP */
 } ;
 
 /* Raises the victim's speed to at least spd_x (dots a frame, away from the attacker) and spd_y (up). */
