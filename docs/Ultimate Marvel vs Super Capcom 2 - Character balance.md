@@ -221,8 +221,14 @@
     - Its attack box reaches 8 dots further forward (44 to 52 dots wide, +18%); the box's numbers allow steps of 2 dots a side, and the next one is +23%
     - 2HP has its own box now (hit box 126), so the other moves that used the old one are unchanged
 - 5HK
-  - [x] Causes a wall bounce
-    - It now launches as Ken's 5HK does (a soft knockdown, and a wall bounce if the opponent reaches the wall): its old hit only pushed back, and a pushed opponent never reaches a wall
+  - [x] Causes a wall bounce, only on hit against an airborne opponent
+    - An airborne opponent is flown to the wall and bounces off it (`bounce_rules[]` with `need_air`, and `launch_rules[]`, `src/pl_bounce.c`)
+  - [x] Launches a grounded opponent into the air at launch angle 31. Not a super jump launch: Morrigan does not follow
+    - Hit row 05 of `data/hit_dt03.c`: reaction `BU_O`, vector 31, power 10 (the opponent peaks about 290 dots up and is in the air about 39 frames), 60 frames before air recovery. Damage and guard are unchanged
+  - [x] The 30 degree Soul Fist combos after it: 5HK cancelled into `214LP`, from point blank up to a distance of about 130 dots between the two characters
+  - [] The 60 degree Soul Fist combos after it
+    - It does not, at any distance or power: at angle 31 the opponent drifts away about 3.8 dots a frame, the 60 degree shot moves 5 across, and by the time it is under them it has climbed past. The frames show it pass just behind the opponent at head height
+    - Past about 130 dots the 30 degree shot misses as well: the opponent has landed before it arrives
 - [x] 6-way air dash
   - Her original Up, Forward/Neutral and Down air dashes
   - [x] Plus UpBack, Backwards and DownBack air dashes

@@ -1186,7 +1186,7 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
         int p2_right = g_have_snap ? (g_snap.fighters[g_p2_wn].dir != 0) : 0;
         uint32_t fwd = p2_right ? JVS_RIGHT : JVS_LEFT;
         uint32_t back = p2_right ? JVS_LEFT : JVS_RIGHT;
-        g_p2_bits = digit == 1 ? (JVS_DOWN | back) : digit == 2 ? JVS_DOWN : digit == 3 ? (JVS_DOWN | fwd) : digit == 4 ? back : digit == 6 ? fwd : 0u;
+        g_p2_bits = digit == 1 ? (JVS_DOWN | back) : digit == 2 ? JVS_DOWN : digit == 3 ? (JVS_DOWN | fwd) : digit == 4 ? back : digit == 6 ? fwd : digit == 7 ? (JVS_UP | back) : digit == 8 ? JVS_UP : digit == 9 ? (JVS_UP | fwd) : 0u;
         if (g_api->set_dummy_bypass != NULL) {
             g_api->set_dummy_bypass(1); /* the game reads P2's pad from the host input only while the dummy bypass is on */
         }

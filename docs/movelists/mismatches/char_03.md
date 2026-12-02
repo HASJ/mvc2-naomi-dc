@@ -11,7 +11,7 @@ Input `5HK`, status OK.
 | st | 8 | 8 |  |
 | act | 6 | 6 |  |
 | rec | 27 | 27 |  |
-| hit | -8 | KD |  |
+| hit | Launch | KD |  |
 | blk | -15 | -15 |  |
 
 ## Morrigan (03): Hop Kick `cmd_6_hk`
