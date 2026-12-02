@@ -110,6 +110,7 @@ extern void pl_ef_catch_set( PLAYER_WORK *pl_w, PLAYER_WORK *em_w );
 extern void catch_em_pos_set0( PLAYER_WORK *em, PLAYER_WORK *pl_w );
 extern void pl_catch_pass( PLAYER_WORK *pl_w, PLAYER_WORK *ew );
 extern Uint8 pl_air_dash_sw_ck( PLAYER_WORK *pl_w );
+extern Uint8 pl_air_dash_max( const PLAYER_WORK *pl_w );	/* the air dashes a jump allows */
 extern void hold_renda_set( PLAYER_WORK *pl_w, Sint16 no );
 extern void catch_renda_set( PLAYER_WORK *pl_w, Sint16 no );
 extern int hold_renda_ck( PLAYER_WORK *pl_w );

@@ -1082,8 +1082,9 @@ static void air_dash_start( PLAYER_WORK *pl_w );
 static void air_dash_move( PLAYER_WORK *pl_w );
 
 /****************************************************************/
-/*			The dash in the air, level, up or down as the		*/
-/*			stick says											*/
+/*			The dash in the air, six ways as the stick says:	*/
+/*			level, up or down, each forward or (back held)		*/
+/*			back. Three a jump (pl_air_dash_max)				*/
 /****************************************************************/
 void pl03_air_dash( PLAYER_WORK *pl_w )
 {
@@ -1114,12 +1115,18 @@ static Sint32 air_dash_spd[3][4] = {
 	{ -0x70000,  0x1000,   0xb8000, -0xb000 },
 } ;
 
+/* the back dashes (back held when the dash starts) turn the sideways speed and its change round: up and down
+   the same arcs the other way, the level dash at this share of its speed */
+#define AIR_DASH_BACK_LEVEL_PCT		60
+
 /*--------------------------------------------------------------*/
 static void air_dash_start( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 	Uint16 lever ;
 	Uint16 no ;
+	Float scale = 1.0f ;	/* the share of the speed: all, or backwards on the level AIR_DASH_BACK_LEVEL_PCT */
+	Uint8 back = 0 ;	/* the dash goes the way she is not facing */
 
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_2 ++ ;
@@ -1129,10 +1136,19 @@ static void air_dash_start( PLAYER_WORK *pl_w )
 		lever = pl_w->pl_sw_new ;
 		if( pl_w->cpu_flag ) lever = lw->dash_sw ;
 		no = ( lever & 0x3000 ) / 0x1000 ;
-		pl_w->spd.x = air_dash_spd[no][0] * 1.6666666f / 65536.0f ;
-		pl_w->acc.x = air_dash_spd[no][1] * 1.6666666f / 65536.0f ;
+		if( no > 2 ) no = 0 ;	/* up and down together: the level dash, not past the table */
+		if( !pl_w->cpu_flag && ( lever & KEY_BACK ) && !( lever & KEY_FORWARD ) ){	/* the computer's dash stays forward */
+			back = 1 ;
+			if( !no ) scale = AIR_DASH_BACK_LEVEL_PCT / 100.0f ;
+		}
+		pl_w->spd.x = air_dash_spd[no][0] * 1.6666666f / 65536.0f * scale ;
+		pl_w->acc.x = air_dash_spd[no][1] * 1.6666666f / 65536.0f * scale ;
 		pl_w->spd.y = air_dash_spd[no][2] * 2.142857f / 65536.0f ;
 		pl_w->acc.y = air_dash_spd[no][3] * 2.142857f / 65536.0f ;
+		if( back ){
+			pl_w->spd.x = -pl_w->spd.x ;
+			pl_w->acc.x = -pl_w->acc.x ;
+		}
 		if( pl_w->disp_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;

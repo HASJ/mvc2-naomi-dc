@@ -187,6 +187,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   forward until the two fighters are pushed together (a throw's reach), and `p2:<digit>` has P2 hold that direction on the pad (1, 2, 3, 4, 6,
   forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. Morrigan's ground throws (HP
   and HK) end in a bounce (`pl_bounce_on_catch_release`, `src/pl_bounce.c`); the probe shows it as `r1` going from 2 to 3 with `dm` 2 and `gb` or `wb` set.
+  A probe also serves any input that is not a throw (its row ends `NO_ATTACK`; read the trace): with `MVC2_MEASURE_TRACE` it prints a `P1 k=.. act=.. x=.. y=..`
+  line each tick (P1's act_st, position to two decimals; the `T` line rounds to whole units). The input language has a token `h:<D>:<N>` that holds the
+  direction D (1..9, as in a motion) for N frames with no button, for a move that reads the stick some frames after the input that started it: Morrigan's
+  air dash takes its direction when the dash begins, so a six-way test is `8,w:12,4PP,h:4:40` (jump, wait 12 frames, back with both punches, keep back held).
+  Air dashes in a probe job: `PP` with a direction is the two-punch dash, `44` or `66` the double tap, and a run of `<D>PP,h:<D>:36` repeats the dash for
+  a count test (one dash lasts about 38 frames); the dashes are the runs of `act=26` (`N_AIR_DASH`) in the `P1` lines.
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal

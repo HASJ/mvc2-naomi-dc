@@ -220,12 +220,15 @@
 - 5HK
   - [x] Causes a wall bounce
     - It now launches as Ken's 5HK does (a soft knockdown, and a wall bounce if the opponent reaches the wall): its old hit only pushed back, and a pushed opponent never reaches a wall
-- [] 6-way air dash
+- [x] 6-way air dash
   - Her original Up, Forward/Neutral and Down air dashes
-  - [] Plus UpBack, Backwards and DownBack air dashes
+  - [x] Plus UpBack, Backwards and DownBack air dashes
     - These have the same movement arcs as their opposite direction counterparts
-    - [] The Backwards air dash is slower, at 60% of the forward dash's speed
-- [] Three air dashes while in the air
+    - [x] The Backwards air dash is slower, at 60% of the forward dash's speed
+    - Back is the stick held away from the way she faces when the dash starts (a few frames after the buttons); she keeps facing the same way
+    - Put in with two punches and the stick, or by tapping forward or back twice in the air
+- [x] Three air dashes while in the air
+  - A fourth press gives an air normal. A character who enters by tag or assist still has none on the way in
 - Soul Fist
   - [] Dash cancellable
     - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc

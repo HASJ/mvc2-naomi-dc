@@ -50,8 +50,8 @@
 #define METAL_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_DOOM ) | PLB0( PL_TRON ), PLB1( PL_WAR_MACHINE ) | PLB1( PL_IRON_MAN ) | PLB1( PL_SENTINEL ) )
 /* their air dash takes any of eight ways */
 #define DASH8_CK( w )	FLAG_CK( ( w )->pl_bit, 0, PLB1( PL_WAR_MACHINE ) | PLB1( PL_IRON_MAN ) )
-/* theirs only forward or back */
-#define DASH2_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_SONSON ), PLB1( PL_BLACKHEART ) )
+/* their double tap takes forward or back only (Morrigan's up and down dashes come from the stick held when the dash starts) */
+#define DASH2_CK( w )	FLAG_CK( ( w )->pl_bit, PLB0( PL_SONSON ) | PLB0( PL_MORRIGAN ), PLB1( PL_BLACKHEART ) )
 /* they start floating */
 #define FLOAT_CK( w )	FLAG_CK( ( w )->pl_bit, 0, PLB1( PL_STORM ) | PLB1( PL_MAGNETO ) )
 

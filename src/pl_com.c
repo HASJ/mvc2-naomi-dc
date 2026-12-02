@@ -145,6 +145,16 @@ Uint8 pl_dash_set( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/*			The air dashes one jump allows: jump_dash_cnt counts	*/
+/*			them. Morrigan has three, everyone else one			*/
+/****************************************************************/
+Uint8 pl_air_dash_max( const PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_type == PL_MORRIGAN ) return 3 ;
+	return 1 ;
+}
+
+/****************************************************************/
 Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 {
 	Uint16 sw ;
@@ -180,7 +190,7 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 	if( pl_w->cg_atck_flag & CG_ATCK_ALL ){
 		if( !( kara_dash && pl_nml_atck_kara_ok( pl_w ) ) ) return 0 ;
 	}
-	if( pl_w->jump_dash_cnt ) return 0 ;
+	if( pl_w->jump_dash_cnt >= pl_air_dash_max( pl_w ) ) return 0 ;
 	if( pl_w->act_st == N_AIR_DASH ) return 0 ;
 	if( pl_w->act_st == N_AIR_GUARD ) return 0 ;
 	if( pl_w->act_st == N_SPECIAL ) return 0 ;

@@ -424,6 +424,7 @@ static void tm_tick(uint32_t p1_bits) {
                the bounces the combo has spent) */
             const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
             const MVC2_TR_DUMMY_FIGHTER* d2 = &g_di.fighters[g_p2_wn];
+            fprintf(tm_trace_out(), "P1 k=%d act=%d x=%.2f y=%.2f\n", g_probe_k, p1->act_st, p1->x, p1->y); /* P1 to two decimals: the T line rounds to whole units */
             fprintf(tm_trace_out(), "P2 k=%d r1=%d r2=%d dm=%d st=%d act=%d vit=%d x=%.1f y=%.1f anim=%04x gb=%d wb=%d hs=%d\n", g_probe_k, p2->routine_1,
                     d2->routine_2, d2->dm_no, d2->pl_stance, p2->act_st, p2->vital, p2->x, p2->y, (unsigned)p2->anim_no, p2->gb_used, p2->wb_used,
                     p2->in_hitstop);
@@ -736,6 +737,13 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
         for (i = atoi(p + 2); i > 0; i--) {
             tm_tick(0u);
         }
+        return 1;
+    }
+    if (strncmp(p, "h:", 2) == 0 && p[2] >= '1' && p[2] <= '9' && p[3] == ':') {
+        /* "h:D:N" holds the direction D (1..9, as in a motion) for N frames with no button: a direction that must still be held
+           when a move it started takes its input (Morrigan's air dash reads the stick when the dash itself begins, a few frames
+           after the two punches that started it) */
+        tm_hold(p[2] - '0', 0u, atoi(p + 4));
         return 1;
     }
     if (strncmp(p, "air ", 4) == 0) {
