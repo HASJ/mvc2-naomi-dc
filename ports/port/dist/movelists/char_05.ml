@@ -2,9 +2,9 @@ MVC2ML 1
 CHAR	05	Strider Hiryu	full
 ASSIST	alpha	Ame no Murakumo (H)	Ground	Legion	Pos:+64,Dmg:14,Mid,HKD,GB,Slash that dashes in
 ASSIST	beta	Vajra (H)	Variety	Legion	Pos:+80,Dmg:17,Mid,KD,GB,Invuln:8-13F,Vanishes first and drops in from above
-ASSIST	gamma	Formation A (H)	Projectile	Legion	Pos:+80,Dmg:16,Mid,KD,Projectile,Tiger or bird is the projectile
+ASSIST	gamma	Formation A (H)	Projectile	Legion	Pos:+80,Dmg:16,Mid,Launch,Projectile,Tiger or bird is the projectile
 TRAIT	Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.
-TRAIT	Formation A summons a running tiger with LK (a launch) or a flying bird with HK (a soft knockdown); Formation B calls the robot, whose launch cancels into Kabe Hari Tsuki toward the wall he faces; Formation C drops the bomb (a hard knockdown), and with HK the bird flies over the opponent to drop it.
+TRAIT	Formation A summons a running tiger with LK (a launch) or a flying bird with HK (a launch that ends in a soft knockdown); Formation B calls the robot, whose launch cancels into Kabe Hari Tsuki toward the wall he faces; Formation C drops the bomb (a hard knockdown), and with HK the bird flies over the opponent to drop it.
 TRAIT	Warp has no hitbox: he vanishes for 20F and reappears at the left screen edge (LP, LK) or 448 dots to its right (HP, HK), 128 dots up with a punch and 32 with a kick, then falls like a super jump (he steers, attacks and uses specials).
 TRAIT	Homing Warp (2, 2 + any attack) costs half a gauge level and does not come out with less: on the ground or in the air he vanishes for 12F and reappears beside the opponent (LP up-left, HP up-right, LK down-left, HK down-right), then falls like a super jump facing him.
 TRAIT	Vajra vanishes at the top of a leap and drops on the opponent from above; both kicks reappear at his x, the LK following his height up to a normal jump's and the HK any height. A blocked LK cancels into a low jump when up is held.
@@ -51,7 +51,7 @@ MOVE	SPEC	  > Wall Dash	[Wall] 4,6	-	-	65	-	-	M	Dur:240F
 MOVE	SPEC	  > Wall Release	[Wall] 6	-	-	31	-	-	M	
 MOVE	SPEC	  > Wall Climb Up/Down	[Wall] 8 / 2	-	-	40	-	-	C	
 MOVE	SPEC	Formation A (Tiger / Bird) (LK)	236+LK	14	1	18	Launch	+10	M	Projectile,Calc:Hit/Blk
-MOVE	SPEC	Formation A (Tiger / Bird) (HK)	236+HK	14	1	18	KD	+10	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Formation A (Tiger / Bird) (HK)	236+HK	14	1	18	Launch	+10	M	Projectile,Calc:Hit/Blk
 MOVE	SPEC	Excalibur (LP)	air 236+LP	17	32	72	KD	-62	M	
 MOVE	SPEC	Excalibur (HP)	air 236+HP	17	24	49	Launch	-19	M	
 MOVE	SPEC	Excalibur (LK)	air 236+LK	17	9	20	Launch	-16	M	

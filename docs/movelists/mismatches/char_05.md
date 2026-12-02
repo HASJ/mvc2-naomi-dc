@@ -275,7 +275,7 @@ Input `236+HK`, status OK.
 | st | 14 | 14 |  |
 | act | - | 1 |  |
 | rec | 18 | 18 |  |
-| hit | KD | KD |  |
+| hit | Launch | Launch |  |
 | blk | +10 | +10 |  |
 
 Harness note: whiffed,unblocked

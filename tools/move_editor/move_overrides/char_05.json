@@ -2,7 +2,7 @@
   "full_page": true,
   "traits": [
     "Kabe Hari Tsuki leaps to the wall and clings to it for 300F; from the wall he can punch, kick off, slide down with a kick, dash to the other wall (twice at most) or let go.",
-    "Formation A summons a running tiger with LK (a launch) or a flying bird with HK (a soft knockdown); Formation B calls the robot, whose launch cancels into Kabe Hari Tsuki toward the wall he faces; Formation C drops the bomb (a hard knockdown), and with HK the bird flies over the opponent to drop it.",
+    "Formation A summons a running tiger with LK (a launch) or a flying bird with HK (a launch that ends in a soft knockdown); Formation B calls the robot, whose launch cancels into Kabe Hari Tsuki toward the wall he faces; Formation C drops the bomb (a hard knockdown), and with HK the bird flies over the opponent to drop it.",
     "Warp has no hitbox: he vanishes for 20F and reappears at the left screen edge (LP, LK) or 448 dots to its right (HP, HK), 128 dots up with a punch and 32 with a kick, then falls like a super jump (he steers, attacks and uses specials).",
     "Homing Warp (2, 2 + any attack) costs half a gauge level and does not come out with less: on the ground or in the air he vanishes for 12F and reappears beside the opponent (LP up-left, HP up-right, LK down-left, HK down-right), then falls like a super jump facing him.",
     "Vajra vanishes at the top of a leap and drops on the opponent from above; both kicks reappear at his x, the LK following his height up to a normal jump's and the HK any height. A blocked LK cancels into a low jump when up is held.",
@@ -97,7 +97,7 @@
     "sp_formation_a": {
       "name": "Formation A (Tiger / Bird)",
       "notes": [
-        "21:17 is Strider's summon animation, four repeat frames shorter in data/char_05.c. LK spawns the running tiger (23:16..23:21, Hit 0x44, a launch); HK spawns the flying bird (23:35, Hit 0x5d, a soft knockdown, data/hit_dt05.c)."
+        "21:17 is Strider's summon animation, four repeat frames shorter in data/char_05.c. LK spawns the running tiger (23:16..23:21, Hit 0x44, a launch); HK spawns the flying bird (23:35, Hit 0x5d, data/hit_dt05.c). Hit 0x5d keeps the launch reaction BU_O and its arc, and ends it in a soft knockdown: no air recovery, ground recovery allowed (soft_down_rules in src/pl_bounce.c, which turns the reaction into 2 on the hit). The Gamma assist (Formation A, heavy) uses the same hit."
       ],
       "state_order": [
         "21:17",

@@ -550,14 +550,14 @@
       "st": "14",
       "act": "-",
       "rec": "18",
-      "hit": "KD",
+      "hit": "Launch",
       "blk": "+10"
     },
     "measured": {
       "st": "14",
       "act": "1",
       "rec": "18",
-      "hit": "KD",
+      "hit": "Launch",
       "blk": "+10"
     },
     "deltas": {

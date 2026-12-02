@@ -66,6 +66,19 @@ static const LAUNCH_RULE launch_rules[] = {
 	{ PL_KEN, ATCK_STAND_HK, 5.0f, 6.5f },	/* Ken 5HK */
 } ;
 
+/* Hits that keep their data's launch (a reaction of BU_O: the same arc, the same KO throw) but end it
+   in a soft knockdown: no air recovery, and the ground recovery (ukemi_flag 120) a hard knockdown
+   lacks. No bounce and no change to the speeds. Kept apart from bounce_rules, like launch_rules, so
+   the move editor's table keeps its shape. */
+typedef struct SOFT_DOWN_RULE {
+	Uint8 pl_type;
+	Uint8 atck_no;
+} SOFT_DOWN_RULE;
+
+static const SOFT_DOWN_RULE soft_down_rules[] = {
+	{ PL_STRIDER, 0x5d },	/* Strider Formation A, 236HK and the Gamma assist: pl05_at_formation_a_h, the bird (shl05_02 type 6) */
+} ;
+
 static void bounce_launch_set( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, Float dir )
 {
 	Uint8 atck_no = ( Uint8 )( dm_w->dm_atck_no & ATCK_NO_MASK ) ;
@@ -100,6 +113,26 @@ static void bounce_quake( const PLAYER_WORK *pl_w )
 	scr_work.quake_flag = 1 ;
 }
 
+/* Do not hijack throws, holds, snapbacks, dizzy stuns, or armored/sandbag states. */
+static int bounce_hijack_ng( const PLAYER_WORK *dm_w )
+{
+	return dm_w->snap_partner || dm_w->dm_no == 3 || dm_w->dm_no == 5 || dm_w->dm_no == 6 || dm_w->dm_no == 12 || dm_w->dm_no == 19 ;
+}
+
+static int soft_down_ck( const PLAYER_WORK *dm_w, const PLAYER_WORK *at_w )
+{
+	Uint8 atck_no ;
+	int i ;
+	int count = ( int )( sizeof( soft_down_rules ) / sizeof( soft_down_rules[0] ) ) ;
+
+	if( !dm_w || !at_w || bounce_hijack_ng( dm_w ) ) return 0 ;
+	atck_no = ( Uint8 )( dm_w->dm_atck_no & ATCK_NO_MASK ) ;
+	for( i = 0 ; i < count ; i ++ ){
+		if( soft_down_rules[i].pl_type == at_w->pl_type && soft_down_rules[i].atck_no == atck_no ) return 1 ;
+	}
+	return 0 ;
+}
+
 static const BOUNCE_RULE *bounce_rule_find( const PLAYER_WORK *dm_w, const PLAYER_WORK *at_w )
 {
 	Uint8 atck_no ;
@@ -107,8 +140,7 @@ static const BOUNCE_RULE *bounce_rule_find( const PLAYER_WORK *dm_w, const PLAYE
 	int count ;
 
 	if( !dm_w || !at_w ) return 0 ;
-	/* Do not hijack throws, holds, snapbacks, dizzy stuns, or armored/sandbag states. */
-	if( dm_w->snap_partner || dm_w->dm_no == 3 || dm_w->dm_no == 5 || dm_w->dm_no == 6 || dm_w->dm_no == 12 || dm_w->dm_no == 19 ) return 0 ;
+	if( bounce_hijack_ng( dm_w ) ) return 0 ;
 
 	atck_no = ( Uint8 )( dm_w->dm_atck_no & ATCK_NO_MASK ) ;
 	count = ( int )( sizeof( bounce_rules ) / sizeof( bounce_rules[0] ) ) ;
@@ -273,7 +305,12 @@ int pl_bounce_on_damage_pre( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNCE_
 	/* Any new hit cancels an in-progress bounce trajectory while preserving combo resource usage. */
 	bounce_clear_motion( dm_w->work_no ) ;
 	rule = bounce_rule_find( dm_w, at_w ) ;
-	if( !rule ) return 0 ;
+	if( !rule ){
+		/* A soft knockdown: dm_buttobi_ng (2) is the launch without the air recovery. */
+		if( !soft_down_ck( dm_w, at_w ) ) return 0 ;
+		dm_w->dm_no = 2 ;
+		return 1 ;
+	}
 
 	if( prop_out ) *prop_out = ( BOUNCE_PROP )rule->prop ;
 	if( no_fly_screen_out ) *no_fly_screen_out = rule->no_fly_screen ;
