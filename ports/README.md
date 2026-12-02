@@ -185,7 +185,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   caught and 3 hit, `dm` the hit reaction, `gb`/`wb` the ground and wall bounces the combo has spent). With `MVC2_MEASURE_SHOT=n[,limit]` a probe
   draws every nth tick from the input on (`SHOT` lines say which tick each shot is). Two more setup tokens serve it: `close_in` walks P1
   forward until the two fighters are pushed together (a throw's reach), and `p2:<digit>` has P2 hold that direction on the pad (1, 2, 3, 4, 6,
-  forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. Morrigan's ground throws (HP
+  forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. `gap:<n>` walks P1 toward P2 (or away from him) until the two stand `n` stage units apart, within one walking step of about 4 units, so a normal can be tried at its tip: with `mid` (the center placement, a 427 gap) P2 is off the wall and slides back when hit, and the `PROBE <id> start x=` line gives the gap actually reached. Morrigan's ground throws (HP
   and HK) end in a bounce (`pl_bounce_on_catch_release`, `src/pl_bounce.c`); the probe shows it as `r1` going from 2 to 3 with `dm` 2 and `gb` or `wb` set.
   A probe also serves any input that is not a throw (its row ends `NO_ATTACK`; read the trace): with `MVC2_MEASURE_TRACE` it prints a `P1 k=.. act=.. x=.. y=..`
   line each tick (P1's act_st, position to two decimals; the `T` line rounds to whole units). The input language has a token `h:<D>:<N>` that holds the

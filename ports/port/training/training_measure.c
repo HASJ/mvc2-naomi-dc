@@ -1020,6 +1020,38 @@ static void tm_range_walk_back(float goal) {
     }
 }
 
+/* Walks P1 toward P2 while the gap is wider than `goal` and away while it is narrower, so it ends within one step of `goal`
+   (a step is about 4 units). Setup token `gap:N`. */
+static void tm_range_walk_to(float goal) {
+    int f;
+    for (f = 0; f < 120 && g_have_snap; f++) {
+        float gap = g_snap.fighters[g_p1_wn].x - g_snap.fighters[g_p2_wn].x;
+        if (gap < 0.0f) {
+            gap = -gap;
+        }
+        if (gap >= goal && gap < goal + 1.0f) {
+            break;
+        }
+        if (gap > goal) {
+            tm_tick(tm_dir_bits(6));
+            if (g_have_snap) {
+                float g2 = g_snap.fighters[g_p1_wn].x - g_snap.fighters[g_p2_wn].x;
+                if (g2 < 0.0f) {
+                    g2 = -g2;
+                }
+                if (g2 <= goal) {
+                    break;
+                }
+            }
+        } else {
+            tm_tick(tm_dir_bits(4));
+        }
+    }
+    for (f = 0; f < 6; f++) {
+        tm_tick(0u);
+    }
+}
+
 /* far = 1 is the whiff pass (the center placement, a 427 gap); TM_FAR_APART is the same with P1 then walked back to the widest gap
    the screen allows, for a move whose body reaches P2 from 427 (see tm_measure_job_passes) */
 #define TM_FAR_APART 2
@@ -1125,6 +1157,10 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
            comes out (Chun-Li's j.MK moves her 15 units away in its first frames) and its box ends short of P2's body from the
            training reset's 120 gap, which a jump from the pushed-together stand reaches. A range:far row keeps its distance */
         tm_close_in();
+    }
+    n = tm_setup_int(setup, "gap:", 0);
+    if (n > 0) {
+        tm_range_walk_to((float)n); /* P1 walks until the two are n units apart (forward from a wider gap, back from a narrower): a normal's tip */
     }
     n = tm_setup_int(setup, "charge_back:", 0);
     if (n > 0) {

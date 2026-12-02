@@ -93,7 +93,8 @@ typedef struct PL03_LOCAL_W {
 	Uint8	renda_cnt;		/* presses left to make a hyper combo last longer */
 	Uint8	shot_cnt;		/* shots still out */
 	Sint8	spark_no;		/* which pair of hit sparks */
-	Uint8	unk_17[0x19 - 0x17];
+	Uint8	dash_up;		/* the air dash that is starting goes up whatever the stick says: the ground Soul Fist cancelled into Up + Dash (soul_dash_ck) */
+	Uint8	unk_18;
 	Uint8	dash_flag;		/* in an air dash */
 	Uint8	shot_flag;		/* a Soul Fist (shl03_00) is out */
 	Sint8	leave_flag;		/* set when the throw's grip (pls03_01) lets go */

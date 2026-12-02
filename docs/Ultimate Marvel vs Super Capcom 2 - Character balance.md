@@ -230,8 +230,11 @@
 - [x] Three air dashes while in the air
   - A fourth press gives an air normal. A character who enters by tag or assist still has none on the way in
 - Soul Fist
-  - [] Dash cancellable
+  - [x] Dash cancellable
     - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc
+    - `236P` and `214P`, from the tick the shot is out to the end of the move; not Soul Drain, and not the air versions
+    - The input is up held and both punches pressed (a fresh press: punches held since before the shot do not count). No gauge cost, no hit needed
+    - The dash goes up even if the stick is let go after the press, counts as one of the jump's three air dashes, and leaves the shot flying
   - Recovery stays at 35 frames on the ground: with the dash cancel it does not need to be lower (ruling of 2026-12-02, which withdrew the planned "lower recovery")
 - Shadow Blade
   - [] Both strengths cause a soft knockdown
