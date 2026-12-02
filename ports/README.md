@@ -196,6 +196,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   air dash takes its direction when the dash begins, so a six-way test is `8,w:12,4PP,h:4:40` (jump, wait 12 frames, back with both punches, keep back held).
   Air dashes in a probe job: `PP` with a direction is the two-punch dash, `44` or `66` the double tap, and a run of `<D>PP,h:<D>:36` repeats the dash for
   a count test (one dash lasts about 38 frames); the dashes are the runs of `act=26` (`N_AIR_DASH`) in the `P1` lines.
+  Morrigan's air dash cancels into the next one (`pl_air_dash_ck`, `src/pl_com.c`) from the tick she starts to move (about 6 ticks after the press; a press during
+  the start-up does nothing): `8,w:12,6PP,h:6:8,4PP,h:4:60` is a forward dash and a back dash 12 ticks after it, and then the runs of `act=26` join into one, so count the
+  dashes by the start-up pose (`anim=0204` in the `T` lines) or by the `x`/`y` turns. `66,w:8,44` is the double-tap version. `h:<D>:<N>:<BTN>` also holds buttons (`h:6:60:PP` keeps both
+  punches down: one dash, not a second by itself).
   `dash_at:<N>` (any job, probe or not) puts the dash button (`HOST_DASH`, one tick) into P1's pad so that the game reads it while
   P1's special (`act_st` 21) is on its frame N: frame 1 is the tick the move starts in, frame N the Nth tick the special is seen, and
   the press goes in with the tick after it (the game reads an input before it runs the frame, so the pose it sees is frame N's).

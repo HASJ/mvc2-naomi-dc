@@ -86,6 +86,11 @@ static inline const PL03_AIM *pl03_aim( int ang )
 #define	PL03_BLADE_DASH_FIRST	3
 #define	PL03_BLADE_DASH_COST	36
 
+/* An air dash cancels into the next one (pl_air_dash_ck) once she is flying: routine_2 of pl03_air_dash is 0 while the dash starts up,
+   1 while the pose changes and 2 from the first tick she moves. A press before that would only spend a dash on a hover that has not
+   moved, so it does nothing. */
+#define	PL03_AIR_DASH_MOVE		2
+
 /* the character's own work, in tlocal */
 typedef struct PL03_LOCAL_W {
 	PLAYER_WORK	*em_w;		/* the opponent caught */

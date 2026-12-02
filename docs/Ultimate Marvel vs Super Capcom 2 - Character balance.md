@@ -242,6 +242,11 @@
     - Put in with two punches and the stick, or by tapping forward or back twice in the air
 - [x] Three air dashes while in the air
   - A fourth press gives an air normal. A character who enters by tag or assist still has none on the way in
+  - [x] An air dash cancels into another air dash
+    - A fresh dash input (two punches, or the double tap) during an air dash starts the next one at once, in the direction the stick shows, the same direction included. Each counts as one of the three
+    - From the first tick she moves, about 6 ticks after the press: a press during the dash's start-up hover is ignored and does not spend a dash. Punches held from the first dash do not start a second
+    - Hers only (`pl_air_dash_ck`, `src/pl_com.c`): every other character's air dash is as before
+    - The down dashes still end at the floor, and near the floor the press gives an air normal, as before
 - Soul Fist
   - [x] Dash cancellable
     - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc

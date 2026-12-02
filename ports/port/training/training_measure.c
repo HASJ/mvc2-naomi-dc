@@ -764,7 +764,11 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
         /* "h:D:N" holds the direction D (1..9, as in a motion) for N frames with no button: a direction that must still be held
            when a move it started takes its input (Morrigan's air dash reads the stick when the dash itself begins, a few frames
            after the two punches that started it) */
-        tm_hold(p[2] - '0', 0u, atoi(p + 4));
+        /* "h:D:N:BTN" holds the buttons BTN (PP, LP, ...) down as well: two punches kept down through a dash, to see that a held
+           button does not start the next one */
+        const char* colon = strchr(p + 4, ':');
+        int held_chain = 0;
+        tm_hold(p[2] - '0', colon ? tm_buttons(colon + 1, hyper, &held_chain) : 0u, atoi(p + 4));
         return 1;
     }
     if (strncmp(p, "air ", 4) == 0) {
