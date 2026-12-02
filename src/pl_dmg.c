@@ -46,6 +46,7 @@ extern void pls1a_00_set2( PLAYER_WORK *pl_w, VEC3 *pos, Uint8 no );
 extern PLAYER_WORK *dm00_02_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *dm00_07_set( PLAYER_WORK *pl_w );
 extern void pl_tlocal_init( PLAYER_WORK *pl_w );
+extern void pl27_dash_guard_set( PLAYER_WORK *dm_w );
 
 static void dm_data_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 static Sint16 dm_calc( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Sint16 dmg );
@@ -556,6 +557,7 @@ static void armor_guard( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 /*==============================================================*/
 static void guard_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 {
+	pl27_dash_guard_set( dm_w ) ;	/* before the count: it tells a new guard string from one under way */
 	dm_w->guard_cnt ++ ;
 	dm_w->hit_box_no |= -0x80 ;	/* the top bit: the hit was guarded */
 	at_w->hit_flag |= HR_GUARD ;

@@ -27,6 +27,8 @@
 #define	pl27_at_throw			0x20	/* Throw: the P ground throw and the K air throw both use it */
 #define	pl27_at_throw_k_hit		0x21	/* K throw: each hit of the rolls */
 #define	pl27_at_throw_k			0x22	/* K throw: letting go after the rolls */
+#define	pl27_at_shouryuu_2		56		/* Shouryuuken HP (0x38): on the ground the second hit (55 the first), in the air the first */
+#define	pl27_at_shouryuu_3		57		/* Shouryuuken HP (0x39): on the ground the third hit, in the air the second and the third */
 #define	pl27_at_reppa			0x49	/* Shouryuu Reppa hyper */
 #define	pl27_at_shinryuu		0x4c	/* Shinryuuken hyper, start (later hits come from the animation's cg_flag1) */
 #define	pl27_at_shinryuu_top	0x4e	/* Shinryuuken hit high in the air, the finish */
@@ -42,9 +44,21 @@ typedef struct PL27_LOCAL_W {
 	Uint8	guard_cnt;	/* Shouryuuken: hits left that are guarded */
 	Uint8	shot_flag;	/* the hadouken (shl27_00 type 0) is out */
 	Sint8	unk_3;
-	Uint8	sp_contact;	/* the special or hyper under way has touched: 1 a hit, 2 a guard */
+	Uint8	sp_contact;	/* the special or hyper under way has touched: SP_CONTACT_ bits */
 	Uint8	sp_contact_no;	/* which one: pl_sp_type, 0x80 for N_SUPER, 0xff none */
-	Uint8	dash_cancel_cnt;	/* dash cancels out of specials and hypers this combo (at most 3) */
+	Uint8	dash_combo_cnt;	/* dash cancels out of specials and hypers in the combo under way (pl27_dash.h) */
+	Uint8	dash_guard_cnt;	/* and in the guard string under way */
+	Uint8	sp_hit_end;	/* Shouryuuken HP: its second hit has been set up (56 on the ground, 57 in the air): ends the dash cancel window */
+	Uint8	dash_free_cnt;	/* dash cancels counted under neither (a Hadouken cancelled before its shot touched) that wait to see what the shot starts: pl27_dash_free_ck moves them to the combo or guard string, or drops them */
+	Uint8	air_shot_cnt;	/* air Hadoukens (shl27_00 type 1) that can still touch: shot_flag only knows the ground one */
+	Uint8	hadou_row_cnt;	/* Hadoukens dash-cancelled on whiff in a row (pl27_dash.h): the row ends when he recovers from one without cancelling it */
+	Uint8	hadou_chain_combo;	/* Hadoukens cancelled into a Hadouken in the combo under way (pl27_dash.h): cleared when the combo ends */
+	Uint8	hadou_chain_guard;	/* and in the guard string under way: cleared when a new guard string starts or the opponent leaves guard stun */
 } PL27_LOCAL_W;
+
+/* sp_contact */
+#define	SP_CONTACT_HIT		1	/* it has hit */
+#define	SP_CONTACT_GUARD	2	/* it has been guarded */
+#define	SP_CONTACT_SHOT		4	/* its shot is out (the Hadouken): it can be cancelled before it touches */
 
 #endif

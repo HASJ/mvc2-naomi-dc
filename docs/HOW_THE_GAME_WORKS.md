@@ -714,7 +714,7 @@ count of their own:
 - **A timer.** Colossus's `swing_move` sets `timer0` to 10 or 20 by strength, and `swing_rush` ends the rush when it
   runs out, whatever the animation is doing (`src/s_pl32.c:1264-1267`, `src/s_pl32.c:1289-1293`).
 - **A count of marks.** Ryu's air Tatsumaki counts the lines whose `type` is negative in `timer0`
-  (`src/s_pl00.c:1369-1375`), and Ken's Tatsumaki counts the lines with a `cg_prm` (`src/s_pl27.c:1418-1420`). The
+  (`src/s_pl00.c:1369-1375`), and Ken's Tatsumaki counts the lines with a `cg_prm` (`src/s_pl27.c:1685-1687`). The
   number of turns is the count, not the length of the script.
 - **Mashing.** `sw_renda_ck` (`src/pl_com.c:1486-1492`) says whether an attack button was pressed this frame. A partner
   (`team_no` not 0) never mashes, and the computer mashes by chance (`cpu_renda_ck`). SonSon's `fuusetsu_move` adds 2
@@ -847,7 +847,7 @@ the target's `catch_box`. Fighters also push each other apart, in `pl_push_ck`.
 `hit_flag` holds the result of the attack. `hit_set` puts `HR_HIT` (0x80) in it on every contact, a guarded one too,
 with the kind bits of what was hit (`src/hit.c:142-147`), and `guard_set` adds `HR_GUARD` (`src/pl_dmg.c:561`). Since
 `HR_HIT` is the top bit and `hit_flag` is an `Sint8`, a routine can test `hit_flag < 0` for "it touched". Moves branch
-on it: Ken's Tatsumaki goes on to a last hit only if a spin has hit (`src/s_pl27.c:1420-1427`), and Captain America's
+on it: Ken's Tatsumaki goes on to a last hit only if a spin has hit (`src/s_pl27.c:1687-1694`), and Captain America's
 Final Justice dash goes on or misses by it (`src/s_pl0b.c:2206-2216`).
 
 While `hit_flag` is set the attacker is passed over, so one attack hits once. A move hits again only when its routine

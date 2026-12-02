@@ -15,6 +15,7 @@ typedef struct SHL27_00_DATA {
 /* the effect's own work */
 typedef struct SHL27_00_LOCAL_W {
 	Uint16	char_no;	/* 000: Ken's animation when it was thrown */
+	Uint8	air_counted;	/* 002: an air shot (type 1) that is in his air_shot_cnt: it can still touch */
 } SHL27_00_LOCAL_W;
 #define SHL27_00_LW( w )	( ( SHL27_00_LOCAL_W * )&( w )->obj_flag )
 
@@ -45,6 +46,7 @@ void *shl27_00_set( PLAYER_WORK *pl_w, Uint8 no )
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x2700 ;
 		SHL27_00_LW( ew )->char_no = pl_w->char_no.w ;
+		SHL27_00_LW( ew )->air_counted = 0 ;
 	}
 	return ew ;
 }
@@ -196,6 +198,10 @@ static void shl27_00_air_init( PLAYER_WORK *ew )
 		ew->routine_0 = 2 ;
 		return ;
 	}
+	if( ew->pl_type == pl_w->pl_type ){
+		( ( PL27_LOCAL_W * )pl_w->tlocal )->air_shot_cnt ++ ;
+		lw->air_counted = 1 ;
+	}
 	shl27_00_shot_set( ew, pl_w, &shl27_00_tbl[ew->atck_level + ew->type * 2] ) ;
 	ew->timer1 = 24 ;
 }
@@ -268,6 +274,21 @@ static void shl27_00_air_fly( PLAYER_WORK *ew )
 }
 
 /*==============================================================*/
+/*			The shot can no longer touch: out of his			*/
+/*			air_shot_cnt, once (shl27_00_air_fly can call		*/
+/*			shl27_00_air_hit twice in one tick)					*/
+/*==============================================================*/
+static void shl27_00_air_uncount( PLAYER_WORK *ew )
+{
+	SHL27_00_LOCAL_W *lw = SHL27_00_LW( ew ) ;
+	PL27_LOCAL_W *plw = ( PL27_LOCAL_W * )ew->master_w->tlocal ;
+
+	if( !lw->air_counted ) return ;
+	lw->air_counted = 0 ;
+	if( plw->air_shot_cnt ) plw->air_shot_cnt -- ;
+}
+
+/*==============================================================*/
 static void shl27_00_air_hit( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
@@ -276,6 +297,7 @@ static void shl27_00_air_hit( PLAYER_WORK *ew )
 	ew->routine_1 ++ ;
 	pl_char_set( ew, 21, 18 ) ;
 	if( ew->pl_type == pl_w->pl_type ) plw->shot_flag = 0 ;
+	shl27_00_air_uncount( ew ) ;
 }
 
 /*==============================================================*/
@@ -288,6 +310,7 @@ static void shl27_00_air_out( PLAYER_WORK *ew )
 	pl_w = ew->master_w ;
 	plw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 	if( ew->pl_type == pl_w->pl_type ) plw->shot_flag = 0 ;
+	shl27_00_air_uncount( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
