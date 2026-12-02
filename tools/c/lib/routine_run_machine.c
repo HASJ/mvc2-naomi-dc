@@ -226,6 +226,10 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         } else if (data->char_id == 0x05 && opts.preview_corner_whiff) {
             /* pl05_tlocal_init clears this timer before the first Excalibur. */
             calc_map_set(fighter->local, calc_sym("zanzo_timer"), calc_int(0));
+            /* s_pl05.c:kabe_ck: the plain 214+P command leaves Kabe Hari
+             * Tsuki aimed at the wall behind him (only the Formation B
+             * robot launch sets 1); pl05_tlocal_init clears it as well. */
+            calc_map_set(fighter->local, calc_sym("kabe_front_flag"), calc_int(0));
         } else if (data->char_id == 0x09) {
             /* Iceman: no ice arm or colour-cycle history at round entry.
              * Ground attacks can start from the initial standing animation
