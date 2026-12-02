@@ -237,14 +237,19 @@
     - The dash goes up even if the stick is let go after the press, counts as one of the jump's three air dashes, and leaves the shot flying
   - Recovery stays at 35 frames on the ground: with the dash cancel it does not need to be lower (ruling of 2026-12-02, which withdrew the planned "lower recovery")
 - Shadow Blade
-  - [] Both strengths cause a soft knockdown
-  - [] Can be done in the air
-  - [] LP Shadow Blade (`623LP`) can be dash cancelled
-    - Three-frame cancel window, the first being the frame before the move becomes active
-      - [] First frame: the enemy isn't hit, no dash comes out, Morrigan is left airborne and can act one frame after the cancel
-      - [] Second frame: Morrigan does a grounded dash
-      - [] Third frame: Morrigan does an air dash
-    - [] Costs 25% gauge units
+  - [x] Both strengths cause a soft knockdown
+    - Ground and air versions: no air recovery, and the opponent can recover on the ground. It was a hard knockdown
+  - [x] Can be done in the air
+    - The game already had it (`j623P`, once a jump unless super jumping, not close to the floor): nothing changed
+  - [x] LP Shadow Blade (`623LP`) can be dash cancelled
+    - Three-frame cancel window, the first being the frame before the move becomes active: frames 3, 4 and 5 of the move
+      - [x] First frame: the enemy isn't hit, no dash comes out, Morrigan is left airborne and can act one frame after the cancel
+      - [x] Second frame: Morrigan does a grounded dash
+        - The move stands still during its hit stop on this frame, so a press at any time in the hit stop gives the grounded dash
+      - [x] Third frame: Morrigan does an air dash
+    - [x] Costs 25% gauge units
+      - 36 points, taken when the cancel happens; with fewer there is no cancel
+    - Ground LP only; no hit is needed. The input is the dash button, both punches, or a double tap
 - New moves
   - [x] `214P` Diagonal Soul Fist
     - LP aims at 30 degrees

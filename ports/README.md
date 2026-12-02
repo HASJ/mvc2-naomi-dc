@@ -181,8 +181,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
   The **throw probe** is a measurement job whose setup has the token `probe` (`tm_run_probe` in `port/training/training_measure.c`): it
   runs one pass with P2 unguarded, prints `PROBE <id> start/end` lines (positions, P2's vitality, P1's throw boxes and P2's catch boxes as
-  `PROBE box` lines) and, with `MVC2_MEASURE_TRACE`, a `P2 k=.. r1=.. r2=.. dm=.. st=.. vit=.. x=.. y=.. gb=.. wb=..` line each tick (`r1` 2 is
-  caught and 3 hit, `dm` the hit reaction, `gb`/`wb` the ground and wall bounces the combo has spent). With `MVC2_MEASURE_SHOT=n[,limit]` a probe
+  `PROBE box` lines) and, with `MVC2_MEASURE_TRACE`, a `P2 k=.. r1=.. r2=.. dm=.. st=.. vit=.. x=.. y=.. gb=.. wb=.. hs=.. at=.. gt=.. g1=..` line each tick (`r1` 2 is
+  caught and 3 hit, `dm` the hit reaction, `gb`/`wb` the ground and wall bounces the combo has spent, `at`/`gt` 1 while P2 can air recover / ground recover, `g1` P1's gauge in points). With `MVC2_MEASURE_SHOT=n[,limit]` a probe
   draws every nth tick from the input on (`SHOT` lines say which tick each shot is). Two more setup tokens serve it: `close_in` walks P1
   forward until the two fighters are pushed together (a throw's reach), and `p2:<digit>` has P2 hold that direction on the pad (1, 2, 3, 4, 6,
   forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. `gap:<n>` walks P1 toward P2 (or away from him) until the two stand `n` stage units apart, within one walking step of about 4 units, so a normal can be tried at its tip: with `mid` (the center placement, a 427 gap) P2 is off the wall and slides back when hit, and the `PROBE <id> start x=` line gives the gap actually reached. Morrigan's ground throws (HP
@@ -193,6 +193,12 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   air dash takes its direction when the dash begins, so a six-way test is `8,w:12,4PP,h:4:40` (jump, wait 12 frames, back with both punches, keep back held).
   Air dashes in a probe job: `PP` with a direction is the two-punch dash, `44` or `66` the double tap, and a run of `<D>PP,h:<D>:36` repeats the dash for
   a count test (one dash lasts about 38 frames); the dashes are the runs of `act=26` (`N_AIR_DASH`) in the `P1` lines.
+  `dash_at:<N>` (any job, probe or not) puts the dash button (`HOST_DASH`, one tick) into P1's pad so that the game reads it while
+  P1's special (`act_st` 21) is on its frame N: frame 1 is the tick the move starts in, frame N the Nth tick the special is seen, and
+  the press goes in with the tick after it (the game reads an input before it runs the frame, so the pose it sees is frame N's).
+  The press is one tick; `dash_again:<K>` adds a second one K ticks after the first (the dash button is read on its press, so K 1 is a held button, not a second press: use 2 or more).
+  `gauge_off` (any job) turns the training option "auto gauge" off for that job, so the hyper gauge stays where the reset left it (empty) instead of filling by 4 points a tick.
+  Morrigan's ground LP Shadow Blade cancels into a dash on frames 3, 4 and 5 (`blade_dash_ck`, `src/s_pl03.c`); the trace's `T` lines show P1's `act`, `anim` and `y`.
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal

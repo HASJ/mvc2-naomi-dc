@@ -76,6 +76,15 @@ static inline const PL03_AIM *pl03_aim( int ang )
    (a quarter of a level; a level is 144 points, five levels the most) from the opponent's side and gives them to hers. */
 #define	PL03_DRAIN_POINTS		36
 
+/* Shadow Blade (LP, on the ground) cancelled into a dash. blade_tick counts the frames of the move that have run (the
+   animation's frames: it stands still in hit stop, as the move does); the blade starts at 1, the first hitbox is out in
+   frame 4 and the rise starts in frame 6. A dash input read while the count is PL03_BLADE_DASH_FIRST (frame 3, the last
+   frame of startup) leaves her in the air, no dash and no hit; at FIRST + 1 (frame 4, the first active frame, and every tick
+   of its hit stop) it is a ground dash; at FIRST + 2 (the frame after) an air dash. Each costs this many gauge points
+   (a quarter of a level, as Ken's dash cancel out of a special) and is refused when the gauge is short. */
+#define	PL03_BLADE_DASH_FIRST	3
+#define	PL03_BLADE_DASH_COST	36
+
 /* the character's own work, in tlocal */
 typedef struct PL03_LOCAL_W {
 	PLAYER_WORK	*em_w;		/* the opponent caught */
@@ -94,7 +103,7 @@ typedef struct PL03_LOCAL_W {
 	Uint8	shot_cnt;		/* shots still out */
 	Sint8	spark_no;		/* which pair of hit sparks */
 	Uint8	dash_up;		/* the air dash that is starting goes up whatever the stick says: the ground Soul Fist cancelled into Up + Dash (soul_dash_ck) */
-	Uint8	unk_18;
+	Uint8	blade_tick;		/* the ground Shadow Blade's frames that have run (PL03_BLADE_DASH_FIRST), saturating at 255 */
 	Uint8	dash_flag;		/* in an air dash */
 	Uint8	shot_flag;		/* a Soul Fist (shl03_00) is out */
 	Sint8	leave_flag;		/* set when the throw's grip (pls03_01) lets go */

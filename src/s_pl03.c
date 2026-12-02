@@ -27,6 +27,7 @@ void pl03_sp_assist( PLAYER_WORK *pl_w );
 void pl03_sp_zero( PLAYER_WORK *pl_w );
 void pl03_air_dash( PLAYER_WORK *pl_w );
 void pl03_tlocal_init( PLAYER_WORK *pl_w );
+extern Sint16 air_dash_y_tbl[];
 
 /* the palette for each of the six colours, used with ef_color_set() */
 static Sint32 appear_color[6] = { 0x42, 0x4b, 0x54, 0x5d, 0x66, 0x6f } ;
@@ -106,6 +107,7 @@ static Uint8 soul_dash_ck( PLAYER_WORK *pl_w );
 static void jhsoul_turn_clr( PLAYER_WORK *pl_w );
 static Uint8 blade_ck( PLAYER_WORK *pl_w );
 static Uint8 jblade_ck( PLAYER_WORK *pl_w );
+static Uint8 blade_dash_ck( PLAYER_WORK *pl_w );
 static Uint8 vector_ck( PLAYER_WORK *pl_w );
 static Uint8 shower_ck( PLAYER_WORK *pl_w );
 static Uint8 silhouette_ck( PLAYER_WORK *pl_w );
@@ -153,6 +155,7 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( chouhatsu_ck( pl_w ) ) return ;
 	if( pl_air_dash_ck( pl_w, &pl_w->com_w9 ) ) return ;
 	pl_dash_ck( pl_w ) ;
+	if( blade_dash_ck( pl_w ) ) return ;		/* after pl_dash_ck: it reads the dash input that call has made this frame */
 	pl_sjump_ck( pl_w ) ;
 }
 
@@ -276,6 +279,59 @@ static Uint8 blade_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_blade ;
 	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			The Shadow Blade on the ground, light punch only,	*/
+/*			cancelled into a dash by the dash input that		*/
+/*			pl_dash_ck has just read (the dash button, both		*/
+/*			punches or a double tap: the input of Ken's dash	*/
+/*			cancels, s_pl27.c sp_dash_cancel_ck), no hit needed.*/
+/*			Three frames of the move, by lw->blade_tick:		*/
+/*			3 (the last of startup): no hit and no dash, she is	*/
+/*			in the air in the ordinary jump pose, free to act	*/
+/*			next frame; 4 (the first active frame, and its hit	*/
+/*			stop): a ground dash; 5: an air dash. Each takes	*/
+/*			PL03_BLADE_DASH_COST gauge points; with fewer, or	*/
+/*			outside these frames, nothing happens				*/
+/*==============================================================*/
+static Uint8 blade_dash_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+	int step ;
+	Float y ;
+
+	if( pl_w->act_st != N_SPECIAL || pl_w->pl_sp_type != pl03_sp_blade ) return 0 ;
+	if( pl_w->routine_1 != PL_NORM || pl_w->routine_2 != 0 || pl_w->routine_3 != 1 ) return 0 ;	/* the ground blade, rising */
+	if( pl_w->atck_level != 0 || pl_w->team_type == 3 ) return 0 ;	/* LP, her own */
+	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
+	step = ( int )lw->blade_tick - PL03_BLADE_DASH_FIRST ;
+	if( step < 0 || step > 2 ) return 0 ;
+	if( !pl_gauge_pay( pl_w, PL03_BLADE_DASH_COST ) ) return 0 ;
+	pl_w->cg_atck_flag = 0 ;
+	pl_w->atck_flag = 0 ;
+	if( step == 1 ){
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_dash_set( pl_w ) ;
+		return 1 ;
+	}
+	pl_w->dash_w.ok_flag = 0 ;
+	pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	if( step == 0 ){
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( 64.0f ) ;
+		pl_air_set( pl_w ) ;
+		pl_jump_ret( pl_w ) ;
+		return 1 ;
+	}
+	y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
+	if( pl_w->pos.y < y ) pl_w->pos.y = y ;
+	pl_air_set( pl_w ) ;
+	pl_w->jump_dash_cnt ++ ;
+	pl_act_set( pl_w, N_AIR_DASH ) ;
 	return 1 ;
 }
 
@@ -2008,7 +2064,10 @@ static Float blade_spd[][4] = {
 /*==============================================================*/
 static void blade_init( PLAYER_WORK *pl_w )
 {
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
 	pl_w->routine_3 ++ ;
+	lw->blade_tick = 1 ;
 	if( pl_w->team_type == 3 ){
 		pl_w->atck_no = pl03_at_blade_h ;
 		HIT_RESET( pl_w ) ;
@@ -2032,6 +2091,9 @@ static void blade_init( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void blade_move( PLAYER_WORK *pl_w )
 {
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( lw->blade_tick < 255 ) lw->blade_tick ++ ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
 		pl_w->spd.x = 0.0f ;

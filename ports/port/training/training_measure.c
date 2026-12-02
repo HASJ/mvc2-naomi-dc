@@ -341,6 +341,10 @@ static int g_shot_exec;     /* the specials seen in this job */
 static int g_shot_k;        /* ticks into the current special */
 static int g_probe_k = -1;  /* a throw probe (tm_run_probe) is running: the ticks since its input began; every nth is drawn, special or not */
 static uint32_t g_p2_bits; /* P2 holds these keys (setup token p2:<digit>, see tm_reset_and_setup); on top of what the scripted dummy presses */
+static int g_dash_at;  /* setup token dash_at:N: P1 presses the dash button (HOST_DASH) so that the game reads it while P1's special is on its frame N (the frame the pose shows); 0 for none */
+static int g_dash_cnt; /* the ticks P1's special (act_st 21) has been seen on since the setup: tick 1 is the one the move starts in */
+static int g_dash_wait; /* setup token dash_again:K: ticks left until a second press, K after the first (the first one clears g_dash_at) */
+static int g_dash_gap;
 
 static void tm_shot_init(void) {
     const char* v = getenv("MVC2_MEASURE_SHOT");
@@ -389,6 +393,13 @@ static void tm_shot_observe(void) {
 static void tm_tick(uint32_t p1_bits) {
     HOST_INPUT in;
     memset(&in, 0, sizeof in);
+    if (g_dash_at > 0 && g_dash_cnt == g_dash_at) {
+        p1_bits |= HOST_DASH; /* read in the tick after frame g_dash_at */
+        g_dash_at = 0;
+        g_dash_wait = g_dash_gap;
+    } else if (g_dash_wait > 0 && --g_dash_wait == 0) {
+        p1_bits |= HOST_DASH;
+    }
     in.player[0] = p1_bits;
     training_tick();
     training_dummy_tick();
@@ -408,6 +419,9 @@ static void tm_tick(uint32_t p1_bits) {
     sdl_audio_step_silent();
     tm_observe();
     tm_shot_observe();
+    if (g_have_snap && g_snap.fighters[g_p1_wn].act_st == 21 && g_dash_cnt < 1000) {
+        g_dash_cnt++;
+    }
     if (g_probe_k >= 0 && g_shot_every <= 0) {
         g_probe_k++; /* a probe counts its ticks without shots too */
     }
@@ -425,9 +439,9 @@ static void tm_tick(uint32_t p1_bits) {
             const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
             const MVC2_TR_DUMMY_FIGHTER* d2 = &g_di.fighters[g_p2_wn];
             fprintf(tm_trace_out(), "P1 k=%d act=%d x=%.2f y=%.2f\n", g_probe_k, p1->act_st, p1->x, p1->y); /* P1 to two decimals: the T line rounds to whole units */
-            fprintf(tm_trace_out(), "P2 k=%d r1=%d r2=%d dm=%d st=%d act=%d vit=%d x=%.1f y=%.1f anim=%04x gb=%d wb=%d hs=%d\n", g_probe_k, p2->routine_1,
+            fprintf(tm_trace_out(), "P2 k=%d r1=%d r2=%d dm=%d st=%d act=%d vit=%d x=%.1f y=%.1f anim=%04x gb=%d wb=%d hs=%d at=%d gt=%d g1=%d\n", g_probe_k, p2->routine_1,
                     d2->routine_2, d2->dm_no, d2->pl_stance, p2->act_st, p2->vital, p2->x, p2->y, (unsigned)p2->anim_no, p2->gb_used, p2->wb_used,
-                    p2->in_hitstop);
+                    p2->in_hitstop, d2->can_air_tech, d2->can_ground_tech, g_snap.sides[0].gauge_level * 144 + g_snap.sides[0].gauge);
         }
         if (g_control_phase > 0) {
             /* the control_phase release: P1's phase, whether the phase was seen and whether P1 is released */
@@ -1090,6 +1104,22 @@ static void tm_walk_apart(float goal) {
     }
 }
 
+static int g_auto_gauge = 1; /* the training option "auto gauge" as tm_boot left it (on); a job with the setup token gauge_off turns it off for itself */
+
+static void tm_auto_gauge(int on) {
+    unsigned char sb[256];
+    int slen;
+    if (on == g_auto_gauge || g_api->get_settings == NULL) {
+        return;
+    }
+    slen = g_api->get_settings(sb, (int)sizeof sb);
+    if (slen >= 13) {
+        sb[slen - 2] = (unsigned char)(on != 0);
+        g_api->set_settings(sb, slen);
+        g_auto_gauge = on != 0;
+    }
+}
+
 static int tm_reset_and_setup(const TM_JOB* job, int far) {
     const char* setup = job->setup;
     int range = tm_range_tag(setup);
@@ -1099,6 +1129,11 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
                 tm_setup_has(setup, "left") ? MVC2_TRAINING_PLACE_LEFT : MVC2_TRAINING_PLACE_RIGHT;
     int f, n;
 
+    tm_auto_gauge(!tm_setup_has(setup, "gauge_off"));
+    g_dash_at = 0;
+    g_dash_cnt = 0;
+    g_dash_wait = 0;
+    g_dash_gap = 0;
     g_p2_bits = 0u;
     g_api->request_reset(place, 0);
     training_run_pending_reset();
@@ -1131,6 +1166,9 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
     if (far == TM_FAR_APART) {
         tm_walk_apart(TM_APART_GAP);
     }
+    g_dash_at = tm_setup_int(setup, "dash_at:", 0); /* the dash press, see g_dash_at */
+    g_dash_gap = tm_setup_int(setup, "dash_again:", 0);
+    g_dash_cnt = 0;
     if (tm_setup_has(setup, "p2:")) {
         /* P2 holds a direction (1..9, as P1's own, forward being toward P1) from here to the end of the pass: 2 crouches him (a crouching
            fighter's push and catch boxes are narrower, which a throw's short reach needs), 6 walks him into P1 */

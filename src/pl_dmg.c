@@ -2692,6 +2692,24 @@ Sint8 *guard_tbl_get( PLAYER_WORK *pl_w, HIT_DATA *hd )
 	return guard_tbl ;
 }
 
+/****************************************************************/
+/*			Takes no gauge points from the side's gauge, or		*/
+/*			returns 0 if there aren't that many (a level is 144	*/
+/*			points); no <= 0 costs nothing						*/
+/****************************************************************/
+int pl_gauge_pay( PLAYER_WORK *pl_w, Sint16 no )
+{
+	Sint32 total ;
+
+	if( no <= 0 ) return 1 ;
+	total = *pl_w->gauge_level * 144 + *pl_w->gauge ;
+	if( total < no ) return 0 ;
+	total -= no ;
+	*pl_w->gauge_level = ( Sint8 )( total / 144 ) ;
+	*pl_w->gauge = ( Sint16 )( total % 144 ) ;
+	return 1 ;
+}
+
 /*==============================================================*/
 /*	End of File.												*/
 /*==============================================================*/

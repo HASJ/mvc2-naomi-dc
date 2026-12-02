@@ -53,6 +53,7 @@ extern void pl_gauge_add( PLAYER_WORK *pl_w, Uint16 no );
 #else
 extern void pl_gauge_add( PLAYER_WORK *pl_w, Sint16 no );
 #endif
+extern int pl_gauge_pay( PLAYER_WORK *pl_w, Sint16 no );	/* takes no gauge points, or returns 0 when the side has fewer */
 extern void pl_dir_set( PLAYER_WORK *pl_w );
 extern void pl_sp_ef_set( PLAYER_WORK *pl_w );
 extern void pl_voice_req( PLAYER_WORK *pl_w, Uint8 no );
