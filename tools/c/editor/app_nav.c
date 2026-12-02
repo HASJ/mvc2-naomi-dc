@@ -499,10 +499,16 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     sb_printf(&sb, "Loaded %s (%lld animations/states, %lld moves)", label, (long long)app->char_data->actions.n,
               (long long)app->char_catalog->moves.n);
     free(label);
+    app->load_count++;
     app_set_status(app, sb.s);
     sb_free(&sb);
     span_end();
     return true;
+}
+
+int app_load_count(const App *app)
+{
+    return app->load_count;
 }
 
 void app_on_char_selected(App *app)

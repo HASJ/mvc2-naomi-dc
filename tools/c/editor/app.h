@@ -18,9 +18,12 @@
  *   - _on_theme catches Tk errors from the three Move workspace refreshes with a local util_die hook;
  *   - toolbar and status bar tooltips, tooltips_apply and key_add_hints run during app_new; Help > Keyboard
  *     Shortcuts opens key_help;
- *   - app_new sets the character box and the status bar to character 00 before it loads that character
- *     (app_load_char), so both name a character when the load cannot run; it also gives the calculator its root
- *     (calc_root_set(repo_root)), which the Python's modules find by themselves;
+ *   - app_new sets the character box and the status bar to the character it opens with (00 for app_new, the
+ *     argument of app_new_with_char, the start-up's own choice for app_run_gui) before it loads that character
+ *     (app_load_char), so both name a character when the load cannot run; a character that cannot be read is
+ *     replaced by the remembered one (a failed --char only) and then by 00, with the first failure's message left as
+ *     the status; so the start-up loads one character, or more when it cannot be read; it also gives the calculator
+ *     its root (calc_root_set(repo_root)), which the Python's modules find by themselves;
  *   - with no move tree, the snapshot's tree_search is "" and a restored one is skipped;
  *   - the menubar is made with -tearoff 0: tk.Menu(root) has no tear-off entry under the Tk 9 the Python editor runs
  *     on, while Tk 8.6 adds one at index 0 by default, which would move every entry of the menubar by one;
@@ -218,6 +221,19 @@ extern bool (*app_theme_uses_dark)(void);
 char *app_find_repo_root(const char *start);
 /* MoveEditorApp(root, repo): builds the window on tk, reads no state. A Tcl error is util_die("tk: ..."). */
 App *app_new(Tkc *tk, const char *repo_root);
+/* app_new with the character shown first, the one character the window loads (app_new passes 0): the non-exclusive
+ * form the tests use, with no repository lock or recovery. The start-up (app_run_gui) takes the lock and recovers,
+ * then builds the same window on the character app_initial_char picks, with the remembered one as the fallback of a
+ * failed --char, then 00. A character that cannot be read gives the fallback, with the failure as the status. */
+App *app_new_with_char(Tkc *tk, const char *repo_root, int char_id);
+/* app_new_with_char with the character a failed char_id falls back to before 00 (the start-up gives the remembered one
+ * when --char fails). */
+App *app_new_with_fallback(Tkc *tk, const char *repo_root, int char_id, int fallback_id);
+/* The character the editor opens with: char_id when char_given (the --char argument), else the state's "char" when it
+ * is an int from 0 to GEN_ALL_CHARS - 1, else 0. state may be NULL. */
+int app_initial_char(const PyJson *state, bool char_given, int char_id);
+/* How many characters app_load_char has loaded into app since it was made (a refused or failed load is not counted). */
+int app_load_count(const App *app);
 /* No Tk call but tkc_after_cancel of the App's timers and tkc_image_delete of its images
  * (nothing once tkc_free has run): before tkc_free with no event in between, or after it; NULL allowed. */
 void app_free(App *app);
@@ -232,15 +248,25 @@ bool app_parse_geometry(const char *geometry, int *w, int *h, int *x, int *y);
 PyJson *app_state_snapshot(App *app); /* the caller frees it */
 bool app_save_state(App *app);        /* false when state_path is NULL or the file cannot be written */
 /* NULL: read state_path; returns what was applied (the cleaned state, an empty object for none); the caller frees
- * it. */
+ * it. It applies everything but the character: the window, the theme, the tree search, the folded groups, the tabs and
+ * the sashes. The character is chosen by app_initial_char and loaded by the start-up before the restore, so a restore
+ * loads nothing. */
 PyJson *app_restore_state(App *app, const PyJson *state);
-/* run_gui: finds the repository, makes the process DPI aware, opens the window, restores the state, applies char_id
- * when char_given is true, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
+/* What app_run_gui does after the window exists (and its character is loaded): the DPI sizes for scaling, state_path
+ * (owned by app from here; freed at once when remember is false: a window never shown has nothing to remember), the
+ * rest of the state restored, and the status line the load left put back when the old start-up (00 first, then the
+ * remembered or --char character) would have ended on a load: char_given, or a remembered character other than 00.
+ * A remembered 00 keeps what the restore says (a theme change names itself). state is read only. */
+void app_start_finish(App *app, double scaling, char *state_path, const PyJson *state, bool char_given, bool remember);
+/* run_gui: finds the repository, makes the process DPI aware, reads the state, opens the window on the one
+ * character app_initial_char picks (char_id when char_given, else the remembered one, else 00), restores the rest of
+ * the state, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
  * not start (a line on stderr). */
 int app_run_gui(const char *repo_root, int char_id, bool char_given);
-/* The start-up of app_run_gui alone, for move_editor_bench --startup: the same path (repository lock and recovery, Tk,
- * app_new, the DPI sizes, the state read, the character) with the show command forced to SW_HIDE, and the window
- * destroyed at the first idle (where editor.start ends), so the main loop returns. Same results as app_run_gui. */
+/* The start-up of app_run_gui alone, for move_editor_bench --startup: the same path (Tk, state read
+ * and character chosen, app_new_impl with that character (repository lock, recovery, the load), app_start_finish) with the show
+ * command forced to SW_HIDE, and the window destroyed at the first idle (where editor.start ends), so the main loop
+ * returns. Same results as app_run_gui. */
 int app_run_gui_startup(const char *repo_root, int char_id, bool char_given);
 /* A program of the GUI subsystem started from a console without a redirection has no standard handles: stream (stdout
  * or stderr) is reopened on the console of the parent, when it has one. Nothing when the handle exists. */

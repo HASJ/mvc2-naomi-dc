@@ -1,12 +1,16 @@
 /* app_shell: the shell of the move editor (tools/move_editor/app.py without its panels); see app.h. The variables of
  * _init_vars and the rest of __init__ are app_vars.c's (app_vars_init); _refresh_statusbar is app_nav.c's.
  *
- * The shell builds the Move workspace before binding its shortcuts and loading character 00. It wires its menus,
- * colours the canvas, timeline, inspector scrollers, tree and tooltips, and applies all remembered state. Closing
+ * The shell builds the Move workspace before binding its shortcuts and loading the one character it opens with. It wires
+ * its menus, colours the canvas, timeline, inspector scrollers, tree and tooltips, and applies all remembered state. Closing
  * saves the state and stops playback before destroying the root. Where it differs from app.py, and why:
  *   - a Tk error in the three theme refreshes is caught via the local util_die hook;
- *   - app_new still sets the character box to 00 before app_load_char (set_char), so the box and the status bar name
- *     a character when the load cannot run;
+ *   - app_new sets the character box to the character it opens with before app_load_char (set_char), so the box and
+ *     the status bar name a character when the load cannot run; the start-up loads only that character (the one
+ *     --char names, else the remembered one, else 00); one that cannot be read gives the remembered character (after a
+ *     failed --char) or else 00, with the failed load's message as the status, and the status the load left is put
+ *     back after the restore (app_start_finish) unless --char is absent and the remembered character is 00, as the old order of loads
+ *     left it;
  *   - with no move tree (none was built) the snapshot's tree_search is "" and a restored one is not applied;
  *   - app_refresh_statusbar_at_idle refreshes the status bar again at idle after every app_push_undo, so the first
  *     edit's unsaved text shows at once (the user's ruling of 2026-11-28; the Python waits for the next action). */
@@ -793,7 +797,7 @@ static bool on_root_map(void *ctx, const TkcEvent *ev)
     return false;
 }
 
-static App *app_new_impl(Tkc *tk, const char *repo_root, bool exclusive)
+static App *app_new_impl(Tkc *tk, const char *repo_root, bool exclusive, int char_id, int fallback_id)
 {
     AppPriv *p = util_xcalloc(1, sizeof *p);
     smap_init(&p->menu_items);
@@ -837,16 +841,48 @@ static App *app_new_impl(Tkc *tk, const char *repo_root, bool exclusive)
     on_theme(app, app->theme);
     tkc_bind(tk, ".", "<FocusIn>", true, on_root_focus_in, app);
     tkc_bind(tk, ".", "<Map>", true, on_root_map, app);
-    set_char(app, 0); /* see the top of this file */
+    set_char(app, char_id); /* see the top of this file */
     calc_root_set(app->repo_root);
-    app_load_char(app, 0x00, false);
+    /* The start-up loads one character. One that cannot be read leaves fallback_id (the remembered character when --char
+     * failed) or else 00 shown, as when 00 was loaded first and the others after it, with the message of the first
+     * failed load as the status. */
+    if (!app_load_char(app, char_id, false)) {
+        char *why = util_xstrdup(tkc_var_get(tk, app->var_status));
+        const int next[2] = {fallback_id, 0};
+        for (int i = 0; i < 2; i++) {
+            if (next[i] == char_id || (i == 1 && next[1] == next[0])) continue; /* already tried */
+            set_char(app, next[i]);
+            if (app_load_char(app, next[i], false)) break;
+        }
+        app_set_status(app, why);
+        free(why);
+    }
     TKC(tk, "wm", "protocol", ".", "WM_DELETE_WINDOW", tkc_command(tk, ".", on_close_cmd, app));
     return app;
 }
 
+App *app_new_with_fallback(Tkc *tk, const char *repo_root, int char_id, int fallback_id)
+{
+    return app_new_impl(tk, repo_root, false, char_id, fallback_id);
+}
+
+App *app_new_with_char(Tkc *tk, const char *repo_root, int char_id)
+{
+    return app_new_with_fallback(tk, repo_root, char_id, 0);
+}
+
 App *app_new(Tkc *tk, const char *repo_root)
 {
-    return app_new_impl(tk, repo_root, false);
+    return app_new_with_char(tk, repo_root, 0);
+}
+
+int app_initial_char(const PyJson *state, bool char_given, int char_id)
+{
+    if (char_given) return char_id;
+    const PyJson *cid = state ? pyjson_obj_get(state, "char") : NULL;
+    if (cid && pyjson_type(cid) == PYJSON_INT && pyjson_get_int(cid) >= 0 && pyjson_get_int(cid) < GEN_ALL_CHARS)
+        return (int)pyjson_get_int(cid);
+    return 0;
 }
 
 void app_free(App *app)
@@ -1067,10 +1103,6 @@ PyJson *app_restore_state(App *app, const PyJson *state)
     if (theme && pyjson_type(theme) == PYJSON_STRING && pyjson_get_strlen(theme) &&
         strcmp(pyjson_get_str(theme), theme_mode(app->theme)))
         app_set_theme(app, pyjson_get_str(theme));
-    const PyJson *cid = pyjson_obj_get(st, "char");
-    if (cid && pyjson_type(cid) == PYJSON_INT && pyjson_get_int(cid) != app->char_id &&
-        pyjson_get_int(cid) >= INT_MIN && pyjson_get_int(cid) <= INT_MAX)
-        app_load_char(app, (int)pyjson_get_int(cid), false);
     const PyJson *search = pyjson_obj_get(st, "tree_search");
     if (search && pyjson_type(search) == PYJSON_STRING && app->move_tree)
         move_tree_view_set_search(app->move_tree, pyjson_get_str(search));
@@ -1212,6 +1244,43 @@ static TkcMsgResult startup_answer(void *ctx, TkcMsgKind kind, const char *paren
     return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
 }
 
+/* The start-up after app_new_impl made the window on its one character (see app.h) */
+void app_start_finish(App *app, double scaling, char *state_path, const PyJson *state, bool char_given, bool remember)
+{
+    Tkc *tk = app->tk;
+    /* the line the load left: a theme restore below overwrites it, and the start-up showed it last until now */
+    char *loaded_status = util_xstrdup(tkc_var_get(tk, app->var_status));
+    double f = session_dpi_factor(scaling); /* the pixel sizes were written for 96 dpi: a scaled display gets more */
+    if (f > 1.0) {
+        char mw[24], mh[24];
+        snprintf(mw, sizeof mw, "%d", (int)(1200 * f));
+        snprintf(mh, sizeof mh, "%d", (int)(740 * f));
+        TKC(tk, "wm", "minsize", ".", mw, mh);
+        PyJson *win = pyjson_new_object();
+        pyjson_obj_set(win, "w", pyjson_new_int((int64_t)(1580 * f)));
+        pyjson_obj_set(win, "h", pyjson_new_int((int64_t)(940 * f)));
+        int64_t sw = 0, sh = 0;
+        TKC(tk, "winfo", "screenwidth", ".");
+        tkc_result_int(tk, &sw);
+        TKC(tk, "winfo", "screenheight", ".");
+        tkc_result_int(tk, &sh);
+        char *geometry = session_fit_geometry(win, (int)sw, (int)sh);
+        TKC(tk, "wm", "geometry", ".", geometry);
+        free(geometry);
+        pyjson_free(win);
+    }
+    app->state_path = state_path;
+    pyjson_free(app_restore_state(app, state)); /* the character is loaded already */
+    /* Loading 00 first and the remembered or --char character after it left that load's line as the last one; a
+     * remembered 00 left the restore's (a theme change names itself). */
+    if (char_given || app_initial_char(state, false, 0) != 0) app_set_status(app, loaded_status);
+    free(loaded_status);
+    if (!remember) { /* a window never shown has nothing to remember: the user's file stays as it is */
+        free(app->state_path);
+        app->state_path = NULL;
+    }
+}
+
 static int gui_run(const char *repo_root, int char_id, bool char_given, bool startup_only)
 {
     void (*old_hook)(const char *) = util_die_hook;
@@ -1255,8 +1324,14 @@ static int gui_run(const char *repo_root, int char_id, bool char_given, bool sta
     char num[40];
     snprintf(num, sizeof num, "%.17g", scaling);
     TKC(tk, "tk", "scaling", num);
-    App *app = app_new_impl(tk, root_path, true);
+    /* the state is read first: the character it remembers (or --char) is the one the window loads */
+    char *state_path = session_default_path(root_path);
+    PyJson *state = session_load_state(state_path);
+    App *app = app_new_impl(tk, root_path, true, app_initial_char(state, char_given, char_id),
+                           app_initial_char(state, false, 0));
     if (!app) {
+        pyjson_free(state);
+        free(state_path);
         tkc_free(tk);
         free(root_path);
         util_die_hook = old_hook;
@@ -1264,33 +1339,8 @@ static int gui_run(const char *repo_root, int char_id, bool char_given, bool sta
         span_end();
         return 1;
     }
-    double f = session_dpi_factor(scaling); /* the pixel sizes were written for 96 dpi: a scaled display gets more */
-    if (f > 1.0) {
-        char mw[24], mh[24];
-        snprintf(mw, sizeof mw, "%d", (int)(1200 * f));
-        snprintf(mh, sizeof mh, "%d", (int)(740 * f));
-        TKC(tk, "wm", "minsize", ".", mw, mh);
-        PyJson *win = pyjson_new_object();
-        pyjson_obj_set(win, "w", pyjson_new_int((int64_t)(1580 * f)));
-        pyjson_obj_set(win, "h", pyjson_new_int((int64_t)(940 * f)));
-        int64_t sw = 0, sh = 0;
-        TKC(tk, "winfo", "screenwidth", ".");
-        tkc_result_int(tk, &sw);
-        TKC(tk, "winfo", "screenheight", ".");
-        tkc_result_int(tk, &sh);
-        char *geometry = session_fit_geometry(win, (int)sw, (int)sh);
-        TKC(tk, "wm", "geometry", ".", geometry);
-        free(geometry);
-        pyjson_free(win);
-    }
-    app->state_path = session_default_path(root_path);
-    pyjson_free(app_restore_state(app, NULL));
-    if (show == SW_HIDE) { /* a window never shown has nothing to remember: the user's file stays as it is */
-        free(app->state_path);
-        app->state_path = NULL;
-    }
-    /* a character named on the command line beats the remembered one */
-    if (char_given) app_load_char(app, char_id, false);
+    app_start_finish(app, scaling, state_path, state, char_given, show != SW_HIDE);
+    pyjson_free(state);
     if (start_span_open || startup_only) tkc_after_idle(tk, &start_idle, start_at_idle, startup_only ? tk : NULL);
     tkc_mainloop(tk);
     if (start_span_open) {

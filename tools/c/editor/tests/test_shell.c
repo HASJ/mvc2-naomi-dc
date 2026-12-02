@@ -1506,6 +1506,10 @@ static void test_state_round_trips_through_the_editor(void)
     PyJson *want = json("{\"w\": 1500, \"h\": 900, \"x\": 55, \"y\": 66}");
     CHECK(pyjson_equal(pyjson_obj_get(got, "window"), want));
     pyjson_free(want);
+    CHECK_INT_EQ(app->char_id, 0); /* a restore loads no character (the start-up loaded it before the restore: see
+                                      * test_the_start_up_runs_in_its_real_order) */
+    CHECK_INT_EQ(app_initial_char(got, false, 0), 1);
+    CHECK(app_load_char(app, app_initial_char(got, false, 0), false)); /* the remembered one, loaded by hand here */
     pyjson_free(got);
     CHECK_INT_EQ(app->char_id, 1);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
@@ -1662,6 +1666,9 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     pyjson_free(raw);
     PyJson *got = app_restore_state(app, all);
     CHECK(pyjson_equal(got, all));
+    CHECK_INT_EQ(app->char_id, 0); /* a restore loads no character: loaded by hand here (the real order is
+                                      * test_the_start_up_runs_in_its_real_order) */
+    CHECK(app_load_char(app, app_initial_char(got, false, 0), false));
     CHECK_INT_EQ(app->char_id, 1);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), "01: Zangief");
     CHECK_STR_EQ(theme_mode(app->theme), "dark");
@@ -1694,6 +1701,166 @@ static void test_what_the_shell_cannot_apply_is_kept(void)
     pyjson_free(snap);
     pyjson_free(got);
     pyjson_free(all);
+    close_all(tk, app);
+}
+
+/* Task 7 of v0.6.70: the start-up loads the one character it shows. */
+static void test_the_start_up_character_is_chosen(void)
+{ /* no editor: app_initial_char reads a state */
+    PyJson *remembered = json("{\"char\": 5}");
+    PyJson *last = json("{\"char\": 58}");
+    PyJson *past = json("{\"char\": 59}");
+    PyJson *below = json("{\"char\": -1}");
+    PyJson *text = json("{\"char\": \"5\"}");
+    PyJson *empty = json("{}");
+    CHECK_INT_EQ(app_initial_char(remembered, true, 7), 7); /* --char beats the remembered one */
+    CHECK_INT_EQ(app_initial_char(NULL, true, 0x1e), 0x1e);
+    CHECK_INT_EQ(app_initial_char(remembered, false, 7), 5);
+    CHECK_INT_EQ(app_initial_char(last, false, 0), 0x3a); /* the last of the 59 characters */
+    CHECK_INT_EQ(app_initial_char(past, false, 0), 0);    /* out of range */
+    CHECK_INT_EQ(app_initial_char(below, false, 0), 0);
+    CHECK_INT_EQ(app_initial_char(text, false, 0), 0);    /* not an int */
+    CHECK_INT_EQ(app_initial_char(empty, false, 0), 0);
+    CHECK_INT_EQ(app_initial_char(NULL, false, 0), 0);
+    pyjson_free(remembered);
+    pyjson_free(last);
+    pyjson_free(past);
+    pyjson_free(below);
+    pyjson_free(text);
+    pyjson_free(empty);
+}
+
+static void test_the_editor_opens_on_one_character_and_a_restore_loads_none(void)
+{ /* own editor: how often the start-up loads */
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    dark_answer = true;
+    app_theme_uses_dark = fake_dark;
+    App *app = app_new_with_char(tk, test_root(), 0x05);
+    CHECK(app != NULL);
+    if (!app) {
+        tkc_free(tk);
+        return;
+    }
+    CHECK_INT_EQ(app->char_id, 5);
+    CHECK_INT_EQ(app_load_count(app), 1);
+    CHECK(app->char_data != NULL);
+    char *label = app_char_label(5);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), label);
+    free(label);
+    PyJson *st = json("{\"char\": 5}");
+    pyjson_free(app_restore_state(app, st));
+    CHECK_INT_EQ(app_load_count(app), 1); /* the remembered character is the one shown: nothing more loads */
+    CHECK_INT_EQ(app->char_id, 5);
+    pyjson_free(st);
+    st = json("{\"char\": 1}");
+    pyjson_free(app_restore_state(app, st)); /* a restore never loads a character, whichever it names */
+    CHECK_INT_EQ(app_load_count(app), 1);
+    CHECK_INT_EQ(app->char_id, 5);
+    pyjson_free(st);
+    CHECK(app_load_char(app, 1, false)); /* a later load counts */
+    CHECK_INT_EQ(app_load_count(app), 2);
+    close_all(tk, app);
+}
+
+/* The start-up in the order of app_run_gui after Tk starts: the state, the window on the chosen character (with the
+ * remembered one as the fallback of --char), then app_start_finish. NULL when no editor opens. */
+static App *start_up(Tkc *tk, const char *state_json, bool char_given, int char_id)
+{
+    dark_answer = true;
+    app_theme_uses_dark = fake_dark;
+    PyJson *state = json(state_json);
+    App *app = app_new_with_fallback(tk, test_root(), app_initial_char(state, char_given, char_id),
+                                     app_initial_char(state, false, 0));
+    if (app) app_start_finish(app, 1.0, NULL, state, char_given, false);
+    pyjson_free(state);
+    return app;
+}
+
+static bool starts_with(const char *s, const char *prefix)
+{
+    return !strncmp(s, prefix, strlen(prefix));
+}
+
+static void test_the_start_up_runs_in_its_real_order(void)
+{ /* own editor, four times: the character and the status line the start-up leaves */
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    /* the remembered Strider with a remembered theme: the status stays the load's, not "Theme: dark." */
+    App *app = start_up(tk, "{\"char\": 5, \"theme\": \"dark\"}", false, 0);
+    CHECK(app != NULL);
+    if (!app) {
+        tkc_free(tk);
+        return;
+    }
+    CHECK_INT_EQ(app->char_id, 5);
+    CHECK_INT_EQ(app_load_count(app), 1);
+    CHECK_STR_EQ(theme_mode(app->theme), "dark");
+    CHECK(starts_with(tkc_var_get(tk, app->var_status), "Loaded 05"));
+    close_all(tk, app);
+
+    /* --char beats the remembered character and its status is the last */
+    tk = open_tk();
+    app = tk ? start_up(tk, "{\"char\": 5, \"theme\": \"light\"}", true, 1) : NULL;
+    CHECK(app != NULL);
+    if (app) {
+        CHECK_INT_EQ(app->char_id, 1);
+        CHECK_INT_EQ(app_load_count(app), 1);
+        CHECK(starts_with(tkc_var_get(tk, app->var_status), "Loaded 01"));
+        close_all(tk, app);
+    }
+
+    /* a --char that cannot be loaded leaves the remembered character shown, with the failure as the status */
+    tk = open_tk();
+    app = tk ? start_up(tk, "{\"char\": 5, \"theme\": \"dark\"}", true, -1) : NULL;
+    CHECK(app != NULL);
+    if (app) {
+        CHECK_INT_EQ(app->char_id, 5);
+        CHECK(app->char_data != NULL);
+        CHECK_INT_EQ(app_load_count(app), 1);
+        CHECK(starts_with(tkc_var_get(tk, app->var_status), "Could not load "));
+        close_all(tk, app);
+    }
+
+    /* a remembered 00 with a theme: the restore's own line, as before */
+    tk = open_tk();
+    app = tk ? start_up(tk, "{\"char\": 0, \"theme\": \"dark\"}", false, 0) : NULL;
+    CHECK(app != NULL);
+    if (app) {
+        CHECK_INT_EQ(app->char_id, 0);
+        CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Theme: dark.");
+        close_all(tk, app);
+    }
+}
+
+static void test_a_character_that_cannot_be_loaded_gives_ryu(void)
+{ /* own editor: app_new_with_char with an id no character has */
+    Tkc *tk = open_tk();
+    if (!tk) {
+        CHECK(0);
+        return;
+    }
+    dark_answer = true;
+    app_theme_uses_dark = fake_dark;
+    App *app = app_new_with_char(tk, test_root(), -1);
+    CHECK(app != NULL);
+    if (!app) {
+        tkc_free(tk);
+        return;
+    }
+    CHECK_INT_EQ(app->char_id, 0);
+    CHECK(app->char_data != NULL);
+    CHECK_INT_EQ(app_load_count(app), 1);
+    CHECK(starts_with(tkc_var_get(tk, app->var_status), "Could not load "));
+    char *label = app_char_label(0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_sb_char), label);
+    free(label);
     close_all(tk, app);
 }
 
@@ -1939,6 +2106,10 @@ void suite_shell(void)
     test_a_remembered_window_larger_than_the_screen_is_fitted();
     test_the_window_geometry_parser_reads_negative_positions();
     test_what_the_shell_cannot_apply_is_kept();
+    test_the_start_up_character_is_chosen();
+    test_the_editor_opens_on_one_character_and_a_restore_loads_none();
+    test_the_start_up_runs_in_its_real_order();
+    test_a_character_that_cannot_be_loaded_gives_ryu();
     test_closing_never_fails_on_the_state_file();
     test_the_repository_is_found();
     test_the_tip_colours_follow_the_theme();

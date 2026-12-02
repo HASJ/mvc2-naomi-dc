@@ -11,8 +11,8 @@
  * PeakWorkingSetSize, in MB) goes to stderr. --repo names the repository (default: the folder the program is in
  * three levels above, else the current folder, as the editor looks for it).
  *
- * --startup ID runs the editor's real start-up path instead (app_run_gui_startup: the repository lock and recovery, Tk,
- * the DPI sizes, the state file read and the character ID chosen, as "move_editor --repo DIR --char ID" does) with the
+ * --startup ID runs the editor's real start-up path instead (app_run_gui_startup: Tk, the state file read and the character
+ * ID chosen, the repository lock, recovery and that load in app_new_impl, then the DPI sizes and the restore, as "move_editor --repo DIR --char ID" does) with the
  * window forced hidden, and returns at its first idle: the span editor.start (with editor.tk_init, editor.build_ui and
  * the loads) is the time of the real start. The state file is read, never written.
  *
