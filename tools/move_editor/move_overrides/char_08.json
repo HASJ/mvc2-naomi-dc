@@ -3,6 +3,7 @@
   "traits": [
     "Ninjutsu (63214+any attack button) vanishes, reappears next to the opponent and dashes in the direction of the stick; the dash ends on a hit, a guard or when its timer runs out.",
     "Psy-Blast (236+P) can also be done in the air; Psy-Blade (236+K) is invulnerable on its first frames.",
+    "Psy-Blade takes up to two more presses while Psylocke is still rising: LK then HK after the LK version, LK twice after the HK version. Each press starts another slash with its own hits and lifts her again, so the move lasts longer and she recovers later; the table shows a single press.",
     "Leaping Slash (LP, then back, then HK) is a hidden move that is not in the game's move list.",
     "Standing HK with the stick back is a flip and with the stick forward a hop; Jumping HK with the stick up hits twice.",
     "Kocho-Gakure (214+KK) throws butterfly blades; Psy-Thrust (236+PP) is a dash hyper; Psy-Maelstrom (236+KK, ground) is a spinning hyper that hits many times."
@@ -22,7 +23,11 @@
       }
     },
     "sp_spin": {
-      "name": "Psy-Blade"
+      "name": "Psy-Blade",
+      "versions_display": [
+        "LK",
+        "HK"
+      ]
     },
     "sp_ninjitsu": {
       "name": "Ninjutsu"

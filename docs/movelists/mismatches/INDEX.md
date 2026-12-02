@@ -1,6 +1,6 @@
 # Computed versus measured mismatches
 
-578 move(s) where the in-game measurement differs from the computed frame data.
+580 move(s) where the in-game measurement differs from the computed frame data.
 
 | Character | Moves |
 |-----------|------:|
@@ -12,7 +12,7 @@
 | [Strider Hiryu (05)](char_05.md) | 29 |
 | [Cyclops (06)](char_06.md) | 7 |
 | [Wolverine (07)](char_07.md) | 8 |
-| [Psylocke (08)](char_08.md) | 10 |
+| [Psylocke (08)](char_08.md) | 12 |
 | [Iceman (09)](char_09.md) | 8 |
 | [Rogue (0a)](char_0a.md) | 15 |
 | [Captain America (0b)](char_0b.md) | 8 |

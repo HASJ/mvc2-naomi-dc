@@ -13,7 +13,7 @@ computed from `PLXX_DAT.BIN`.
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 59 | 55 | 3 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 36 | 31 | 0 |
 | 07 | [Wolverine](char_07_wolverine.txt) | full | 30 | 30 | 0 |
-| 08 | [Psylocke](char_08_psylocke.txt) | full | 31 | 29 | 1 |
+| 08 | [Psylocke](char_08_psylocke.txt) | full | 32 | 31 | 0 |
 | 09 | [Iceman](char_09_iceman.txt) | full | 30 | 25 | 0 |
 | 0a | [Rogue](char_0a_rogue.txt) | full | 32 | 28 | 4 |
 | 0b | [Captain America](char_0b_captain_america.txt) | full | 30 | 29 | 1 |

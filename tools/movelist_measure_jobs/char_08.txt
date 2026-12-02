@@ -24,7 +24,8 @@ JOB	cmd_j_8hk	CMD	j.8HK	stand	close,air:12
 JOB	throw_j_4_6_hk	CMD	j.4+HK	none	skip
 JOB	sp_blast:LP	SPEC	236+LP	auto	mid
 JOB	sp_blast:HP	SPEC	236+HP	auto	mid
-JOB	sp_spin:*	SPEC	236+LK	auto	close
+JOB	sp_spin:LK	SPEC	236+LK	auto	close
+JOB	sp_spin:HK	SPEC	236+HK	auto	close
 JOB	sp_ninjitsu:L	SPEC	63214+LP	none	mid,non_attack
 JOB	sp_ninjitsu:H	SPEC	63214+HP	none	mid,non_attack
 JOB	sp_leap:*	SPEC	HK	auto	close,pre:LP;4|0

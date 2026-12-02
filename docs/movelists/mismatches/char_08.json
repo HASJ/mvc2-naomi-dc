@@ -131,6 +131,67 @@
   {
     "char": "08",
     "name": "Psylocke",
+    "move_id": "sp_spin:LK",
+    "move": "Psy-Blade (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "31",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "4",
+      "act": "14",
+      "rec": "21",
+      "hit": "KD",
+      "blk": "-14"
+    },
+    "deltas": {
+      "act": -17,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
+    "move_id": "sp_spin:HK",
+    "move": "Psy-Blade (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "4",
+      "act": "31",
+      "rec": "-",
+      "hit": "KD",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "5",
+      "act": "16",
+      "rec": "36",
+      "hit": "KD",
+      "blk": "-34"
+    },
+    "deltas": {
+      "st": 1,
+      "act": -15,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": []
+  },
+  {
+    "char": "08",
+    "name": "Psylocke",
     "move_id": "sp_ninjitsu:L",
     "move": "Ninjutsu (L)",
     "input": "63214+any",

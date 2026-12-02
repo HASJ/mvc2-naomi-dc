@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Psylocke (08)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
+12 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Psylocke (08): Back Heavy Kick (flip) `cmd_4_hk`
 
@@ -57,6 +57,30 @@ Input `236+HP`, status OK.
 
 Harness note: st_from_hit
 - code timer: `shl08_00_init:60 timer0 {'LP': 0, 'HP': 0}`
+
+## Psylocke (08): Psy-Blade (LK) `sp_spin:LK`
+
+Input `236+LK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 4 | 4 |  |
+| act | 31 | 14 | -17 |
+| rec | - | 21 |  |
+| hit | KD | KD |  |
+| blk | - | -14 |  |
+
+## Psylocke (08): Psy-Blade (HK) `sp_spin:HK`
+
+Input `236+HK`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | 4 | 5 | +1 |
+| act | 31 | 16 | -15 |
+| rec | - | 36 |  |
+| hit | KD | KD |  |
+| blk | - | -34 |  |
 
 ## Psylocke (08): Ninjutsu (L) `sp_ninjitsu:L`
 
