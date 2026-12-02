@@ -27,7 +27,7 @@ Normals
   Stand HP  | 5HP   | 9  | 5   | 22  | Launch | -2  | [M] |
   Stand LK  | 5LK   | 4  | 3   | 9   | +0     | -1  | [M] |
   Stand MK  | 5MK   | 7  | 4   | 18  | -4     | -5  | [M] | Calc:Act/Rec
-  Stand HK  | 5HK   | 11 | 5   | 23  | Launch | -3  | [M] |
+  Stand HK  | 5HK   | 11 | 5   | 23  | +4     | -3  | [M] |
   Crouch LP | 2LP   | 3  | 4   | 9   | -1     | -2  | [M] |
   Crouch MP | 2MP   | 6  | 5   | 18  | +3     | -2  | [M] | Calc:Act/Rec
   Crouch HP | 2HP   | 11 | 4   | 27  | Launch | -7  | [M] | Launcher
@@ -53,17 +53,17 @@ Specials
   Move                            | Input        | St | Act | Rec | Hit    | Blk | Src | Properties
   --------------------------------+--------------+----+-----+-----+--------+-----+-----+-----------------------------
   Ame no Murakumo (LP)            | 236+LP       | 24 | 4   | 31  | KD     | -17 | [M] | Ground Bounce
-  Ame no Murakumo (HP)            | 236+HP       | 35 | 4   | 31  | KD     | -17 | [M] | Ground Bounce,Calc:Rec
+  Ame no Murakumo (HP)            | 236+HP       | 35 | 4   | 31  | HKD    | -17 | [M] | Ground Bounce,Calc:Rec
   Warp (Teleport) (LP)            | 421+LP       | -  | -   | 23  | -      | -   | [M] | Invuln:18-32F
   Warp (Teleport) (HP)            | 421+HP       | -  | -   | 23  | -      | -   | [M] | Invuln:18-32F
   Warp (Teleport) (LK)            | 421+LK       | -  | -   | 23  | -      | -   | [M] | Invuln:18-32F
   Warp (Teleport) (HK)            | 421+HK       | -  | -   | 23  | -      | -   | [M] | Invuln:18-32F
-  Gram (LP)                       | 623+LP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Gram (HP)                       | 623+HP       | 22 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Low Gram (LK)                   | 623+LK       | 20 | 4   | 35  | Launch | -13 | [M] | Calc:Act/Rec/Blk
-  Low Gram (HK)                   | 623+HK       | 20 | 4   | 35  | Launch | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
-  Air Gram (LP)                   | air 623+LP   | 19 | 4   | 36  | Launch | -13 | [M] |
-  Air Gram (HP)                   | air 623+HP   | 19 | 4   | 36  | Launch | -13 | [M] | Wall Bounce
+  Gram (LP)                       | 623+LP       | 22 | 4   | 35  | KD     | -13 | [M] | Calc:Act/Rec/Blk
+  Gram (HP)                       | 623+HP       | 22 | 4   | 35  | KD     | -13 | [M] | Calc:Act/Rec/Blk
+  Low Gram (LK)                   | 623+LK       | 20 | 4   | 35  | KD     | -13 | [M] | Calc:Act/Rec/Blk
+  Low Gram (HK)                   | 623+HK       | 20 | 4   | 35  | KD     | -13 | [M] | Wall Bounce,Calc:Act/Rec/Blk
+  Air Gram (LP)                   | air 623+LP   | 19 | 4   | 36  | KD     | -13 | [M] |
+  Air Gram (HP)                   | air 623+HP   | 19 | 4   | 36  | KD     | -13 | [M] | Wall Bounce
   Kabe Hari Tsuki (LP)            | 214+LP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
   Kabe Hari Tsuki (HP)            | 214+HP       | -  | -   | 52  | -      | -   | [M] | Stance,Dur:300F
     > Wall Punch                  | [Wall] P     | 7  | 4   | 20  | Launch | -2  | [M] | Calc:Hit/Blk
@@ -71,14 +71,14 @@ Specials
     > Wall Kick (HK)              | [Wall] HK    | 17 | 4   | 20  | Launch | -   | [M] | Ground Bounce,Calc:Hit
     > Wall Slide Kick             | [Wall] 2+K   | 9  | 20  | 14  | Launch | -   | [M] | Calc:Hit
     > Wall Dash                   | [Wall] 4,6   | -  | -   | 65  | -      | -   | [M] | Dur:240F
-    > Wall Release                | [Wall] 6     | -  | -   | 31  | -      | -   | [M] |
+    > Wall Release                | [Wall] 6     | -  | -   | 26  | -      | -   | [M] |
     > Wall Climb Up/Down          | [Wall] 8 / 2 | -  | -   | 40  | -      | -   | [C] |
   Formation A (Tiger / Bird) (LK) | 236+LK       | 14 | 1   | 18  | Launch | +10 | [M] | Projectile,Calc:Hit/Blk
   Formation A (Tiger / Bird) (HK) | 236+HK       | 14 | 1   | 18  | Launch | +10 | [M] | Projectile,Calc:Hit/Blk
-  Excalibur (LP)                  | air 236+LP   | 17 | 32  | 72  | KD     | -62 | [M] |
-  Excalibur (HP)                  | air 236+HP   | 17 | 24  | 49  | Launch | -19 | [M] |
-  Excalibur (LK)                  | air 236+LK   | 17 | 9   | 20  | Launch | -16 | [M] |
-  Excalibur (HK)                  | air 236+HK   | 17 | 24  | 38  | Launch | -20 | [M] |
+  Excalibur (LP)                  | air 236+LP   | 17 | 32  | 57  | KD     | -47 | [M] |
+  Excalibur (HP)                  | air 236+HP   | 17 | 24  | 34  | Launch | -4  | [M] |
+  Excalibur (LK)                  | air 236+LK   | 17 | 9   | 5   | KD     | -1  | [M] |
+  Excalibur (HK)                  | air 236+HK   | 17 | 24  | 23  | Launch | -5  | [M] |
   Vajra                           | 214+K        | 32 | 17  | -   | KD     | -7  | [M] | Ground Bounce,Invuln:8-13F
   Formation C (Bomb) (LK)         | [4]6+LK      | 50 | 1   | 18  | HKD    | -44 | [M] | Projectile,Calc:Hit/Blk
   Formation C (Bomb) (HK)         | [4]6+HK      | 17 | -   | 59  | HKD    | -44 | [C] | Projectile

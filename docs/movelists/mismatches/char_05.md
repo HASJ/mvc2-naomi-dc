@@ -1,18 +1,6 @@
 # Computed versus measured mismatches: Strider Hiryu (05)
 
-33 move(s) where the in-game measurement differs from the computed frame data.
-
-## Strider Hiryu (05): Stand HK `norm_5hk`
-
-Input `5HK`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | 11 |  |
-| act | 5 | 5 |  |
-| rec | 23 | 23 |  |
-| hit | +4 | Launch |  |
-| blk | -3 | -3 |  |
+29 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Strider Hiryu (05): Jump MP `norm_jmp`
 
@@ -41,21 +29,6 @@ Input `3+HK`, status OK.
 | blk | - | -14 |  |
 
 Harness note: far_whiff
-
-## Strider Hiryu (05): Ame no Murakumo (HP) `sp_murakumo:HP`
-
-Input `236+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 35 | 35 |  |
-| act | 4 | 4 |  |
-| rec | 31 | 31 |  |
-| hit | HKD | KD |  |
-| blk | -17 | -17 |  |
-
-Harness note: far_clock,keep_rec
-- code timer: `murakumo_init:1575 timer0 {'LP': 1, 'HP': 12}`
 
 ## Strider Hiryu (05): Warp (Teleport) (LP) `sp_warp:LP`
 
@@ -117,61 +90,31 @@ Input `421+HK`, status OK.
 Harness note: non_attack
 - code timer: `warp_init:1643 timer0 {'LP': 20, 'LK': 20, 'HP': 20, 'HK': 20}`
 
-## Strider Hiryu (05): Gram (LP) `sp_gram:LP`
+## Strider Hiryu (05): Low Gram (HK) `sp_lgram:HK`
 
-Input `623+LP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 22 | 22 |  |
-| act | 4 | 4 |  |
-| rec | 35 | 35 |  |
-| hit | KD | Launch |  |
-| blk | -13 | -13 |  |
-
-Harness note: st_only,keep_act,keep_rec
-- code timer: `gram_init:1925 timer0 {'LP': 15, 'HP': 15}`
-
-## Strider Hiryu (05): Gram (HP) `sp_gram:HP`
-
-Input `623+HP`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 22 | 22 |  |
-| act | 4 | 4 |  |
-| rec | 35 | 35 |  |
-| hit | KD | Launch |  |
-| blk | -13 | -13 |  |
-
-Harness note: st_only,keep_act,keep_rec
-- code timer: `gram_init:1925 timer0 {'LP': 15, 'HP': 15}`
-
-## Strider Hiryu (05): Low Gram (LK) `sp_lgram:LK`
-
-Input `623+LK`, status OK.
+Input `623+HK`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 20 | 20 |  |
 | act | 4 | 4 |  |
 | rec | 35 | 35 |  |
-| hit | KD | Launch |  |
+| hit | Launch | KD |  |
 | blk | -13 | -13 |  |
 
 Harness note: st_only,keep_act,keep_rec
 - code timer: `lgram_init:1972 timer0 {'LK': 13, 'HK': 13}`
 
-## Strider Hiryu (05): Air Gram (LP) `sp_jgram:LP`
+## Strider Hiryu (05): Air Gram (HP) `sp_jgram:HP`
 
-Input `air 623+LP`, status OK.
+Input `air 623+HP`, status OK.
 
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 19 | 19 |  |
 | act | 4 | 4 |  |
 | rec | 36 | 36 |  |
-| hit | KD | Launch |  |
+| hit | Launch | KD |  |
 | blk | - | -13 |  |
 - code timer: `jgram_init:2021 timer0 {'LP': 14, 'HP': 14}`
 
@@ -233,7 +176,7 @@ Input `[Wall] 6`, status OK.
 |-------|---------:|---------:|------:|
 | st | - | - |  |
 | act | - | - |  |
-| rec | 63 | 31 | -32 |
+| rec | 63 | 26 | -37 |
 | hit | - | - |  |
 | blk | - | - |  |
 
@@ -289,9 +232,9 @@ Input `air 236+LP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 17 | 17 |  |
 | act | 8 | 32 | +24 |
-| rec | - | 72 |  |
+| rec | - | 57 |  |
 | hit | KD | KD |  |
-| blk | - | -62 |  |
+| blk | - | -47 |  |
 
 Harness note: air_low
 - code timer: `jexcalibur_start:2963 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
@@ -304,9 +247,9 @@ Input `air 236+HP`, status OK.
 |-------|---------:|---------:|------:|
 | st | 17 | 17 |  |
 | act | 8 | 24 | +16 |
-| rec | - | 49 |  |
+| rec | - | 34 |  |
 | hit | Launch | Launch |  |
-| blk | - | -19 |  |
+| blk | - | -4 |  |
 
 Harness note: air_low
 - code timer: `jexcalibur_start:2963 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
@@ -319,9 +262,9 @@ Input `air 236+LK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 17 | 17 |  |
 | act | 8 | 9 | +1 |
-| rec | - | 20 |  |
-| hit | KD | Launch |  |
-| blk | - | -16 |  |
+| rec | - | 5 |  |
+| hit | KD | KD |  |
+| blk | - | -1 |  |
 - code timer: `jexcalibur_start:2963 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
 
 ## Strider Hiryu (05): Excalibur (HK) `sp_jexcalibur:HK`
@@ -332,9 +275,9 @@ Input `air 236+HK`, status OK.
 |-------|---------:|---------:|------:|
 | st | 17 | 17 |  |
 | act | 8 | 24 | +16 |
-| rec | - | 38 |  |
+| rec | - | 23 |  |
 | hit | Launch | Launch |  |
-| blk | - | -20 |  |
+| blk | - | -5 |  |
 - code timer: `jexcalibur_start:2963 timer0 {'LP': 32, 'LK': 32, 'HP': 32, 'HK': 32}`
 
 ## Strider Hiryu (05): Vajra `sp_vajra:*`
