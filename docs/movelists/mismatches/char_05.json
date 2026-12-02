@@ -625,11 +625,13 @@
       "st": "29",
       "act": "1",
       "rec": "23",
-      "hit": "-2",
-      "blk": "+4"
+      "hit": "+232",
+      "blk": "+237"
     },
     "deltas": {
-      "act": null
+      "act": null,
+      "hit": 234,
+      "blk": 233
     },
     "note": "",
     "code_timers": [

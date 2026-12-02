@@ -306,8 +306,8 @@ Input `236+PP`, status OK.
 | st | 29 | 29 |  |
 | act | - | 1 |  |
 | rec | 23 | 23 |  |
-| hit | -2 | -2 |  |
-| blk | +4 | +4 |  |
+| hit | -2 | +232 | +234 |
+| blk | +4 | +237 | +233 |
 - code timer: `shl05_00_init:97 timer0 {'LP': 240, 'HP': 240}`
 - code timer: `shl05_00_init:107 timer1 {'LP': 2, 'HP': 2}`
 - code timer: `shl05_00_move:129 timer0 {'LP': 0, 'HP': 0}`

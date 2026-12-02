@@ -49,7 +49,7 @@ RES	05	sp_jexcalibur:HK	OK	17	24	24	23	Launch	-5
 RES	05	sp_vajra:*	OK	32	17	17	15	KD	-7	far_clock,keep_rec
 RES	05	sp_formation_b:LP	OK	-	-	-	24	-	-	non_attack
 RES	05	sp_formation_b:HP	OK	-	-	-	24	-	-	non_attack
-RES	05	sp_ouroboros:*	OK	29	1	1	23	-	-	
+RES	05	sp_ouroboros:*	OK	29	1	1	23	+232	+237	
 RES	05	sp_legion:*	OK	24	1	1	44	KD	+65	st_from_hit
 RES	05	sp_ragnarok:*	OK	33	24	24	24	KD	-7	far_whiff
 RES	05	sp_formation_c:LK	OK	50	1	1	18	-	-	whiffed,unblocked

@@ -25,7 +25,7 @@ RES	07	sp_barrage:LP	OK	8	1	1	34	Launch	-3
 RES	07	sp_barrage:HP	OK	16	1	1	49	Launch	-15	
 RES	07	sp_slash:LP	OK	19	2	2	36	Launch	-20	
 RES	07	sp_slash:HP	OK	25	2	2	36	Launch	-20	far_clock,keep_rec
-RES	07	sp_weapon_x:*	OK	40	91	21	105	KD	-9	st_from_hit,contact_cut,keep_act,keep_rec
+RES	07	sp_weapon_x:*	OK	40	91	21	120	KD	-9	st_from_hit,contact_cut,keep_act,keep_rec
 RES	07	sp_barrage_x:*	OK	74	4	4	8	KD	-38	far_clock,keep_rec
 RES	07	sp_fatal:*	OK	28	1	1	107	KD	-38	
 RES	07	sp_charge:*	OK	13	2	2	24	Launch	-7	
