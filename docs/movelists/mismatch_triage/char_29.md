@@ -4,7 +4,7 @@
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `29:norm_5mk` | Juggernaut: Stand MK | hit +8, blk +8 |  | After the chain job's 5LK hit pushes Juggernaut back, the 5MK's first box (box 37, eight ticks) falls short of the dummy, and box 38 hits on the ninth active tick: eight ticks more advantage on hit and on block than the model, which counts from the first active tick. (situational, `ports/port/training/training_measure.c:865-866,1239-1240,489-525; PL29_DAT.BIN animation 8:1 rows t6 (box 37, 8 ticks) and t14 (box 38)`) |
+| `29:norm_5mk` | Juggernaut: Stand MK | hit +8, blk +8 |  | After the chain job's 5LK hit pushes Juggernaut back, the 5MK's first box (box 37, eight ticks) falls short of the dummy, and box 38 hits on the ninth active tick: eight ticks more advantage on hit and on block than the model, which counts from the first active tick. (situational, `ports/port/training/training_measure.c:979-980,1438-1439,592-628; PL29_DAT.BIN animation 8:1 rows t6 (box 37, 8 ticks) and t14 (box 38)`) |
 
 ## adv-special (4)
 

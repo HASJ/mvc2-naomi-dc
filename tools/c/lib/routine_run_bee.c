@@ -537,7 +537,7 @@ static int back_no(const RrBee *g, const HitData *hd)
     return no;
 }
 
-/* hit.c:136-177 hit_set, hit.c:386-408 pl_hit_ck, pl_dmg.c:187-361 pl_damage for a hit of the fighter's body that knocks
+/* hit.c:136-177 hit_set, hit.c:386-409 pl_hit_ck, pl_dmg.c:187-361 pl_damage for a hit of the fighter's body that knocks
  * the dummy into the air (reaction 2, dm_buttobi_ng). */
 static RrStatus ryu_damage(RrMachine *m, RrBee *g)
 {
@@ -673,7 +673,7 @@ static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
     return RS_OK;
 }
 
-/* pl_main.c:2113-2194 caught_slam for a victim that stays alive and is knocked down (dm_no 2). */
+/* pl_main.c:2117-2198 caught_slam for a victim that stays alive and is knocked down (dm_no 2). */
 static RrStatus ryu_slam(RrMachine *m, RrBee *g)
 {
     RrWork *f = m->fighter;
@@ -752,7 +752,7 @@ static RrStatus ryu_slam(RrMachine *m, RrBee *g)
     }
 }
 
-/* pl_main.c:1892-1926 pl_caught. catch_no 0xc6 carries CATCH_ESC_NG, so pl_catch_escape cannot break the hold. */
+/* pl_main.c:1895-1929 pl_caught. catch_no 0xc6 carries CATCH_ESC_NG, so pl_catch_escape cannot break the hold. */
 static RrStatus ryu_caught(RrMachine *m, RrBee *g)
 {
     RrWork *f = m->fighter;
@@ -794,7 +794,7 @@ static RrStatus ryu_caught(RrMachine *m, RrBee *g)
     return RS_OK;
 }
 
-/* pl_main.c:220-316 for the dummy. */
+/* pl_main.c:222-318 for the dummy. */
 static RrStatus ryu_move(RrMachine *m, RrBee *g)
 {
     RrStatus st;
@@ -868,7 +868,7 @@ RrStatus rr_bee_after(RrMachine *m, int32_t t, bool stopped)
     RrStatus st = RS_OK;
     (void)stopped;
     if (!g) return RS_OK;
-    /* the fighter's own wall check (pl_main.c:297) */
+    /* the fighter's own wall check (pl_main.c:299) */
     float fx, fy;
     int64_t wng, wwd;
     if (!gfloat(m, f, "pos.x", &fx) || !gfloat(m, f, "pos.y", &fy) || !gint(f, "wall_ng_timer", &wng) ||

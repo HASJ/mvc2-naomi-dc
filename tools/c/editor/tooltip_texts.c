@@ -236,15 +236,15 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "fr_atk",
         "ATK (0x80, CG_ATCK_ON): the frames of the attack where its boxes are out. The attack bits (ATK 0x80, ATE 0"
         "x40, NG 0x20) together are cg_atck_flag & CG_ATCK_ALL: while any is set the player is 'in an attack', and "
-        "commands marked COM_ATCK_NG are refused (src/pl_com.c:1242). The jump cancel and the hyper cancel on hit o"
-        "nly work while the phase is exactly ATK (src/pl_com.c:405, 1350).\n"
+        "commands marked COM_ATCK_NG are refused (src/pl_com.c:1258). The jump cancel and the hyper cancel on hit o"
+        "nly work while the phase is exactly ATK (src/pl_com.c:421, 1350).\n"
         "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:608,616.",
     },
     {
         "fr_ate",
         "ATE (0x40): the frames after the last ATK frame that still count as part of the attack (recovery). Any att"
-        "ack bit makes commands marked COM_ATCK_NG refuse (src/pl_com.c:1242), and the jump and hyper cancels that "
-        "need exactly ATK (src/pl_com.c:405, 1350) fail on ATE frames. The editor's timeline shows it green and cou"
+        "ack bit makes commands marked COM_ATCK_NG refuse (src/pl_com.c:1258), and the jump and hyper cancels that "
+        "need exactly ATK (src/pl_com.c:421, 1350) fail on ATE frames. The editor's timeline shows it green and cou"
         "nts it as recovery.\n"
         "Read by: cg_atck_flag & CG_ATCK_ALL, include/pl_work.h; src/pl_com.c.",
     },
@@ -302,7 +302,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
     {
         "fr_type",
         "A signed byte the frame passes to the program (cg_type). The shared engine only tests whether the low 4 bi"
-        "ts are non-zero in a few places (src/pl_main.c:531,751, src/pl_act.c:295) and treats cg_type != 0 as a pau"
+        "ts are non-zero in a few places (src/pl_main.c:533,753, src/pl_act.c:295) and treats cg_type != 0 as a pau"
         "se for walking heavy characters (src/pl_sub.c:834); every other meaning is character-specific (src/s_plXX."
         "c, src/plsXX_YY.c). Bit 0x80 is the projectile or effect spawn marker the editor uses (spawn 0x80 box).\n"
         "Read by: src/pl_main.c:act_jump and act_sjump (low 4 bits), src/pl_act.c:pl_air_jump_ck, src/pl_sub.c:pl_w"

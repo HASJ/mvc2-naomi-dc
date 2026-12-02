@@ -984,7 +984,7 @@ bool rearm_rearms_in(const StrMap *funcs, const StrMap *tables, const StrMap *co
     }
     if (stance == STANCE_AIR && !(consts && smap_get(consts, "JATK_ONE", NULL) && smap_get(consts, "JATK_P_MASK", NULL) &&
                                   smap_get(consts, "JATK_K_MASK", NULL))) {
-        rearm_log(move_entry, "no jump attack allowance (include/pl_work.h:612-614)");
+        rearm_log(move_entry, "no jump attack allowance (include/pl_work.h:615-617)");
         return false;
     }
     if (consts) smap_copy(&cs, consts);

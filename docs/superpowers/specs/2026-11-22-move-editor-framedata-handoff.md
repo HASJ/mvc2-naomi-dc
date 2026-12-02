@@ -43,7 +43,7 @@ This handoff documents everything we learned about UMvSC2's frame data, move pro
    - In `src/hit.c:88,95`, the engine checks `ab->atck_box2 > 0` before testing a second attack hitbox.
    - When bit 15 (`0x8000`) is set (`fb.atck_box2 >= 0x8000`, negative as `Sint16`), the box is a **throw range, proximity trigger, or counter box** read by `hit_check_catch` / move-specific code — **never an attack hitbox**.
    - Example: Strider's Ame no Murakumo (`Char_Su:0`, frame 0 `box=1`, `atck_box2 = 0x8070 = -32656`), Strider's Ouroboros (`0x8005`), and Akuma's `6+HK` (`0x8037`). Counting `atck_box2 & BOX_MASK` without checking `atck2_signed > 0` falsely reports `Startup: 1F` on wind-up frames.
-   - Both `src/dc/training_api.c:476`, `tools/move_editor/frame_data.py:364`, and `tools/move_editor/app.py:1341` (`_has_attack_hitbox`) now enforce `atck2_signed > 0`.
+   - Both `src/dc/training_api.c:477`, `tools/move_editor/frame_data.py:364`, and `tools/move_editor/app.py:1341` (`_has_attack_hitbox`) now enforce `atck2_signed > 0`.
 2. **`CGFrame.atck & ATK (0x01)` vs Active Hitboxes**:
    - Capcom frequently sets `ATK` on startup/wind-up frames before any `atck_box` appears (to open special/hyper cancel windows or mark the fighter as attacking).
    - True active frames are frames where `_has_attack_hitbox(fb) and not (fr.atck & ATE)`.

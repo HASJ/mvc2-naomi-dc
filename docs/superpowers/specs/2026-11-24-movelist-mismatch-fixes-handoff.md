@@ -48,7 +48,7 @@ This section is newer than every section below and wins where they differ. **The
   - Shots: the shot's own attack row instead of the owner's (B.B. Hood's missile, Blackheart's puffs); shots that re-arm on a fixed cadence (Dan's Shinkuu Gadouken, Mega Man's charged buster, Thanos's Power Gem); the spawn row is the row the spawning routine tests (`cg_prm`, `cg_flag1`, a second `cg_type` value), `tools/gen_movelists.py:382-383` drops a frame-flag test that waits for one value; `REACTION_TAGS` 15 should read KD (`task-6e-report.md`, `task-6f-report.md`, `task-6h-report.md`).
   - 4.6's items 4 to 6: the re-arm reader on `src/s_pl2d.c:734-751` and `src/s_pl31.c:768-798`; a routine that clears `cg_prm` (`src/s_pl38.c:366-376`).
 - [] **Measure again:** `06:sp_rapid:*` (the job holds the charge 50 ticks, the command needs 60), `2d:cmd_j_2hk` (pressed too early in the jump), `08:sp_leap` and `12:sp_black` (the first press of the sequence starts a standing LP), `05:sp_jexcalibur:HP/HK`, `28:sp_strike:*`, `16:sp_ricochet:LK`, `37:norm_5hk` (traces), Juggernaut's four special rows (`29:sp_quake`, `29:sp_punch`), and the three rows that total 258 counted frames because the pass ends first (`3a:sp_lunch`, `3a:sp_king`, `14:sp_enou`).
-- [] **The harness cannot read Headcrush's hard knockdown** (`src/pl_dmg.c:1423` rewrites the reaction; it would need the damage type in `src/dc/training_api.c`). Juggernaut's j.HP ground bounce triggers only against an airborne opponent (`src/pl_bounce.c:45,115`), so the measured row and the page are both right.
+- [] **The harness cannot read Headcrush's hard knockdown** (`src/pl_dmg.c:1423` rewrites the reaction; it would need the damage type in `src/dc/training_api.c`). Juggernaut's j.HP ground bounce triggers only against an airborne opponent (`src/pl_bounce.c:52,159`), so the measured row and the page are both right.
 
 ### For the user
 
@@ -205,7 +205,7 @@ Each real disagreement in `docs/movelists/mismatches.json` ends in one of two st
 
 - [x] Worker done, review done (`handoff/mm/report-review-4.2.md`).
 - [x] Fix round, finished at about 14:35. Its account is `## Review fixes` in `SDD/task-4.2-report.md` (line 394 on). Its claims, not checked by the supervisor:
-  - The HIGH finding is fixed: a jump normal starts with `jump_atk_cnt = JATK_ONE` (`include/pl_work.h:612-614`, set at `src/pl_act.c:363`), and the reader gives `None` when paths of the set routine lead to different re-arms. Of 3024 normal specs, only the review's 9 jump normals changed.
+  - The HIGH finding is fixed: a jump normal starts with `jump_atk_cnt = JATK_ONE` (`include/pl_work.h:615-617`, set at `src/pl_act.c:363`), and the reader gives `None` when paths of the set routine lead to different re-arms. Of 3024 normal specs, only the review's 9 jump normals changed.
   - 56 tests pass in `move_editor.test_rearm` and `move_editor.test_frame_data`. `--check` passes. `mismatches.json` in the worktree is byte for byte the same (692 rows, 457 real, on the worktree's base).
   - The gate lines are the same 5: `14:norm_5mp` hit and blk (gone once it lands on the new measurement), and blk of `1f:norm_5hp`, `1f:norm_2hp`, `20:norm_5hp`.
   - Cause B is confirmed for `1f:norm_5hp`, `1f:norm_2hp`, `20:norm_5hp` and `30:norm_2hp` by a frame model of the worker's own, not by a game run. The model is saved in `SDD/kit/cause-b/`. The proposed `situational` entries are a JSON block in the report.

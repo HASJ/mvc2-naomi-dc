@@ -187,7 +187,7 @@ static RrStatus coil_wall_ck(RrMachine *m, struct RrCoil *c, RrWork *w)
     return RS_OK;
 }
 
-/* Omega's own pl_wall_ck at the end of pl_move_fight (pl_main.c:297),
+/* Omega's own pl_wall_ck at the end of pl_move_fight (pl_main.c:299),
    after his routine or his hit stop and before the effects. */
 RrStatus rr_coil_after_main(RrMachine *m)
 {
@@ -485,7 +485,7 @@ static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
     return vital_disp(c, w, no);
 }
 
-/* ---- the hit (hit.c:136-223,386-408; pl_dmg.c:187-563) ---- */
+/* ---- the hit (hit.c:136-223,386-409; pl_dmg.c:187-563) ---- */
 
 /* dm_calc, pl_dmg.c:523-563: a human attacker, a point (team_no 0)
    Ryu with no power-ups, standard damage level and handicap (unit
@@ -537,7 +537,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     if (!(af & HIT_OWNER)) return rr_unknown("coil head does not report to Omega");
     put(f, "hit_flag", hf);
     put_work(f, "em_w", e);
-    /* pl_hit_ck, hit.c:386-408 */
+    /* pl_hit_ck, hit.c:386-409 */
     put(e, "dm_atck_no", ano);
     put_work(e, "dm_at_w", f);
     poison(e, "dm_at_dir"); poison(e, "dm_pl_dir");
@@ -588,7 +588,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
        the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1375-1389 ->
        dm_blow_set -> dm_air_char_set: dm_no 1, ukemi_flag 120, keeps
        STANCE_AIR, which pl_sp_catch_ck accepts on the next tick). Omega Red
-       has no bounce rule (pl_bounce.c:40-52). */
+       has no bounce rule (pl_bounce.c:45-59). */
     {
         int64_t attr, stun, stance;
         if (!geti(head, "atck_attr", &attr) && !getz(head, "atck_attr", &attr)) return rr_unknown("coil head attribute unknown");
@@ -704,7 +704,7 @@ RrStatus rr_coil_contact(RrMachine *m)
     return apply_hit(m, c, head, &first, agree);
 }
 
-/* ---- the captured Ryu's own tick (pl_main.c:230-316, pl_caught) ---- */
+/* ---- the captured Ryu's own tick (pl_main.c:232-318, pl_caught) ---- */
 
 static RrStatus release(RrMachine *m, struct RrCoil *c, int64_t type)
 {
@@ -755,7 +755,7 @@ RrStatus rr_coil_victim_tick(RrMachine *m)
         if (timer > 0) put(e, "catch_ng_timer", timer - 1);
         if (r1 == PL_DAMAGE) return rr_unknown("coil victim left hit stop before the capture");
         if (r1 != PL_CAUGHT) return rr_unknown("coil victim in an unmodeled routine");
-        /* pl_caught, pl_main.c:1892-1926 */
+        /* pl_caught, pl_main.c:1895-1929 */
         int64_t vital, ty, whs, wch, wcf, r3, et;
         put(e, "hop_active", 0); put(e, "fly_flag", 0); put(e, "push_ng_timer", 1);
         if (!geti(e, "vital_new", &vital)) return rr_unknown("coil victim vitality unknown");

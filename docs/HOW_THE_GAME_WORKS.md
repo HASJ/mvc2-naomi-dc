@@ -346,7 +346,7 @@ screen is at half brightness, `hit_ck0` checks no hits and `hit_work_set` enters
 
 The fighter who caused it does not run its move either. `player_move` gives every fighter of that side only
 `pl_frame_jump`, the step of the frames that carry a jump code (see "Hit stop" below), unless the fighter has
-`stop_move_flag` set (`src/pl_main.c:164-170`). Its effects keep moving, because they are in the lists `W_PLS_ST` and
+`stop_move_flag` set (`src/pl_main.c:166-172`). Its effects keep moving, because they are in the lists `W_PLS_ST` and
 `W_SHL_ST` that run during the freeze (`src/all_move.c:27-32`). `stop_move_flag` is set for 16 frames on two
 partners that come in: the variable counter's (`src/pl_team.c:822-824`) and the delayed hyper combo's, which gets
 `team_type` 6 (`src/pl_team.c:911-914`). A character's own hyper combo can set it too, as Ryu's Shinkuu Hadouken does
@@ -389,12 +389,12 @@ Each frame in the fight goes like this:
    only).
 2. `pl_wait_com_ck` runs the character's command check. This is where a finished special-move motion is noticed,
    whatever the fighter is doing.
-3. Slot 0 of the character's table runs, then `pl_renda_ck`, the mash check (`src/pl_main.c:249-257`).
+3. Slot 0 of the character's table runs, then `pl_renda_ck`, the mash check (`src/pl_main.c:251-259`).
 4. **Hit stop.** If `hit_stop` is above zero it counts down, and the timers and the move are skipped. Buttons pressed
    during the freeze are remembered (`pl_stop_now`), so they aren't lost. The fighter is not wholly frozen: the next
-   section says what still runs (`src/pl_main.c:259-267`).
+   section says what still runs (`src/pl_main.c:261-269`).
 5. The timers count down (`cancel_timer` and the rest), the table for `routine_1` runs, and in the normal state the
-   table for `act_st`. Then the walls: the fighter is kept on the screen and inside the stage (`src/pl_main.c:268-298`).
+   table for `act_st`. Then the walls: the fighter is kept on the screen and inside the stage (`src/pl_main.c:270-300`).
 
 ### Hit stop
 
@@ -406,7 +406,7 @@ attacking work is a shot, its player stops too only if the shot's `atck_flag` ha
 fireball and its target stop. Marrow's shot `shl16_03` sets it (`src/shl16_03.c:61`).
 
 During its hit stop a fighter still runs its input, its command check and slot 0. Three more things happen
-(`src/pl_main.c:259-267`, `src/pl_main.c:296-298`):
+(`src/pl_main.c:261-269`, `src/pl_main.c:298-300`):
 
 - **The jump code.** Unless the fighter is in `PL_DAMAGE`, `pl_frame_jump` runs (`src/pl_sub.c:1606-1628`). It does
   nothing unless the frame's `cg_prm` has its top bit (0x80). Then it steps the animation with `pl_char_move`, as a
@@ -558,7 +558,7 @@ A fighter never switches itself. It writes a request number into `change_req`, a
   screen and takes `team_no = 0`.
 - **Assist.** Tap an assist button: press it and let go within 16 frames (`pl_assist_ck`). The partner jumps in, lands
   and runs slot 18, the move its assist type picks. It can't be called while it is still recovering from its last visit
-  (`vital_red_wait`). The landing is in `act_change_assist_move` (`src/pl_main.c:1673-1691`): the partner falls by its
+  (`vital_red_wait`). The landing is in `act_change_assist_move` (`src/pl_main.c:1676-1694`): the partner falls by its
   own speeds, and when it reaches the ground it stands (`Char_Stand` 0). If the point fighter is being thrown or hit by
   then (`routine_1` at `PL_CAUGHT` or above), the partner only stands and never attacks.
   The entrance starts with `pl_assist_in_set`, `Char_Jump` 1 and `stun_cnt = 80` (`src/pl_main.c`,
@@ -610,13 +610,13 @@ for full turns of the stick, `com_renda_ck` for mashing.
 
 **Charge moves.** In a charge command the first number is not a count of steps but the charge time. Guile's Sonic Boom
 is `{ 40, COM_GROUND, pl02_sp_sonic, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH }` (`src/s_pl02.c:55`): hold back for 40
-frames, then forward, then a punch. `com_tame_ck` (`src/pl_com.c:962-1028`) works in steps:
+frames, then forward, then a punch. `com_tame_ck` (`src/pl_com.c:978-1044`) works in steps:
 
 - `com_tame_start` and `com_tame_hold` count `com[0]` frames with the direction `com[4]` held. Letting go starts the
   count again.
 - `com_tame_release` waits for the direction to be let go. The fighter must still face the same way, unless the charge
   is up or down. Then `com_tame_lever` gives the direction `com[5]` 15 frames (plus the option's `COM_TIME_ADD` on the
-  Dreamcast, `src/pl_com.c:24-31`), and it is checked in the same frame as the release.
+  Dreamcast, `src/pl_com.c:25-32`), and it is checked in the same frame as the release.
 - `com_tame_sw` gives the button `com[6]` the same time again.
 
 So the charge time is a number in the command, and it differs between moves: Cyclops's Running Neckbreaker needs 50
@@ -624,8 +624,8 @@ frames and his Rapid Punches 60 (`src/s_pl06.c:59-60`).
 
 **One command, two moves.** A move done on the ground and in the air is often one routine with two branches on
 `routine_2`. The command check can set the branch: Morrigan's `soul_ck` sets `routine_2 = 0` and `jsoul_ck` sets
-`routine_2 = 1`, and `sp_soul` calls `sp_soul_jmp[routine_2]` (`src/s_pl03.c:152`, `src/s_pl03.c:170`,
-`src/s_pl03.c:1440-1446`). Or the routine sets it from the stance, as Doctor Doom's Plasma Beam does
+`routine_2 = 1`, and `sp_soul` calls `sp_soul_jmp[routine_2]` (`src/s_pl03.c:229`, `src/s_pl03.c:268`,
+`src/s_pl03.c:1680-1686`). Or the routine sets it from the stance, as Doctor Doom's Plasma Beam does
 (`src/s_pl0f.c:1387-1388`).
 
 When the motion and button are in, `com_ok` asks whether the move may start now. `COM_GROUND` and `COM_AIR` are checked
@@ -718,7 +718,7 @@ count of their own:
 - **A count of marks.** Ryu's air Tatsumaki counts the lines whose `type` is negative in `timer0`
   (`src/s_pl00.c:1369-1375`), and Ken's Tatsumaki counts the lines with a `cg_prm` (`src/s_pl27.c:1685-1687`). The
   number of turns is the count, not the length of the script.
-- **Mashing.** `sw_renda_ck` (`src/pl_com.c:1486-1492`) says whether an attack button was pressed this frame. A partner
+- **Mashing.** `sw_renda_ck` (`src/pl_com.c:1502-1508`) says whether an attack button was pressed this frame. A partner
   (`team_no` not 0) never mashes, and the computer mashes by chance (`cpu_renda_ck`). SonSon's `fuusetsu_move` adds 2
   to `timer0` for each frame with a press during its first 30 frames, and ends when `timer0` runs out
   (`src/s_pl14.c:1392-1393`, `src/s_pl14.c:1430-1439`).
@@ -793,7 +793,7 @@ actual hold/release path, including any escape or hit-stop assumptions.
 
 On release, `caught_blow_init`, `caught_slam_init` and `caught_slam_hard_init` read the attack row from
 `catch_w->hit_data_tbl[atck_no & ATCK_NO_MASK]`, using the victim's attack number and the linked thrower's table,
-not `dm_hit_w` (`src/pl_main.c:1963`, `2131`, `2555`). The slam initializers also assign the attack row's hit-stop
+not `dm_hit_w` (`src/pl_main.c:1967`, `2131`, `2555`). The slam initializers also assign the attack row's hit-stop
 to both works (`2142`, `2567`). This matters even when the victim's previous damage-source pointer has not been
 set to the thrower.
 
@@ -935,13 +935,13 @@ change `dm_no` before `dm_tbl` is called:
   (`src/pl_dmg.c:267-270`).
 - A KO makes it 2 (`src/pl_dmg.c:276-287`).
 - The mod's bounces (`src/pl_bounce.c`) make it 2 for a hit that a row of `bounce_rules` names
-  (`pl_bounce_on_damage_pre`, `src/pl_bounce.c:260-282`), and then set the bounce's motion after the reaction has run
-  (`src/pl_bounce.c:284-349`). A rule with `need_air` applies only to a fighter in `STANCE_AIR`
-  (`src/pl_bounce.c:115`). Each fighter normally gets one ground bounce and one wall bounce per combo. A bounce
+  (`pl_bounce_on_damage_pre`, `src/pl_bounce.c:304-326`), and then set the bounce's motion after the reaction has run
+  (`src/pl_bounce.c:328-393`). A rule with `need_air` applies only to a fighter in `STANCE_AIR`
+  (`src/pl_bounce.c:159`). Each fighter normally gets one ground bounce and one wall bounce per combo. A bounce
   counts as used (`gb_used`, `wb_used`) when the fighter rebounds off the floor or wall
-  (`src/pl_bounce.c:386`, `src/pl_bounce.c:213`). Forced bounces still rebound even if that bounce is already used.
-  `combo_reset` clears both flags (`src/pl_bounce.c:252-258`, `src/combo.c:120`). Snapbacks, dizzies, holds and the
-  sandbag reaction are never bounced (`src/pl_bounce.c:106`).
+  (`src/pl_bounce.c:430`, `src/pl_bounce.c:257`). Forced bounces still rebound even if that bounce is already used.
+  `combo_reset` clears both flags (`src/pl_bounce.c:296-302`, `src/combo.c:120`). Snapbacks, dizzies, holds and the
+  sandbag reaction are never bounced (`src/pl_bounce.c:150`).
 
 Then `dm_tbl[pl_stance][dm_no]` picks the routine (`src/pl_dmg.c:150-158`, `src/pl_dmg.c:341`), and the stance
 changes it again. A fighter in the air pushed along the ground (`dm_zuri`, 0) is knocked away instead (`dm_buttobi`),
@@ -956,9 +956,9 @@ level in `K_LV_MASK` takes that level's, and any other row takes one by its `pow
 5, the third from 12.
 
 `dm_back_move` (`src/pl_dmg.c:1017-1057`) takes one step a frame, and a step is the table's number times 1.6666666. A
-guarding fighter steps every frame of `act_guard` (`src/pl_main.c:907-914`), from the first frame after the hit stop. A
+guarding fighter steps every frame of `act_guard` (`src/pl_main.c:909-916`), from the first frame after the hit stop. A
 fighter hit with reaction 0 spends its first frame of `dm_zuri_move` stopping its fall, and steps from the second
-(`src/pl_dm.c:259-269`). Since the fighters move apart, a later attack box of the same move can miss.
+(`src/pl_dm.c:259-270`). Since the fighters move apart, a later attack box of the same move can miss.
 
 At the screen's edge the step goes to the attacker. When the pushed fighter is at the wall behind it, the row lacks
 `NO_ZU`, and the attacker is not at a wall itself, the step moves the attacker back instead
@@ -973,7 +973,7 @@ their separation exceeds 400; the goal is limited to the stage bounds minus 320 
 (`src/scr.c:842-866`, `1427-1436`). Consequently screen-wall-dependent rush endings are sensitive to the
 camera and opponent positions, rather than to a fixed world X coordinate.
 
-Three bits of `atck_attr` change the push-back (`include/pl_work.h:533-541`). `ATR_BACK_POS` pushes the fighter away
+Three bits of `atck_attr` change the push-back (`include/pl_work.h:534-542`). `ATR_BACK_POS` pushes the fighter away
 from where the attacking player stands (`back_move_push`, `src/pl_dmg.c:1062-1075`). `ATR_BACK_WORK` pushes it away from
 the striking work, on a guard too (`src/pl_dmg.c:852-856`, `src/pl_dmg.c:1031-1034`). `ATR_BACK_TURN` pushes it by its
 own facing (`src/pl_dmg.c:1036`). `HIT_RESET` clears `atck_attr`, so a routine that sets these bits sets them again

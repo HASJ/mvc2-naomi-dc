@@ -2202,7 +2202,7 @@ done:
     return st;
 }
 
-/* pl_main.c:546-564: on idle airborne ticks the attack check precedes
+/* pl_main.c:548-566: on idle airborne ticks the attack check precedes
  * pl_jump_move. Advance only the neutral jump's vertical physics to the
  * first eligible attack tick, excluding the preceding idle ticks. */
 RrStatus rrf_preview_jump_to_height(RrMachine *m, float height)
@@ -2612,7 +2612,7 @@ static RrStatus after_fighter(RrMachine *m, int tick)
     CalcVal fly = calc_int(0);
     calc_map_get(w->fields, calc_sym("fly_flag"), &fly);
     if (!(fly.kind == CV_INT && fly.u.i == 0)) {
-        /* pl_main.c:297-299, pl_sub.c:1089-1107: ordinary wall check
+        /* pl_main.c:299-301, pl_sub.c:1089-1107: ordinary wall check
          * raises a flying fighter toward ground + DOT_Y(16), or lowers
          * it toward the grounded rival. The neutral fresh Beat route
          * has no wall exemption, catch or directional movement. */

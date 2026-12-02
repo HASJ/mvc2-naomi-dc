@@ -735,7 +735,7 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
             hit->hit_stop<0 || hit->hit_stop>127)
             return rr_unknown("unmodeled caught release");
         /* caught_blow_init, caught_slam_init, caught_down and
-         * caught_slam_hard_init (pl_main.c:1957,2123,2240,2547).
+         * caught_slam_hard_init (pl_main.c:1960,2127,2244,2551).
          * Slam and down releases install hit stop; caught_down
          * increments catch_cnt by two. */
         put(e,"routine_2",1);put(e,"catch_cnt",type.u.i==3?2:1);put(e,"pl_stance",2);

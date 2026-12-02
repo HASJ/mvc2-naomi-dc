@@ -212,7 +212,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         if (opts.airborne == 0 && !opts.normal_init)
             calc_map_set(fighter->fields, calc_sym("pl_stance"), calc_int(0));
         if (opts.airborne == 1 && opts.preview_jump) {
-            /* pl_act.c:1373-1397, pl_main.c:527-563: takeoff is
+            /* pl_act.c:1373-1397, pl_main.c:529-565: takeoff is
              * Char_Jump 0/1/2, before attack setup replaces it. */
             calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(1));
             calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(opts.preview_jump_direction));
@@ -3299,7 +3299,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
         args[1].kind == CV_INT && args[1].u.i == 0)
         return RS_MOVE_END;
-    /* pl_com.c:896-954,1303-1335. The representative fresh standing
+    /* pl_com.c:912-970,1319-1351. The representative fresh standing
      * command uses consecutive direction changes and a new button on
      * the final direction (timer 14, enough for light or heavy).
      * Validate the actual command array before admitting its final edge;
