@@ -7,7 +7,7 @@
 #include "pl03_def.h"
 
 /* pl_sp_type: her table's spare entry 0x0c */
-#define	pl03_sp_mirror			12	/* Mirror Image (hyper): the install's start */
+/* pl03_sp_mirror (12), Mirror Image's start, is in pl03_def.h with the other pl_sp_type values, where the generators read the names */
 
 /* the install's cost and drain: it takes one gauge level to start, then one level (144 points)
    every 600 frames, a point at a time, until the gauge is empty */

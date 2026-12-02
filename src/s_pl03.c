@@ -70,6 +70,8 @@ static Uint16 com_shell[] = { 3, COM_AIR, pl03_sp_shell, 0, KEY_DOWN, KEY_DOWN |
 /* Soul Drain, on the ground and in the air: one slot (com_w12) for both, since each check reads it only in its own stance */
 static Uint16 com_drain[] = { 3, COM_GROUND, pl03_sp_drain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Soul Drain (on the ground only) */
 static Uint16 com_jdrain[] = { 3, COM_AIR, pl03_sp_jdrain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Aerial Soul Drain (in the air only) */
+/* Mirror Image, on the ground (the move itself is pls03_mirror.c, whose pl03_mirror_ck reads this array; it is not static for that, and sits here with the other commands so the generators find it) */
+Uint16 com_mirror[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_mirror, 0, KEY_DOWN, 0, KEY_DOWN, KEY_PUNCH } ;	/* Mirror Image (hyper) */
 
 static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl03_main,

@@ -61,6 +61,7 @@ static const SEL_MOVE_NAME sel_move_name_03[] = {
 	{ 9, "Silhouette Blade" },	/* pl03_sp_silhouette */
 	{ 10, "Soul Drain" },	/* pl03_sp_drain */
 	{ 11, "Aerial Soul Drain" },	/* pl03_sp_jdrain */
+	{ 12, "Mirror Image" },	/* pl03_sp_mirror */
 	{ 14, "Snapback" },	/* pl03_sp_snapback */
 	{ 15, "Shell Kick" },	/* pl03_sp_shell */
 	{ -1, 0 }

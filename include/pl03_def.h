@@ -14,6 +14,7 @@
 #define	pl03_sp_silhouette		9	/* Silhouette Blade (hyper) */
 #define	pl03_sp_drain			10	/* Soul Drain (236K on the ground): a Soul Fist, slower to start, whose shot steals gauge when it hits */
 #define	pl03_sp_jdrain			11	/* Aerial Soul Drain (j236K): the air Soul Fist (LK) or the Horizontal Aerial Soul Fist (HK), slower to start, that steals gauge when it hits */
+#define	pl03_sp_mirror			12	/* Mirror Image (hyper): the install's start, 22PP (src/pls03_mirror.c) */
 #define	pl03_sp_snapback		14	/* The snapback */
 #define	pl03_sp_shell			15	/* Shell Kick (in the air) */
 

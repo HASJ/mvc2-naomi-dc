@@ -28,8 +28,8 @@ extern int host_env_on( const char *name ) ;
 
 static void mirror_copy_main( PLAYER_WORK *ew );
 
-/* 22PP: down, the stick let go, down again, and both punches together */
-static Uint16 com_mirror[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_mirror, 0, KEY_DOWN, 0, KEY_DOWN, KEY_PUNCH } ;
+/* 22PP (down, the stick let go, down again, and both punches together): the array is in s_pl03.c with her other commands */
+extern Uint16 com_mirror[] ;
 
 /*==============================================================*/
 /*			The port's switches (environment variables), read	*/
