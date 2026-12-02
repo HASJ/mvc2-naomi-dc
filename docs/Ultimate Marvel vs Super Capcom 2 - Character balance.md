@@ -303,8 +303,9 @@
         - `214HP`: the Mirror Image fires horizontally, at `236HP`'s speed
         - Aerial Soul Fists, Soul Drains and Aerial Soul Drains follow the same inverted direction logic
     - As built (`src/pls03_mirror.c`, `include/pl03_mirror.h`)
-      - The copy is held at the edge of the screen or of the stage when the same distance would put it beyond: it is then nearer the opponent than she is
-      - While it follows her the copy uses Morrigan's sprites and colours; Lilith's own sprites show only when she arrives and when she leaves
+      - The copy is not held at the edge of the screen or of the stage: when the same distance puts it off the screen or beyond the stage's wall it stands there. Its attacks still hit from there, and its shots fly in from off the screen
+      - Lilith comes out of Morrigan and flies across to her place in 28 frames, the merge's flight the other way. The same at the start, after a tag-in and when training mode turns the state on
+      - While it follows her the copy uses Morrigan's sprites and colours; Lilith's own sprites show only while she flies out of Morrigan and back into her
       - The copy also copies her pose and place while she is hit or thrown about. It does not throw, and it does not strike during her hypers or her snapback
       - The snapback is not counted as a hyper: it does not end the install
       - The gauge does not drain during a hyper's freeze; outside it the drain is exact, 144 points in 600 frames

@@ -299,6 +299,27 @@ static void shl03_00_soul_hit( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Whether the shot is kept: it is on the screen		*/
+/*			(across, or across and up and down when y is set).	*/
+/*			The twin of a Mirror Image double (mirror_mark 2)	*/
+/*			fired from off the screen is kept as well while it	*/
+/*			still flies toward the screen's middle				*/
+/*==============================================================*/
+static int shl03_00_scr_ck( PLAYER_WORK *ew, int y )
+{
+	Float mid ;
+
+	if( ew->mirror_mark == 2 ){
+		mid = scr_work.eye[0].x ;
+		if( ( ew->pos.x < mid && ew->spd.x > 0.0f ) || ( ew->pos.x > mid && ew->spd.x < 0.0f ) ){
+			if( y ) return scr_in_y_ck( ew ) ;
+			return 1 ;
+		}
+	}
+	return y ? scr_in_ck( ew ) : scr_in_x_ck( ew ) ;
+}
+
+/*==============================================================*/
 static void shl03_00_soul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static void ( *shl03_00_soul_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
@@ -307,7 +328,7 @@ static void shl03_00_soul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	ew->sub_prio = -6 ;
-	if( !scr_in_x_ck( ew ) ){
+	if( !shl03_00_scr_ck( ew, 0 ) ){
 		lw->shot_flag = 0 ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
@@ -356,7 +377,7 @@ static void shl03_00_jsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	ew->sub_prio = -6 ;
-	if( !scr_in_x_ck( ew ) ){
+	if( !shl03_00_scr_ck( ew, 0 ) ){
 		lw->shot_flag = 0 ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
@@ -400,7 +421,7 @@ static void shl03_00_dsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	ew->sub_prio = -6 ;
-	if( !scr_in_ck( ew ) ){
+	if( !shl03_00_scr_ck( ew, 1 ) ){
 		lw->shot_flag = 0 ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;

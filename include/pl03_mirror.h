@@ -1,5 +1,5 @@
 /* Morrigan's Mirror Image (hyper combo, 22PP on the ground): an install that puts her double, Lilith,
-   on the far side of the opponent's point character, where it repeats what she does, mirrored
+   on the far side of the opponent's point character (off the screen or beyond the stage's wall when she stands far from him), where it repeats what she does, mirrored
    (src/pls03_mirror.c). */
 #ifndef PL03_MIRROR_H
 #define PL03_MIRROR_H

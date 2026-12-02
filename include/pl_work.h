@@ -62,7 +62,7 @@ typedef struct PLAYER_WORK {
 	Uint8	unk_2c[0x30 - 0x2c];
 	Sint8	col_cnt;	/* 030: the palette lines the character uses */
 	Sint8	sub_prio;	/* 031: the order among works of the same prio, lowest drawn first */
-	Uint8	mirror_mark;	/* 032: a shot's: Morrigan's Mirror Image has seen it (pls03_mirror.c), so it gets no second double */
+	Uint8	mirror_mark;	/* 032: a shot's: Morrigan's Mirror Image has seen it (pls03_mirror.c), so it gets no second double: 1 her own shot, 2 the double's twin (shl03_00.c keeps a twin while it flies in from off the screen) */
 	Uint8	unk_33;
 	VEC3	pos;			/* 034 */
 	Sint32	rot[3];	/* 040: the turns about x, y and z, 16-bit angles; rot[2] is in the screen's plane */

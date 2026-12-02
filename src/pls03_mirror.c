@@ -2,7 +2,9 @@
    Lilith, on the far side of the opponent's point character. The double is a work of the
    stop-proof shot list (W_SHL_ST) that each frame takes her animation, colours and attack as they
    are, mirrored about the opponent: the same distance from him on his other side, at her height,
-   turned to face him. It strikes with her own boxes and hit data, as her (work_no), and cannot be
+   turned to face him, held at neither the screen's edge nor the stage's wall. When it starts,
+   Lilith comes out of Morrigan and flies across to her place (the end's flight to her, the other
+   way). It strikes with her own boxes and hit data, as her (work_no), and cannot be
    struck, pushed or thrown. The install costs a level to start, then drains a level every 600
    frames until the gauge is empty; 22PP again ends it at no cost, and so does any other hyper
    combo of hers. The install's state is in her tlocal (pl03_mirror.h), nothing in file-scope
@@ -134,8 +136,8 @@ static void mirror_log( PLAYER_WORK *pl_w, const char *ev )
 }
 
 /*==============================================================*/
-/*			The install starts: Lilith comes down at once, so	*/
-/*			that she falls while the hyper's flash stops the	*/
+/*			The install starts: Lilith comes out of Morrigan at once, so	*/
+/*			that she flies out while the hyper's flash stops the	*/
 /*			game (the double's list runs through it)			*/
 /*==============================================================*/
 static void mirror_on( PLAYER_WORK *pl_w )
@@ -279,23 +281,16 @@ void pl03_sp_mirror_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			Where the double stands: as far beyond the			*/
-/*			opponent as she is before him, but inside the		*/
-/*			screen's walls (pl_wall_ck) and the stage			*/
+/*			Where the double stands: the true mirror of her		*/
+/*			about the opponent, as far beyond him as she is		*/
+/*			before him. Nothing holds it: it may be off the		*/
+/*			screen and beyond the stage's wall (it is not a		*/
+/*			player work, so the camera, the walls and the push	*/
+/*			code never see it)									*/
 /*==============================================================*/
-#define	MIRROR_WALL		285.0f	/* how far from the camera's eye the screen's walls are (pl_wall_ck) */
-
 static Float mirror_copy_x( PLAYER_WORK *pl_w )
 {
-	Float x = pl_w->target_w->pos.x * 2.0f - pl_w->pos.x ;
-	Float lo = scr_work.eye[0].x - MIRROR_WALL ;
-	Float hi = scr_work.eye[0].x + MIRROR_WALL ;
-
-	if( lo < scr_work.stage_left + 35.0f ) lo = scr_work.stage_left + 35.0f ;
-	if( hi > scr_work.stage_right - 35.0f ) hi = scr_work.stage_right - 35.0f ;
-	if( x < lo ) x = lo ;
-	if( x > hi ) x = hi ;
-	return x ;
+	return pl_w->target_w->pos.x * 2.0f - pl_w->pos.x ;
 }
 
 /*==============================================================*/
@@ -366,7 +361,7 @@ static void mirror_shot_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK *sw
 	tw->type = sw->type < sizeof( mirror_shot_type ) ? mirror_shot_type[sw->type] : sw->type ;
 	tw->sub_type = sw->sub_type ;
 	tw->ef_no = sw->ef_no ;
-	tw->mirror_mark = 1 ;
+	tw->mirror_mark = 2 ;	/* 2: a twin (shl03_00 keeps it while it flies in from off the screen) */
 	tw->work_func( tw ) ;	/* its start, now, from her as she fired hers */
 	d = tw->pos.x - pl_w->pos.x ;
 	tw->pos.x = ew->pos.x - d ;
@@ -393,6 +388,24 @@ static void mirror_shots( PLAYER_WORK *ew, PLAYER_WORK *pl_w, int twin )
 	}
 }
 
+/*--------------------------------------------------------------*/
+/* MVC2_MIRROR_TRACE: a line a frame for each twin shot still out: where it is, the step it is in (r0 1 flying, 2 and up gone,
+   r1 1 once it has touched something) and what it touched */
+static void mirror_twin_trace( PLAYER_WORK *pl_w )
+{
+#ifdef HOST_PORT
+	PLAYER_WORK *sw ;
+
+	if( !MIRROR_TRACE ) return ;
+	for( sw = work_top[W_SHL] ; sw ; sw = sw->behind_w ){
+		if( sw->ef_no != MIRROR_SHOT_EF_NO || sw->master_w != pl_w || sw->mirror_mark != 2 ) continue ;
+		host_log( "MIRROR_TW f=%u type=%d pos=(%.1f,%.1f) spd=(%.2f,%.2f) r0=%d r1=%d hit=%02x box=%d eye=%.1f in=%d",
+			host_frame(), sw->type, sw->pos.x, sw->pos.y, sw->spd.x, sw->spd.y, sw->routine_0, sw->routine_1,
+			sw->hit_flag & 0xff, sw->hit_box_no, scr_work.eye[0].x, scr_in_x_ck( sw ) ) ;
+	}
+#endif
+}
+
 /****************************************************************/
 /*			Her Soul Fist commands, as they pass: while the		*/
 /*			install is on each takes PL03_MIRROR_SHOT_POINTS,	*/
@@ -414,7 +427,7 @@ int pl03_mirror_shot_pay( PLAYER_WORK *pl_w )
 
 /****************************************************************/
 /*			Training's character state: on at no cost and		*/
-/*			without her start pose (Lilith still comes down),	*/
+/*			without her start pose (Lilith still flies out),	*/
 /*			off as 22PP again; the drain runs as usual			*/
 /****************************************************************/
 int pl03_mirror_train_set( PLAYER_WORK *pl_w, int on )
@@ -444,12 +457,13 @@ static void mirror_copy_trace( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PLAYER_WORK *em = pl_w->target_w ;
 
 	if( !MIRROR_TRACE ) return ;
-	host_log( "MIRROR f=%u pl=%d her=(%.1f,%.1f) dir=%d r1=%d act=%d grp=%d no=%d spr=%d atck=%02x box=%d copy=(%.1f,%.1f) dir=%d disp=%d hit=%02x combo=%d opp=(%.1f) vit=%d gauge=%d acc=%d",
+	host_log( "MIRROR f=%u pl=%d her=(%.1f,%.1f) dir=%d r1=%d act=%d grp=%d no=%d spr=%d atck=%02x box=%d copy=(%.1f,%.1f) dir=%d disp=%d hit=%02x combo=%d opp=(%.1f) vit=%d gauge=%d acc=%d eye=%.1f walls=(%.1f,%.1f) in=%d",
 		host_frame(), pl_w->pl_no, pl_w->pos.x, pl_w->pos.y, pl_w->disp_dir, pl_w->routine_1, pl_w->act_st,
 		pl_w->char_no.b.grp, pl_w->char_no.b.no, ( int )pl_w->spr_no, pl_w->atck_no,
 		pl_w->frame_box ? pl_w->frame_box->atck_box : -1,
 		ew->pos.x, ew->pos.y, ew->disp_dir, ew->disp_flag, ew->hit_flag & 0xff, pl_w->combo_cnt,
-		em ? em->pos.x : 0.0f, em ? em->vital_new : -1, mirror_gauge_points( pl_w ), ( int )mw->drain_acc ) ;
+		em ? em->pos.x : 0.0f, em ? em->vital_new : -1, mirror_gauge_points( pl_w ), ( int )mw->drain_acc,
+		scr_work.eye[0].x, scr_work.stage_left, scr_work.stage_right, scr_in_x_ck( ew ) ) ;
 #endif
 }
 
@@ -482,12 +496,28 @@ static void mirror_hit_her_test( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 /*==============================================================*/
 /*			The double's own moves: Lilith of her intro			*/
-/*			(Char_Appear 3 falling, 4 landing, 5 going into		*/
-/*			her), on the double's side							*/
+/*			(Char_Appear 5, going into her), on the double's	*/
+/*			side: she comes out of Morrigan and flies to her	*/
+/*			place, and flies back into her when it ends. The	*/
+/*			same flight both ways, in the same frames			*/
 /*==============================================================*/
-#define	MIRROR_LEAVE_FRAMES	28	/* her flight back, in frames: Char_Appear 5 up to its loop */
+#define	MIRROR_FLY_FRAMES	28	/* her flight, in frames: Char_Appear 5 up to its loop */
 
-enum { MIRROR_MADE, MIRROR_FALL, MIRROR_LAND, MIRROR_FOLLOW, MIRROR_LEAVE, MIRROR_GONE, MIRROR_FREE } ;
+enum { MIRROR_MADE, MIRROR_OUT, MIRROR_FOLLOW, MIRROR_LEAVE, MIRROR_GONE, MIRROR_FREE } ;
+
+/* one frame of the flight: the pose plays and she closes the gap to the target by a share of what is left (the
+   whole of it on the last frame), so the target may move on meanwhile; timer0 counts the frames left */
+static int mirror_copy_fly( PLAYER_WORK *ew, Float tx, Float ty )
+{
+	Sint16 t ;
+
+	pl_char_move( ew ) ;
+	t = ew->timer0 ;
+	if( t < 1 ) t = 1 ;
+	ew->pos.x += ( tx - ew->pos.x ) / t ;
+	ew->pos.y += ( ty - ew->pos.y ) / t ;
+	return -- ew->timer0 <= 0 ;
+}
 
 static void mirror_copy_pose( PLAYER_WORK *ew, Uint8 no )
 {
@@ -512,7 +542,7 @@ static void mirror_copy_hide( PLAYER_WORK *ew )
 /*			has taken its place, flies back into her when the	*/
 /*			install ends (but is gone at once at the round's	*/
 /*			end or her knock-out), and is gone while she is not the point		*/
-/*			character (it comes down again when she is back)	*/
+/*			character (it flies out again when she is back)	*/
 /*==============================================================*/
 static int mirror_copy_stay( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
@@ -530,7 +560,7 @@ static int mirror_copy_stay( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			return 0 ;
 		}
 		ew->routine_0 = MIRROR_LEAVE ;
-		ew->timer0 = MIRROR_LEAVE_FRAMES ;
+		ew->timer0 = MIRROR_FLY_FRAMES ;
 		ew->disp_dir = pl_w->pos.x > ew->pos.x ;	/* turned to her */
 		mirror_copy_pose( ew, 5 ) ;
 		return 0 ;
@@ -544,57 +574,42 @@ static int mirror_copy_stay( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void mirror_copy_main( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
-	Sint16 t ;
 
 	switch( ew->routine_0 ){
-	case MIRROR_MADE:	/* her sprites and colours, high above its place */
-		ew->routine_0 = MIRROR_FALL ;
+	case MIRROR_MADE:	/* her sprites and colours, on Morrigan, where the end's flight finishes */
+		ew->routine_0 = MIRROR_OUT ;
 		ew->be_flag = 1 ;
 		mirror_copy_follow( ew, pl_w ) ;
 		ew->disp_flag = 1 ;
-		ew->pos.y = pl_w->ground_y + DOT_Y( 256.0f ) ;
-		ew->spd.y = -DOT_Y( 6.0f ) ;
-		ew->acc.y = 0.13392857f ;
-		mirror_copy_pose( ew, 3 ) ;
+		ew->pos.x = pl_w->pos.x ;
+		ew->pos.y = pl_w->pos.y ;
+		ew->timer0 = MIRROR_FLY_FRAMES ;
+		ew->disp_dir = mirror_copy_x( pl_w ) > pl_w->pos.x ;	/* turned the way she goes */
+		mirror_copy_pose( ew, 5 ) ;
 		mirror_shots( ew, pl_w, 0 ) ;
 		pl_shadow_set( ew ) ;
 		break ;
-	case MIRROR_FALL:	/* down to the ground, kept beyond the opponent (pls03_03_appear_fall) */
+	case MIRROR_OUT:	/* out of her and across to her place beyond the opponent (the end's flight the other way) */
 		if( !mirror_copy_stay( ew, pl_w ) ) break ;
-		ew->pos.x = mirror_copy_x( pl_w ) ;
-		ew->disp_dir = pl_w->disp_dir ^ 1 ;
-		ew->pos.y += ew->spd.y ;
-		ew->spd.y += ew->acc.y ;
-		if( ew->pos.y > pl_w->ground_y ){
-			pl_char_move( ew ) ;
-			break ;
+		if( mirror_copy_fly( ew, mirror_copy_x( pl_w ), pl_w->pos.y ) ){
+			ew->routine_0 = MIRROR_FOLLOW ;
+			ew->timer1 = 0 ;
 		}
-		ew->pos.y = pl_w->ground_y ;
-		ew->routine_0 = MIRROR_LAND ;
-		mirror_copy_pose( ew, 4 ) ;
-		break ;
-	case MIRROR_LAND:
-		if( !mirror_copy_stay( ew, pl_w ) ) break ;
-		ew->pos.x = mirror_copy_x( pl_w ) ;
-		ew->disp_dir = pl_w->disp_dir ^ 1 ;
-		if( pl_char_move( ew ) < 0 ) ew->routine_0 = MIRROR_FOLLOW ;
+		mirror_copy_trace( ew, pl_w ) ;
 		break ;
 	case MIRROR_FOLLOW:	/* her frame, mirrored; her new shots get theirs */
 		if( !mirror_copy_stay( ew, pl_w ) ) break ;
 		mirror_copy_follow( ew, pl_w ) ;
 		mirror_shots( ew, pl_w, 1 ) ;
+		mirror_twin_trace( pl_w ) ;
 		hit_work_set( ew ) ;
 		mirror_copy_trace( ew, pl_w ) ;
 		if( ew->timer1 < 0x7fff ) ew->timer1 ++ ;
 		mirror_hit_her_test( ew, pl_w ) ;
 		break ;
 	case MIRROR_LEAVE:	/* back into her, wherever she is and whatever she does */
-		pl_char_move( ew ) ;
-		t = ew->timer0 ;
-		ew->pos.x += ( pl_w->pos.x - ew->pos.x ) / t ;
-		ew->pos.y += ( pl_w->pos.y - ew->pos.y ) / t ;
+		if( mirror_copy_fly( ew, pl_w->pos.x, pl_w->pos.y ) ) mirror_copy_hide( ew ) ;
 		mirror_copy_trace( ew, pl_w ) ;
-		if( -- ew->timer0 <= 0 ) mirror_copy_hide( ew ) ;
 		break ;
 	case MIRROR_GONE:	/* a frame for its shadow to go */
 		ew->routine_0 = MIRROR_FREE ;
