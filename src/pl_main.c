@@ -5,6 +5,7 @@
 #include "pl_color.h"
 #include "pl_act.h"
 #include "pl_bounce.h"
+#include "pl03_def.h"
 
 extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );	/* s_pl14 declares it as an int */
 extern int pl_active_tag_out_ck( PLAYER_WORK *pl_w );
@@ -1130,6 +1131,7 @@ static void act_air_guard_back( PLAYER_WORK *pl_w )
 
 int pl_nml_atck_kara_ok( const PLAYER_WORK *pl_w )
 {
+	if( pl_w->pl_type == PL_MORRIGAN && ( pl_w->atck_no & ATCK_NO_MASK ) == pl03_at_fwd_hk ) return 0 ;	/* her 6HK takes no dash cancel, kara included */
 	return pl_w->act_st == N_NML_ATCK && !pl_w->hit_flag && !pl_w->hit_stop && pl_w->pl_no < 2 && nml_atck_frames[pl_w->pl_no] <= 2 ;
 }
 

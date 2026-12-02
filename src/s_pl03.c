@@ -98,6 +98,8 @@ static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl03_tlocal_init,
 } ;
 
+static void pl03_com_ck_std( PLAYER_WORK *pl_w );
+extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );
 static Uint8 soul_ck( PLAYER_WORK *pl_w );
 static Uint8 jsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 dsoul_ck( PLAYER_WORK *pl_w );
@@ -133,7 +135,59 @@ void pl03_tbl_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			Commands											*/
 /****************************************************************/
+/*--------------------------------------------------------------*/
+/*			6HK's cancel: once its last hit (pl03_at_fwd_hk_last)*/
+/*			has hit, she may cancel it into 2HP (the stick down,	*/
+/*			HP) or into any ground special or hyper. The hop has	*/
+/*			her in the air with the whole move marked as no		*/
+/*			cancel (CG_ATCK_NG), and those moves start only on	*/
+/*			the ground, so for the checks she is stood on the	*/
+/*			ground with the marks cleared; if nothing starts,		*/
+/*			every field is put back and the hop goes on as it	*/
+/*			was (recovery unchanged). If a move starts, the hop's	*/
+/*			speed is dropped. Never a dash or a jump: those		*/
+/*			checks (pl03_com_ck_std) only set flags, and the		*/
+/*			kara window of pl_main.c that starts a dash leaves	*/
+/*			this move out (pl_nml_atck_kara_ok).					*/
+/*--------------------------------------------------------------*/
+static Sint8 hk_last_tbl[4] = { -1, 2, -1, -1 } ;	/* by button LP, HP, LK, HK: only HP, as the heavy punch */
+
 void pl03_com_ck( PLAYER_WORK *pl_w )
+{
+	Uint8 sv_stance = pl_w->pl_stance ;
+	Uint8 sv_cg = pl_w->cg_atck_flag ;
+	Float sv_y = pl_w->pos.y ;
+	Sint8 *sv_chain = pl_w->chain_tbl ;
+
+	if( pl_w->act_st != N_NML_ATCK || pl_w->routine_1 != PL_NORM || pl_w->routine_2 != 1
+	 || ( pl_w->atck_no & ATCK_NO_MASK ) != pl03_at_fwd_hk_last || sv_stance != STANCE_AIR
+	 || ( ( Uint8 )pl_w->hit_flag & ( HR_HIT | HR_GUARD | HR_ARMOR | HR_KIND_MASK ) ) != HR_HIT ){
+		pl03_com_ck_std( pl_w ) ;
+		return ;
+	}
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->cg_atck_flag &= ~CG_ATCK_ALL ;
+	pl03_com_ck_std( pl_w ) ;
+	if( pl_w->act_st == N_NML_ATCK && ( pl_w->pl_new_lvbt & KEY_DOWN ) ){
+		pl_w->chain_tbl = hk_last_tbl ;
+		if( pl_nml_atck_ck( pl_w ) ){
+			pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+			return ;
+		}
+	}
+	if( pl_w->act_st == N_NML_ATCK ){	/* nothing started (or an assist, which leaves her in the hop) */
+		pl_w->pl_stance = sv_stance ;
+		pl_w->pos.y = sv_y ;
+		pl_w->cg_atck_flag = sv_cg ;
+		pl_w->chain_tbl = sv_chain ;
+		return ;
+	}
+	pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+}
+
+/*==============================================================*/
+static void pl03_com_ck_std( PLAYER_WORK *pl_w )
 {
 	if( pl_v_combi_ck( pl_w ) ) return ;
 	if( pl_assist_ck( pl_w ) ) return ;

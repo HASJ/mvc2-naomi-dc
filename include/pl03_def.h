@@ -19,7 +19,10 @@
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl03_at_jdown_hk		0x12	/* Jump HK with the stick down (stops the jump) */
-#define	pl03_at_fwd_hk			0x13	/* Stand HK with the stick forward */
+#define	pl03_at_fwd_hk			0x13	/* Stand HK with the stick forward (6HK): the hop's first hit; stand_hk_jump sets the next three from the animation's cg_type */
+#define	pl03_at_fwd_hk_2		0x14	/* 6HK, second hit */
+#define	pl03_at_fwd_hk_3		0x15	/* 6HK, third hit */
+#define	pl03_at_fwd_hk_last		0x16	/* 6HK, last hit: the shallow ground bounce, and the cancel (pl03_com_ck in s_pl03.c) */
 #define	pl03_at_shell			0x17	/* Shell Kick in the air (sp_shell) */
 #define	pl03_at_crouch_lp_2		0x1b	/* Crouch LP, second hit */
 #define	pl03_at_dback_hp		0x1c	/* Crouch HP with the stick back */

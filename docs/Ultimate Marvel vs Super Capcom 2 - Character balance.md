@@ -233,6 +233,18 @@
   - [] The 60 degree Soul Fist combos after it
     - It does not, at any distance or power: at angle 31 the opponent drifts away about 3.8 dots a frame, the 60 degree shot moves 5 across, and by the time it is under them it has climbed past. The frames show it pass just behind the opponent at head height
     - Past about 130 dots the 30 degree shot misses as well: the opponent has landed before it arrives
+- 6HK
+  - [x] Soft knockdown
+    - The move ends in it through the last hit's bounce. Hits 1 to 3 stay ordinary hit stun: as soft knockdowns the first one drops the opponent and the other three miss
+  - [x] Only its last hit causes a very shallow ground bounce
+    - `bounce_rules[]` (`src/pl_bounce.c`) row for hit row 16 (`pl03_at_fwd_hk_last`), bounce height 2.00 against 8.00 for the other ground bounces: the opponent rises about 14 dots for about 12 frames. It counts as the combo's ground bounce
+  - [x] The last hit can be cancelled into `2HP` or into a ground special or hyper
+    - Only after the last hit has hit (not guarded, not whiffed), and until her hop lands. `2HP` needs the stick down: HP alone gives nothing
+    - `2HP` pressed up to about 12 frames after the last hit still reaches the opponent
+    - The hop has her in the air, so the cancel puts her on the ground at once, from at most about 30 dots up (`pl03_com_ck`, `src/s_pl03.c`)
+  - [x] No dash cancel
+    - Not even the first two frames' dash cancel that every normal has (`pl_nml_atck_kara_ok`, `src/pl_main.c`)
+  - Damage, hit count, startup and recovery are unchanged
 - [x] 6-way air dash
   - Her original Up, Forward/Neutral and Down air dashes
   - [x] Plus UpBack, Backwards and DownBack air dashes
