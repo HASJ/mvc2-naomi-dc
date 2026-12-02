@@ -362,7 +362,16 @@ static const char *tip_for_var(const char *var)
     char *attr = util_xstrndup(s, len);
     const char *name = util_startswith(attr, "var_") ? attr + 4 : attr;
     const char *key = lookup_alias(name);
-    const char *res = tooltip_field(key) ? key : "";
+    const char *res = "";
+    /* key may point into attr, which is freed here: answer with the table's own copy of the key */
+    if (tooltip_field(key)) {
+        for (size_t i = 0; i < TOOLTIP_N_FIELDS; i++) {
+            if (!strcmp(TOOLTIP_FIELD_KEYS[i], key)) {
+                res = TOOLTIP_FIELD_KEYS[i];
+                break;
+            }
+        }
+    }
     free(attr);
     return res;
 }
