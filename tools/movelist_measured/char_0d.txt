@@ -1,6 +1,6 @@
 MVC2MRES 1
 RES	0d	norm_5lp	OK	8	5	5	31	-17	-18	
-RES	0d	norm_5mp	OK	12	7	7	31	Launch	-	st_from_hit,keep_act,chain,chain_whiffed
+RES	0d	norm_5mp	OK	12	7	7	31	Launch	-20	st_from_hit,keep_act,chain
 RES	0d	norm_5hp	OK	14	2	2	50	Launch	-32	
 RES	0d	norm_5lk	OK	5	4	4	22	-14	-8	
 RES	0d	norm_5mk	OK	11	1	1	0	Launch	-13	st_from_hit,keep_act,keep_rec,chain
@@ -15,7 +15,7 @@ RES	0d	norm_jlp	OK	7	12	12	4	+11	+17
 RES	0d	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	0d	norm_jhp	OK	15	9	9	20	-3	-4	
 RES	0d	norm_jlk	OK	6	10	10	9	-7	-1	
-RES	0d	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	0d	norm_jmk	OK	9	5	5	0	+16	+15	st_from_hit,keep_act,keep_rec,chain
 RES	0d	norm_jhk	OK	16	8	8	10	+17	+16	
 RES	0d	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	0d	sp_charge:LK	OK	11	15	15	30	Launch	-27	

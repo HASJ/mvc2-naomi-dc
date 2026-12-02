@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Ryu (00)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
-
-## Ryu (00): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 11 | - |  |
-| rec | - | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+9 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ryu (00): Jumping Kick `cmd_6_hk`
 

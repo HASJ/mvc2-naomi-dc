@@ -15,7 +15,7 @@ RES	1e	norm_jlp	OK	6	10	10	0	+10	+9
 RES	1e	norm_jmp	OK	6	2	2	0	+17	+12	st_from_hit,keep_act,keep_rec,chain
 RES	1e	norm_jhp	OK	9	6	6	4	+14	+9	
 RES	1e	norm_jlk	OK	8	10	10	0	+8	+7	
-RES	1e	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=1403
+RES	1e	norm_jmk	OK	10	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,air_close
 RES	1e	norm_jhk	OK	8	6	6	8	+11	+6	
 RES	1e	cmd_6_hp	OK	27	8	8	16	-1	-6	
 RES	1e	cmd_6_hk	OK	17	2	2	9	+8	+3	

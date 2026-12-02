@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Hulk (0d)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Hulk (0d): Jump MP `norm_jmp`
 
@@ -15,20 +15,6 @@ Input `j.MP`, status RANGE_UNPROVEN.
 | blk | - | - |  |
 
 Harness note: chain_not_air,first=0b00
-
-## Hulk (0d): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 10 | - |  |
-| rec | 10 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Hulk (0d): Gamma Slam (LP) `sp_slam:LP`
 

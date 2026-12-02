@@ -9,7 +9,7 @@ RES	08	norm_2lp	OK	4	2	2	9	+1	+0
 RES	08	norm_2mp	OK	6	6	6	17	-4	-9	st_from_hit,keep_act,chain
 RES	08	norm_2hp	OK	5	8	8	27	Launch	-17	
 RES	08	norm_2lk	OK	4	2	2	10	+0	-1	
-RES	08	norm_2mk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0a00
+RES	08	norm_2mk	OK	4	4	4	10	Launch	+0	st_from_hit,keep_act,chain
 RES	08	norm_2hk	OK	5	6	6	22	KD	-10	
 RES	08	norm_jlp	OK	5	13	13	4	+5	+4	
 RES	08	norm_jmp	OK	5	3	3	0	+18	+13	st_from_hit,keep_act,keep_rec,chain

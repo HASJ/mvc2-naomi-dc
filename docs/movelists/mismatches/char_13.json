@@ -23,27 +23,6 @@
   {
     "char": "13",
     "name": "Ruby Heart",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "9",
-      "act": "3",
-      "rec": "8",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "13",
-    "name": "Ruby Heart",
     "move_id": "sp_schwarz:LP",
     "move": "Schwarzaile (LP)",
     "input": "236+LP",

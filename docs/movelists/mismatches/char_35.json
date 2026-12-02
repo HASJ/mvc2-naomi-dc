@@ -91,27 +91,6 @@
   {
     "char": "35",
     "name": "Blackheart",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "8",
-      "rec": "6",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "35",
-    "name": "Blackheart",
     "move_id": "sp_thunder:LP",
     "move": "Dark Thunder (LP)",
     "input": "41236+LP",

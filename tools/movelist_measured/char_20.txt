@@ -12,7 +12,7 @@ RES	20	norm_2lk	OK	4	2	2	6	+4	+3
 RES	20	norm_2mk	OK	6	3	3	16	+0	-5	st_from_hit,keep_act,chain
 RES	20	norm_2hk	OK	9	2	2	19	KD	-1	
 RES	20	norm_jlp	OK	5	10	10	7	-5	-6	
-RES	20	norm_jmp	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,air_close
+RES	20	norm_jmp	OK	7	1	1	0	+18	+12	st_from_hit,keep_act,keep_rec,chain,air_close
 RES	20	norm_jhp	OK	9	5	5	11	+22	+15	
 RES	20	norm_jlk	OK	4	10	10	9	+3	+2	
 RES	20	norm_jmk	OK	6	5	5	1	+18	+13	st_from_hit,keep_act,keep_rec,chain

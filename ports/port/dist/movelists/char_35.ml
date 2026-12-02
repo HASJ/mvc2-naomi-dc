@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	3	10	3	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	-	-	-	-	-	-	
 MOVE	NORM	Jump HP	j.HP	-	-	-	-	-	-	
 MOVE	NORM	Jump LK	j.LK	5	10	10	+11	+10	M	Overhead
-MOVE	NORM	Jump MK	j.MK	8	8	6	-	-	C	Overhead,AirFin
+MOVE	NORM	Jump MK	j.MK	8	8	6	+18	-	M	Overhead,AirFin,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	
 MOVE	SPEC	Dark Thunder (LP)	41236+LP	18	1	86	KD	-55	M	Projectile
 MOVE	SPEC	Dark Thunder (HP)	41236+HP	18	1	86	KD	-61	M	Projectile,Calc:Blk

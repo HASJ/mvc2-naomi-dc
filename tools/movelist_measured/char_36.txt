@@ -15,7 +15,7 @@ RES	36	norm_jlp	OK	4	10	10	8	+11	+10	air_low
 RES	36	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	36	norm_jhp	OK	15	8	8	17	+24	+17	keep_rec
 RES	36	norm_jlk	OK	5	8	8	9	-5	-6	
-RES	36	norm_jmk	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
+RES	36	norm_jmk	OK	7	1	1	0	+18	+12	st_from_hit,keep_act,keep_rec,chain
 RES	36	norm_jhk	OK	10	6	6	22	-3	-10	
 RES	36	cmd_4_hk	OK	9	6	6	23	-4	-	unblocked
 RES	36	cmd_j_2hk	OK	11	14	14	0	-26	-33	keep_act,until_land,keep_rec

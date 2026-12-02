@@ -1,48 +1,6 @@
 # Computed versus measured mismatches: Servbot (3a)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
-
-## Servbot (3a): Stand MP `norm_5mp`
-
-Input `5MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 4 | - |  |
-| rec | 4 | - |  |
-| hit | +11 | - |  |
-| blk | +6 | - |  |
-
-Harness note: chain_not_touched,first=0700
-
-## Servbot (3a): Stand MK `norm_5mk`
-
-Input `5MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 4 | - |  |
-| rec | 4 | - |  |
-| hit | +11 | - |  |
-| blk | +6 | - |  |
-
-Harness note: chain_not_touched,first=0800
-
-## Servbot (3a): Crouch MP `norm_2mp`
-
-Input `2MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 6 | - |  |
-| rec | 21 | - |  |
-| hit | -8 | - |  |
-| blk | -13 | - |  |
-
-Harness note: chain_not_touched,first=0900
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Servbot (3a): Kobun Fire (LP) `sp_fire:LP`
 

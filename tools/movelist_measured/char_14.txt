@@ -12,7 +12,7 @@ RES	14	norm_2lk	OK	4	2	2	15	-1	-2
 RES	14	norm_2mk	OK	7	0	0	0	Launch	-4	st_from_hit,keep_act,keep_rec,chain
 RES	14	norm_2hk	OK	11	2	2	32	Launch	-11	
 RES	14	norm_jlp	OK	5	6	6	14	-6	-7	
-RES	14	norm_jmp	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,mash_spaced
+RES	14	norm_jmp	OK	7	1	1	0	+18	+12	st_from_hit,keep_act,keep_rec,chain,mash_spaced
 RES	14	norm_jhp	OK	11	6	6	17	+14	+9	
 RES	14	norm_jlk	OK	5	8	8	14	+8	+7	
 RES	14	norm_jmk	OK	7	1	1	1	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed

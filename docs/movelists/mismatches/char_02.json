@@ -2,27 +2,6 @@
   {
     "char": "02",
     "name": "Guile",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "10",
-      "act": "5",
-      "rec": "15",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c03",
-    "code_timers": []
-  },
-  {
-    "char": "02",
-    "name": "Guile",
     "move_id": "cmd_4_lk",
     "move": "Back Light Kick",
     "input": "4+LK",

@@ -2,27 +2,6 @@
   {
     "char": "06",
     "name": "Cyclops",
-    "move_id": "norm_2mk",
-    "move": "Crouch MK",
-    "input": "2MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "4",
-      "act": "6",
-      "rec": "18",
-      "hit": "Launch",
-      "blk": "-9"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0a00",
-    "code_timers": []
-  },
-  {
-    "char": "06",
-    "name": "Cyclops",
     "move_id": "sp_blast:LP",
     "move": "Optic Blast (LP)",
     "input": "236+LP",

@@ -19,7 +19,7 @@ MOVE	NORM	Crouch LP	2LP	6	2	7	+5	+4	M
 MOVE	NORM	Crouch MP	2MP	7	2	10	+9	+4	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	-	-	-	-	-	-	Projectile
 MOVE	NORM	Crouch LK	2LK	6	2	10	+2	+1	M	Low
-MOVE	NORM	Crouch MK	2MK	4	6	18	Launch	-9	C	
+MOVE	NORM	Crouch MK	2MK	4	6	18	Launch	-9	M	Calc:Act
 MOVE	NORM	Crouch HK	2HK	9	2	29	KD	-13	M	Low
 MOVE	NORM	Jump LP	j.LP	5	10	14	+10	+9	M	Overhead
 MOVE	NORM	Jump MP	j.MP	4	6	12	+18	-	M	Overhead,Calc:Act/Rec
@@ -30,7 +30,7 @@ MOVE	NORM	Jump HK	j.HK	7	3	15	+17	+12	M	Overhead,AirFin
 MOVE	CMD	Jump Down MP	j.2MP	6	10	3	+24	-	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Jump Down HP	j.2HP	8	9	7	+17	+10	M	Overhead,AirFin
 MOVE	CMD	Jump Down LK	j.2LK	5	10	14	-5	-10	M	Overhead
-MOVE	CMD	Jump Down MK	j.2MK	7	8	10	+18	-	M	Overhead,Calc:Act/Rec
+MOVE	CMD	Jump Down MK	j.2MK	7	8	10	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Jump Down HK	j.2HK	8	7	12	+7	+0	M	Overhead,AirFin
 MOVE	CMD	Beam Throw	63214+P	-	-	-	-	-	-	Throw
 MOVE	CMD	Crouching Kick Throw	1/3+HK	-	-	-	-	-	-	Throw

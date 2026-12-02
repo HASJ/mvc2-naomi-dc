@@ -21,10 +21,10 @@ Normals
   Move      | Input | St | Act    | Rec | Hit    | Blk | Src | Properties
   ----------+-------+----+--------+-----+--------+-----+-----+----------------------
   Stand LP  | 5LP   | 4  | 4      | 8   | +0     | -1  | [M] |
-  Stand MP  | 5MP   | 10 | 4      | 16  | -1     | -6  | [M] | Calc:Act/Blk
+  Stand MP  | 5MP   | 10 | 4      | 16  | -1     | -6  | [M] | Calc:Act
   Stand HP  | 5HP   | 10 | 38(14) | 26  | -15    | -28 | [M] |
   Stand LK  | 5LK   | 5  | 3      | 9   | +0     | -1  | [M] |
-  Stand MK  | 5MK   | 6  | 2      | 10  | Launch | +6  | [C] | Launcher
+  Stand MK  | 5MK   | 6  | 2      | 10  | Launch | +6  | [M] | Launcher,Calc:Act
   Stand HK  | 5HK   | -  | -      | -   | -      | -   | [-] |
   Crouch LP | 2LP   | 5  | 4      | 8   | +0     | -1  | [M] |
   Crouch MP | 2MP   | 7  | 6      | 12  | +1     | -4  | [M] | Calc:Act

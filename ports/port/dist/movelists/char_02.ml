@@ -12,7 +12,7 @@ MOVE	NORM	Stand LP	5LP	4	2	9	+1	+0	M	Calc:Blk
 MOVE	NORM	Stand MP	5MP	6	4	16	+1	-4	M	Calc:Act/Blk
 MOVE	NORM	Stand HP	5HP	9	4	21	+4	-3	M	
 MOVE	NORM	Stand LK	5LK	5	4	8	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	8	4	12	+3	-2	M	Calc:Act/Blk
+MOVE	NORM	Stand MK	5MK	8	4	12	+3	-2	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	9	3	26	-4	-11	M	
 MOVE	NORM	Crouch LP	2LP	4	1	7	+4	+3	M	
 MOVE	NORM	Crouch MP	2MP	6	4	13	+2	-3	M	Calc:Act
@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	3	10	10	-8	-9	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	8	6	+18	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	9	4	10	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	10	6	+5	+4	M	Overhead
-MOVE	NORM	Jump MK	j.MK	10	5	15	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	10	5	15	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	8	5	13	+15	+10	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	8	6	25	-6	-13	M	
 MOVE	CMD	Back Heavy Punch	4+HP	10	6	14	+5	-2	M	

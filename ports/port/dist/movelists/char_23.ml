@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	6	10	10	+5	+4	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	8	2	+17	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	15	6	4	+13	+8	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	10	7	9	+4	+3	M	Overhead
-MOVE	NORM	Jump MK	j.MK	9	10	4	+18	-	M	Overhead,Calc:Act/Rec
+MOVE	NORM	Jump MK	j.MK	9	10	4	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	8	10	+14	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gadouken (LP)	236+LP	13	1	33	Launch	-15	M	Projectile

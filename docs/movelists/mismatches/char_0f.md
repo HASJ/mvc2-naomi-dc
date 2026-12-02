@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Doctor Doom (0f)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Doctor Doom (0f): Jump MP `norm_jmp`
 
@@ -15,20 +15,6 @@ Input `j.MP`, status RANGE_UNPROVEN.
 | blk | - | - |  |
 
 Harness note: chain_not_air,first=0b00
-
-## Doctor Doom (0f): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 4 | - |  |
-| rec | 16 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Doctor Doom (0f): Plasma Beam (LP) `sp_plasma:LP`
 

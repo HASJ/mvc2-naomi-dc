@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Dhalsim (25)
 
-15 move(s) where the in-game measurement differs from the computed frame data.
+14 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Dhalsim (25): 2LK (far) `norm_2lk:far`
 
@@ -83,20 +83,6 @@ Input `j.2LK`, status OK.
 | blk | - | -1 |  |
 
 Harness note: far_whiff
-
-## Dhalsim (25): Jump MK, stick down `cmd_j_2mk`
-
-Input `j.2MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 15 | - |  |
-| act | 16 | - |  |
-| rec | - | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c09
 
 ## Dhalsim (25): Jump HK, stick down `cmd_j_2hk`
 

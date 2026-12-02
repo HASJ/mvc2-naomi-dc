@@ -23,27 +23,6 @@
   {
     "char": "0f",
     "name": "Doctor Doom",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "16",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "0f",
-    "name": "Doctor Doom",
     "move_id": "sp_plasma:LP",
     "move": "Plasma Beam (LP)",
     "input": "236+LP",

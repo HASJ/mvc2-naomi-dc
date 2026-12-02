@@ -37,7 +37,7 @@ RES	25	norm_jhk:near	OK	9	4	4	8	+16	+11	anim=0c02
 RES	25	norm_jhk:far	OK	10	9	9	13	+17	+12	anim=0c08
 RES	25	cmd_j_2hp	OK	15	37	37	1	+12	+5	
 RES	25	cmd_j_2lk	OK	15	37	37	6	+0	-1	far_whiff
-RES	25	cmd_j_2mk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c09
+RES	25	cmd_j_2mk	OK	15	4	4	6	+9	+4	st_from_hit,keep_act,chain
 RES	25	cmd_j_2hk	OK	15	20	20	6	-2	-7	
 RES	25	throw_63214_hp	SKIP	-	-	-	-	-	-	
 RES	25	throw_j_2_4_6_hp	SKIP	-	-	-	-	-	-	

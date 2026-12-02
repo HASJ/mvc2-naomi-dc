@@ -15,7 +15,7 @@ RES	09	norm_jlp	SKIP	-	-	-	-	-	-
 RES	09	norm_jmp	OK	0	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,keep_st,chain,chain_whiffed
 RES	09	norm_jhp	OK	9	2	2	24	+14	+9	
 RES	09	norm_jlk	OK	5	10	10	6	-4	-5	
-RES	09	norm_jmk	OK	8	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
+RES	09	norm_jmk	OK	8	1	1	0	+18	+12	st_from_hit,keep_act,keep_rec,chain
 RES	09	norm_jhk	OK	10	4	4	16	+9	+8	
 RES	09	cmd_j_2hp	OK	19	1	1	21	+24	+21	keep_rec
 RES	09	cmd_j_2hk	OK	11	8	8	10	+10	+9	

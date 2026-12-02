@@ -15,7 +15,7 @@ RES	0f	norm_jlp	OK	5	16	16	8	+11	+10
 RES	0f	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	0f	norm_jhp	SKIP	-	-	-	-	-	-	
 RES	0f	norm_jlk	OK	5	12	12	10	+9	+8	
-RES	0f	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	0f	norm_jmk	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,air_close
 RES	0f	norm_jhk	OK	13	31	31	0	KD	-19	far_whiff,keep_act,until_land,keep_rec
 RES	0f	cmd_j_2hk	OK	13	23	23	0	KD	-19	keep_act,until_land,keep_rec
 RES	0f	throw_j_4_6_hp_hk	SKIP	-	-	-	-	-	-	

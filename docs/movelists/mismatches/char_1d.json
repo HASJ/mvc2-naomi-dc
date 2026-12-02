@@ -2,48 +2,6 @@
   {
     "char": "1d",
     "name": "Roll",
-    "move_id": "norm_5mk",
-    "move": "Stand MK",
-    "input": "5MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "5",
-      "act": "6",
-      "rec": "20",
-      "hit": "-5",
-      "blk": "-10"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0800",
-    "code_timers": []
-  },
-  {
-    "char": "1d",
-    "name": "Roll",
-    "move_id": "norm_2mk",
-    "move": "Crouch MK",
-    "input": "2MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "16",
-      "hit": "+3",
-      "blk": "-2"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0a00",
-    "code_timers": []
-  },
-  {
-    "char": "1d",
-    "name": "Roll",
     "move_id": "sp_buster:*",
     "move": "Roll Buster",
     "input": "236+P",

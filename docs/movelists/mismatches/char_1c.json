@@ -2,27 +2,6 @@
   {
     "char": "1c",
     "name": "Mega Man",
-    "move_id": "norm_5mp",
-    "move": "Stand MP",
-    "input": "5MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "3",
-      "rec": "24",
-      "hit": "-5",
-      "blk": "-10"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0700",
-    "code_timers": []
-  },
-  {
-    "char": "1c",
-    "name": "Mega Man",
     "move_id": "sp_buster:*",
     "move": "Mega Buster (charged)",
     "input": "[HP] release",

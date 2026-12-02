@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 6  | 8   | 14  | +18    | +13 | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 11 | 4   | 24  | +17    | +10 | [M] | Overhead,Air Finisher,Calc:Rec
   Jump LK   | j.LK  | 6  | 10  | 14  | -12    | -13 | [M] | Overhead
-  Jump MK   | j.MK  | 6  | 8   | 14  | +18    | -   | [M] | Overhead,Calc:Act/Rec
+  Jump MK   | j.MK  | 6  | 8   | 14  | +18    | +11 | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 14 | 9   | 15  | +18    | +11 | [M] | Overhead,Air Finisher
 
 Command Normals

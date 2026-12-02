@@ -15,7 +15,7 @@ RES	23	norm_jlp	OK	6	10	10	10	+5	+4
 RES	23	norm_jmp	OK	6	2	2	0	+17	+12	st_from_hit,keep_act,keep_rec,chain
 RES	23	norm_jhp	OK	15	6	6	4	+13	+8	
 RES	23	norm_jlk	OK	10	7	7	9	+4	+3	
-RES	23	norm_jmk	OK	9	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
+RES	23	norm_jmk	OK	9	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	23	norm_jhk	OK	9	8	8	10	+14	+9	
 RES	23	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	23	sp_gadou:LP	OK	13	1	1	33	Launch	-15	

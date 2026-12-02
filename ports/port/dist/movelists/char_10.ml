@@ -21,10 +21,10 @@ MOVE	NORM	Crouch LK	2LK	6	16	16	-8	-9	M	Low
 MOVE	NORM	Crouch MK	2MK	11	16	44	Launch	-30	M	Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	9	14	14	KD	-10	M	Low
 MOVE	NORM	Jump LP	j.LP	5	12	4	-4	-5	M	Overhead
-MOVE	NORM	Jump MP	j.MP	9	20	8	-	-	C	Overhead
+MOVE	NORM	Jump MP	j.MP	9	20	8	+17	+12	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	11	34(14)	47	+23	+16	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	7	12	16	+6	+7	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	6	10	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	7	6	10	+10	+5	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	10	2	20	+3	-4	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Bonne Strike	236+K	7	18	33	Launch	-16	M	

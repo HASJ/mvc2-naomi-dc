@@ -15,7 +15,7 @@ RES	11	norm_jlp	OK	6	10	10	14	+6	+5
 RES	11	norm_jmp	OK	6	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	11	norm_jhp	OK	11	4	4	24	+17	+10	keep_rec
 RES	11	norm_jlk	OK	6	10	10	14	-12	-13	
-RES	11	norm_jmk	OK	6	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
+RES	11	norm_jmk	OK	6	1	1	0	+18	+11	st_from_hit,keep_act,keep_rec,chain
 RES	11	norm_jhk	OK	14	9	9	15	+18	+11	
 RES	11	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	11	sp_cerberus:*	OK	2	1	1	42	Launch	+11	

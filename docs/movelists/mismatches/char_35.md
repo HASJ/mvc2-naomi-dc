@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Blackheart (35)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
+9 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Blackheart (35): Stand HP `norm_5hp`
 
@@ -37,20 +37,6 @@ Input `2HP`, status OK.
 | rec | 23 | 23 |  |
 | hit | -6 | Launch |  |
 | blk | -13 | +15 | +28 |
-
-## Blackheart (35): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 8 | - |  |
-| rec | 6 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Blackheart (35): Dark Thunder (LP) `sp_thunder:LP`
 

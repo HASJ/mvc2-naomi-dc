@@ -9,7 +9,7 @@ TRAIT	Magnetic Forcefield is a grab: if the opponent hits it, he catches and thr
 TRAIT	5MP fires a shot; crouching HK slides and standing HK hits twice.
 TRAIT	Magnetic Blast shoots from the air; the air light kick with down held is a dive.
 MOVE	NORM	Stand LP	5LP	3	3	9	+2	+1	M	Calc:Blk
-MOVE	NORM	Stand MP	5MP	10	11	11	Launch	-8	C	Launcher
+MOVE	NORM	Stand MP	5MP	10	11	11	Launch	-8	M	Launcher,Calc:Act/Blk
 MOVE	NORM	Stand HP	5HP	6	7	24	Launch	-10	M	WB,Calc:Blk
 MOVE	NORM	Stand LK	5LK	7	6	10	-4	-5	M	
 MOVE	NORM	Stand MK	5MK	7	7	19	+0	-5	M	Calc:Act/Rec

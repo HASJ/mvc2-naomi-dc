@@ -166,27 +166,6 @@
   {
     "char": "25",
     "name": "Dhalsim",
-    "move_id": "cmd_j_2mk",
-    "move": "Jump MK, stick down",
-    "input": "j.2MK",
-    "kind": "CMD",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "15",
-      "act": "16",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c09",
-    "code_timers": []
-  },
-  {
-    "char": "25",
-    "name": "Dhalsim",
     "move_id": "cmd_j_2hk",
     "move": "Jump HK, stick down",
     "input": "j.2HK",

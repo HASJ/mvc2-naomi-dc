@@ -32,27 +32,6 @@
   {
     "char": "38",
     "name": "Captain Commando",
-    "move_id": "norm_2mp",
-    "move": "Crouch MP",
-    "input": "2MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "23",
-      "hit": "Launch",
-      "blk": "-11"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0900",
-    "code_timers": []
-  },
-  {
-    "char": "38",
-    "name": "Captain Commando",
     "move_id": "norm_jmp",
     "move": "Jump MP",
     "input": "j.MP",

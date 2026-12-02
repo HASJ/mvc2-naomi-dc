@@ -61,10 +61,10 @@ Normals
 Command Normals
 ---------------
   Move                | Input      | St | Act | Rec | Hit | Blk | Src | Properties
-  --------------------+------------+----+-----+-----+-----+-----+-----+-----------
+  --------------------+------------+----+-----+-----+-----+-----+-----+------------------
   Jump HP, stick down | j.2HP      | 15 | 37  | 1   | +12 | +5  | [M] | Overhead
   Jump LK, stick down | j.2LK      | 15 | 37  | 6   | +0  | -1  | [M] | Overhead
-  Jump MK, stick down | j.2MK      | 15 | 16  | -   | -   | -   | [C] | Overhead
+  Jump MK, stick down | j.2MK      | 15 | 16  | 6   | +9  | +4  | [M] | Overhead,Calc:Act
   Jump HK, stick down | j.2HK      | 15 | 20  | 6   | -2  | -7  | [M] | Overhead
   Command Throw       | 63214+HP   | -  | -   | -   | -   | -   | [-] | Throw
   Air Throw           | j.2/4/6+HP | -  | -   | -   | -   | -   | [-] | Throw
@@ -96,4 +96,3 @@ Notes
   * 2LK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
   * 2MK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
   * 2HK (far): timing depends on the code-controlled slide and follow-up; total timing is unknown
-  * Jump MK, stick down: recovery continues in a later state, so it is not listed

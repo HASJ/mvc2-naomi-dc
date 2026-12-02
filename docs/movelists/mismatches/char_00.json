@@ -2,27 +2,6 @@
   {
     "char": "00",
     "name": "Ryu",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "10",
-      "act": "11",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "00",
-    "name": "Ryu",
     "move_id": "cmd_6_hk",
     "move": "Jumping Kick",
     "input": "6+HK",

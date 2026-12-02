@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	6	10	14	+6	+5	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	8	14	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	11	4	24	+17	+10	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	6	10	14	-12	-13	M	Overhead
-MOVE	NORM	Jump MK	j.MK	6	8	14	+18	-	M	Overhead,Calc:Act/Rec
+MOVE	NORM	Jump MK	j.MK	6	8	14	+18	+11	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	14	9	15	+18	+11	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Cerberus Escape	236+LK	2	1	42	Launch	+11	M	Projectile
