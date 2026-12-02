@@ -207,12 +207,16 @@
     - [] Causes a ground bounce
   - HK
     - [] Causes a wall bounce
+  - A throw's release (`caught_blow`, `src/pl_main.c`) flies the victim on its own and never passes through the bounce system, so both need a new hook there before a bounce rule can apply
 - 5HP
   - [] Has enough hitstun that Soul Drain can combo at max range
 - 2HP
-  - [] Increase the enemy-facing side of its hitbox by 20%, for more consistency
+  - [x] Increase the enemy-facing side of its hitbox by 20%, for more consistency
+    - Its attack box reaches 8 dots further forward (44 to 52 dots wide, +18%); the box's numbers allow steps of 2 dots a side, and the next one is +23%
+    - 2HP has its own box now (hit box 126), so the other moves that used the old one are unchanged
 - 5HK
-  - [] Causes a wall bounce
+  - [x] Causes a wall bounce
+    - It now launches as Ken's 5HK does (a soft knockdown, and a wall bounce if the opponent reaches the wall): its old hit only pushed back, and a pushed opponent never reaches a wall
 - [] 6-way air dash
   - Her original Up, Forward/Neutral and Down air dashes
   - [] Plus UpBack, Backwards and DownBack air dashes
@@ -251,7 +255,8 @@
     - Fires a Soul Fist with a slow startup that drains 25% meter from the opponent on hit
     - LK is horizontal
     - HK is diagonal, at 45 degrees
-  - [] `j214K` Aerial Soul Drain
+  - [] `j236K` Aerial Soul Drain
+    - Not `j214K`: that command is Shell Kick, which stays
     - Same idea as the grounded one
     - LK is diagonal
     - HK is horizontal
