@@ -179,6 +179,14 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   nth tick of the first special P1 performs in each job (at most `limit` frames in the run, 40 by default), and
   `MVC2_SHOT=1,2,3,...` then saves them in order as `shot_1.bmp`, `shot_2.bmp` and so on. `MVC2_MEASURE_REFIRE=1` has P1
   put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
+  The **throw probe** is a measurement job whose setup has the token `probe` (`tm_run_probe` in `port/training/training_measure.c`): it
+  runs one pass with P2 unguarded, prints `PROBE <id> start/end` lines (positions, P2's vitality, P1's throw boxes and P2's catch boxes as
+  `PROBE box` lines) and, with `MVC2_MEASURE_TRACE`, a `P2 k=.. r1=.. r2=.. dm=.. st=.. vit=.. x=.. y=.. gb=.. wb=..` line each tick (`r1` 2 is
+  caught and 3 hit, `dm` the hit reaction, `gb`/`wb` the ground and wall bounces the combo has spent). With `MVC2_MEASURE_SHOT=n[,limit]` a probe
+  draws every nth tick from the input on (`SHOT` lines say which tick each shot is). Two more setup tokens serve it: `close_in` walks P1
+  forward until the two fighters are pushed together (a throw's reach), and `p2:<digit>` has P2 hold that direction on the pad (1, 2, 3, 4, 6,
+  forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. Morrigan's ground throws (HP
+  and HK) end in a bounce (`pl_bounce_on_catch_release`, `src/pl_bounce.c`); the probe shows it as `r1` going from 2 to 3 with `dm` 2 and `gb` or `wb` set.
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal

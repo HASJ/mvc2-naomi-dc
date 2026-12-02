@@ -339,6 +339,8 @@ static int g_shot_next;     /* the coming tick is drawn */
 static int g_shot_in;       /* P1 was in a special on the last tick */
 static int g_shot_exec;     /* the specials seen in this job */
 static int g_shot_k;        /* ticks into the current special */
+static int g_probe_k = -1;  /* a throw probe (tm_run_probe) is running: the ticks since its input began; every nth is drawn, special or not */
+static uint32_t g_p2_bits; /* P2 holds these keys (setup token p2:<digit>, see tm_reset_and_setup); on top of what the scripted dummy presses */
 
 static void tm_shot_init(void) {
     const char* v = getenv("MVC2_MEASURE_SHOT");
@@ -355,6 +357,15 @@ static void tm_shot_observe(void) {
         return;
     }
     p1 = &g_snap.fighters[g_p1_wn];
+    if (g_probe_k >= 0) {
+        g_shot_next = g_probe_k % g_shot_every == 0 && g_shot_count < g_shot_limit;
+        if (g_shot_next) {
+            g_shot_count++;
+            fprintf(tm_trace_out(), "SHOT %d probe_tick=%d\n", g_shot_count, g_probe_k + 2);
+        }
+        g_probe_k++;
+        return;
+    }
     if (p1->act_st == 21) { /* N_SPECIAL */
         if (!g_shot_in) {
             g_shot_in = 1;
@@ -382,6 +393,10 @@ static void tm_tick(uint32_t p1_bits) {
     training_tick();
     training_dummy_tick();
     training_dummy_apply_p2_input(&in);
+    if (g_p2_bits != 0u && g_have_snap && g_snap.fighters[g_p2_wn].routine_1 != 0) {
+        g_p2_bits = 0u; /* caught or hit: P2 lets go of the stick */
+    }
+    in.player[1] |= g_p2_bits;
     host_set_input(&in);
     if (g_api != NULL && g_api->set_turbo_bypass != NULL) {
         g_api->set_turbo_bypass(1); /* one displayed frame is one game tick (no speed-rate catch-up) */
@@ -393,6 +408,9 @@ static void tm_tick(uint32_t p1_bits) {
     sdl_audio_step_silent();
     tm_observe();
     tm_shot_observe();
+    if (g_probe_k >= 0 && g_shot_every <= 0) {
+        g_probe_k++; /* a probe counts its ticks without shots too */
+    }
     if (g_trace && g_have_snap) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         const FM_SLOT* sl = &g_fm.slots[g_p1_wn];
@@ -401,6 +419,15 @@ static void tm_tick(uint32_t p1_bits) {
                 (unsigned)p1->anim_no, sl->in_move, sl->saw_active, sl->has_move_data, sl->last_startup, g_tr.anim_seg, g_tr.cur_clock,
                 g_tr.cur_box, g_snap.fighters[g_p2_wn].in_hitstop, g_snap.fighters[g_p2_wn].in_hitstun,
                 g_snap.fighters[g_p2_wn].in_blockstun, g_snap.hyper_stop, p1->x, g_snap.fighters[g_p2_wn].x, p1->y);
+        if (g_probe_k >= 0) {
+            /* a throw probe: P2's state each tick (routine_1 2 = caught, 3 = hit; dm_no; routine_2; stance; vitality; position;
+               the bounces the combo has spent) */
+            const MVC2_TR_FIGHTER* p2 = &g_snap.fighters[g_p2_wn];
+            const MVC2_TR_DUMMY_FIGHTER* d2 = &g_di.fighters[g_p2_wn];
+            fprintf(tm_trace_out(), "P2 k=%d r1=%d r2=%d dm=%d st=%d act=%d vit=%d x=%.1f y=%.1f anim=%04x gb=%d wb=%d hs=%d\n", g_probe_k, p2->routine_1,
+                    d2->routine_2, d2->dm_no, d2->pl_stance, p2->act_st, p2->vital, p2->x, p2->y, (unsigned)p2->anim_no, p2->gb_used, p2->wb_used,
+                    p2->in_hitstop);
+        }
         if (g_control_phase > 0) {
             /* the control_phase release: P1's phase, whether the phase was seen and whether P1 is released */
             fprintf(tm_trace_out(), "CTRL r2=%d want=%d entry=%d seen=%d rel=%d\n", g_control_r2, g_control_phase, g_control_entry,
@@ -1032,6 +1059,7 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
                 tm_setup_has(setup, "left") ? MVC2_TRAINING_PLACE_LEFT : MVC2_TRAINING_PLACE_RIGHT;
     int f, n;
 
+    g_p2_bits = 0u;
     g_api->request_reset(place, 0);
     training_run_pending_reset();
     memset(&g_tr, 0, sizeof g_tr);
@@ -1062,6 +1090,27 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
     }
     if (far == TM_FAR_APART) {
         tm_walk_apart(TM_APART_GAP);
+    }
+    if (tm_setup_has(setup, "p2:")) {
+        /* P2 holds a direction (1..9, as P1's own, forward being toward P1) from here to the end of the pass: 2 crouches him (a crouching
+           fighter's push and catch boxes are narrower, which a throw's short reach needs), 6 walks him into P1 */
+        int digit = tm_setup_int(setup, "p2:", 5);
+        int p2_right = g_have_snap ? (g_snap.fighters[g_p2_wn].dir != 0) : 0;
+        uint32_t fwd = p2_right ? JVS_RIGHT : JVS_LEFT;
+        uint32_t back = p2_right ? JVS_LEFT : JVS_RIGHT;
+        g_p2_bits = digit == 1 ? (JVS_DOWN | back) : digit == 2 ? JVS_DOWN : digit == 3 ? (JVS_DOWN | fwd) : digit == 4 ? back : digit == 6 ? fwd : 0u;
+        if (g_api->set_dummy_bypass != NULL) {
+            g_api->set_dummy_bypass(1); /* the game reads P2's pad from the host input only while the dummy bypass is on */
+        }
+        for (f = 0; f < 12; f++) {
+            tm_tick(0u);
+        }
+        if (g_trace && g_have_snap) {
+            fprintf(tm_trace_out(), "P2HOLD digit=%d bits=%05x p2 r1=%d act=%d dir=%d\n", digit, (unsigned)g_p2_bits, g_snap.fighters[g_p2_wn].routine_1, g_snap.fighters[g_p2_wn].act_st, g_snap.fighters[g_p2_wn].dir);
+        }
+    }
+    if (tm_setup_has(setup, "close_in")) {
+        tm_close_in(); /* P1 walks forward until the two are pushed together (a throw's reach, wherever the placement put them) */
     }
     if (g_air_close && tm_job_is_air(job) && range != TM_RANGE_FAR) {
         /* the last retry of an air chain stands the fighters together before the jump: a chained normal can draw P1 back as it
@@ -1637,6 +1686,62 @@ static int tm_chain_special_fail(const TM_JOB* job, const TM_PASS* p, TM_RESULT*
     return 1;
 }
 
+/* The setup token `probe`: one pass that only shows what P2 goes through (a throw's victim), for the trace (MVC2_MEASURE_TRACE) and the
+   shots (MVC2_MEASURE_SHOT): no frame data is read. P2 stands unguarded; P1 puts the job's input in, and the pass runs until P2 has been
+   in the caught or hit state and has been out of it for 10 ticks, or 300 ticks. Every tick prints a `P2` line (see tm_tick); with
+   MVC2_MEASURE_SHOT=n[,limit] every nth tick from the input's first is drawn. The row's status is OK, its note `probe`. */
+static void tm_run_probe(const TM_JOB* job, TM_RESULT* res) {
+    int f, was_stunned = 0, calm = 0;
+
+    training_dummy_set_opt(TDUMMY_OPT_GUARD, TDUMMY_GUARD_OFF);
+    training_dummy_reset_runtime(0);
+    if (!tm_reset_and_setup(job, 0)) {
+        res->status = "TIMEOUT";
+        return;
+    }
+    fm_init(&g_fm);
+    memset(&g_tr, 0, sizeof g_tr);
+    if (g_trace && g_have_snap) {
+        fprintf(tm_trace_out(), "PROBE %s start x=%.1f/%.1f vit2=%d p2: dm_flag=%d act=%d r1=%d p1: act=%d dir=%d\n", job->move_id, g_snap.fighters[g_p1_wn].x,
+                g_snap.fighters[g_p2_wn].x, g_snap.fighters[g_p2_wn].vital, g_snap.fighters[g_p2_wn].dm_flag, g_snap.fighters[g_p2_wn].act_st,
+                g_snap.fighters[g_p2_wn].routine_1, g_snap.fighters[g_p1_wn].act_st, g_snap.fighters[g_p1_wn].dir);
+    }
+    if (g_trace && g_have_snap) {
+        int bi; /* P1's throw box and P2's catch boxes at the start: whether a throw is in reach */
+        for (bi = 0; bi < g_snap.box_count && bi < MVC2_TR_MAX_BOXES; bi++) {
+            const MVC2_TR_BOX* b = &g_snap.boxes[bi];
+            if (b->kind == MVC2_TR_BOX_THROW || b->kind == MVC2_TR_BOX_CATCH) {
+                fprintf(tm_trace_out(), "PROBE box %s side=%d %.0f %.0f %.0f %.0f live=%d\n", b->kind == MVC2_TR_BOX_THROW ? "throw" : "catch", b->side,
+                        b->x0, b->y0, b->x1, b->y1, b->active);
+            }
+        }
+    }
+    g_probe_k = 0;
+    g_shot_next = g_shot_every > 0;
+    tm_run_input(job->input, 0, 0);
+    for (f = 0; f < TM_PASS_FRAMES && g_have_snap; f++) {
+        if (g_snap.fighters[g_p2_wn].in_hitstun) {
+            was_stunned = 1;
+            calm = 0;
+        } else if (was_stunned && ++calm >= 10) {
+            break;
+        }
+        tm_tick(0u);
+    }
+    if (g_trace && g_have_snap) {
+        fprintf(tm_trace_out(), "PROBE %s end ticks=%d vit2=%d\n", job->move_id, g_probe_k, g_snap.fighters[g_p2_wn].vital);
+    }
+    g_probe_k = -1;
+    g_p2_bits = 0u;
+    if (g_api->set_dummy_bypass != NULL) {
+        g_api->set_dummy_bypass(0); /* the probe's p2: token took P2's pad: give it back */
+    }
+    g_shot_next = 0;
+    res->status = was_stunned ? "OK" : "NO_ATTACK";
+    res->st = res->act = res->hits = res->rec = -1;
+    snprintf(res->note, sizeof res->note, "probe");
+}
+
 static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
@@ -1654,6 +1759,10 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     strcpy(res->blk, "-");
     if (tm_setup_has(job->setup, "skip")) {
         res->status = "SKIP";
+        return;
+    }
+    if (tm_setup_has(job->setup, "probe")) {
+        tm_run_probe(job, res);
         return;
     }
     if (tm_setup_has(job->setup, "control_phase:")) {
