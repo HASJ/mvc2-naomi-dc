@@ -111,6 +111,12 @@
        same with 4646+2:b2 (623HP): f=4650, 4652, 4654 no-touch, f=4656 paid contact=1 hits=2 once the HP's first
        hit touched; with Shouryuu Reppa ('4642+2:down,4643+3:right,4644+2:b1,4644+2:b2') and Shinryuuken ('...,
        b4,b5'), dash from 4647: f=4648..4656 no-touch kind=1 cost=144 contact=0 hits=1 every time
+     the same in the air (v0.6.50.9.0): an air jab that hit, cancelled into j623LP ('4500+110:right,4638+2:up,
+       4641+2:b1,4643+2:right,4645+3:down,4646+3:right,4647+2:b1', b2 for j623HP), dash every second frame from
+       4646 to 4700, -Frames 4800: f=4657 no-touch kind=1 cost=48 sp=11 contact=0 hits=1 (the jab's hit not taken
+       for the Shouryuuken's), f=4659 paid kind=1 cost=48 contact=1 hits=2 once its own hit touched; the same lines
+       for both strengths. In the air the Shouryuuken comes out about when the jab's hit stop ends, so only a press
+       read at f=4657 falls before its touch: the presses from 4647 (read at even frames) gave no line before it
   Free count (a Hadouken cancelled before its shot touches is kind=0, paid 48, and waits in dash_free_cnt; run once
   each with -Gauge; the frames are those of the recipe, Ken walks up with '4500+20:right', Cable idle unless said).
   Hadouken 't+2:down,(t+1)+3:right,(t+2)+2:b1' from t=4640, dash '4653+1:dash,4655+1:dash,4657+1:dash,4659+1:dash':

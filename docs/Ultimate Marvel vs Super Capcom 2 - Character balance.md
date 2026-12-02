@@ -57,6 +57,7 @@
   - Only after the move has touched (hit or blocked)
     - A move that whiffs can't be cancelled, and a move cancelled into from a normal that hit counts as whiffing until it touches itself (the Hadouken is the one exception, see below)
   - Shouryuuken has its own window:
+    - Never on whiff, in any version: ground or air, LP or HP
     - 623LP: until Ken leaves the ground
     - j623LP: only in the first half of the rise
     - 623HP and j623HP: from the first hit's touch until the frame before the second hit starts; the LP limits don't apply
