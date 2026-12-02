@@ -242,9 +242,11 @@
     - `63214P` (Vector Drain) is checked before it, and `41236P` still gives Soul Fist
     - [x] Her sprite aims before firing: in the swing, firing and recovery frames (sprites 577 to 581) her upper body is turned to the angle at the hip; the two wind-up frames and the two return frames stay as they are
       - The turned sprites (943 to 952) come from the recipe `data/sprites/char_03.txt`; `docs/SPRITE_TOOLS.md` says how they were made
-  - [] `j214P` Horizontal Aerial Soul Fist
-    - Same speeds as the grounded versions
-    - Rotate her aerial Soul Fist sprite to match the aim
+  - [x] `j214P` Horizontal Aerial Soul Fist
+    - [x] Same speeds as the grounded versions
+    - [x] Rotate her aerial Soul Fist sprite to match the aim
+      - Her whole sprite is turned 30 degrees while the move plays, about a point 40 dots above her feet: the arm of the aerial pose points about 30 degrees down, so this makes it level. She is upright again when the move ends, however it ends
+    - Same damage, hit data, animation and timing as the aerial Soul Fist (startup 11, active 1, recovery 44)
   - [] `236K` Soul Drain
     - Fires a Soul Fist with a slow startup that drains 25% meter from the opponent on hit
     - LK is horizontal
