@@ -332,7 +332,7 @@ void key_goto_choose(App *app, int index)
     key_goto_close(app);
     StrBuf sb;
     sb_init(&sb);
-    if (!app->move_tree || !move_tree_view_goto(app->move_tree, entry, item)) {
+    if (!app->move_tree || !move_tree_view_goto_branch(app->move_tree, entry, item, app->strip_branch)) {
         sb_printf(&sb, "'%s' is not in the tree.", entry->name ? entry->name : "");
     } else if (item) {
         sb_printf(&sb, "Went to %s / %s.", entry->name ? entry->name : "", item->name ? item->name : "");

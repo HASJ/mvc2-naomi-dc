@@ -292,6 +292,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Done 2026-12-01:
     - [x] One animation strip per move, for the whole cast: a move opens every animation state the character plays for it, in order, with a line between states, and one strip per version (LP, HP) when it has versions. The tree no longer lists those sequences as rows (Strider's 3+HK slide is one entry with its hit row); a projectile or effect keeps its own `fx` row and strip
     - [x] Strider's Formations are named for what they call: A is the tiger (LK) or the bird (HK), B the robot, C the bomb
+  - [x] Done 2026-12-02:
+    - [x] A move with a ground and an air version in one move (Morrigan's Darkness Illusion and Shadow Blade, and the others listed in `docs/movelists/ground_air_survey/`) has a Ground and an Air branch under its tree entry, each with a strip of its own states; air versions the game keeps as moves of their own (Ken's) stay separate entries
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 

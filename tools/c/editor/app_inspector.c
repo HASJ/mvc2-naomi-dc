@@ -390,9 +390,17 @@ void app_build_inspector(App *app, const char *parent)
     Tkc *tk = app->tk;
     const char *box = TKW(tk, "ttk::labelframe", parent, "summary", "-text", "Move Property Summary", "-padding", "5");
     TKC(tk, "pack", box, "-fill", "x", "-pady", "0 4");
-    const char *summary = TKW(tk, "ttk::label", box, "summary", "-textvariable", app->var_hd_summary,
-                              "-font", "Consolas 9", "-justify", "left", "-wraplength", "480");
+    /* The box is a notebook: the summary, and the move timeline panel that app_build_dock fills (it is built after
+     * this, but its parent is made here). */
+    app->summary_nb = tkc_widget(tk, "ttk::notebook", box, "summary_nb", NULL);
+    TKC(tk, "pack", app->summary_nb, "-fill", "x");
+    const char *sum_tab = tkc_widget(tk, "ttk::frame", app->summary_nb, "summary_tab", (const char *)NULL);
+    TKC(tk, app->summary_nb, "add", sum_tab, "-text", "Summary", "-padding", "3");
+    const char *summary = TKW(tk, "ttk::label", sum_tab, "summary", "-textvariable", app->var_hd_summary,
+                              "-font", "Consolas 9", "-justify", "left", "-wraplength", "470");
     TKC(tk, "pack", summary, "-fill", "x");
+    app->move_timeline_parent = tkc_widget(tk, "ttk::frame", app->summary_nb, "move_timeline", (const char *)NULL);
+    TKC(tk, app->summary_nb, "add", app->move_timeline_parent, "-text", "Move Timeline", "-padding", "3");
     app->insp = tkc_widget(tk, "ttk::notebook", parent, "inspector", NULL);
     TKC(tk, "pack", app->insp, "-fill", "both", "-expand", "1");
 

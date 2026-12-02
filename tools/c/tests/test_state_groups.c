@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "c_data.h"
+#include "csrc.h"
 #include "fixtures/dump_groups.h"
 #include "fixtures/dump_walk.h"
 #include "move_catalog.h"
@@ -1321,10 +1322,111 @@ static void test_the_strip_holds_the_non_effect_animation_states_of_a_move(void)
     CHECK(!state_groups_item_in_strip(&move, NULL));
 }
 
+/* An "anim" item of the entry, played by the routine `fn`. */
+static SgItem *branch_anim(SgEntry *e, int64_t group, int64_t anim, const char *fn)
+{
+    StrList fns = {0};
+    if (fn) strlist_push(&fns, fn);
+    SgItem *it = state_groups_item_new("anim", group, anim, "state", "state", "code", &fns, false, "");
+    strlist_free(&fns);
+    VEC_PUSH(&e->items, it);
+    return it;
+}
+
+/* A move whose code plays its two versions through `{ ill, jill }` (Morrigan's sp_illusion_jmp, the trailing comma
+ * included): the entry is split into a Ground branch (ill's states, then the shared fin's) and an Air branch (jill's, then
+ * fin's), each in play order; a move whose only air-only state is a common one (the jump fall 01:09) is not split. */
+static void test_a_move_with_a_ground_and_an_air_routine_is_split_into_two_branches(void)
+{
+    const char *src = "void sp_ill( PLAYER_WORK *pl_w )\n{\n"
+                      "\tstatic void ( *sp_ill_jmp[])( PLAYER_WORK *pl_w ) = {\n\t\till, jill,\n\t};\n"
+                      "\tsp_ill_jmp[pl_w->type]( pl_w ) ;\n}\n"
+                      "static void ill( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Super, 5 ) ;\n"
+                      "\tpl_char_set( pl_w, Char_Super, 6 ) ;\n\tfin( pl_w ) ;\n}\n"
+                      "static void jill( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Super, 14 ) ;\n\tfin( pl_w ) ;\n}\n"
+                      "static void fin( PLAYER_WORK *pl_w )\n{\n\tpl_char_set( pl_w, Char_Super, 19 ) ;\n}\n";
+    StrMap funcs = csrc_parse_functions(src);
+    McCatalog *cat = move_catalog_catalog_new(3);
+    McMove *m = move_catalog_move_new("sp_ill", "Illusion");
+    const char *seen[] = {"sp_ill", "ill", "jill", "fin"};
+    for (size_t i = 0; i < 4; i++) strlist_push(&m->funcs_seen, seen[i]);
+    VEC_PUSH(&cat->moves, m);
+    McMove *drain = move_catalog_move_new("sp_drain", "Drain");
+    McState *fall = move_catalog_state_new(1, 9), *rush = move_catalog_state_new(21, 23);
+    free(fall->stance);
+    fall->stance = util_xstrdup("air");
+    free(rush->stance);
+    rush->stance = util_xstrdup("ground");
+    VEC_PUSH(&drain->states, fall);
+    VEC_PUSH(&drain->states, rush);
+    VEC_PUSH(&cat->moves, drain);
+
+    SgArms arms = state_groups_move_arms(m, &funcs);
+    CHECK_INT_EQ(arms.roots.n, 2);
+    if (arms.roots.n == 2) {
+        CHECK_STR_EQ(arms.roots.v[0], "ill");
+        CHECK_STR_EQ(arms.roots.v[1], "jill");
+    }
+    StrList air = {0};
+    strlist_push(&air, "jill");
+    SgRefVec air_states = state_groups_routine_states(&air, &funcs);
+    CHECK(air_states.n == 1 && air_states.v[0].group == 22 && air_states.v[0].anim == 14);
+    VEC_FREE(&air_states);
+    strlist_free(&air);
+
+    SgTree *t = util_xcalloc(1, sizeof *t);
+    SgFolder *f = state_groups_folder_new("Hypers");
+    VEC_PUSH(&t->folders, f);
+    SgEntry *e = state_groups_entry_new("sp_ill@", "Illusion", "move", "", "");
+    VEC_PUSH(&f->entries, e);
+    /* the entry lists them in another order than the routines play them */
+    SgItem *s19 = branch_anim(e, 22, 19, "fin"), *s14 = branch_anim(e, 22, 14, "jill"), *s5 = branch_anim(e, 22, 5, "ill");
+    SgItem *s6 = branch_anim(e, 22, 6, "ill");
+    SgEntry *d = state_groups_entry_new("sp_drain@", "Drain", "move", "", "");
+    VEC_PUSH(&f->entries, d);
+    branch_anim(d, 21, 23, NULL);
+    branch_anim(d, 1, 9, NULL);
+    state_groups_arms_free(&arms);
+
+    state_groups_split_branches(t, cat, &funcs);
+    CHECK(state_groups_entry_split(e));
+    CHECK(!state_groups_entry_split(d));
+    const SgItem *g = state_groups_entry_branch(e, SG_BRANCH_GROUND), *a = state_groups_entry_branch(e, SG_BRANCH_AIR);
+    CHECK(g && a);
+    if (g && a) {
+        CHECK_STR_EQ(g->kind, "branch");
+        CHECK_STR_EQ(g->key, "ground");
+        CHECK_STR_EQ(a->key, "air");
+        CHECK(g->n_members == 3 && g->members[0] == s5 && g->members[1] == s6 && g->members[2] == s19);
+        CHECK(a->n_members == 2 && a->members[0] == s14 && a->members[1] == s19);
+    }
+    CHECK_INT_EQ(s5->branch, SG_BRANCH_GROUND);
+    CHECK_INT_EQ(s14->branch, SG_BRANCH_AIR);
+    CHECK_INT_EQ(s19->branch, SG_BRANCH_GROUND | SG_BRANCH_AIR);
+    SgItemPtrs strip = state_groups_strip_items(e, SG_BRANCH_AIR);
+    CHECK(strip.n == 2 && strip.v[0] == s14);
+    VEC_FREE(&strip);
+    strip = state_groups_strip_items(e, 0); /* 0 is the Ground branch */
+    CHECK(strip.n == 3 && strip.v[0] == s5);
+    VEC_FREE(&strip);
+    strip = state_groups_strip_items(d, SG_BRANCH_AIR); /* not split: the whole strip, in entry order */
+    CHECK_INT_EQ(strip.n, 2);
+    VEC_FREE(&strip);
+    /* a second pass leaves a split entry as it is */
+    size_t n_items = e->items.n;
+    state_groups_split_branches(t, cat, &funcs);
+    CHECK_INT_EQ(e->items.n, n_items);
+
+    state_groups_tree_free(t);
+    move_catalog_catalog_free(cat);
+    csrc_funcs_free(&funcs);
+}
+
 void suite_state_groups(void);
 void suite_state_groups(void)
 {
     test_the_strip_holds_the_non_effect_animation_states_of_a_move();
+    test_a_move_with_a_ground_and_an_air_routine_is_split_into_two_branches();
     test_cases();
     rows_load(&g_ryu, RYU);
     rows_load(&g_mm, MEGA_MAN);

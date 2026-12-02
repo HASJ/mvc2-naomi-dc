@@ -4,6 +4,9 @@
 
     const char *timeline;       /* the frame timeline canvas (app.py:1784) */
     int64_t timeline_drawn_w;   /* the width Tk reported when the strip was last drawn */
+    const char *timeline_scroll; /* the strip's horizontal scrollbar, shown only while the blocks are wider than the canvas */
+    const char *move_timeline_parent; /* the "Move Timeline" tab of the Move Property Summary notebook (app_inspector.c); app_build_dock fills it */
+    const char *summary_nb;     /* the notebook of the Move Property Summary box: Summary, Move Timeline */
     const char *btn_play;       /* Play / Pause button (app.py:1763) */
     const char *chk_fr_spawn;   /* "spawn 0x80" checkbutton (app.py:1833) */
     const char *btn_flag1_jump; /* "flag1 -> atck" jump button (app.py:1826) */

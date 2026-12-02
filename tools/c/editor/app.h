@@ -331,6 +331,8 @@ void app_undo_free(App *app);
 void app_build_move_workspace(App *app, const char *page);
 void app_populate_move_tree(App *app);
 void app_sync_tree_highlight(App *app);
+/* The strip cursor went into another state: the highlight follows to that state's row under the highlighted row's entry. */
+void app_follow_tree_highlight(App *app);
 bool app_apply_saved_sashes(App *app);
 void app_read_sashes(App *app, PyJson *sashes_obj);
 void app_tree_free(App *app);
@@ -406,7 +408,9 @@ int64_t app_current_state_first_frame(const App *app);
 /* The first frame of the strip state current_action names (0 when it is not in the strip). */
 int64_t app_action_first_frame(const App *app);
 /* Rebuilds app->strip_states for the current state, move and version (the tree entry's non-effect animation states that
- * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. */
+ * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. On an entry
+ * split into a Ground and an Air branch the strip is one branch's (state_groups_strip_items): app->strip_branch when it
+ * plays the current state, else the branch that plays it, Ground first; app->strip_branch is set to the branch shown. */
 void app_rebuild_strip(App *app);
 /* A move or version was picked: the strip for it is built whatever state is current (the current one when it is part of it,
  * else the strip's first), and the cursor goes to the strip's first frame, current_action following it. The hit row, the
@@ -422,6 +426,10 @@ const SgEntry *app_tree_entry_by_key(const App *app, const char *key);
  * that only the tree has): when it has an animation state its strip holds, that state is opened, the strip is the
  * entry's, and the cursor is on the strip's first frame. False (nothing changed) when it has none. */
 bool app_open_tree_entry(App *app, const SgEntry *entry, bool sync_hit);
+/* A branch of a split move entry was picked (`branch` SG_BRANCH_GROUND or SG_BRANCH_AIR; 0 is app_open_tree_entry, which
+ * opens the Ground branch of a split entry): its first state is opened, the strip is that branch's and the cursor is on its
+ * first frame. False (nothing changed) when the entry has no such branch or the branch no state. */
+bool app_open_tree_branch(App *app, const SgEntry *entry, unsigned branch, bool sync_hit);
 /* The tree key of an editor move and of a catalog move; malloc'ed. */
 char *app_editor_move_key(const EdMove *em);
 char *app_catalog_move_key(const McMove *mv);
@@ -449,6 +457,14 @@ void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also job
 void app_refresh_live_readout(App *app); /* _refresh_live_readout (2738); also on_theme (928) */
 void app_set_folded_groups(App *app, const StrList *names); /* set_folded_groups (5680); also restore_state (5661) */
 void app_on_timeline_click(App *app, double x);             /* _on_timeline_click (3216) */
+/* The x layout of the strip: edges[i] is where block i starts and edges[n] where the last one ends (a frame of 0 ticks
+ * has no width). Blocks keep their share of view_w when each share is at least min_px; a narrower one gets min_px and
+ * the others share what is left; when n blocks of min_px do not fit in view_w every block is min_px wide and the strip
+ * is wider than the view. *total_w is the right end. Used by the drawing and by the click. */
+void app_timeline_layout(const int64_t *durs, size_t n, double view_w, double min_px, double *edges, double *total_w);
+/* The block under canvas x (the last one past the end, the first one before the start); n when no frame has ticks. */
+size_t app_timeline_block_at(const double *edges, const int64_t *durs, size_t n, double x);
+void app_timeline_key(App *app, int kind);                  /* strip keys: 0 Left, 1 Right, 2 Ctrl+Left, 3 Ctrl+Right */
 int64_t app_frame_dur(const App *app, const CGFrame *fr);   /* _frame_dur (2940) */
 int64_t *app_current_invuln_spans(App *app, size_t *n);     /* _current_invuln_spans (2971): n (start, end) pairs, malloc'ed */
 void app_advance_ticks(App *app, int64_t ticks);            /* _advance_ticks (3297) */

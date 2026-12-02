@@ -1058,6 +1058,17 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
          * timer applies (pl_sub.c:127,146; pl_main.c:283-286). */
         calc_map_set(m->fighter->fields,calc_sym("speed_up_flag"),calc_int(0));
     }
+    if (st == RS_OK && opts.preview && data->char_id == 0x05 && !opts.preview_corner_whiff &&
+        (opts.assist_init ? opts.assist_sp_type == 13 && !strcmp(entry,"pl05_sp_atck") : !strcmp(entry,"sp_vajra"))) {
+        /* s_pl05.c:vajra_home_set: Vajra reappears over the opponent at
+         * his height. The whiff's opponent is a standing Ryu on the
+         * ground (height 0, so the dive starts DOT_Y(160) above
+         * Strider's ground); his horizontal position stays unknown. */
+        m->preview_wall_target = routine_run_work_new(m->arena, calc_sym("vajra_rival"), NULL);
+        VEC_PUSH(&m->works, m->preview_wall_target);
+        calc_map_set(m->preview_wall_target->fields, calc_sym("pl_type"), calc_int(0));
+        st = rrf_fset(m, m->preview_wall_target, "pos.y", calc_f32(0.0f));
+    }
     if (rush_drill || beat_plane) {
         /* pl_sub.c:303-310 sets side zero facing right; pl_data_tbl.c:
          * 150-152 puts side zero at negative X. The released drill

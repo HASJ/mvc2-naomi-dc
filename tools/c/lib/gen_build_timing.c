@@ -1987,6 +1987,17 @@ run:
             !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_thrust") &&
             first.group == 21 && first.anim == 31 && state_in_listed(states,n_states,21,32);
         if (ground_thrust) first.anim = 32;
+        /* s_pl08.c:spin_init starts Psy-Blade in 21:(11 + atck_level), but
+         * the literal scan lists the follow-up setters' 21:11..13 for both
+         * versions, so the HK row (level 1) also reads 21:11 as its first
+         * state. Take the state the run really enters: LK 21:11, HK 21:12
+         * (already in the row). */
+        bool psy_blade = opts.preview && data->char_id == 0x08 &&
+            !opts.airborne && !opts.assist_macro && !strcmp(entry,"sp_spin") &&
+            opts.level.present && (opts.level.value == 0 || opts.level.value == 1) &&
+            first.group == 21 && first.anim == 11 &&
+            state_in_listed(states,n_states,21,11 + (int)opts.level.value);
+        if (psy_blade) first.anim = 11 + (int)opts.level.value;
         /* s_pl28.c:1974: explosion_init selects 22:15 (pl_sp_type is not
          * pl28_sp_explosion_f) through a ternary the catalog's literal scan
          * does not read. The row lists the later states 22:7 and 1:4 only. */

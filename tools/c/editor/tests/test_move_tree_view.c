@@ -486,7 +486,7 @@ static void test_a_search_is_trimmed_and_ignores_case_and_empty(void)
 
 /* A move entry with sequences in its strip, and a group entry that lists one of them too:
  *   Slide (move):      anim 10:3, anim 10:4 (shared with the group entry), hit 7, fx 4:6
- *   Only anims (move): anim 11:0, anim 11:1        (no row under it at all)
+ *   Only anims (move): anim 11:0, anim 11:1        (its two state rows only)
  *   Stances (rest):    anim 10:4 (shared), anim 12:0 */
 static SgTree *make_strip_tree(void)
 {
@@ -525,7 +525,7 @@ static size_t child_count(Tkc *tk, MoveTreeView *v, const char *iid)
     return n;
 }
 
-static void test_a_move_entry_stands_for_the_sequences_of_its_strip(void)
+static void test_a_move_entry_lists_the_sequences_of_its_strip(void)
 {
     Tkc *tk = open_tk();
     CHECK(tk != NULL);
@@ -543,30 +543,48 @@ static void test_a_move_entry_stands_for_the_sequences_of_its_strip(void)
     const SgEntry *rest = tree->folders.v[0]->entries.v[2];
     const SgItem *k4 = slide->items.v[1];
 
-    /* only the hit and effect rows stay under the move; the group entry keeps all its rows */
+    /* a move's strip states are its child rows, in the strip's order, with the hit and effect rows; so are the group entry's */
     char *slide_id = util_xstrdup(move_tree_view_find(v, slide->key, NULL, NULL, NULL));
     char *bare_id = util_xstrdup(move_tree_view_find(v, bare->key, NULL, NULL, NULL));
     char *rest_id = util_xstrdup(move_tree_view_find(v, rest->key, NULL, NULL, NULL));
-    CHECK_INT_EQ(child_count(tk, v, slide_id), 2);
-    CHECK_INT_EQ(child_count(tk, v, bare_id), 0);
+    CHECK_INT_EQ(child_count(tk, v, slide_id), 4);
+    CHECK_INT_EQ(child_count(tk, v, bare_id), 2);
     CHECK_INT_EQ(child_count(tk, v, rest_id), 2);
+    TKC(tk, tv, "children", slide_id);
+    StrList kids = tkc_result_list(tk);
+    for (size_t i = 0; i < kids.n && i < 4; i++) {
+        const SgItem *it = NULL;
+        CHECK(move_tree_view_row(v, kids.v[i], NULL, &it) && it == slide->items.v[i]);
+    }
+    strlist_free(&kids);
     StrList items = move_tree_view_iids(v, "item");
-    CHECK_INT_EQ(items.n, 4);
+    CHECK_INT_EQ(items.n, 8);
+    size_t states = 0;
     for (size_t i = 0; i < items.n; i++) {
         const SgEntry *e = NULL;
         const SgItem *it = NULL;
         CHECK(move_tree_view_row(v, items.v[i], &e, &it));
-        CHECK(!state_groups_item_in_strip(e, it));
+        states += state_groups_item_in_strip(e, it);
     }
+    CHECK_INT_EQ(states, 4);
     strlist_free(&items);
     /* the status line counts the rows shown */
     TKC(tk, move_tree_view_status(v), "cget", "-text");
-    CHECK(util_startswith(tkc_result(tk), "3 entries, 4 items"));
+    CHECK(util_startswith(tkc_result(tk), "3 entries, 8 items"));
+    /* a state row is found under its entry, and by move_tree_view_find_state */
+    const char *k4_id = move_tree_view_find_state(v, slide, 0, k4->ref);
+    CHECK(k4_id != NULL && move_tree_view_row(v, k4_id, NULL, NULL));
+    TKC(tk, tv, "parent", k4_id);
+    CHECK_STR_EQ(tkc_result(tk), slide_id);
+    CHECK(move_tree_view_find_state(v, bare, 0, k4->ref) == NULL);
 
-    /* the shared mark and tag go to the entry row of the move; an entry that holds no shared state has neither */
+    /* the shared mark and tag go to the entry row of the move (and to the shared state's own row); an entry that holds no
+     * shared state has neither */
     TKC(tk, tv, "item", slide_id, "-text");
     CHECK(util_startswith(tkc_result(tk), MTV_SHARED_MARK " Slide"));
     TKC(tk, tv, "item", slide_id, "-tags");
+    CHECK_STR_EQ(tkc_result(tk), "shared");
+    TKC(tk, tv, "item", k4_id, "-tags");
     CHECK_STR_EQ(tkc_result(tk), "shared");
     TKC(tk, tv, "item", bare_id, "-text");
     CHECK(!strstr(tkc_result(tk), MTV_SHARED_MARK));
@@ -575,7 +593,7 @@ static void test_a_move_entry_stands_for_the_sequences_of_its_strip(void)
     TKC(tk, tv, "item", rest_id, "-text");
     CHECK(!strstr(tkc_result(tk), MTV_SHARED_MARK)); /* a group entry marks its own shared rows, not itself */
 
-    /* the tooltip of the entry row lists the other entries of its hidden shared states */
+    /* the tooltip of the entry row lists the other entries of its shared states */
     PointerTip *rt = move_tree_view_row_tip(v);
     pointer_tip_set_delay(rt, 0);
     CHECK(hover_row(tk, v, slide_id));
@@ -583,46 +601,53 @@ static void test_a_move_entry_stands_for_the_sequences_of_its_strip(void)
     CHECK(hover_row(tk, v, bare_id));
     CHECK_STR_EQ(pointer_tip_text(rt), "");
 
-    /* a search for a hidden sequence still shows its move, with no rows under it */
+    /* a search for a sequence shows its move with that state's row only */
     move_tree_view_set_search(v, "pl05_crouch_k_04");
     free(slide_id);
     slide_id = util_xstrdup(move_tree_view_find(v, slide->key, NULL, NULL, NULL));
-    CHECK_INT_EQ(child_count(tk, v, slide_id), 0);
+    CHECK_INT_EQ(child_count(tk, v, slide_id), 1);
     CHECK(move_tree_view_find(v, rest->key, NULL, NULL, NULL) != NULL);
     MtvMatches m = mtv_match_list(tree, "pl05_crouch_k_04", MTV_MATCH_LIMIT);
     bool listed = false;
     for (size_t i = 0; i < m.n; i++) listed = listed || (m.v[i].entry == slide && m.v[i].item == k4);
-    CHECK(listed); /* the go-to box still lists it */
+    CHECK(listed); /* the go-to box lists it */
     mtv_matches_free(&m);
 
-    /* find: the hidden item has no row, and a row of another entry is not the answer under the move */
-    CHECK(move_tree_view_find(v, NULL, "anim", k4->ref, slide) == NULL);
-    const char *other = move_tree_view_find(v, NULL, "anim", k4->ref, rest);
+    /* find: the state has a row under the move and one under the group entry */
+    const char *own = move_tree_view_find(v, NULL, "anim", k4->ref, slide);
     const SgEntry *oe = NULL;
+    CHECK(own != NULL && move_tree_view_row(v, own, &oe, NULL) && oe == slide);
+    const char *other = move_tree_view_find(v, NULL, "anim", k4->ref, rest);
     CHECK(other != NULL && move_tree_view_row(v, other, &oe, NULL) && oe == rest);
     CHECK(move_tree_view_find(v, NULL, "anim", k4->ref, NULL) != NULL); /* no entry asked for: any row will do */
 
-    /* goto of the hidden item selects the entry row (shown by the search) and hands the pick the item */
+    /* goto of the state selects its row under the move (shown by the search) and picks it */
     rec.count = 0;
     CHECK(move_tree_view_goto(v, slide, k4));
     CHECK_INT_EQ(rec.count, 1);
     CHECK(rec.last_entry == slide && rec.last_item == k4);
-    CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(v)), "pl05_crouch_k_04"); /* the entry row was there: the box stays */
+    CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(v)), "pl05_crouch_k_04"); /* the row was there: the box stays */
     free(slide_id);
     slide_id = util_xstrdup(move_tree_view_find(v, slide->key, NULL, NULL, NULL));
+    k4_id = move_tree_view_find_state(v, slide, 0, k4->ref);
     TKC(tk, tv, "selection");
     StrList sel = tkc_result_list(tk);
     CHECK_INT_EQ(sel.n, 1);
-    if (sel.n == 1) CHECK_STR_EQ(sel.v[0], slide_id);
+    if (sel.n == 1) CHECK(k4_id != NULL && !strcmp(sel.v[0], k4_id));
     strlist_free(&sel);
     tkc_update(tk);
-    CHECK_INT_EQ(rec.count, 1); /* the selection event of the goto does not pick the entry again */
+    CHECK_INT_EQ(rec.count, 1); /* the selection event of the goto does not pick the row again */
     move_tree_view_set_search(v, "");
-    /* a visible item still goes to its own row */
+    /* an item of the group entry goes to its own row */
     CHECK(move_tree_view_goto(v, rest, rest->items.v[1]));
     CHECK(rec.last_entry == rest && rec.last_item == rest->items.v[1]);
+    /* a state the search has hidden: the box is cleared and the row found */
+    move_tree_view_set_search(v, "Slide hit");
+    CHECK(move_tree_view_goto(v, slide, slide->items.v[0]));
+    CHECK(rec.last_entry == slide && rec.last_item == slide->items.v[0]);
+    CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(v)), "");
 
-    /* a move with no rows under it: right opens nothing, Enter picks it, left goes to the folder */
+    /* a move with state rows under it: right opens it, Enter picks it, left closes it and again goes to the folder */
     free(bare_id);
     bare_id = util_xstrdup(move_tree_view_find(v, bare->key, NULL, NULL, NULL));
     TKC(tk, tv, "focus", bare_id);
@@ -633,10 +658,13 @@ static void test_a_move_entry_stands_for_the_sequences_of_its_strip(void)
     TKC(tk, tv, "focus");
     CHECK_STR_EQ(tkc_result(tk), bare_id);
     TKC(tk, tv, "item", bare_id, "-open");
-    CHECK_STR_EQ(tkc_result(tk), "0");
+    CHECK_STR_EQ(tkc_result(tk), "1");
     move_tree_view_pick_focused(v);
     CHECK_INT_EQ(rec.count, 1);
     CHECK(rec.last_entry == bare && rec.last_item == NULL);
+    move_tree_view_fold(v, false);
+    TKC(tk, tv, "item", bare_id, "-open");
+    CHECK_STR_EQ(tkc_result(tk), "0");
     move_tree_view_fold(v, false);
     TKC(tk, tv, "focus");
     CHECK_STR_EQ(tkc_result(tk), "f0");
@@ -821,7 +849,7 @@ void suite_move_tree_view(void)
     test_render_writes_the_rows_as_the_python();
     test_typing_renders_after_120_ms();
     test_a_search_is_trimmed_and_ignores_case_and_empty();
-    test_a_move_entry_stands_for_the_sequences_of_its_strip();
+    test_a_move_entry_lists_the_sequences_of_its_strip();
     test_the_match_list_stops_at_its_limit();
     test_pick_navigation_and_callbacks();
     test_theme_special_chars_and_destroy_while_waiting();
