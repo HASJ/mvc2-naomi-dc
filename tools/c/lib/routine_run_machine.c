@@ -3188,6 +3188,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
+    /* pls03_mirror.c:mirror_copy_get and pl03_mirror_main have no
+     * effects with fresh mirror work: no copy, palette override, or
+     * active install. The install move itself has no preview model. */
+    if (m->preview && m->data->char_id == 0x03 && !strcmp(name, "pl03_mirror_main") &&
+        n == 1 && routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {
+        *out = calc_none();
+        return RS_OK;
+    }
     /* Hayato's parts_set and its three helpers change only sword palette
      * words (s_pl12.c:415-542). Preserve the actual flash/weak/hyper
      * history in the rest of character main, without palette branching. */
