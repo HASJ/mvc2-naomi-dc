@@ -228,12 +228,12 @@
       "act": "1",
       "rec": "36",
       "hit": "-8",
-      "blk": "-9"
+      "blk": "-"
     },
     "deltas": {
       "act": null
     },
-    "note": "air_low",
+    "note": "unblocked,air_low,not_air",
     "code_timers": [
       "shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}"
     ]

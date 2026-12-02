@@ -33,7 +33,7 @@ Normals
   Crouch LK | 2LK   | 7  | 6   | 14  | -6     | -7  | [M] | Low
   Crouch MK | 2MK   | 11 | 3   | 35  | KD     | -21 | [M] | Low,Calc:Act/Rec
   Crouch HK | 2HK   | 15 | 5   | 44  | -23    | -30 | [M] |
-  Jump LP   | j.LP  | 7  | 14  | 8   | -11    | -12 | [M] | Overhead
+  Jump LP   | j.LP  | 7  | 14  | 8   | -      | -   | [M] | Overhead
   Jump MP   | j.MP  | 10 | 5   | 24  | -      | -   | [C] | Overhead
   Jump HP   | j.HP  | 13 | 5   | 32  | -      | +17 | [M] | Overhead,Air Finisher,Ground Bounce,Calc:Rec
   Jump LK   | j.LK  | 7  | 12  | 8   | +6     | +5  | [M] | Overhead

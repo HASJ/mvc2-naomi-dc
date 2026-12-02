@@ -193,14 +193,13 @@
       "st": "9",
       "act": "5(4)",
       "rec": "11",
-      "hit": "+10",
-      "blk": "+9"
+      "hit": "Launch",
+      "blk": "-"
     },
     "deltas": {
-      "st": -1,
-      "hit": null
+      "st": -1
     },
-    "note": "air_low",
+    "note": "whiffed,unblocked,not_air",
     "code_timers": [
       "jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}"
     ]
@@ -225,15 +224,14 @@
       "st": "7",
       "act": "7(6)",
       "rec": "19",
-      "hit": "+18",
+      "hit": "Launch",
       "blk": "-"
     },
     "deltas": {
       "st": -1,
-      "rec": 2,
-      "hit": null
+      "rec": 2
     },
-    "note": "unblocked,air_low",
+    "note": "whiffed,unblocked,not_air",
     "code_timers": [
       "jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}"
     ]

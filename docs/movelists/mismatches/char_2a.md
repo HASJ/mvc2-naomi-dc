@@ -117,9 +117,9 @@ Input `air 214+HP`, status OK.
 | act | - | 1 |  |
 | rec | 36 | 36 |  |
 | hit | - | -8 |  |
-| blk | - | -9 |  |
+| blk | - | - |  |
 
-Harness note: air_low
+Harness note: unblocked,air_low,not_air
 - code timer: `shl2a_04_init:75 timer0 {'LP': 60, 'HP': 60}`
 
 ## Storm (2a): Lightning Storm `sp_lstorm:*`

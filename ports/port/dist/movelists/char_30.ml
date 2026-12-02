@@ -28,8 +28,8 @@ MOVE	NORM	Jump MK	j.MK	5	6	4	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	13	12	16	+16	+11	M	Overhead,AirFin,Calc:Rec
 MOVE	SPEC	Carbonadium Coil (LP)	236+LP	23	-	-	Launch	-10	M	Projectile,Throw
 MOVE	SPEC	Carbonadium Coil (HP)	236+HP	23	4	72	-	-	M	Projectile,Throw
-MOVE	SPEC	Kuuchuu Carbonadium Coil (LK)	air 236+LK	16	4	55	Launch	-10	M	Projectile
-MOVE	SPEC	Kuuchuu Carbonadium Coil (HK)	air 236+HK	16	4	56	-12	+4	M	Projectile
+MOVE	SPEC	Kuuchuu Carbonadium Coil (LK)	air 236+LK	16	4	55	Launch	-	M	Projectile
+MOVE	SPEC	Kuuchuu Carbonadium Coil (HK)	air 236+HK	16	4	56	-12	-	M	Projectile
 MOVE	SPEC	Omega Strike (LK)	236+LK	14	40	-	Launch	-10	M	Invuln:1-4F
 MOVE	SPEC	Omega Strike (HK)	236+HK	14	40	11	Launch	+4	M	Invuln:1-4F
 MOVE	HYPER	Omega Destroyer	214+PP	34	-	-	KD	-37	M	Soft KD

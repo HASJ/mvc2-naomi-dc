@@ -131,13 +131,13 @@
       "act": "4",
       "rec": "55",
       "hit": "Launch",
-      "blk": "-10"
+      "blk": "-"
     },
     "deltas": {
       "st": 15,
       "act": null
     },
-    "note": "air_low",
+    "note": "unblocked,air_low,not_air",
     "code_timers": [
       "pls30_00_init:88 timer0 {'LK': 0, 'HK': 0}",
       "pls30_00_move:110 timer0 {'LK': 1, 'HK': 1}",
@@ -171,13 +171,13 @@
       "act": "4",
       "rec": "56",
       "hit": "-12",
-      "blk": "+4"
+      "blk": "-"
     },
     "deltas": {
       "st": 15,
       "act": null
     },
-    "note": "air_low",
+    "note": "far_whiff,unblocked,air_low,not_air",
     "code_timers": [
       "pls30_00_init:88 timer0 {'LK': 0, 'HK': 0}",
       "pls30_00_move:110 timer0 {'LK': 1, 'HK': 1}",

@@ -5,7 +5,7 @@ ASSIST	beta	Lightning Attack (L)	Expansion	Lightning Storm	Pos:+384
 ASSIST	gamma	Double Typhoon (H)	Variety	Hail Storm	Pos:+80,Dmg:5,Mid,Launch,Projectile
 TRAIT	Typhoon (236+K) works on the ground and in the air, once a jump; in the air she slows to a near stop. Double Typhoon (63214+K) is the same move with its own attack.
 TRAIT	Flight (214+KK) lasts 900 frames. Lightning Attack (HP+LK) is a dash in any of eight directions that can be followed by one more.
-TRAIT	Lightning Sphere (air 214+P) can only be used in the air: LP fires a bolt down and forward, HP straight ahead. Storm keeps the pose until the animation ends, even after she lands. Its Hit and Blk are from a low jump next to the opponent, where the bolt appears on top of them; a bolt that has further to travel hits later and leaves her less minus.
+TRAIT	Lightning Sphere (air 214+P) can only be used in the air: LP fires a bolt down and forward, HP straight ahead. Storm keeps the pose until the animation ends, even after she lands. Its Hit and Blk are from a low jump next to the opponent, where the bolt appears on top of them; a bolt that has further to travel hits later and leaves her less minus. From those jumps the HP bolt misses an opponent who blocks, so its Blk is not measured.
 TRAIT	Lightning Storm (41236+PP) and Hail Storm (214+PP) are hypers kept going by pressing the buttons; Hail Storm rises first and is then kept going.
 TRAIT	Her jump MP changes with the stick: up or down gives a different attack.
 MOVE	NORM	Stand LP	5LP	4	2	6	+4	+3	M	Calc:Blk
@@ -34,6 +34,6 @@ MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile
 MOVE	SPEC	Flight	214+KK	-	-	37	-	-	M	
 MOVE	SPEC	Double Typhoon	63214+K	73	1	13	Launch	+16	M	Projectile
 MOVE	SPEC	Lightning Sphere (LP)	air 214+LP	19	1	42	-14	-15	M	Projectile
-MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-8	-9	M	Projectile
+MOVE	SPEC	Lightning Sphere (HP)	air 214+HP	19	1	36	-8	-	M	Projectile
 MOVE	HYPER	Lightning Storm	41236+PP	38	1	101	KD	-44	M	Soft KD,Invuln:1-6F
 MOVE	HYPER	Hail Storm	214+PP	49	1	39	KD	+32	M	Soft KD

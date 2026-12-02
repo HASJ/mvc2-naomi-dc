@@ -25,6 +25,6 @@ RES	2a	sp_typhoon:HK	OK	26	1	1	67	-24	-31	st_from_hit
 RES	2a	sp_fly:*	OK	-	-	-	37	-	-	non_attack
 RES	2a	sp_dtyphoon:*	OK	73	1	1	13	Launch	+16	st_from_hit
 RES	2a	sp_jsphere:LP	OK	19	1	1	42	-14	-15	st_from_hit,air_low
-RES	2a	sp_jsphere:HP	OK	19	1	1	36	-8	-9	air_low
+RES	2a	sp_jsphere:HP	OK	19	1	1	36	-8	-	unblocked,air_low,not_air
 RES	2a	sp_lstorm:*	OK	38	1	1	101	KD	-44	st_from_hit
 RES	2a	sp_hail:*	OK	49	1	1	39	KD	+32	st_from_hit

@@ -70,9 +70,9 @@ Input `air 236+LK`, status OK.
 | act | - | 4 |  |
 | rec | - | 55 |  |
 | hit | - | Launch |  |
-| blk | - | -10 |  |
+| blk | - | - |  |
 
-Harness note: air_low
+Harness note: unblocked,air_low,not_air
 - code timer: `pls30_00_init:88 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `pls30_00_move:110 timer0 {'LK': 1, 'HK': 1}`
 - code timer: `shl30_01_hit:740 timer0 {'LK': 45, 'HK': 45}`
@@ -93,9 +93,9 @@ Input `air 236+HK`, status OK.
 | act | - | 4 |  |
 | rec | - | 56 |  |
 | hit | - | -12 |  |
-| blk | - | +4 |  |
+| blk | - | - |  |
 
-Harness note: air_low
+Harness note: far_whiff,unblocked,air_low,not_air
 - code timer: `pls30_00_init:88 timer0 {'LK': 0, 'HK': 0}`
 - code timer: `pls30_00_move:110 timer0 {'LK': 1, 'HK': 1}`
 - code timer: `shl30_01_hit:740 timer0 {'LK': 45, 'HK': 45}`

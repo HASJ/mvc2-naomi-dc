@@ -87,10 +87,10 @@ Input `air 28+LK`, status OK.
 | st | 10 | 9 | -1 |
 | act | 5(4) | 5(4) |  |
 | rec | 11 | 11 |  |
-| hit | Launch | +10 |  |
-| blk | - | +9 |  |
+| hit | Launch | Launch |  |
+| blk | - | - |  |
 
-Harness note: air_low
+Harness note: whiffed,unblocked,not_air
 - code timer: `jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}`
 
 ## Guile (02): Somersault Kick (air) (HK) `sp_jsmr:HK`
@@ -102,10 +102,10 @@ Input `air 28+HK`, status OK.
 | st | 8 | 7 | -1 |
 | act | 7(6) | 7(6) |  |
 | rec | 17 | 19 | +2 |
-| hit | Launch | +18 |  |
+| hit | Launch | Launch |  |
 | blk | - | - |  |
 
-Harness note: unblocked,air_low
+Harness note: whiffed,unblocked,not_air
 - code timer: `jsmr_init:1348 timer0 {'LK': 0, 'HK': 0}`
 
 ## Guile (02): Somersault Strike `sp_strike:*`
