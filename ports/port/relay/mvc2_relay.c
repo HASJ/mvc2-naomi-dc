@@ -7,6 +7,10 @@
  *
  * --port: the hosts' port. --ports: the places' ports. --most: places at once. --per-address: places one address
  * may hold. --rate: bytes a second a host, and each of its senders, may pass (a match needs about 10 KB).
+ *
+ * An OPEN keeps nothing: its place's port and secret are a keyed hash of the host's address, and the place is made
+ * only when a KEEP brings the secret back, which only the real address can. Senders the host hasn't answered share
+ * one rate between them and are the first to give up their slots.
  */
 
 #ifdef _WIN32
@@ -40,7 +44,8 @@ typedef int SOCK;
 #define SENDERS 8
 #define PACKET_MOST 1400
 #define IDLE_MS 60000.0
-#define OPEN_MS 10000.0     /* a place its host never took up (a spoofed OPEN's) */
+#define EPOCH_MS 30000.0    /* an OPEN's answer holds for this to twice this */
+#define CANDIDATES 4        /* ports tried for a host, in case one is taken */
 #define REPORT_MS 600000.0
 
 /* bytes a second, each way: the host's to its senders, and each sender's own, so that one sender's flood holds up
@@ -55,18 +60,19 @@ typedef struct {
     uint16_t uses;
     int on;
     double seen;
-    RATE rate;
+    int answered;       /* the host has sent to it */
+    RATE rate;          /* the slot's, kept when another sender takes it */
 } SENDER;
 
 typedef struct {
     SOCK fd;
     uint16_t port;
     struct sockaddr_in host;
-    unsigned char nonce[8], secret[8];
-    int live;           /* the host has shown it got the secret: nothing goes to it before */
+    unsigned char secret[8];
     int locked;         /* the one sender let through, or -1 */
     double host_seen;
     RATE rate;          /* the host's */
+    RATE strangers;     /* the senders' the host hasn't answered, all together */
     SENDER from[SENDERS];
 } PLACE;
 
@@ -76,6 +82,7 @@ static long rate = 65536;
 static SOCK hosts_fd = BAD_SOCK;
 static volatile sig_atomic_t stop;
 static unsigned long opened, refused_full;
+static unsigned char key[16];       /* for the places' ports and secrets, new each run */
 
 static double now_ms(void) {
 #ifdef _WIN32
@@ -167,73 +174,163 @@ static void place_close(PLACE* p) {
     p->fd = BAD_SOCK;
 }
 
+static int same_secret(const unsigned char* a, const unsigned char* b) {
+    unsigned d = 0;
+    int i;
+    for (i = 0; i < 8; i++) {
+        d |= (unsigned)(a[i] ^ b[i]);
+    }
+    return d == 0;
+}
+
 /* a host's place by its address and secret */
 static PLACE* place_of(const struct sockaddr_in* from, const unsigned char* secret) {
     int i;
     for (i = 0; i < most; i++) {
-        if (places[i].fd != BAD_SOCK && same(&places[i].host, from) && memcmp(places[i].secret, secret, 8) == 0) {
+        if (places[i].fd != BAD_SOCK && same(&places[i].host, from) && same_secret(places[i].secret, secret)) {
             return &places[i];
         }
     }
     return NULL;
 }
 
-static void given(const PLACE* p) {
-    unsigned char g[RELAY_GIVEN_SIZE];
-    memcpy(g, "MV2R", 4);
-    g[4] = RELAY_GIVEN;
-    g[5] = RELAY_VERSION;
-    memcpy(g + 6, p->nonce, 8);
-    g[14] = (unsigned char)(p->port >> 8), g[15] = (unsigned char)p->port;
-    memcpy(g + 16, p->secret, 8);
-    send_udp(hosts_fd, g, RELAY_GIVEN_SIZE, &p->host);
+static int port_used(unsigned short port) {
+    int i;
+    for (i = 0; i < most; i++) {
+        if (places[i].fd != BAD_SOCK && places[i].port == port) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
-static void open_place(const unsigned char* q, const struct sockaddr_in* from, double t) {
-    int i, held = 0, free_at = -1, tries;
+/* a free place for this address, or -1 when the relay or the address has its most */
+static int room_for(const struct sockaddr_in* from) {
+    int i, held = 0, free_at = -1;
     for (i = 0; i < most; i++) {
         if (places[i].fd == BAD_SOCK) {
             free_at = free_at < 0 ? i : free_at;
         } else if (places[i].host.sin_addr.s_addr == from->sin_addr.s_addr) {
-            if (same(&places[i].host, from) && memcmp(places[i].nonce, q + 6, 8) == 0) {
-                given(&places[i]);      /* its answer was lost */
-                return;
-            }
             held++;
         }
     }
-    if (held >= per_address || free_at < 0) {
+    return held < per_address ? free_at : -1;
+}
+
+/* SipHash-2-4 */
+static uint64_t rotl(uint64_t x, int b) {
+    return x << b | x >> (64 - b);
+}
+
+static void sip_rounds(uint64_t v[4], int n) {
+    while (n-- > 0) {
+        v[0] += v[1], v[1] = rotl(v[1], 13), v[1] ^= v[0], v[0] = rotl(v[0], 32);
+        v[2] += v[3], v[3] = rotl(v[3], 16), v[3] ^= v[2];
+        v[0] += v[3], v[3] = rotl(v[3], 21), v[3] ^= v[0];
+        v[2] += v[1], v[1] = rotl(v[1], 17), v[1] ^= v[2], v[2] = rotl(v[2], 32);
+    }
+}
+
+static uint64_t get64(const unsigned char* p) {
+    uint64_t v = 0;
+    int i;
+    for (i = 7; i >= 0; i--) {
+        v = v << 8 | p[i];
+    }
+    return v;
+}
+
+static uint64_t siphash(const unsigned char* in, size_t n) {
+    uint64_t k0 = get64(key), k1 = get64(key + 8), m = (uint64_t)n << 56;
+    uint64_t v[4];
+    size_t i;
+    v[0] = 0x736F6D6570736575ULL ^ k0, v[1] = 0x646F72616E646F6DULL ^ k1;
+    v[2] = 0x6C7967656E657261ULL ^ k0, v[3] = 0x7465646279746573ULL ^ k1;
+    for (i = 0; i + 8 <= n; i += 8) {
+        uint64_t w = get64(in + i);
+        v[3] ^= w, sip_rounds(v, 2), v[0] ^= w;
+    }
+    for (; i < n; i++) {
+        m |= (uint64_t)in[i] << 8 * (i & 7);
+    }
+    v[3] ^= m, sip_rounds(v, 2), v[0] ^= m;
+    v[2] ^= 0xFF, sip_rounds(v, 4);
+    return v[0] ^ v[1] ^ v[2] ^ v[3];
+}
+
+/* a host's place's port and secret, the i-th try in an epoch: the same each time they are made */
+static void derive(const struct sockaddr_in* host, uint64_t epoch, int i, unsigned short* port,
+                   unsigned char secret[8]) {
+    unsigned char m[16];
+    uint64_t h;
+    int k;
+    for (k = 0; k < 8; k++) {
+        m[k] = (unsigned char)(epoch >> 8 * k);
+    }
+    memcpy(m + 8, &host->sin_addr.s_addr, 4);
+    memcpy(m + 12, &host->sin_port, 2);
+    m[14] = (unsigned char)i;
+    m[15] = 0;
+    h = siphash(m, 16);
+    for (k = 0; k < 8; k++) {
+        secret[k] = (unsigned char)(h >> 8 * k);
+    }
+    m[15] = 1;
+    *port = (unsigned short)(port_lo + siphash(m, 16) % (uint64_t)(port_hi - port_lo + 1));
+}
+
+/* an OPEN: the place it would get, made from the host's address alone, so nothing is kept for it */
+static void answer_open(const unsigned char* q, const struct sockaddr_in* from, double t) {
+    unsigned char g[RELAY_GIVEN_SIZE];
+    unsigned short port;
+    int i;
+    if (room_for(from) < 0) {
         refused_full++;
         return;
     }
-    for (tries = 0; tries < 32; tries++) {
-        unsigned char r[2];
-        unsigned short port;
-        SOCK s;
-        if (!random_bytes(r, 2)) {
+    for (i = 0; i < CANDIDATES; i++) {
+        derive(from, (uint64_t)(t / EPOCH_MS), i, &port, g + 16);
+        if (!port_used(port)) {
+            memcpy(g, "MV2R", 4);
+            g[4] = RELAY_GIVEN;
+            g[5] = RELAY_VERSION;
+            memcpy(g + 6, q + 6, 8);
+            g[14] = (unsigned char)(port >> 8), g[15] = (unsigned char)port;
+            send_udp(hosts_fd, g, RELAY_GIVEN_SIZE, from);
             return;
         }
-        port = (unsigned short)(port_lo + (r[0] << 8 | r[1]) % (port_hi - port_lo + 1));
-        for (i = 0; i < most && !(places[i].fd != BAD_SOCK && places[i].port == port); i++) {
-        }
-        if (i < most || (s = open_udp(port)) == BAD_SOCK) {
-            continue;
-        }
-        PLACE* p = &places[free_at];
-        memset(p, 0, sizeof *p);
-        p->fd = s;
-        p->port = port;
-        p->host = *from;
-        p->locked = -1;
-        p->host_seen = t;
-        memcpy(p->nonce, q + 6, 8);
-        if (!random_bytes(p->secret, 8)) {
-            place_close(p);
+    }
+    refused_full++;
+}
+
+/* a KEEP with no place yet: the place, if the secret is one an OPEN from this address was given */
+static void take_place(const struct sockaddr_in* from, const unsigned char* secret, double t) {
+    uint64_t epoch = (uint64_t)(t / EPOCH_MS);
+    int e, i, at;
+    for (e = 0; e < 2; e++) {
+        for (i = 0; i < CANDIDATES; i++) {
+            unsigned char s[8];
+            unsigned short port;
+            SOCK fd;
+            PLACE* p;
+            derive(from, epoch - (uint64_t)e, i, &port, s);
+            if (!same_secret(s, secret)) {
+                continue;
+            }
+            if (port_used(port) || (at = room_for(from)) < 0 || (fd = open_udp(port)) == BAD_SOCK) {
+                return;
+            }
+            p = &places[at];
+            memset(p, 0, sizeof *p);
+            p->fd = fd;
+            p->port = port;
+            p->host = *from;
+            memcpy(p->secret, s, 8);
+            p->locked = -1;
+            p->host_seen = t;
+            opened++;
             return;
         }
-        opened++;
-        given(p);
-        return;
     }
 }
 
@@ -245,21 +342,27 @@ static void from_host(const unsigned char* q, int n, const struct sockaddr_in* f
     }
     if (q[4] == RELAY_OPEN) {
         if (n == RELAY_OPEN_SIZE && q[5] == RELAY_VERSION) {
-            open_place(q, from, t);
+            answer_open(q, from, t);
         }
         return;
     }
-    if (n < RELAY_SECRET_HEAD || (p = place_of(from, q + 5)) == NULL) {
+    if (n < RELAY_SECRET_HEAD) {
+        return;
+    }
+    if ((p = place_of(from, q + 5)) == NULL) {
+        if (q[4] == RELAY_KEEP && n == RELAY_SECRET_HEAD) {
+            take_place(from, q + 5, t);
+        }
         return;
     }
     p->host_seen = t;
-    p->live = 1;
     if (q[4] == RELAY_SEND && n > RELAY_SEND_HEAD && n - RELAY_SEND_HEAD <= PACKET_MOST) {
         unsigned id = (unsigned)(q[13] << 8 | q[14]), slot = id % SENDERS;
         SENDER* s = &p->from[slot];
         if (s->on && s->uses == id / SENDERS && (p->locked < 0 || p->locked == (int)slot) &&
             within(&p->rate, n - RELAY_SEND_HEAD, t)) {
             send_udp(p->fd, q + RELAY_SEND_HEAD, n - RELAY_SEND_HEAD, &s->at);
+            s->answered = 1;
         }
     } else if (q[4] == RELAY_LOCK && n == RELAY_SECRET_HEAD + 2) {
         unsigned id = (unsigned)(q[13] << 8 | q[14]), slot = id % SENDERS;
@@ -275,11 +378,28 @@ static void from_host(const unsigned char* q, int n, const struct sockaddr_in* f
     }
 }
 
+/* the slot a new sender takes: a free one, else the one heard from longest ago of those the host hasn't answered,
+   else of all */
+static int slot_for_new(const PLACE* p) {
+    int i, best = -1;
+    for (i = 0; i < SENDERS; i++) {
+        const SENDER* s = &p->from[i];
+        const SENDER* b = best < 0 ? NULL : &p->from[best];
+        if (!s->on) {
+            return i;
+        }
+        if (b == NULL || (!s->answered && b->answered) || (s->answered == b->answered && s->seen < b->seen)) {
+            best = i;
+        }
+    }
+    return best;
+}
+
 /* a place's port: a sender's packet, to the host with its id */
 static void from_sender(PLACE* p, const unsigned char* q, int n, const struct sockaddr_in* from, double t) {
     unsigned char b[RELAY_FROM_HEAD + PACKET_MOST];
-    int i, slot = -1, old = 0;
-    if (!p->live || n <= 0 || n > PACKET_MOST) {
+    int i, slot = -1;
+    if (n <= 0 || n > PACKET_MOST) {
         return;
     }
     for (i = 0; i < SENDERS; i++) {
@@ -287,19 +407,18 @@ static void from_sender(PLACE* p, const unsigned char* q, int n, const struct so
             slot = i;
             break;
         }
-        if (!p->from[i].on || (p->from[old].on && p->from[i].seen < p->from[old].seen)) {
-            old = i;
-        }
     }
     if (slot < 0) {
-        if (p->locked >= 0) {
+        if (p->locked >= 0 || !within(&p->strangers, n, t)) {
             return;
         }
-        slot = old;
+        slot = slot_for_new(p);
         p->from[slot].at = *from;
         p->from[slot].on = 1;
+        p->from[slot].answered = 0;
         p->from[slot].uses = (uint16_t)((p->from[slot].uses + 1) % (65536 / SENDERS));
-        memset(&p->from[slot].rate, 0, sizeof p->from[slot].rate);
+    } else if (!p->from[slot].answered && !within(&p->strangers, n, t)) {
+        return;
     }
     if (!within(&p->from[slot].rate, n, t)) {
         return;
@@ -398,6 +517,10 @@ int main(int argc, char** argv) {
     for (i = 0; i < most; i++) {
         places[i].fd = BAD_SOCK;
     }
+    if (!random_bytes(key, sizeof key)) {
+        fprintf(stderr, "mvc2-relay: no random numbers\n");
+        return 1;
+    }
     if ((hosts_fd = open_udp((unsigned short)port)) == BAD_SOCK) {
         fprintf(stderr, "mvc2-relay: UDP port %d could not be opened\n", port);
         return 1;
@@ -433,7 +556,7 @@ int main(int argc, char** argv) {
             if (p->fd == BAD_SOCK) {
                 continue;
             }
-            if (t - p->host_seen > (p->live ? IDLE_MS : OPEN_MS)) {
+            if (t - p->host_seen > IDLE_MS) {
                 place_close(p);
                 continue;
             }
@@ -457,5 +580,8 @@ int main(int argc, char** argv) {
         place_close(&places[i]);
     }
     close_sock(hosts_fd);
+    free(places);
+    free(fds);
+    free(who);
     return r;
 }

@@ -9,6 +9,10 @@ on:
         description: Release tag to attach the relay to (empty to only build)
         required: false
         type: string
+      ref:
+        description: The commit to build (empty for the tag's)
+        required: false
+        type: string
   workflow_call:
     inputs:
       ref:
@@ -31,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.tag || inputs.ref || github.sha }}
+          ref: ${{ inputs.ref || inputs.tag || github.sha }}
 
       - name: Build and package
         id: package

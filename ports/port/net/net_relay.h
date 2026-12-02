@@ -8,7 +8,7 @@
  *   GIVEN  relay -> host   version, the OPEN's nonce, the place's port (2, high byte first), its secret (8)
  *   SEND   host -> relay   secret, a sender's id (2), the bytes for it
  *   FROM   relay -> host   a sender's id (2), the bytes it sent to the place's port
- *   KEEP   host -> relay   secret: the place kept (one a minute at least, or it closes)
+ *   KEEP   host -> relay   secret: the place kept (one a minute at least, or it closes); the first makes it
  *   LOCK   host -> relay   secret, an id: that sender alone from now on
  *   CLOSE  host -> relay   secret
  * A sender's id is its slot and the slot's use count, so an id never comes back as someone else.

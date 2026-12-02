@@ -73,8 +73,10 @@ no fused multiply-adds, and the checksum treats pointers the same way on every m
   side in once the host has sent to it, so the joining side shows a code of its own, which the host can enter.
 - **Address:** `IP:PORT`, on a LAN or VPN, or over the internet to a forwarded port with `net_open = on`.
 - **Relay:** `mvc2-relay` on any server gives each host a port of its own, which goes in the host's code, and
-  passes packets both ways. It needs a secret for anything the host asks, locks the port to the second player once
-  they are in, limits each address and each sender, and logs no addresses.
+  passes packets both ways. It keeps nothing for a request until the host has shown its address is real, needs a
+  secret for anything the host asks, and locks the port to the second player once they are in. Senders the host
+  hasn't answered share one small rate and are the first to lose their place, so a flood can't swamp the host or
+  push out the player it is talking to. It logs no addresses.
 
 ## Testing
 
