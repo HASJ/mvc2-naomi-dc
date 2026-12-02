@@ -553,6 +553,9 @@ const SgEntry *app_current_tree_entry(const App *app)
 void app_sync_tree_highlight(App *app)
 {
     if (!app->move_tree || !app->current_action) return;
+    /* The entry the state is shown in, found before tree_prefer is taken: a Special's or Hyper's editor move has no entry
+     * of its own (its catalog move's entry shows it), so the editor move's key alone finds nothing. */
+    const SgEntry *entry = app_current_tree_entry(app);
     char *prefer = app->tree_prefer;
     app->tree_prefer = NULL;
     if (!prefer) {
@@ -560,7 +563,6 @@ void app_sync_tree_highlight(App *app)
         else if (app->current_move) prefer = cat_key(app->current_move);
     }
     int64_t ref[2] = {app->current_action->group, app->current_action->anim_idx};
-    const SgEntry *entry = prefer ? tree_entry_by_key(app->sg_tree, prefer) : NULL;
     const char *iid = NULL;
     if (entry && entry_strip_has_state(entry, ref[0], ref[1])) {
         /* A move shows its strip as one row: the version row that is open, else the row of the branch the strip shows
