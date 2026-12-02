@@ -21,6 +21,7 @@
  *   nearest   inverse-mapped nearest neighbour.
  *   rotsprite the cut part is scaled 8x by three Scale2x (EPX) passes, rotated by nearest neighbour, then point-sampled
  *             down by 8.
+ * The rotation is in lib/pl_spr_rot.c, which tools/c/cmd/sprite_import.c also uses, on palette codes.
  * The result is DIR/spr_<hex4>_rot<angle>_<mode>.png (and its _x<K> copy). --poly-preview writes
  * DIR/spr_<hex4>_poly_x<K>.png: the scaled picture with the polygon and the pivot drawn on it, not rotated.
  * An error prints one line to stderr and exits with status 1; a bad command line exits with status 2. */
@@ -31,6 +32,7 @@
 
 #include "frame_data.h"
 #include "pl_dat.h"
+#include "pl_spr_rot.h"
 #include "util.h"
 
 static const char *const USAGE =
@@ -52,9 +54,7 @@ typedef struct {
     uint8_t *p; /* w * h * 4 */
 } Img;
 
-typedef struct {
-    double x, y;
-} Pt;
+typedef PlPt Pt;
 
 static Img img_new(int w, int h)
 {
@@ -76,10 +76,6 @@ static uint8_t *px_at(const Img *im, int x, int y)
     return im->p + ((size_t)y * (size_t)im->w + (size_t)x) * 4;
 }
 
-static bool px_eq(const uint8_t *a, const uint8_t *b)
-{
-    return memcmp(a, b, 4) == 0;
-}
 
 static void write_png(const char *dir, const char *name, const Img *im)
 {
@@ -186,39 +182,6 @@ static void draw_grid(Img *sc, int k, int n, double origin_x, double origin_y)
     draw_cross(sc, origin_x * k, origin_y * k, 8, orange);
 }
 
-/* ---- the rotation ---- */
-
-static bool point_in_poly(const Pt *v, int n, double x, double y)
-{
-    bool in = false;
-    for (int i = 0, j = n - 1; i < n; j = i++)
-        if ((v[i].y > y) != (v[j].y > y) && x < (v[j].x - v[i].x) * (y - v[i].y) / (v[j].y - v[i].y) + v[i].x) in = !in;
-    return in;
-}
-
-/* One Scale2x / EPX pass; neighbours outside the image are transparent; a neighbour is taken only when the EPX rule
- * says so, comparing whole RGBA values. */
-static Img epx(const Img *s)
-{
-    static const uint8_t zero[4] = {0, 0, 0, 0};
-    Img d = img_new(s->w * 2, s->h * 2);
-    for (int y = 0; y < s->h; y++)
-        for (int x = 0; x < s->w; x++) {
-            const uint8_t *P = px_at(s, x, y);
-            const uint8_t *A = y > 0 ? px_at(s, x, y - 1) : zero;
-            const uint8_t *B = x + 1 < s->w ? px_at(s, x + 1, y) : zero;
-            const uint8_t *C = x > 0 ? px_at(s, x - 1, y) : zero;
-            const uint8_t *D = y + 1 < s->h ? px_at(s, x, y + 1) : zero;
-            const uint8_t *o[4] = {P, P, P, P};
-            if (px_eq(C, A) && !px_eq(C, D) && !px_eq(A, B)) o[0] = A;
-            if (px_eq(A, B) && !px_eq(A, C) && !px_eq(B, D)) o[1] = B;
-            if (px_eq(D, C) && !px_eq(D, B) && !px_eq(C, A)) o[2] = C;
-            if (px_eq(B, D) && !px_eq(B, A) && !px_eq(D, C)) o[3] = D;
-            for (int i = 0; i < 4; i++) memcpy(px_at(&d, x * 2 + (i & 1), y * 2 + (i >> 1)), o[i], 4);
-        }
-    return d;
-}
-
 static int cmp_u32(const void *a, const void *b)
 {
     uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
@@ -246,98 +209,24 @@ typedef struct {
 } RotResult;
 
 /* Cuts the polygon out of src, turns it around the pivot (source pixels) by ang_deg (counter-clockwise on screen) and
- * draws it over the rest. mode 0 nearest, 1 rotsprite. */
+ * draws it over the rest (lib/pl_spr_rot.c, on the RGBA values as little-endian words). mode 0 nearest, 1 rotsprite. */
 static RotResult rotate_part(const Img *src, const Pt *poly, int npoly, Pt pivot, double ang_deg, int mode)
 {
-    const double th = ang_deg * 3.14159265358979323846 / 180.0;
-    const double c = cos(th), s = sin(th);
-    Img base = img_new(src->w, src->h), part = img_new(src->w, src->h);
-    double minx = 0, miny = 0, maxx = src->w, maxy = src->h; /* the generous canvas, in source coordinates */
-    double bx0 = 1e30, by0 = 1e30, bx1 = -1e30, by1 = -1e30; /* the rotated part's own bounds */
-    Img big = {0, 0, NULL};
-    int cut = 0, scale = mode == 1 ? 8 : 1;
+    size_t n = (size_t)src->w * (size_t)src->h;
+    uint32_t *in = util_xmalloc(n * 4 + 4);
+    PlRotResult pr;
     RotResult r;
-    int gx0, gy0, gx1, gy1, cx0, cy0, cx1, cy1;
-    Img gen;
-
-    for (int y = 0; y < src->h; y++)
-        for (int x = 0; x < src->w; x++) {
-            const uint8_t *p = px_at(src, x, y);
-            bool in = point_in_poly(poly, npoly, x + 0.5, y + 0.5);
-            if (in && p[3]) {
-                memcpy(px_at(&part, x, y), p, 4);
-                cut++;
-                for (int q = 0; q < 4; q++) {
-                    double dx = (x + (q & 1)) - pivot.x, dy = (y + (q >> 1)) - pivot.y;
-                    double rx = pivot.x + dx * c + dy * s, ry = pivot.y - dx * s + dy * c;
-                    if (rx < bx0) bx0 = rx;
-                    if (rx > bx1) bx1 = rx;
-                    if (ry < by0) by0 = ry;
-                    if (ry > by1) by1 = ry;
-                }
-            } else if (!in) {
-                memcpy(px_at(&base, x, y), p, 4);
-            }
-        }
-    if (!cut) util_die("the polygon covers no visible pixel of the sprite");
-    if (bx0 < minx) minx = bx0;
-    if (by0 < miny) miny = by0;
-    if (bx1 > maxx) maxx = bx1;
-    if (by1 > maxy) maxy = by1;
-    gx0 = (int)floor(minx) - 1;
-    gy0 = (int)floor(miny) - 1;
-    gx1 = (int)ceil(maxx) + 1;
-    gy1 = (int)ceil(maxy) + 1;
-
-    if (mode == 1) {
-        big = part;
-        part.p = NULL;
-        for (int i = 0; i < 3; i++) {
-            Img up = epx(&big);
-            img_free(&big);
-            big = up;
-        }
-    }
-    gen = img_new(gx1 - gx0, gy1 - gy0);
-    for (int y = 0; y < src->h; y++)
-        for (int x = 0; x < src->w; x++) memcpy(px_at(&gen, x - gx0, y - gy0), px_at(&base, x, y), 4);
-    for (int Y = 0; Y < gen.h; Y++)
-        for (int X = 0; X < gen.w; X++) {
-            /* the sample point, in the part's own frame at `scale` times the source size: the centre of the 5th pixel of
-             * the block (point sampling after the rotation) in rotsprite, the centre of the pixel otherwise */
-            double fx = (X + gx0) * (double)scale + (mode == 1 ? 4.5 : 0.5);
-            double fy = (Y + gy0) * (double)scale + (mode == 1 ? 4.5 : 0.5);
-            double dx = fx - pivot.x * scale, dy = fy - pivot.y * scale;
-            double sx = dx * c - dy * s + pivot.x * scale, sy = dx * s + dy * c + pivot.y * scale;
-            int ix = (int)floor(sx), iy = (int)floor(sy);
-            const Img *from = mode == 1 ? &big : &part;
-            const uint8_t *p;
-            if (ix < 0 || iy < 0 || ix >= from->w || iy >= from->h) continue;
-            p = px_at(from, ix, iy);
-            if (p[3]) memcpy(px_at(&gen, X, Y), p, 4);
-        }
-    /* crop to the old canvas united with the visible pixels */
-    cx0 = 0;
-    cy0 = 0;
-    cx1 = src->w;
-    cy1 = src->h;
-    for (int Y = 0; Y < gen.h; Y++)
-        for (int X = 0; X < gen.w; X++)
-            if (px_at(&gen, X, Y)[3]) {
-                if (X + gx0 < cx0) cx0 = X + gx0;
-                if (Y + gy0 < cy0) cy0 = Y + gy0;
-                if (X + gx0 + 1 > cx1) cx1 = X + gx0 + 1;
-                if (Y + gy0 + 1 > cy1) cy1 = Y + gy0 + 1;
-            }
-    r.img = img_new(cx1 - cx0, cy1 - cy0);
-    for (int Y = 0; Y < r.img.h; Y++)
-        for (int X = 0; X < r.img.w; X++) memcpy(px_at(&r.img, X, Y), px_at(&gen, X + cx0 - gx0, Y + cy0 - gy0), 4);
-    r.shift_x = -cx0;
-    r.shift_y = -cy0;
-    img_free(&base);
-    img_free(&part);
-    img_free(&big);
-    img_free(&gen);
+    char err[160];
+    memcpy(in, src->p, n * 4);
+    if (!pl_spr_rotate_part(in, src->w, src->h, 0xff000000u, poly, npoly, pivot, ang_deg, mode ? PL_ROT_ROTSPRITE : PL_ROT_NEAREST, &pr,
+                            err, (int)sizeof err))
+        util_die("%s", err);
+    free(in);
+    r.img = img_new(pr.width, pr.height);
+    memcpy(r.img.p, pr.p, (size_t)pr.width * (size_t)pr.height * 4);
+    r.shift_x = pr.shift_x;
+    r.shift_y = pr.shift_y;
+    pl_spr_rot_free(&pr);
     return r;
 }
 
