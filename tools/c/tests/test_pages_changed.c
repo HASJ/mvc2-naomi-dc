@@ -2,11 +2,17 @@
  *
  * Everything runs on a copy of the repository's inputs under test_tmp() (the sources and headers the pages read, the
  * 59 PLxx_DAT.BIN, the overrides, fmac_dc.tsv; hard links where the filesystem allows, so that nothing is copied and an edit
- * replaces the file instead of writing through to the original) and on two out-roots holding a copy of
- * tools/movelist_measured. The built gen_movelists.exe (next to the runner) is run twice for the whole set (the starting run
- * and the reference tree) and, for single characters, a few times more; the two selections that name all 59 characters
- * (pl_bounce.c touched, the executable's entry changed) call gen_outputs_changed_chars, the function --changed calls, and
- * build nothing. Cases run in this order and share the trees, so run the suite as a whole. */
+ * replaces the file instead of writing through to the original) and, for the --changed cases, on two out-roots holding a copy of
+ * tools/movelist_measured. The built gen_movelists.exe (next to the runner) builds the whole set in three runs (the starting
+ * run, the reference tree, and the full run with failing children at the end; all with the default --jobs, so in child
+ * processes) and, for single characters, a few times more; the selections that name all 59 characters (pl_bounce.c touched, the
+ * executable changed or moved, another repository root or disc folder, INDEX.md missing) call gen_outputs_changed_chars, the
+ * function --changed calls, and build nothing. Three more cases are about --jobs: --chars 00,05,22 with --jobs 1 and --jobs 2
+ * (equal files and stamps, children shown by the gen.jobs span,
+ * the parallel --dump-pages equal to the serial one), a run whose children all fail (a repository folder with no data/char_00.c)
+ * and, last, one full run on out1 in which the children of some characters fail on purpose (MVC2_GEN_TEST_FAIL_CHAR, read only by a
+ * --dump-pages run): the files of the failed characters stay and their stamps are gone. Cases run in this order and share the
+ * trees, so run the suite as a whole. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -268,8 +274,9 @@ static bool trees_equal(const char *a, const char *b)
 
 /* ---- runs of gen_movelists ---- */
 
-/* Runs the built gen_movelists with the arguments after --repo-root and --out-root; the standard output goes to *out. */
-static int run_gen(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out)
+/* Runs the built gen_movelists with the arguments after --repo-root and --out-root; the standard output goes to *out, the
+ * standard error to *err (either may be NULL). */
+static int run_gen_err(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out, char **errout)
 {
     char *exe = program_path("gen_movelists.exe");
     const char *argv[12];
@@ -286,12 +293,17 @@ static int run_gen(const char *repo, const char *out_root, const char *const *ex
     for (size_t i = 0; i < n_extra && argc < sizeof argv / sizeof *argv; i++) argv[argc++] = extra[i];
     opt.timeout_ms = 900000;
     if (out) *out = util_xstrdup("");
+    if (errout) *errout = util_xstrdup("");
     if (proc_run(argv, argc, &opt, &res, &err, NULL)) {
         code = res.code;
         if (code) fprintf(stderr, "pages_changed: gen_movelists exit %d: %s%s\n", code, res.out ? res.out : "", res.err ? res.err : "");
         if (out) {
             free(*out);
             *out = util_xstrdup(res.out ? res.out : "");
+        }
+        if (errout) {
+            free(*errout);
+            *errout = util_xstrdup(res.err ? res.err : "");
         }
         proc_result_free(&res);
     } else {
@@ -300,6 +312,11 @@ static int run_gen(const char *repo, const char *out_root, const char *const *ex
     }
     free(exe);
     return code;
+}
+
+static int run_gen(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out)
+{
+    return run_gen_err(repo, out_root, extra, n_extra, out, NULL);
 }
 
 /* The line of the output that starts with prefix, without it and the line end; "" when there is none. */
@@ -734,6 +751,225 @@ static void case_equal_to_full(const Trees *t)
     free(page);
 }
 
+/* ---- --jobs ---- */
+
+/* A stamp as text with what a run of another out-root changes taken out: the F entries under out_root keep their path
+ * (relative to it) and lose their state (a written output has the time of the run that wrote it); every other line stays whole. */
+static char *stamp_without_outputs(const char *text, const char *out_root)
+{
+    char *base = input_log_normalize(out_root);
+    size_t n = strlen(base);
+    StrList lines = util_py_splitlines(text, false);
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < lines.n; i++) {
+        const char *line = lines.v[i];
+        if (!strncmp(line, "F\t", 2) && !_strnicmp(line + 2, base, n) && line[2 + n] == '/') {
+            size_t keep = strcspn(line + 2 + n, "\t");
+            sb_printf(&sb, "F\t<out>%.*s\n", (int)keep, line + 2 + n);
+        } else {
+            sb_printf(&sb, "%s\n", line);
+        }
+    }
+    strlist_free(&lines);
+    free(base);
+    return sb_take(&sb);
+}
+
+static bool file_has(const char *path, const char *needle)
+{
+    char *text = util_file_exists(path) ? util_read_text(path) : NULL;
+    bool found = text && strstr(text, needle);
+    free(text);
+    return found;
+}
+
+/* --dump-pages with --jobs 2 writes the same page files as with --jobs 1 (byte for byte). */
+static void case_jobs_dump(const Trees *t, const int64_t *ids, size_t n_ids)
+{
+    static const char *one[] = {"--chars", "00,05,22", "--jobs", "1", "--dump-pages", NULL};
+    static const char *two[] = {"--chars", "00,05,22", "--jobs", "2", "--dump-pages", NULL};
+    char *a = fresh_dir("dump1"), *b = fresh_dir("dump2");
+    one[5] = a;
+    two[5] = b;
+    CHECK_INT_EQ(run_gen(t->repo, a, one, 6, NULL), 0);
+    CHECK_INT_EQ(run_gen(t->repo, b, two, 6, NULL), 0);
+    for (size_t i = 0; i < n_ids; i++) {
+        char *pa = gen_outputs_char_file(a, ids[i], ".json"), *pb = gen_outputs_char_file(b, ids[i], ".json");
+        size_t na = 0, nb = 0;
+        unsigned char *da = util_read_bytes(pa, &na), *db = util_read_bytes(pb, &nb);
+        CHECK(da != NULL && db != NULL && na == nb && !memcmp(da, db, na));
+        free(da);
+        free(db);
+        free(pa);
+        free(pb);
+    }
+    free(a);
+    free(b);
+}
+
+static bool time_file_exists(const char *out_root, int64_t id)
+{
+    char *folder = util_path_join(out_root, "tools/movelist_stamps"), *path = gen_outputs_char_file(folder, id, ".ms");
+    bool found = util_file_exists(path);
+    free(path);
+    free(folder);
+    return found;
+}
+
+/* Pages of 00, 05 and 22 built by two child processes (--jobs 2) are the pages built in process (--jobs 1): the files written
+ * are equal byte for byte, and the stamps list the same inputs with the same states. */
+static void case_jobs_equal(const Trees *t)
+{
+    static const char *one[] = {"--chars", "00,05,22", "--jobs", "1"};
+    static const char *two[] = {"--chars", "00,05,22", "--jobs", "2"};
+    char *a = fresh_dir("jobs1"), *b = fresh_dir("jobs2"), *out = NULL;
+    char *spans = fresh_dir("jobs_spans"), *span_a = util_path_join(spans, "a.txt"), *span_b = util_path_join(spans, "b.txt");
+    static const int64_t ids[] = {0x00, 0x05, 0x22};
+    const char *old_timing = getenv("MVC2_TIMING"); /* the suite sets it for these runs and gives the caller's value back */
+    char *saved_timing = old_timing ? strdup(old_timing) : NULL;
+    put_measured(a);
+    put_measured(b);
+    _putenv_s("MVC2_TIMING", span_a); /* the spans of the parent (and of its children) go to a file: gen.jobs shows children ran */
+    CHECK_INT_EQ(run_gen(t->repo, a, one, 4, &out), 0);
+    free(out);
+    _putenv_s("MVC2_TIMING", span_b);
+    CHECK_INT_EQ(run_gen(t->repo, b, two, 4, &out), 0);
+    CHECK(strstr(out, "3 characters, ") != NULL);
+    free(out);
+    _putenv_s("MVC2_TIMING", saved_timing ? saved_timing : ""); /* an empty value removes it */
+    free(saved_timing);
+    CHECK(!file_has(span_a, "\tgen.jobs\t")); /* --jobs 1 builds in the process */
+    CHECK(file_has(span_b, "\tgen.jobs\t"));  /* --jobs 2 started children */
+    free(span_a);
+    free(span_b);
+    free(spans);
+    CHECK(trees_equal(a, b));
+    /* the second run of --jobs 2 splits by the times the first one left beside the stamps: the same files again */
+    CHECK_INT_EQ(run_gen(t->repo, b, two, 4, &out), 0);
+    free(out);
+    CHECK(trees_equal(a, b));
+    for (size_t i = 0; i < sizeof ids / sizeof *ids; i++) {
+        char *sa = stamp_text(a, ids[i]), *sb = stamp_text(b, ids[i]);
+        CHECK(sa != NULL && sb != NULL);
+        if (sa && sb) {
+            char *na = stamp_without_outputs(sa, a), *nb = stamp_without_outputs(sb, b);
+            CHECK(gen_stamp_text_current(sb));
+            if (strcmp(na, nb)) printf("pages_changed: the stamps of %02llx differ between --jobs 1 and --jobs 2\n", (unsigned long long)ids[i]);
+            CHECK_STR_EQ(na, nb);
+            free(na);
+            free(nb);
+        }
+        free(sa);
+        free(sb);
+        /* the run left the time of each build (for the next split) beside the stamp, with no big file for all */
+        CHECK(time_file_exists(a, ids[i]));
+        CHECK(time_file_exists(b, ids[i]));
+    }
+    free(a);
+    free(b);
+    case_jobs_dump(t, ids, sizeof ids / sizeof *ids);
+}
+
+/* A run whose children cannot work (a repository folder with no data/char_00.c) fails, names the characters and writes nothing. */
+static void case_jobs_fail(void)
+{
+    static const char *args[] = {"--chars", "05,22", "--jobs", "2"};
+    char *out_root = fresh_dir("jobsfail"), *empty = fresh_dir("jobsfail_repo"), *out = NULL, *err = NULL;
+    char *ml = util_path_join(out_root, "ports/port/dist/movelists"), *index = util_path_join(out_root, "docs/movelists/INDEX.md");
+    char *stamps = util_path_join(out_root, "tools/movelist_stamps");
+    StrList written;
+    put_measured(out_root);
+    CHECK(run_gen_err(empty, out_root, args, 4, &out, &err) != 0);
+    CHECK(strstr(err, "the job for 05 failed") != NULL && strstr(err, "the job for 22 failed") != NULL);
+    CHECK(strstr(err, "failed: 05 22") != NULL);
+    CHECK(!util_file_exists(index));
+    written = util_list_dir(ml, "char_*.ml");
+    CHECK_INT_EQ(written.n, 0);
+    strlist_free(&written);
+    written = util_list_dir(stamps, "char_*");
+    CHECK_INT_EQ(written.n, 0);
+    strlist_free(&written);
+    free(out);
+    free(err);
+    free(ml);
+    free(index);
+    free(stamps);
+    free(empty);
+    free(out_root);
+}
+
+/* One full run in which the children of some characters fail on purpose (the child holding 22 dies, with the characters of its
+ * share): the parent exits 1 and names them, the files of those characters are as they were (a full run that lost its subset
+ * mode would delete their jobs files and mismatch reports), INDEX.md still lists them, and their stamps are gone, so that
+ * --changed builds them. Runs on out1 after the last case that needs it. */
+static void case_jobs_partial(const Trees *t)
+{
+    StrList before = tree_states(t->out1), after;
+    char *index_path = util_path_join(t->out1, "docs/movelists/INDEX.md"), *index_before = util_read_text(index_path);
+    char *out = NULL, *err = NULL, *list = NULL;
+    GenCharIds failed = {0}, stale;
+    const char *at;
+    _putenv_s("MVC2_GEN_TEST_FAIL_CHAR", "22");
+    CHECK(run_gen_err(t->repo, t->out1, NULL, 0, &out, &err) != 0);
+    _putenv("MVC2_GEN_TEST_FAIL_CHAR=");
+    at = strstr(err, "their files were not written:");
+    CHECK(at != NULL);
+    if (at) {
+        const char *p = at + strlen("their files were not written:");
+        while (*p == ' ') {
+            int64_t id;
+            char hex[3] = {p[1], p[2], 0};
+            CHECK(util_py_int(hex, 16, &id));
+            VEC_PUSH(&failed, id);
+            p += 3;
+        }
+    }
+    CHECK(failed.n >= 1);
+    {
+        bool has22 = false;
+        for (size_t i = 0; i < failed.n; i++) has22 = has22 || failed.v[i] == 0x22;
+        CHECK(has22);
+    }
+    CHECK(strstr(out, " characters, ") != NULL); /* the others were written */
+    after = tree_states(t->out1);
+    for (size_t i = 0; i < failed.n; i++) {
+        char key[24];
+        size_t seen = 0;
+        snprintf(key, sizeof key, "char_%02llx", (unsigned long long)failed.v[i]);
+        for (size_t j = 0; j < before.n; j++) {
+            bool same = false;
+            if (!strstr(before.v[j], key)) continue;
+            seen++;
+            for (size_t k = 0; k < after.n && !same; k++) same = !strcmp(before.v[j], after.v[k]);
+            if (!same) printf("pages_changed: a file of a failed character changed: %s\n", before.v[j]);
+            CHECK(same);
+        }
+        CHECK(seen >= 3); /* its .ml, text page and jobs file at least */
+    }
+    {
+        char *index_after = util_read_text(index_path);
+        CHECK(index_before != NULL && index_after != NULL && !strcmp(index_before, index_after));
+        free(index_after);
+    }
+    stale = changed_set(t, NULL);
+    list = id_list(&failed);
+    {
+        char *got = id_list(&stale);
+        CHECK_STR_EQ(got, list); /* every failed character has lost its stamp, and no other is stale */
+        free(got);
+    }
+    strlist_free(&before);
+    strlist_free(&after);
+    VEC_FREE(&failed);
+    VEC_FREE(&stale);
+    free(list);
+    free(index_before);
+    free(index_path);
+    free(out);
+    free(err);
+}
+
 void suite_pages_changed(void)
 {
     Trees t;
@@ -744,6 +980,8 @@ void suite_pages_changed(void)
     t.keys05 = NULL;
     copy_inputs(t.repo);
     put_measured(t.out1);
+    case_jobs_equal(&t);
+    case_jobs_fail();
     case_full_run(&t);
     case_stamp_content(&t);
     case_selection_shared(&t);
@@ -753,6 +991,7 @@ void suite_pages_changed(void)
     case_exe_one(&t);
     case_exe_output(&t);
     case_equal_to_full(&t);
+    case_jobs_partial(&t);
     free(t.repo);
     free(t.out1);
     free(t.out2);
