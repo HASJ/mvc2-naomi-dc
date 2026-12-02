@@ -356,6 +356,17 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         if (button && (!strcmp(button,"+LP") || !strcmp(button,"+HP"))) opts.preview_special_button = 1;
         if (button && (!strcmp(button,"+LK") || !strcmp(button,"+HK"))) opts.preview_special_button = 2;
     }
+    /* s_pl05.c:vajra_ck takes 214+K (com_vajra, KEY_KICK), so atck_pk is 1.
+     * The combined LK/HK row gets the light strength, as Engo's does: in
+     * the whiff, atck_level only caps the reappear height (zero here)
+     * and gates the block jump, which needs a hit or guard, so both
+     * kicks run the same path. */
+    if (data->char_id == 0x05 && !opts.airborne && row->input && !strcmp(row->input,"214+K") &&
+        key && pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(kind),"spec") &&
+        !strcmp(pyjson_get_str(key),"sp_vajra")) {
+        opts.preview_special_button = 2;
+        if (!opts.level.present) opts.level = (GenOptionalInt){true,0};
+    }
     if (data->char_id == 0x22) {
         /* char_22.json declares normal as the default and obj_flag as the
          * form selector. Explicitly select the requested form, including
