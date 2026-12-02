@@ -374,7 +374,7 @@ static RrStatus drain_amount(RrMachine *m, struct RrCoil *c, const char *name, i
 
 /* ---- gauges and vitality (pl_dmg.c) ---- */
 
-/* gauge_add, pl_dmg.c:748-786 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
+/* gauge_add, pl_dmg.c:746-784 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
 static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t r1, tt, hb;
@@ -405,7 +405,7 @@ static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
     return RS_OK;
 }
 
-/* pl_gauge_add, pl_dmg.c:739-745 */
+/* pl_gauge_add, pl_dmg.c:737-743 */
 static RrStatus pl_gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t sp, r1;
@@ -415,7 +415,7 @@ static RrStatus pl_gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
     return gauge_add(c, w, side, no);
 }
 
-/* dm_red_set, pl_dmg.c:2184-2215: TARGET_DC, no shared vital, red rule 0. */
+/* dm_red_set, pl_dmg.c:2182-2213: TARGET_DC, no shared vital, red rule 0. */
 static RrStatus red_set(RrWork *w, int64_t dmg)
 {
     int64_t team, red;
@@ -430,7 +430,7 @@ static RrStatus red_set(RrWork *w, int64_t dmg)
     return RS_OK;
 }
 
-/* dm_vital_disp, pl_dmg.c:2514-2527 (TARGET_DC) */
+/* dm_vital_disp, pl_dmg.c:2512-2525 (TARGET_DC) */
 static RrStatus vital_disp(struct RrCoil *c, RrWork *w, int64_t dmg)
 {
     int64_t combo, vital;
@@ -443,7 +443,7 @@ static RrStatus vital_disp(struct RrCoil *c, RrWork *w, int64_t dmg)
     return RS_OK;
 }
 
-/* vital_add / vital_sub, pl_dmg.c:2220-2235,2263-2279 */
+/* vital_add / vital_sub, pl_dmg.c:2218-2233,2261-2277 */
 static RrStatus vital_add(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red;
@@ -467,7 +467,7 @@ static RrStatus vital_add(struct RrCoil *c, RrWork *w, int64_t no)
     return RS_OK;
 }
 
-/* hold_damage, pl_dmg.c:2299-2325 */
+/* hold_damage, pl_dmg.c:2297-2323 */
 static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red, ko;
@@ -485,9 +485,9 @@ static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
     return vital_disp(c, w, no);
 }
 
-/* ---- the hit (hit.c:136-223,386-409; pl_dmg.c:187-563) ---- */
+/* ---- the hit (hit.c:136-223,386-409; pl_dmg.c:187-561) ---- */
 
-/* dm_calc, pl_dmg.c:523-563: a human attacker, a point (team_no 0)
+/* dm_calc, pl_dmg.c:521-561: a human attacker, a point (team_no 0)
    Ryu with no power-ups, standard damage level and handicap (unit
    rates, chrdef.c:110-113) and no Variable Combination. */
 static int64_t dm_calc(const HitData *hd, int64_t dm_hit_cnt, int64_t vital, int64_t dmg)
@@ -585,7 +585,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     /* pl_dmg.c:419-422, 246-254, 320: no knock-away attribute, a stun count
        left (piyo 0), no snap partner, no AERIAL_FINISH (0x40). On the ground
        (stance 0) dm_tbl[0][0] is dm_zuri (dm_no 0, keeps STANCE_STAND); in
-       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1375-1389 ->
+       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1373-1387 ->
        dm_blow_set -> dm_air_char_set: dm_no 1, ukemi_flag 120, keeps
        STANCE_AIR, which pl_sp_catch_ck accepts on the next tick). Omega Red
        has no bounce rule (pl_bounce.c:45-59). */
@@ -602,7 +602,7 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
     }
     put(e, "stun_reset_timer", 60);
     put(e, "fly_flag", 0);
-    /* dm_gauge_add, pl_dmg.c:808-840 */
+    /* dm_gauge_add, pl_dmg.c:806-838 */
     {
         int64_t no = hd->shc & 63, gno;
         if (!no) {
@@ -1448,7 +1448,7 @@ static RrStatus coil_catch_set(RrMachine *m, struct RrCoil *c)
     return RS_OK;
 }
 
-/* catch_damage (pl_dmg.c:2328-2334): catch_hit_set (2040-2058) over
+/* catch_damage (pl_dmg.c:2326-2332): catch_hit_set (2040-2058) over
    dm_data_set (346-425) and dm_gauge_add (709-741), Omega the attacker. */
 static RrStatus coil_catch_damage(RrMachine *m, struct RrCoil *c)
 {

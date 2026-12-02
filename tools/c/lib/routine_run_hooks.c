@@ -9,7 +9,7 @@
 #include "routine_run_priv.h"
 
 const RrInertEntry routine_run_core_inert[] = {
-    {"pl_gauge_add", "writes the power gauge only; src/pl_dmg.c:723-731 (pl_gauge_add, gauge_add)"},
+    {"pl_gauge_add", "writes the power gauge only; src/pl_dmg.c:721-729 (pl_gauge_add, gauge_add)"},
     {"pl_dir_set", "writes pl_dir and disp_dir only; src/pl_act.c:570-579 (no timer, routine or animation field)"},
     {"pl_color_set", "writes the palette tables only; src/pl_char.c:215-"},
     {"pl_sp_ef_set", "makes a ground effect through sp_ef_set; src/pl_sub.c:1634-1642"},

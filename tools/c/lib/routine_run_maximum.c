@@ -4,13 +4,13 @@
  * opponent and the engine around both players, each with its source:
  *   - the frame order: pl_list_set (src/pl_team.c:260-292), both players, pl_push_ck, the effect lists, scr_move, the
  *     W_DM list, then hit_ck0 (src/all_move.c:15-53);
- *   - the opponent's pl_move_fight (src/pl_main.c:222-318): hit stop with dm_ko_shake (src/pl_dmg.c:2532), the idle
- *     stand, pl_dm_move -> dm_buttobi_move (src/pl_dm.c:277-346), dm_blow_move (src/pl_dmg.c:2031), pl_wall_ck
+ *   - the opponent's pl_move_fight (src/pl_main.c:222-318): hit stop with dm_ko_shake (src/pl_dmg.c:2530), the idle
+ *     stand, pl_dm_move -> dm_buttobi_move (src/pl_dm.c:277-346), dm_blow_move (src/pl_dmg.c:2029), pl_wall_ck
  *     (src/pl_sub.c:1089-1120);
  *   - the hit: hit_ck_side / hit_ck_work / hit_set (src/hit.c:58-180) with rr_contact_boxes, pl_hit_ck
  *     (src/hit.c:385-407), pl_damage (src/pl_dmg.c:187-361), combo_hit2 (src/combo.c:58), dm_data_set
  *     (src/pl_dmg.c:367-426), dm_buttobi_ng, dm_blow_set, dm_blow_spd_set, blow_spd_fix, blow_spd_nml, dm_spd_get
- *     (src/pl_dmg.c:999-1012, 1293-1307, 1735-1911), the damage animations (src/pl_dmg.c:1716-1759,
+ *     (src/pl_dmg.c:997-1010, 1293-1307, 1735-1911), the damage animations (src/pl_dmg.c:1714-1757,
  *     src/pl_dm.c:1385-1407) stepped as pl_char_set / pl_char_move do (src/pl_char.c:97-137);
  *   - the end of the flash (src/hyper_ef.c:75-99);
  *   - the fighter's hit stop, pl_stage_end_ck (src/pl_sub.c:1162-1215) and the skipped wall check (src/pl_main.c:297);
@@ -265,7 +265,7 @@ static RrStatus ryu_dir_char(RrMaximum *g, int base)
     return ryu_char_set(g, 13, (dir + 2) / 4 + base);
 }
 
-/* pl_dmg.c:2031-2054 */
+/* pl_dmg.c:2029-2052 */
 static RrStatus ryu_blow_move(RrMaximum *g)
 {
     if (g->dm_attr & (0x0010 | 0x1000)) return rr_unknown("Maximum Spider: a knock-back attribute the model does not hold");
@@ -340,7 +340,7 @@ static RrStatus ryu_move(RrMachine *m)
     if (g->hit_stop) {
         g->hit_stop--;
         if (g->routine_1 == PL_DAMAGE) {
-            /* dm_ko_shake (pl_dmg.c:2532-2543) */
+            /* dm_ko_shake (pl_dmg.c:2530-2541) */
             float d = 1.6666666f;
             if (!(0xCCCCCCCCu & (1u << (g->hit_stop & 31)))) d = -1.6666666f;
             if (g->disp_dir) d = -d;

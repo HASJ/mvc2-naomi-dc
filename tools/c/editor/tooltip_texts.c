@@ -238,7 +238,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "x40, NG 0x20) together are cg_atck_flag & CG_ATCK_ALL: while any is set the player is 'in an attack', and "
         "commands marked COM_ATCK_NG are refused (src/pl_com.c:1258). The jump cancel and the hyper cancel on hit o"
         "nly work while the phase is exactly ATK (src/pl_com.c:421, 1350).\n"
-        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:608,616.",
+        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:606,614.",
     },
     {
         "fr_ate",

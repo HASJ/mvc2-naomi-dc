@@ -514,7 +514,7 @@ static RrStatus ryu_char_move(RrBee *g)
     }
 }
 
-/* pl_dmg.c:2003-2010 */
+/* pl_dmg.c:2001-2008 */
 static void dm_spd_get(const RrBee *g, int dir, int no, float *x, float *y)
 {
     float pow = (float)g->pow_tbl[no];
@@ -525,7 +525,7 @@ static void dm_spd_get(const RrBee *g, int dir, int no, float *x, float *y)
     *y = pow * rrf_preview_nlsin(ang) / 125.0f * DY;
 }
 
-/* The knock-back strength (pl_dmg.c:1812-1828 dm_back_no_get). */
+/* The knock-back strength (pl_dmg.c:1810-1826 dm_back_no_get). */
 static int back_no(const RrBee *g, const HitData *hd)
 {
     int no = g->dm_lv;
@@ -633,7 +633,7 @@ static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
         g->acy = -1.4732143f;
         g->timer1 = 0;
     }
-    /* dm_blow_move (pl_dmg.c:2031-2056) */
+    /* dm_blow_move (pl_dmg.c:2029-2054) */
     g->blow_spd += g->blow_acc;
     if (g->blow_acc != 0.0f && g->blow_acc * g->blow_spd > 0.0f) g->blow_spd = g->blow_acc = 0.0f;
     if (g->wall_flag && !(g->dm_type & 0x80) && ((g->dm_dir + 1) & 31) > 2) {
@@ -683,7 +683,7 @@ static RrStatus ryu_slam(RrMachine *m, RrBee *g)
     int dir = g->dm_dir;
     if (dir > 16) dir = (32 - dir) & 31;
     switch (g->r2) {
-    case 0: { /* caught_slam_init: catch_hit_set (pl_dmg.c:2139-2157), catch_blow_spd_set -> catch_blow_spd_fix */
+    case 0: { /* caught_slam_init: catch_hit_set (pl_dmg.c:2137-2155), catch_blow_spd_set -> catch_blow_spd_fix */
         const HitData *hd = frame_data_hit(m->data, g->atck_no & 0x7f);
         if (!hd || !gint(f, "pl_dir", &fdir))
             return rr_unknown("Killer Bee Assault slam: the throw's hit data or the fighter's facing is unknown");
@@ -801,7 +801,7 @@ static RrStatus ryu_move(RrMachine *m, RrBee *g)
     g->moved = true;
     if (g->hit_stop) {
         g->hit_stop--;
-        if (g->r1 == PL_DAMAGE) { /* dm_ko_shake (pl_dmg.c:2532-2543) */
+        if (g->r1 == PL_DAMAGE) { /* dm_ko_shake (pl_dmg.c:2530-2541) */
             float sx = DX;
             if (!(0xCCCCCCCCu & (1u << (g->hit_stop & 31)))) sx = -DX;
             if (g->disp_dir) sx = -sx;

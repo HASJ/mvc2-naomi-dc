@@ -455,12 +455,12 @@ static void dm_life_take( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Si
 
 /*==============================================================*/
 /*			The hit of Morrigan's Mirror Image double: the		*/
-/*			damage (as the next hit of the combo would do, the	*/
-/*			count and the rate it sets left as they are), the	*/
-/*			gauge, the mark and the sound, and nothing else:	*/
-/*			no stun, push, launch or change of state. 0 when	*/
-/*			it takes the last of the vital: the knock-out goes	*/
-/*			the ordinary way									*/
+/*			damage (scaled as the next hit of the combo, then	*/
+/*			the hit is counted in it: combo count, scaling step	*/
+/*			and totals), the gauge, the mark and the sound, and	*/
+/*			nothing else: no stun, push, launch or change of	*/
+/*			state. 0 when it takes the last of the vital: the	*/
+/*			knock-out goes the ordinary way (it counts there)	*/
 /*==============================================================*/
 static int mirror_hit( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd )
 {
@@ -474,10 +474,8 @@ static int mirror_hit( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd )
 		 && !Sys->no_ko_flag
 #endif
 		 ) return 0 ;
-		if( !dm_w->combo_dm_cnt ){	/* no combo on him: the bar starts from here */
-			dm_w->combo_vital = dm_w->combo_damage = dm_w->vital_new ;
-			dm_w->vital_dm = 0 ;
-		}
+		combo_hit2( dm_w, at_w, hd ) ;	/* counted after the scaling above and before the life goes (it starts the bar when no combo is on him) */
+		dm_w->combo_reset_flag = 0xff ;
 		dm_life_take( dm_w, at_w, hd, dmg ) ;
 	}
 	dm_gauge_add( dm_w ) ;

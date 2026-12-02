@@ -402,7 +402,7 @@ A hit stops both fighters. `pl_damage` gives the struck fighter and the attackin
 (`src/pl_dmg.c:178-179`), on a hit and on a guard alike, since it does so before it asks about the guard. When the
 attacking work is a shot, its player stops too only if the shot's `atck_flag` has `HIT_OWNER` (`src/pl_dmg.c:180`).
 `HIT_OWNER` also hands the player the shot's `hit_flag` and `em_w` (`src/hit.c:195-199`) and the `HR_GUARD` of a guard
-(`src/pl_dmg.c:661`). Ryu's Hadouken does not set it (`src/shl00_00.c:211`), so Ryu goes on recovering while his
+(`src/pl_dmg.c:659`). Ryu's Hadouken does not set it (`src/shl00_00.c:211`), so Ryu goes on recovering while his
 fireball and its target stop. Marrow's shot `shl16_03` sets it (`src/shl16_03.c:61`).
 
 During its hit stop a fighter still runs its input, its command check and slot 0. Three more things happen
@@ -417,7 +417,7 @@ During its hit stop a fighter still runs its input, its command check and slot 0
   hit stop does not delay those frames. A routine that uses `cg_prm` as its own signal and clears it after `pl_char_move` takes
   the bit away. Captain Commando's standing heavy punch does this (`src/s_pl38.c:371-377`).
 - **The shake.** `dm_ko_shake` moves a fighter in `PL_DAMAGE` one dot to and fro, by the bits of 0xCCCCCCCC picked by
-  `hit_stop` (`src/pl_dmg.c:2532-2543`). Its comment speaks of a KO, but it shakes every struck fighter.
+  `hit_stop` (`src/pl_dmg.c:2530-2541`). Its comment speaks of a KO, but it shakes every struck fighter.
 - **The walls.** The hit stop jumps to the label `wall`, so `pl_wall_ck` and `pl_wall_wide_ck` still run.
 
 The hyper combo freeze uses the same `pl_frame_jump` for the side that caused it (see "Slow motion and the hyper combo
@@ -847,7 +847,7 @@ the target's `catch_box`. Fighters also push each other apart, in `pl_push_ck`.
 ### Hitting more than once
 
 `hit_flag` holds the result of the attack. `hit_set` puts `HR_HIT` (0x80) in it on every contact, a guarded one too,
-with the kind bits of what was hit (`src/hit.c:146-151`), and `guard_set` adds `HR_GUARD` (`src/pl_dmg.c:660`). Since
+with the kind bits of what was hit (`src/hit.c:146-151`), and `guard_set` adds `HR_GUARD` (`src/pl_dmg.c:658`). Since
 `HR_HIT` is the top bit and `hit_flag` is an `Sint8`, a routine can test `hit_flag < 0` for "it touched". Moves branch
 on it: Ken's Tatsumaki goes on to a last hit only if a spin has hit (`src/s_pl27.c:1687-1694`), and Captain America's
 Final Justice dash goes on or misses by it (`src/s_pl0b.c:2206-2216`).
@@ -895,11 +895,11 @@ row's guard bits must allow its stance. A computer player's guard can also be a 
 frames unless the row gives its own). Specials and hyper combos do chip damage: the full damage after all the rates
 below, divided by 8, at least 1.
 
-The guard's posture is picked by the attack, not only by the stick (`guard_char_set`, `src/pl_dmg.c:718-732`). On the
+The guard's posture is picked by the attack, not only by the stick (`guard_char_set`, `src/pl_dmg.c:716-730`). On the
 ground the fighter guards crouching (`Char_Guard` 7) against an `A_LO` attack, standing (`Char_Guard` 3) against an
 `A_HI` one, and against any other by whether down is held. Against an attacker with `fly_flag` set only the stick
 counts. In the air the guard takes the air knock-back and `Char_Air_Guard` 2
-(`src/pl_dmg.c:705-717`).
+(`src/pl_dmg.c:703-715`).
 
 **If it hit,** the damage is worked out in layers, each a table lookup and a multiply. Most rates are counted in 32nds:
 
@@ -950,19 +950,19 @@ and a sweep knocks it away too. A fighter lying down takes `dm_air` for nearly e
 ### Push-back
 
 Pushed back along the ground, on a guard (`guard_back_set`) or on a hit with reaction 0 (`dm_zuri`, which calls the
-same routine), the fighter slides by a table of steps (`src/pl_dmg.c:845-867`, `src/pl_dmg.c:1341-1348`). The table is
+same routine), the fighter slides by a table of steps (`src/pl_dmg.c:843-865`, `src/pl_dmg.c:1339-1346`). The table is
 one of the five in `back_step_tbl` (`src/chrdef.c:14-19`). A row with `K_BACK_MAX` takes the longest, a row with a
 level in `K_LV_MASK` takes that level's, and any other row takes one by its `power`: the first under 5, the second from
 5, the third from 12.
 
-`dm_back_move` (`src/pl_dmg.c:1017-1057`) takes one step a frame, and a step is the table's number times 1.6666666. A
+`dm_back_move` (`src/pl_dmg.c:1015-1055`) takes one step a frame, and a step is the table's number times 1.6666666. A
 guarding fighter steps every frame of `act_guard` (`src/pl_main.c:909-916`), from the first frame after the hit stop. A
 fighter hit with reaction 0 spends its first frame of `dm_zuri_move` stopping its fall, and steps from the second
 (`src/pl_dm.c:259-270`). Since the fighters move apart, a later attack box of the same move can miss.
 
 At the screen's edge the step goes to the attacker. When the pushed fighter is at the wall behind it, the row lacks
 `NO_ZU`, and the attacker is not at a wall itself, the step moves the attacker back instead
-(`src/pl_dmg.c:1038-1049`). The wall is `wall_flag`, which `pl_wall_ck` sets when it holds the fighter 285 units either
+(`src/pl_dmg.c:1036-1047`). The wall is `wall_flag`, which `pl_wall_ck` sets when it holds the fighter 285 units either
 side of the camera's eye (`src/pl_sub.c:1108-1119`).
 
 The ordinary wall check is skipped while `wall_ng_timer` or `wall_wide_timer` is nonzero; the latter has its own
@@ -974,9 +974,9 @@ their separation exceeds 400; the goal is limited to the stage bounds minus 320 
 camera and opponent positions, rather than to a fixed world X coordinate.
 
 Three bits of `atck_attr` change the push-back (`include/pl_work.h:534-542`). `ATR_BACK_POS` pushes the fighter away
-from where the attacking player stands (`back_move_push`, `src/pl_dmg.c:1062-1075`). `ATR_BACK_WORK` pushes it away from
-the striking work, on a guard too (`src/pl_dmg.c:852-856`, `src/pl_dmg.c:1031-1034`). `ATR_BACK_TURN` pushes it by its
-own facing (`src/pl_dmg.c:1036`). `HIT_RESET` clears `atck_attr`, so a routine that sets these bits sets them again
+from where the attacking player stands (`back_move_push`, `src/pl_dmg.c:1060-1073`). `ATR_BACK_WORK` pushes it away from
+the striking work, on a guard too (`src/pl_dmg.c:850-854`, `src/pl_dmg.c:1029-1032`). `ATR_BACK_TURN` pushes it by its
+own facing (`src/pl_dmg.c:1034`). `HIT_RESET` clears `atck_attr`, so a routine that sets these bits sets them again
 after each reset.
 
 ### The clock, the win and the score

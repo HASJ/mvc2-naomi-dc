@@ -357,7 +357,10 @@
       - [x] The copy's own attacks deal damage only (ruling of 2026-12-02): its normals and Shadow Blade take the life their hit takes, with the hit's spark and sound, and nothing else. No hit stun, no hit stop, no push back, no launch, wall bounce or knockdown, and no change to the reaction he is already in. Example: with `5HK`, Morrigan's hit launches him and the copy's `5HK` only adds its damage
         - The copy's shots are the exception: its Soul Fists and Soul Drains hit as ordinary shots from his back, with their hit stun and push back, so they push him toward Morrigan
         - Guarded, a body attack of the copy takes its chip damage only: no block stun and no push
-        - A damage-only hit adds nothing to the combo counter or to the damage scaling, and builds gauge as before. One that takes the last of his life knocks him out the ordinary way
+        - [x] A damage-only hit counts in the combo and steps the damage scaling (ruling of 2026-12-02). It is scaled at the step the combo is on when it lands, the step of Morrigan's own hit of that frame, and counted after: the pair deals twice her hit's damage, and the hits that follow are scaled two steps further
+          - Measured: `623HP` alone hits 5 times for 12, 4, 4, 3, 3 (26); with the Mirror Image it is 10 hits, 12+12, 4+4, 3+3, 3+3, 1+1 (46). `623LP`: 16 alone, 16+16 and 2 hits with it
+          - A guarded one is not counted. A lone hit of the copy on a free opponent counts 1 and the count ends on the next frame, as after any hit that leaves no stun
+        - It builds gauge as before. One that takes the last of his life knocks him out the ordinary way
         - Built as a mark on the copy's body attacks (`mirror_mark` 3, `MIRROR_MARK_BODY`): `src/hit.c` skips the hit's stop and stun for it and `pl_damage_mirror` (`src/pl_dmg.c`) takes the life
       - The copy also copies her pose and place while she is hit or thrown about. It does not throw, and it does not strike during her hypers or her snapback
       - The snapback is not counted as a hyper: it does not end the install

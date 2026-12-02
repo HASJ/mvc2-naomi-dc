@@ -3241,7 +3241,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* pl_dmg.c:2565-2574: attack power-up writes these exact fields,
+    /* pl_dmg.c:2563-2572: attack power-up writes these exact fields,
      * clearing mutually exclusive defence and speed power-ups. */
     if (m->preview && !strcmp(name,"atck_plus_set") && n==3 &&
         args[0].kind==CV_WORK && args[0].u.work==m->fighter &&
@@ -3461,7 +3461,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_int(0);
         return RS_OK;
     }
-    /* pl_dmg.c:2591-2602. Model the explicit armour parameters; resetting to
+    /* pl_dmg.c:2589-2600. Model the explicit armour parameters; resetting to
      * character defaults requires armor_tbl (not modeled here). No hit occurs
      * in preview, but retain the actual fields rather than making the call inert. */
     if (m->preview && !strcmp(name, "armor_set") && n == 4 &&

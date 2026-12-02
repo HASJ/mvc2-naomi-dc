@@ -494,10 +494,10 @@ RrStatus rr_ground_throw_init(RrMachine *m)
     return RS_OK;
 }
 
-/* pl_dmg.c:2139,2328: a held hit updates the victim's damage
+/* pl_dmg.c:2137,2326: a held hit updates the victim's damage
  * bookkeeping, but unlike pl_damage does not install hit stop. In the
  * reviewed unboosted, standard-damage scenario the nominal hit damage
- * bounds actual damage (chrdef.c:110-146; pl_dmg.c:523-562).
+ * bounds actual damage (chrdef.c:110-146; pl_dmg.c:521-560).
  * Retain the bound only to exclude KO; do not expose it as exact health. */
 RrStatus rr_ground_throw_damage(RrMachine *m)
 {
