@@ -328,6 +328,53 @@ static void tm_observe(void) {
     }
 }
 
+/* MVC2_MEASURE_SHOT=n[,limit]: a measurement draws no frames (rd_discard), so a picture of a special move needs this. During the
+   first special P1 performs in each job, every nth tick is drawn: with MVC2_SHOT=1,2,3,... those frames are shot_1.bmp, shot_2.bmp
+   and so on, in order (the count of frames drawn, not of ticks); at most `limit` (default 40) in the whole run. The trace says which
+   tick each one is. */
+static int g_shot_every;    /* n; 0 off */
+static int g_shot_limit = 40;
+static int g_shot_count;    /* frames drawn so far */
+static int g_shot_next;     /* the coming tick is drawn */
+static int g_shot_in;       /* P1 was in a special on the last tick */
+static int g_shot_exec;     /* the specials seen in this job */
+static int g_shot_k;        /* ticks into the current special */
+
+static void tm_shot_init(void) {
+    const char* v = getenv("MVC2_MEASURE_SHOT");
+    g_shot_every = v != NULL ? atoi(v) : 0;
+    if (v != NULL && strchr(v, ',') != NULL && atoi(strchr(v, ',') + 1) > 0) {
+        g_shot_limit = atoi(strchr(v, ',') + 1);
+    }
+    g_shot_count = g_shot_next = g_shot_in = g_shot_exec = g_shot_k = 0;
+}
+
+static void tm_shot_observe(void) {
+    const MVC2_TR_FIGHTER* p1;
+    if (g_shot_every <= 0 || !g_have_snap) {
+        return;
+    }
+    p1 = &g_snap.fighters[g_p1_wn];
+    if (p1->act_st == 21) { /* N_SPECIAL */
+        if (!g_shot_in) {
+            g_shot_in = 1;
+            g_shot_exec++;
+            g_shot_k = 0;
+        } else {
+            g_shot_k++;
+        }
+        g_shot_next = g_shot_exec == 1 && g_shot_k % g_shot_every == 0 && g_shot_count < g_shot_limit;
+        if (g_shot_next) {
+            g_shot_count++;
+            fprintf(tm_trace_out(), "SHOT %d special_tick=%d anim=%04x ano=%02x x=%.0f/%.0f y=%.0f\n", g_shot_count, g_shot_k + 1,
+                    (unsigned)p1->anim_no, (unsigned)p1->atck_no, p1->x, g_snap.fighters[g_p2_wn].x, p1->y);
+        }
+    } else {
+        g_shot_in = 0;
+        g_shot_next = 0;
+    }
+}
+
 static void tm_tick(uint32_t p1_bits) {
     HOST_INPUT in;
     memset(&in, 0, sizeof in);
@@ -339,9 +386,13 @@ static void tm_tick(uint32_t p1_bits) {
     if (g_api != NULL && g_api->set_turbo_bypass != NULL) {
         g_api->set_turbo_bypass(1); /* one displayed frame is one game tick (no speed-rate catch-up) */
     }
+    if (g_shot_every > 0) {
+        rd_discard = !g_shot_next;
+    }
     naomi_run_frame();
     sdl_audio_step_silent();
     tm_observe();
+    tm_shot_observe();
     if (g_trace && g_have_snap) {
         const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
         const FM_SLOT* sl = &g_fm.slots[g_p1_wn];
@@ -1970,17 +2021,69 @@ static int tm_trace_job(const TM_JOB* job) {
 /* One job. A job in which tm_chain_press held a press back from a mash special carries mash_spaced in its note: its presses
    differ from the 3-tick ones every other chain job has. A wait in any pass of the job marks the row, the whiff pass included,
    although a chain job takes no number from that pass. */
+/* MVC2_MEASURE_REFIRE=1: after a job's passes, P1 puts the job's motion in again (a 3-step motion + the job's button) to see whether the
+   special can be thrown again: first as soon as P1 is free (a shot of its own may still be out), then once its projectile box has been
+   gone for 5 ticks. The result goes to the trace (REFIRE lines); the job's own row is already made. */
+static int tm_refire_try(const char* tag, uint32_t btn) {
+    int started = 0, i;
+    tm_hold(2, 0, 2);
+    tm_hold(1, 0, 2);
+    tm_hold(4, btn, 3);
+    for (i = 0; i < 8 && !started; i++) {
+        tm_tick(0u);
+        started = g_have_snap && g_snap.fighters[g_p1_wn].act_st == 21;
+    }
+    fprintf(tm_trace_out(), "REFIRE %s special_started=%d proj=%d\n", tag, started,
+            g_have_snap ? g_snap.fighters[g_p1_wn].has_proj_box : -1);
+    return started;
+}
+
+static void tm_refire_wait_free(void) {
+    int i;
+    for (i = 0; i < 150; i++) {
+        tm_tick(0u);
+        if (g_have_snap && g_snap.fighters[g_p1_wn].act_st != 21 && i > 3) {
+            break;
+        }
+    }
+}
+
+static void tm_refire_probe(const TM_JOB* job) {
+    const char* plus = strchr(job->input, '+');
+    int chain = 0, i, gone = 0, waited = 0;
+    uint32_t btn = tm_buttons(plus != NULL ? plus + 1 : "LP", 0, &chain);
+
+    tm_refire_wait_free();
+    fprintf(tm_trace_out(), "REFIRE %s free: proj=%d\n", job->move_id, g_have_snap ? g_snap.fighters[g_p1_wn].has_proj_box : -1);
+    if (tm_refire_try("A (as soon as P1 is free)", btn)) {
+        tm_refire_wait_free();
+    }
+    for (i = 0; i < 400 && gone < 5; i++, waited++) {
+        tm_tick(0u);
+        gone = g_have_snap && g_snap.fighters[g_p1_wn].has_proj_box ? 0 : gone + 1;
+    }
+    fprintf(tm_trace_out(), "REFIRE %s projectile box gone after %d more ticks\n", job->move_id, waited);
+    tm_refire_try("B (5 ticks after the projectile box is gone)", btn);
+    tm_refire_wait_free();
+}
+
 static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     g_trace = g_trace_want && tm_trace_job(job);
     if (g_trace) {
         fprintf(tm_trace_out(), "JOB %02x %s input=%s guard=%s setup=%s\n", job->char_id, job->move_id, job->input, job->guard, job->setup);
     }
+    g_shot_exec = 0;
+    g_shot_in = 0;
+    g_shot_next = 0;
     g_mash_waits = 0;
     g_air_low = 0;
     g_air_act = -1;
     g_not_air = 0;
     g_air_close_used = 0;
     tm_measure_job_passes(job, res);
+    if (getenv("MVC2_MEASURE_REFIRE") != NULL) {
+        tm_refire_probe(job);
+    }
     g_air_act = -1;
     if (g_air_close_used && res->status != NULL && strcmp(res->status, "OK") == 0) {
         size_t n = strlen(res->note);
@@ -2241,6 +2344,7 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
     }
     fputs("MVC2MRES 1\n", out);
     training_dummy_set_persist(0);
+    tm_shot_init();
     {
         const char* tv = getenv("MVC2_MEASURE_TRACE");
         g_trace_want = tv != NULL;
