@@ -10,6 +10,7 @@
 void move_preview_free(MovePreview *p)
 {
     VEC_FREE(&p->spans);
+    VEC_FREE(&p->countdowns);
     p->total = 0;
     p->separate_flash = 0;
     p->forward = false;
@@ -50,20 +51,52 @@ static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePre
     return true;
 }
 
+static void countdowns_from_run(const RrRoutineRun *run, const int32_t *starts, MovePreview *out)
+{
+    for (size_t i = 0; i < run->countdowns.n; i++) {
+        const RrCountdown *c = &run->countdowns.v[i];
+        if (c->steps < 2 || c->value <= 1 || c->set_tick < 1 || c->set_tick > run->total ||
+            c->end_tick < c->set_tick) continue;
+        bool ends_state = c->ends_routine || c->end_tick >= run->total;
+        for (size_t j = 0; !ends_state && j < run->states.n; j++)
+            ends_state = run->states.v[j].tick == c->end_tick;
+        if (!ends_state) continue;
+
+        int32_t end = c->end_tick < run->total ? c->end_tick : run->total;
+        int32_t held = c->end_tick > run->total ? run->total : c->end_tick - 1;
+        if (held < c->set_tick) held = c->set_tick;
+        const RrRunTick *state = &run->ticks.v[held - 1];
+        MovePreviewCountdown mark = {
+            .field = c->field, .file = c->file, .set_func = c->set_func, .end_func = c->end_func,
+            .value = c->value, .set_line = c->set_line, .end_line = c->end_line,
+            .first_tick = starts[c->set_tick - 1], .last_tick = starts[end] - 1,
+            .group = state->group, .anim = state->anim,
+        };
+        VEC_PUSH(&out->countdowns, mark);
+    }
+}
+
 bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
                            int64_t freeze, MovePreview *out)
 {
     *out = (MovePreview){0};
     if (!data || !run || run->total <= 0 || run->ticks.n != (size_t)run->total) return false;
     if (run->freeze_ticks.n > (size_t)(INT32_MAX - run->total)) return false;
+    int32_t *starts = run->countdowns.n ? util_xcalloc(run->ticks.n + 1, sizeof *starts) : NULL;
     size_t flash = 0;
     for (size_t i = 0; i < run->ticks.n; i++) {
+        if (starts) starts[i] = out->total;
         const RrRunTick *t = &run->ticks.v[i];
         if (t->tick != (int32_t)i + 1 || !append_tick(data, t, out)) goto bad;
         while (flash < run->freeze_ticks.n && run->freeze_ticks.v[flash].tick == t->tick)
             if (!append_tick(data, &run->freeze_ticks.v[flash++], out)) goto bad;
     }
     if (flash != run->freeze_ticks.n) goto bad;
+    if (starts) {
+        starts[run->ticks.n] = out->total;
+        countdowns_from_run(run, starts, out);
+        free(starts);
+    }
     /* The calculator can skip an unstepped hyper flash, during which some
      * sprites actually animate. Do not invent those frames or stretch a pose
      * to fill the omitted interval. Report the separate flash duration. */
@@ -73,6 +106,7 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
     out->maximum = run->maximum;
     return true;
 bad:
+    free(starts);
     move_preview_free(out);
     return false;
 }

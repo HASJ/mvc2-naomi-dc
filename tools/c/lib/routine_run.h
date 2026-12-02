@@ -143,6 +143,14 @@ typedef struct RrMaximumFacts {
 
 /* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
  * holds no pointer into a run's arena. */
+typedef struct RrCountdown {
+    CalcSym field, file, set_func, end_func;
+    int64_t value;
+    int32_t set_tick, set_line, end_tick, end_line, steps;
+    bool ends_routine, closed;
+} RrCountdown;
+typedef VEC(RrCountdown) RrCountdownVec;
+
 typedef struct RrRoutineRun {
     int32_t total; /* T: the last tick the move is busy */
     RrRunStateVec states;
@@ -166,6 +174,7 @@ typedef struct RrRoutineRun {
     RrGravFacts grav; /* present only for Magneto's Hyper Grav */
     RrBeeFacts bee;   /* present only for Cammy's Killer Bee Assault */
     RrMaximumFacts maximum; /* present only for Maximum Spider's connecting route */
+    RrCountdownVec countdowns;
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -496,6 +505,7 @@ struct RrMachine {
     RrMovedVec moved;      /* routine_run_float's m.__dict__["moved"]; empty at start */
     struct RrxFx *fx;      /* m._fx: NULL until FX makes it */
     const RrFxOps *fx_ops; /* set by FX together with fx */
+    RrCountdownVec countdowns;
 };
 
 /* ---- snapshots (Part 3); the functions that take and restore them are RR2's ---- */

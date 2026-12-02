@@ -577,6 +577,7 @@ void rr_machine_free(RrMachine *m)
     VEC_FREE(&m->states);
     VEC_FREE(&m->ticks);
     VEC_FREE(&m->freeze_ticks);
+    VEC_FREE(&m->countdowns);
     VEC_FREE(&m->steppers);
     VEC_FREE(&m->hit_reads);
     calc_set_free(m->expanding);

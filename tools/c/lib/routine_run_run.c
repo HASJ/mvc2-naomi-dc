@@ -1340,6 +1340,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < m->steppers.n; i++) VEC_PUSH(&out->steppers, m->steppers.v[i]);
     for (size_t i = 0; i < m->hit_reads.n; i++) VEC_PUSH(&out->hit_reads, m->hit_reads.v[i]);
     for (size_t i = 0; i < m->freeze_ticks.n; i++) VEC_PUSH(&out->freeze_ticks, m->freeze_ticks.v[i]);
+    for (size_t i = 0; i < m->countdowns.n; i++) VEC_PUSH(&out->countdowns, m->countdowns.v[i]);
     for (size_t i = 0; i < hooks->result.n; i++) hooks->result.v[i](m, out);
     if (m->grav) rr_grav_result(m, &out->grav);
     if (m->bee) rr_bee_result(m, &out->bee);

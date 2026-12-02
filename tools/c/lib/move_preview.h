@@ -13,6 +13,14 @@ typedef struct {
 } MovePreviewSpan;
 
 typedef struct {
+    const char *field, *file, *set_func, *end_func;
+    int64_t value;
+    int32_t set_line, end_line;
+    int32_t first_tick, last_tick; /* inclusive, 0-based preview ticks */
+    int32_t group, anim;
+} MovePreviewCountdown;
+
+typedef struct {
     VEC(MovePreviewSpan) spans;
     int32_t total;
     int64_t separate_flash; /* flash ticks not explicitly stepped by the model */
@@ -38,6 +46,7 @@ typedef struct {
     RrGravFacts grav; /* Magneto's Hyper Grav: the strength shown (level), assist form, capture/release ticks */
     RrBeeFacts bee;   /* Cammy's Killer Bee Assault: the hits, the capture and the slam against a living Ryu */
     bool coil_capture; /* Carbonadium Coil capture scenario (move_preview_coil.c) */
+    VEC(MovePreviewCountdown) countdowns;
 } MovePreview;
 
 typedef enum {

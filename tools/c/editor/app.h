@@ -447,6 +447,8 @@ void app_close_move_preview(App *app);
 void app_move_preview_seek(App *app, int64_t tick);
 int64_t app_move_preview_total(const App *app);
 int64_t app_move_preview_tick(const App *app);
+/* Caller frees the text. NULL when the tick has no countdown. */
+char *app_move_preview_countdown_text(const App *app, int64_t tick);
 void app_move_preview_summary(App *app, const GenRow *live_row);
 
 void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also jobs (5169) */

@@ -69,6 +69,7 @@ void routine_run_result_free(RrRoutineRun *r)
     VEC_FREE(&r->steppers);
     VEC_FREE(&r->hit_reads);
     VEC_FREE(&r->freeze_ticks);
+    VEC_FREE(&r->countdowns);
 }
 
 /* ---- constants ---- */
@@ -511,8 +512,51 @@ void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v)
     calc_map_set(w->fields, name, v.kind == CV_INT ? v : calc_none());
 }
 
+static void rr_note_countdown(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
+{
+    if (w != m->fighter || m->branch_depth || m->join_unknown || !m->cur_func ||
+        (m->fx && m->fx_ops && m->fx_ops->in_effect(m))) return;
+
+    if (!strcmp(name, "routine_1") || !strcmp(name, "routine_2") || !strcmp(name, "routine_3")) {
+        for (size_t i = m->countdowns.n; i > 0; i--) {
+            RrCountdown *c = &m->countdowns.v[i - 1];
+            if (c->end_tick == m->tick && c->end_func == m->cur_func && c->steps > 0) {
+                c->ends_routine = true;
+                break;
+            }
+        }
+        return;
+    }
+    if (strncmp(name, "timer", 5) || name[5] < '0' || name[5] > '9' || name[6]) return;
+
+    for (size_t i = m->countdowns.n; i > 0; i--) {
+        RrCountdown *c = &m->countdowns.v[i - 1];
+        if (c->field != name || c->closed) continue;
+        CalcVal old;
+        if (v.kind == CV_INT && !calc_set_has(w->poisoned, name) &&
+            calc_map_get(w->fields, name, &old) && old.kind == CV_INT &&
+            old.u.i != INT64_MIN && v.u.i == old.u.i - 1) {
+            c->steps++;
+            c->end_tick = m->tick;
+            c->end_func = m->cur_func;
+            c->end_line = m->cur_line;
+            return;
+        }
+        c->closed = true;
+        break;
+    }
+    if (v.kind != CV_INT) return;
+
+    char file[32];
+    snprintf(file, sizeof file, "s_pl%02x.c", (unsigned)m->data->char_id);
+    RrCountdown c = {.field = name, .file = calc_sym(file), .set_func = m->cur_func,
+                     .value = v.u.i, .set_tick = m->tick, .set_line = m->cur_line};
+    VEC_PUSH(&m->countdowns, c);
+}
+
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
+    rr_note_countdown(m, w, name, v);
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
     if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released) {
         /* s_pl16.c:2192-2209 repeats its release marker on multiple

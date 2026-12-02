@@ -59,6 +59,36 @@ static void draw_strip(App *app)
         TKC(tk, p->strip, "create", "rectangle", x1, "1", x2, "34",
             "-fill", (i % 2) ? "#527b9b" : "#365a76", "-outline", "#20303e");
     }
+    for (size_t i = 0; i < p->model.countdowns.n; i++) {
+        const MovePreviewCountdown *c = &p->model.countdowns.v[i];
+        char x1[32], x2[32];
+        snprintf(x1, sizeof x1, "%.3f", (double)c->first_tick * w / p->model.total);
+        snprintf(x2, sizeof x2, "%.3f", (double)(c->last_tick + 1) * w / p->model.total);
+        TKC(tk, p->strip, "create", "rectangle", x1, "0", x2, "5",
+            "-fill", "#e6a444", "-outline", "", "-tags", "countdown");
+    }
+}
+
+static void append_countdown_text(StrBuf *text, const MovePreviewCountdown *c)
+{
+    sb_printf(text, "Held by %s: %s = %lld (%s:%d), ends %s:%d",
+              c->set_func, c->field, (long long)c->value, c->file, c->set_line, c->file, c->end_line);
+}
+
+char *app_move_preview_countdown_text(const App *app, int64_t tick)
+{
+    const AppMovePreview *p = app->move_preview;
+    if (!p) return NULL;
+    /* When countdowns share a boundary tick, show the one that just started. */
+    for (size_t i = p->model.countdowns.n; i > 0; i--) {
+        const MovePreviewCountdown *c = &p->model.countdowns.v[i - 1];
+        if (tick < c->first_tick || tick > c->last_tick) continue;
+        StrBuf text;
+        sb_init(&text);
+        append_countdown_text(&text, c);
+        return sb_take(&text);
+    }
+    return NULL;
 }
 
 static void update_view(App *app)
@@ -72,7 +102,17 @@ static void update_view(App *app)
     snprintf(status, sizeof status, "Tick %lld / %d  |  State %d:%02d  |  Sprite %lld  |  Span %dF",
              (long long)p->tick + 1, p->model.total, s->group, s->anim,
              (long long)s->frame.spr, s->duration);
-    TKC(tk, p->status, "configure", "-text", status);
+    char *held = app_move_preview_countdown_text(app, p->tick);
+    if (held) {
+        StrBuf text;
+        sb_init(&text);
+        sb_printf(&text, "%s  |  %s", status, held);
+        TKC(tk, p->status, "configure", "-text", text.s);
+        sb_free(&text);
+        free(held);
+    } else {
+        TKC(tk, p->status, "configure", "-text", status);
+    }
     snprintf(x, sizeof x, "%.3f", (p->tick + 0.5) * strip_width(app, p) / p->model.total);
     TKC(tk, p->strip, "delete", "cursor");
     TKC(tk, p->strip, "create", "line", x, "0", x, "35", "-fill", "#ffd167",
@@ -315,6 +355,17 @@ void app_open_move_preview(App *app)
     TKC(tk, "pack", p->strip, "-fill", "x", "-pady", "5");
     p->status = TKW(tk, "ttk::label", body, "label", "-text", "");
     TKC(tk, "pack", p->status, "-anchor", "w");
+    if (model.countdowns.n) {
+        StrBuf text;
+        sb_init(&text);
+        for (size_t i = 0; i < model.countdowns.n; i++) {
+            if (i) sb_putc(&text, '\n');
+            append_countdown_text(&text, &model.countdowns.v[i]);
+        }
+        const char *label = TKW(tk, "ttk::label", body, "countdowns", "-text", text.s, "-justify", "left");
+        TKC(tk, "pack", label, "-anchor", "w");
+        sb_free(&text);
+    }
     const char *bar = tkc_widget(tk, "ttk::frame", body, "frame", (const char *)NULL);
     TKC(tk, "pack", bar, "-pady", "5");
     button(app, bar, "|<", first);

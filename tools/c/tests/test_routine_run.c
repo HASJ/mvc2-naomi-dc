@@ -126,6 +126,67 @@ static char *make_shape_src(const char *init, const char *wait, const char *extr
 
 /* ---- GammaChargeTests (3) ---- */
 
+static void test_countdowns(void)
+{
+    McSrc *src = load_char_src(0x0d);
+    StrMap consts = build_consts(0x0d, src);
+    const FdPlDatCharData *data = get_data(0x0d);
+    for (int level = 0; level <= 1; level++) {
+        RrRunOpts opts = routine_run_opts_default();
+        opts.has_level = true;
+        opts.level = level;
+        opts.int_tables = &src->int_tables;
+        RrRoutineRun run = {0};
+        bool ok = false;
+        CHECK_INT_EQ(routine_run_run(&src->funcs, &src->tables, &consts, data, "charge_ground", &opts, &ok, &run), RS_OK);
+        CHECK(ok);
+        const RrCountdown *timer0 = NULL, *timer1 = NULL;
+        for (size_t i = 0; i < run.countdowns.n; i++) {
+            const RrCountdown *c = &run.countdowns.v[i];
+            if (strcmp(c->set_func, "charge_g_start")) continue;
+            if (!strcmp(c->field, "timer0")) timer0 = c;
+            if (!strcmp(c->field, "timer1")) timer1 = c;
+        }
+        CHECK(timer0 != NULL);
+        CHECK(timer1 != NULL);
+        if (timer0) {
+            CHECK_STR_EQ(timer0->file, "s_pl0d.c");
+            CHECK_INT_EQ(timer0->value, level == 0 ? 16 : 36);
+            CHECK_INT_EQ(timer0->steps, timer0->value);
+            CHECK_INT_EQ(timer0->set_line, 1165);
+            CHECK_STR_EQ(timer0->end_func, "charge_g_move");
+            CHECK_INT_EQ(timer0->end_line, 1189);
+            CHECK(timer0->ends_routine);
+            CHECK(run.states.n >= 2);
+            if (run.states.n >= 2) CHECK_INT_EQ(timer0->end_tick, run.states.v[1].tick);
+        }
+        if (timer1) {
+            CHECK_INT_EQ(timer1->value, 8);
+            CHECK_INT_EQ(timer1->set_line, 1166);
+            CHECK(!timer1->ends_routine);
+        }
+        routine_run_result_free(&run);
+    }
+    smap_free(&consts);
+
+    char *code = make_shape_src("\tpl_w->timer0 = 20 ;", "", NULL);
+    RrRunOpts opts = routine_run_opts_default();
+    opts.preview = true;
+    RrRoutineRun run = {0};
+    CHECK(run_synth(0x0d, code, "sp_a", &opts, &run));
+    CHECK_INT_EQ(run.countdowns.n, 1);
+    if (run.countdowns.n == 1) {
+        const RrCountdown *c = &run.countdowns.v[0];
+        CHECK_STR_EQ(c->field, "timer0");
+        CHECK_STR_EQ(c->set_func, "a_init");
+        CHECK_STR_EQ(c->end_func, "a_wait");
+        CHECK_INT_EQ(c->value, 20);
+        CHECK_INT_EQ(c->steps, 20);
+    }
+    routine_run_result_free(&run);
+    free(code);
+}
+
 static void test_gamma_charge(void)
 {
     McSrc *src = load_char_src(0x0D);
@@ -1283,6 +1344,7 @@ void suite_routine_run(void)
     routine_run_set_hooks(&core_hooks);
 
     test_gamma_charge();
+    test_countdowns();
     test_code_timer_forms();
     test_synth_none();
     test_entry_for();
