@@ -25,6 +25,7 @@
 #include "key_actions.h"
 #include "keymap.h"
 #include "session.h"
+#include "span.h"
 #include "util.h"
 
 const char *const APP_WORKSPACE_TITLES[5] = {"Move", "Character", "Assists & Timers", "Movelist", "Gauge tables"};
@@ -828,7 +829,9 @@ static App *app_new_impl(Tkc *tk, const char *repo_root, bool exclusive)
 
     app_vars_init(app); /* the rest of __init__ and _init_vars */
 
+    span_begin("editor.build_ui");
     build_ui(app);
+    span_end();
     app_bind_shortcuts(app);
     theme_listen(app->theme, on_theme, app);
     on_theme(app, app->theme);
@@ -1178,7 +1181,38 @@ static int startup_show(void)
     return (si.dwFlags & STARTF_USESHOWWINDOW) ? si.wShowWindow : SW_SHOWDEFAULT;
 }
 
-int app_run_gui(const char *repo_root, int char_id, bool char_given)
+/* editor.start runs from the first line of the start-up to the first idle of the main loop: the window is ready */
+static bool start_span_open;
+static TkcTimer *start_idle;
+
+/* ctx is the Tkc of a start-up-only run (app_run_gui_startup), whose window is destroyed here to end the main loop */
+static void start_at_idle(void *ctx)
+{
+    if (start_span_open) {
+        start_span_open = false;
+        span_end();
+    }
+    if (ctx) tkc_destroy(ctx, ".");
+}
+
+/* The start-up-only run (the bench) has nobody to answer a dialog: a message box is answered with No, Cancel or OK and a
+ * callback's die goes to stderr, so no modal window can hang it */
+static void startup_on_error(void *ctx, const char *msg)
+{
+    (void)ctx;
+    fprintf(stderr, "move_editor: callback died: %s\n", msg);
+}
+
+static TkcMsgResult startup_answer(void *ctx, TkcMsgKind kind, const char *parent, const char *title, const char *msg)
+{
+    (void)ctx;
+    (void)parent;
+    (void)title;
+    fprintf(stderr, "move_editor: message box not shown: %s\n", msg ? msg : "");
+    return kind == TKC_MSG_YESNOCANCEL ? TKC_MSG_CANCEL : kind == TKC_MSG_YESNO ? TKC_MSG_NO : TKC_MSG_OK;
+}
+
+static int gui_run(const char *repo_root, int char_id, bool char_given, bool startup_only)
 {
     void (*old_hook)(const char *) = util_die_hook;
     util_die_hook = die_attach; /* a callback's die goes to the Tkc's error handler instead (tkc.h) */
@@ -1192,18 +1226,28 @@ int app_run_gui(const char *repo_root, int char_id, bool char_given)
             fprintf(stderr, "move_editor: Could not locate mvc2-naomi-dc repository root.\n");
         return 1;
     }
+    span_begin("editor.start");
+    start_span_open = span_enabled();
     session_enable_dpi_awareness(NULL); /* before the first Tk window exists, or Windows has already scaled us */
     /* The show command is read before Tk starts: theme_new's "update idletasks" inside app_new maps the window. */
-    int show = startup_show();
+    int show = startup_only ? SW_HIDE : startup_show();
     char *err = NULL;
+    span_begin("editor.tk_init");
     Tkc *tk = tkc_new(show == SW_HIDE, &err);
+    span_end();
     if (!tk) {
         app_attach_console(stderr);
         fprintf(stderr, "move_editor: %s\n", err ? err : "Tk could not start");
         free(err);
         free(root_path);
         util_die_hook = old_hook;
+        start_span_open = false;
+        span_end();
         return 1;
+    }
+    if (startup_only) {
+        tkc_set_error_handler(tk, startup_on_error, NULL);
+        tkc_set_msg_hook(tk, startup_answer, NULL);
     }
     if (show == SW_SHOWMINIMIZED || show == SW_MINIMIZE || show == SW_SHOWMINNOACTIVE) TKC(tk, "wm", "iconify", ".");
     TKC(tk, "tk", "scaling");
@@ -1216,6 +1260,8 @@ int app_run_gui(const char *repo_root, int char_id, bool char_given)
         tkc_free(tk);
         free(root_path);
         util_die_hook = old_hook;
+        start_span_open = false;
+        span_end();
         return 1;
     }
     double f = session_dpi_factor(scaling); /* the pixel sizes were written for 96 dpi: a scaled display gets more */
@@ -1245,10 +1291,25 @@ int app_run_gui(const char *repo_root, int char_id, bool char_given)
     }
     /* a character named on the command line beats the remembered one */
     if (char_given) app_load_char(app, char_id, false);
+    if (start_span_open || startup_only) tkc_after_idle(tk, &start_idle, start_at_idle, startup_only ? tk : NULL);
     tkc_mainloop(tk);
+    if (start_span_open) {
+        start_span_open = false; /* a window closed before it was ever idle */
+        span_end();
+    }
     app_free(app);
     tkc_free(tk);
     free(root_path);
     util_die_hook = old_hook;
     return 0;
+}
+
+int app_run_gui(const char *repo_root, int char_id, bool char_given)
+{
+    return gui_run(repo_root, char_id, char_given, false);
+}
+
+int app_run_gui_startup(const char *repo_root, int char_id, bool char_given)
+{
+    return gui_run(repo_root, char_id, char_given, true);
 }

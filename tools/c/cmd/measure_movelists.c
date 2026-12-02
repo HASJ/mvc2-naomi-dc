@@ -6,6 +6,7 @@
 
 #include "mod_version.h"
 #include "proc.h"
+#include "span.h"
 
 typedef struct {
     const char *chars, *moves, *root;
@@ -111,7 +112,9 @@ static int regenerate(const char *root, const GenCharIds *subset)
     ProcResult child;
     char *error = NULL;
     fflush(stdout);
+    span_begin("measure.gen_after");
     bool ran = proc_run(args, argc, NULL, &child, &error, NULL);
+    span_end();
     sb_free(&chars);
     if (!ran) {
         fprintf(stderr, "FAIL %s\n", error);

@@ -107,9 +107,9 @@ if(MVC2_EDITOR)
       "Tcl/Tk 8.6 not found next to ${CMAKE_C_COMPILER}: pacman -S mingw-w64-i686-tcl mingw-w64-i686-tk")
   endif()
 
-  # Every editor/*.c but main.c (the program's entry). Only editor/tkc.c includes tcl.h and tk.h.
+  # Every editor/*.c but main.c and bench_main.c (the programs' entries). Only editor/tkc.c includes tcl.h and tk.h.
   file(GLOB MVC2EDITOR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/editor/*.c)
-  list(FILTER MVC2EDITOR_SOURCES EXCLUDE REGEX "/main\\.c$")
+  list(FILTER MVC2EDITOR_SOURCES EXCLUDE REGEX "/(bench_)?main\\.c$")
   add_library(mvc2editor STATIC ${MVC2EDITOR_SOURCES})
   target_include_directories(mvc2editor PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/editor)
   target_include_directories(mvc2editor SYSTEM PRIVATE ${MVC2_TCL_INCLUDE_DIR} ${MVC2_TK_INCLUDE_DIR})
@@ -167,4 +167,9 @@ if(MVC2_EDITOR)
   add_executable(move_editor WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/editor/main.c)
   target_link_libraries(move_editor PRIVATE mvc2editor)
   target_link_options(move_editor PRIVATE -Wl,--large-address-aware)
+
+  # The bench: loads characters into the withdrawn editor and leaves the timing spans (MVC2_TIMING) and its peak memory.
+  # A console program, built like move_editor_tests (no large-address flag), so its memory is the tests' memory.
+  add_executable(move_editor_bench ${CMAKE_CURRENT_SOURCE_DIR}/editor/bench_main.c)
+  target_link_libraries(move_editor_bench PRIVATE mvc2editor psapi)
 endif()

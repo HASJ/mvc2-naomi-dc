@@ -15,6 +15,7 @@
 
 #include "editor_data_priv.h"
 #include "proc.h"
+#include "span.h"
 
 static char *fmt(const char *f, ...) UTIL_PRINTF(1, 2);
 static char *fmt(const char *f, ...)
@@ -351,7 +352,10 @@ bool editor_data_measure_and_sync_gated(const char *repo_root, int64_t char_id, 
     strlist_push(&gen, root);
     int rc;
     char *err = NULL;
-    if (!editor_data_run_streaming(&gen, root, on_line, ctx, timeout_ms, &rc, &lines, &err)) {
+    span_begin("measure.gen_before");
+    bool gen_ran = editor_data_run_streaming(&gen, root, on_line, ctx, timeout_ms, &rc, &lines, &err);
+    span_end();
+    if (!gen_ran) {
         out = err;
         goto done;
     }

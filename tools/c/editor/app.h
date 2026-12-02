@@ -238,6 +238,10 @@ PyJson *app_restore_state(App *app, const PyJson *state);
  * when char_given is true, and runs the main loop. 0 when the window was closed; 1 when no repository was found or Tk could
  * not start (a line on stderr). */
 int app_run_gui(const char *repo_root, int char_id, bool char_given);
+/* The start-up of app_run_gui alone, for move_editor_bench --startup: the same path (repository lock and recovery, Tk,
+ * app_new, the DPI sizes, the state read, the character) with the show command forced to SW_HIDE, and the window
+ * destroyed at the first idle (where editor.start ends), so the main loop returns. Same results as app_run_gui. */
+int app_run_gui_startup(const char *repo_root, int char_id, bool char_given);
 /* A program of the GUI subsystem started from a console without a redirection has no standard handles: stream (stdout
  * or stderr) is reopened on the console of the parent, when it has one. Nothing when the handle exists. */
 void app_attach_console(FILE *stream);

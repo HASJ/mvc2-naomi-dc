@@ -36,6 +36,7 @@
 
 #include "constants.h"
 #include "frame_data_cmd.h"
+#include "span.h"
 
 static const char *s0(const char *s)
 {
@@ -146,6 +147,7 @@ typedef struct {
     BounceVec bounce;
     CancelVec cancel;
     IntVec gauge;
+    int spans_open; /* the read's timing spans still open: a die jumps out of them, nav_read_guarded ends them */
 } NavLoad;
 
 static NavLoad *nav_loading; /* the load whose read runs: its recovery point */
@@ -185,20 +187,39 @@ static void nav_load_free(NavLoad *ld)
     free(ld);
 }
 
+/* The timing span of a step of the read (span.h); the count lets nav_read_guarded end what a die left open */
+static void nav_span_begin(NavLoad *ld, const char *name)
+{
+    span_begin(name);
+    ld->spans_open++;
+}
+
+static void nav_span_end(NavLoad *ld)
+{
+    span_end();
+    ld->spans_open--;
+}
+
 /* app.py:2300-2315 and 2330-2333, the reads: no Tk call (a die jumps out of here) */
 static void nav_read(App *app, int char_id, NavLoad *ld)
 {
     const char *root = app->repo_root;
     ld->cd = util_xcalloc(1, sizeof *ld->cd);
-    if (!c_data_load_character(root, char_id, ld->cd, &ld->err)) {
+    nav_span_begin(ld, "nav_read.c_data");
+    bool loaded = c_data_load_character(root, char_id, ld->cd, &ld->err);
+    nav_span_end(ld);
+    if (!loaded) {
         if (!ld->err) ld->err = util_xstrdup("load_character failed");
         return;
     }
     ld->cd_loaded = true;
+    nav_span_begin(ld, "nav_read.tables");
     c_data_parse_bounce_rules(root, &ld->bounce);
     c_data_parse_cancel_rules(root, &ld->cancel);
     c_data_parse_atck_gauge_tbl(root, &ld->gauge);
     c_data_parse_chain_tables(root, char_id, &ld->chain);
+    nav_span_end(ld);
+    nav_span_begin(ld, "nav_read.normals");
     FdPlainNormalVec pn = frame_data_extract_plain_normals(root, char_id);
     for (size_t i = 0; i < pn.n; i++) { /* {(g, a): key ... if (g, a) != key}: a repeated (g, a) keeps its place */
         const FdPlainNormal *p = &pn.v[i];
@@ -210,6 +231,8 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
         else VEC_PUSH(&ld->redirect, r);
     }
     frame_data_plain_normals_free(&pn);
+    nav_span_end(ld);
+    nav_span_begin(ld, "nav_read.catalog");
     for (size_t i = 0; i < ld->cd->actions.n; i++) {
         const ActionEntry *a = &ld->cd->actions.v[i];
         SmapVal v;
@@ -222,10 +245,13 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
     ld->ov = pyjson_copy(ld->ov_saved);
     ld->cat = move_catalog_build_catalog(root, char_id, &ld->acts, true, ld->ov, ld->odir, &ld->err);
     if (!ld->cat) {
+        nav_span_end(ld);
         if (!ld->err) ld->err = util_xstrdup("build_catalog failed");
         return;
     }
     ld->links = state_groups_ternary_links(root, char_id, ld->cat);
+    nav_span_end(ld);
+    nav_span_begin(ld, "nav_read.pl_dat");
     char *label = app_char_label(char_id), name[64];
     *strchr(label, ':') = '\0';
     snprintf(name, sizeof name, "ports/build-dist/disc/PL%s_DAT.BIN", label);
@@ -241,18 +267,24 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
         }
     }
     free(dat);
+    nav_span_end(ld);
     if (ld->err) return;
-    if (!editor_data_build_editor_moves(root, char_id, ld->cd, ld->cat, &ld->bounce, ld->ov, &ld->moves,
-                                        &ld->err)) {
+    nav_span_begin(ld, "nav_read.editor_moves");
+    bool built = editor_data_build_editor_moves(root, char_id, ld->cd, ld->cat, &ld->bounce, ld->ov, &ld->moves,
+                                                &ld->err);
+    nav_span_end(ld);
+    if (!built) {
         if (!ld->err) ld->err = util_xstrdup("build_editor_moves failed");
         return;
     }
+    nav_span_begin(ld, "nav_read.stage");
     SrcPatchErr perr = {0};
     ld->stage = util_xcalloc(1, sizeof *ld->stage);
     if (!src_stage_open(ld->stage, root, char_id, &perr)) {
         ld->err = util_xstrdup(perr.msg ? perr.msg : s0(perr.type));
         src_patch_err_free(&perr);
     }
+    nav_span_end(ld);
 }
 
 /* nav_read with the die caught: the NavLoad, err set when the read failed */
@@ -269,6 +301,7 @@ static NavLoad *nav_read_guarded(App *app, int char_id)
     else died = true;
     util_die_hook = old_hook;
     nav_loading = old_loading;
+    while (ld->spans_open > 0) nav_span_end(ld); /* a die left its step's span open */
     if (died) {
         free(ld->err);
         ld->err = util_xstrdup(ld->die_msg);
@@ -329,6 +362,9 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
             return false;
         }
     }
+    char span_name[24]; /* span_begin keeps the pointer until the span ends: the load's */
+    snprintf(span_name, sizeof span_name, "load.%02x", (unsigned)char_id);
+    span_begin(span_name);
     app_close_move_preview(app);
     app_stop_play(app);
     NavLoad *ld = nav_read_guarded(app, char_id);
@@ -342,6 +378,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
         nav_load_free(ld);
         app_set_status(app, sb.s);
         sb_free(&sb);
+        span_end();
         return false;
     }
 
@@ -433,14 +470,28 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     app->no_active_hit_data = false;
 
     tkc_var_set(app->tk, app->var_category, "All Categories");
+    span_begin("load.panels");
     app_refresh_src_panels(app, true);
+    span_end();
+    span_begin("load.move_dropdown");
     app_refresh_move_dropdown(app);
+    span_end();
+    span_begin("load.tree");
     app_populate_move_tree(app);
+    span_end();
+    span_begin("load.movelist");
     app_refresh_override_panel(app);
+    span_end();
+    span_begin("load.actions"); /* the Action / State list and the attack dropdown */
     app_refresh_action_list(app, false);
     app_refresh_atck_dropdown(app);
+    span_end();
+    span_begin("load.canvas");
     app_center_canvas(app);
+    span_end();
+    span_begin("load.baseline");
     app_capture_baseline(app);
+    span_end();
     app_update_undo_buttons(app);
     char *label = app_char_label(char_id);
     StrBuf sb;
@@ -450,6 +501,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     free(label);
     app_set_status(app, sb.s);
     sb_free(&sb);
+    span_end();
     return true;
 }
 

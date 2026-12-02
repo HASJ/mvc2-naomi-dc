@@ -8,6 +8,7 @@
 
 #include "mod_version.h"
 #include "proc.h"
+#include "span.h"
 
 const MeasureGroup *measure_find_group(const MeasureGroups *groups, int64_t id)
 {
@@ -531,7 +532,9 @@ static void measure_group(const MeasureGroups *blocks, const GenCharIds *group, 
     remove_if_present(out_path);
     printf("batch %zu: %s ...\n", batch_index, names);
     fflush(stdout);
+    span_begin("measure.batch");
     MeasureBatchResult result = runner(dist, jobs_name, out_name, timeout, context);
+    span_end();
     char *out = util_file_exists(out_path) ? util_read_text(out_path) : util_xstrdup("");
     remove_if_present(jobs_path);
     remove_if_present(out_path);

@@ -5,6 +5,7 @@
 #include "calc_core.h"
 #include "gen_build.h"
 #include "mod_version.h"
+#include "span.h"
 
 typedef struct {
     char *text;
@@ -249,7 +250,12 @@ static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, con
             free(path);
         } else {
             char *error = NULL;
-            if (!gen_build_page(&options, id, NULL, NULL, NULL, &page, &error)) {
+            char span_name[32];
+            snprintf(span_name, sizeof span_name, "gen.char.%02llx", (unsigned long long)id);
+            span_begin(span_name);
+            bool built = gen_build_page(&options, id, NULL, NULL, NULL, &page, &error);
+            span_end();
+            if (!built) {
                 char hex[24];
                 gen_page_format_id(id, hex);
                 const char *why = error ? error : "could not build the page";
@@ -360,12 +366,14 @@ int main(int argc, char **argv)
             mismatches = gen_merge_measured(&pages, &measured);
             gen_merge_measurements_free(&measured);
         }
+        span_begin("gen.outputs");
         gen_outputs_write_all(&pages, &outs, spec && *spec);
         if (mismatches) {
             char *folder = util_path_join(outs.docs_dir, "mismatches");
             gen_outputs_write_mismatches(folder, mismatches, spec && *spec ? &chars : NULL);
             free(folder);
         }
+        span_end();
         printf("%zu characters, %zu rows", pages.n, rows);
         if (mismatches) printf(", %zu mismatches", pyjson_arr_len(mismatches));
         putchar('\n');
