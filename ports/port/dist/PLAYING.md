@@ -238,6 +238,9 @@ on their screen, and each router then lets the other in.
 - **Through a relay, so that neither player sees the other's address:** the host sets `net_relay =` a relay's
   address (`relay.example.org:7100`, someone's server running `mvc2-relay`). Its code is then the relay's, and the
   other player joins it as any code. The relay also gets through routers that keep a direct game out.
+  To run one on a 64-bit Linux server, take `mvc2-relay-linux-x86_64` from the release page (one file that needs
+  nothing else), run `./mvc2-relay`, and open UDP port 7100 and ports 40000-40999 to it (`./mvc2-relay --help`
+  for other ports and limits).
 
 Everything after the handshake is encrypted, with keys agreed for the session; a code's key goes into them, so only
 someone who has the code can join or listen in. If the two games ever go out of step (a different build, or a

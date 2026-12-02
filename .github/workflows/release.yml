@@ -1,8 +1,8 @@
 name: Release
 
-# Builds the Windows, 3DS and PSP zips, the 3DS CIA and the Linux and MiSTer packages, and attaches them to the release (by hand: with a tag, or none to only
-# build; nightly.yml calls it with a version to build only). The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be
-# redistributed.
+# Builds the Windows, 3DS and PSP zips, the 3DS CIA, the Linux and MiSTer packages and the relay, and attaches them
+# to the release (by hand: with a tag, or none to only build; nightly.yml calls it with a version to build only).
+# The ROM-exact builds can't run here: SHC and Sega's SDK libraries can't be redistributed.
 on:
   release:
     types: [published]
@@ -329,8 +329,14 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  relay:
+    uses: ./.github/workflows/relay.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag || github.sha }}
+      version: ${{ github.event.release.tag_name || inputs.tag || inputs.version }}
+
   publish:
-    needs: [package, pc, psp, linux, mister]
+    needs: [package, pc, psp, linux, mister, relay]
     if: (github.event_name == 'release' || inputs.tag != '') && !inputs.version
     runs-on: ubuntu-24.04
     timeout-minutes: 10
