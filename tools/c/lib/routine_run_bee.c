@@ -620,7 +620,7 @@ static RrStatus ryu_damage(RrMachine *m, RrBee *g)
     return bee_sync(m, g);
 }
 
-/* pl_dm.c:276-345 dm_buttobi_move with recover_ng_flag set (dm_buttobi_ng) and a neutral stick. */
+/* pl_dm.c:277-346 dm_buttobi_move with recover_ng_flag set (dm_buttobi_ng) and a neutral stick. */
 static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
 {
     RrStatus st;

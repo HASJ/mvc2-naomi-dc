@@ -212,7 +212,10 @@
   - A throw's release (`caught_blow`, `src/pl_main.c`) flies the victim on its own and never passes through the bounce system, so `caught_blow_init` calls a hook, `pl_bounce_on_catch_release` (`src/pl_bounce.c`), that hands the victim of a throw listed in `catch_bounce_rules[]` to the hit state and starts the bounce
   - Her air throw and Vector Drain release another way (`caught_slam`) and are unchanged
 - 5HP
-  - [] Has enough hitstun that Soul Drain can combo at max range
+  - [x] Has enough hitstun that Soul Drain can combo at max range
+    - Every 5HP hit on a grounded opponent holds them 32 frames longer: at its tip, 5HP cancelled into `236LK` combos with 2 frames to spare (30 frames is one short)
+    - Hit data has no hit stun number (the stun is the length of the victim's damage animation), so a hit row's first spare byte is now `stun_add` (`include/pl_data.h`): the frames a grounded victim's damage animation is held on its last frame (`dm_zuri`, `src/pl_dmg.c`; `dm_zuri_move`, `src/pl_dm.c`). It is 0 on every other row of every character. Blocks, air hits and throws do not read it
+    - The move editor shows it as "Extra Hit Stun"
 - 2HP
   - [x] Increase the enemy-facing side of its hitbox by 20%, for more consistency
     - Its attack box reaches 8 dots further forward (44 to 52 dots wide, +18%); the box's numbers allow steps of 2 dots a side, and the next one is +23%

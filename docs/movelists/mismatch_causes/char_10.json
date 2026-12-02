@@ -6,7 +6,7 @@
  },
  "10:norm_5hp": {
   "cause": "Tron Bonne's 5HP re-arms ATCK_STAND_HP on each cg_type row, at ticks 20, 29 and 41. The harness starts her 72 dots from Ryu at the wall, and his crouch guard's pushback moves her back, so on block the hits at ticks 11 and 20 connect and the box at tick 29 (reach 165 dots) meets him at 194 dots and misses. The model takes the last re-arm at tick 41; the game's last block is tick 20, so 18 - (91 - 20 + 1) = -54 against -33.",
-  "source": "src/s_pl10.c:547-559; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-268; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
+  "source": "src/s_pl10.c:547-559; src/dc/training_api.c:15,111,119; ports/port/training/training_measure.c:1668-1670; ports/port/training/training_dummy.c:494-501; src/pl_dmg.c:619-632; src/pl_dmg.c:746-767; src/pl_dmg.c:918-959; src/chrdef.c:14-19; src/pl_main.c:907-914; src/pl_dm.c:259-269; src/pl_sub.c:1093-1104; src/hit.c:60; src/hit.c:226-257; include/pl_def.h:22-26; tools/move_editor/frame_data.py:1129-1184",
   "kind": "situational"
  },
  "10:sp_beacon:HP": {

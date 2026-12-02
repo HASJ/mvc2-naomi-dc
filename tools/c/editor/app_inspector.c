@@ -381,7 +381,7 @@ static void other_cell(App *app, const char *cell)
     spin(app, r, "Special Flag (unk_13):", app->var_hd_unk13, 0, 255, "4", "hd_unk13");
     spin(app, r, "Hyper/Move ID (unk_15):", app->var_hd_unk15, 0, 255, "4", "hd_unk15");
     r = row(tk, box, "3 0");
-    spin(app, r, "Pad [0] (unk_1a[0]):", app->var_hd_unk1a0, 0, 255, "4", "hd_unk1a0");
+    spin(app, r, "Extra Hit Stun (unk_1a[0]):", app->var_hd_unk1a0, 0, 255, "4", "hd_unk1a0");
     spin(app, r, "Pad [1] (unk_1a[1]):", app->var_hd_unk1a1, 0, 255, "4", "hd_unk1a1");
 }
 

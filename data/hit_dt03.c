@@ -34,7 +34,8 @@
      cnt     the hits it counts for, 0 for one
      answer  what a computer opponent does when it sees the attack coming: a record of its own
              yokXX.c (YK_GD030 and YK_GD060 guard)
-     13, 15, 1a  bytes the program is not seen to read */
+     13, 15  bytes the program is not seen to read
+     1a      stun_add: frames a grounded victim's hit stun is lengthened by (src/pl_dm.c dm_zuri_move), 0 none */
 #include "player.h"
 #include "hit_equ.h"
 
@@ -42,7 +43,7 @@ const HIT_DATA hit_dt_03[] = {
 	/* dmg                     type              kind              elem  piyo  stop  sand  sleep   vec  pow  range     mark  score        se  shc  jug  box  box2                     flag  13  guard  15  catch  abyss  cnt    answer        1a */
 	{   3,             ZU | NO_VEC,            A_NOM,              K_S,    4,   10,   10,     0, 0x18,   4,  0x70, MARK_N1, SC100, SD_NOR_S,   0,  20,  32,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD030, { 0, 0 } },	/* 00: ATCK_STAND_LP */
 	{   6,             ZU | NO_VEC,            A_NOM,             K_LM,    2,   10,   16,     0, 0x1e,   6,  0x80, MARK_N2, SC200, SD_NOR_M,   0,  40,  33,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 01: ATCK_STAND_MP */
-	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1a,   8,  0x80, MARK_N3, SC300, SD_NOR_L,   0,  50,  34,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 02: ATCK_STAND_HP */
+	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1a,   8,  0x80, MARK_N3, SC300, SD_NOR_L,   0,  50,  34,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 32, 0 } },	/* 02: ATCK_STAND_HP */
 	{   3,             ZU | NO_VEC,            A_NOM,              K_S,    4,   10,   10,     0, 0x18,   4,  0x60, MARK_N1, SC100, SD_KIK_S,   0,  20,  35,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD030, { 0, 0 } },	/* 03: ATCK_STAND_LK */
 	{   6,             ZU | NO_VEC,            A_NOM,             K_LM,    2,   10,   16,     0, 0x1a,   6,  0x60, MARK_N2, SC200, SD_KIK_M,   0,  40,  65,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 04: ATCK_STAND_MK */
 	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1c,   8,  0x80, MARK_N3, SC300, SD_KIK_L,   0,  50,  37,   11,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 05: ATCK_STAND_HK */

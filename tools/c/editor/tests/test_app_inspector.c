@@ -284,7 +284,7 @@ static void test_every_inspector_control_has_its_tooltip(void)
         {app->var_hd_rbox2, "hd_rbox2", "AI Range Box 2:"},
         {app->var_hd_unk13, "hd_unk13", "Special Flag (unk_13):"},
         {app->var_hd_unk15, "hd_unk15", "Hyper/Move ID (unk_15):"},
-        {app->var_hd_unk1a0, "hd_unk1a0", "Pad [0] (unk_1a[0]):"},
+        {app->var_hd_unk1a0, "hd_unk1a0", "Extra Hit Stun (unk_1a[0]):"},
         {app->var_hd_unk1a1, "hd_unk1a1", "Pad [1] (unk_1a[1]):"},
     };
 

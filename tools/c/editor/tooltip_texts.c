@@ -627,8 +627,10 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
     },
     {
         "hd_unk1a0",
-        "Meaning not found in the source: the first of the padding bytes unk_1a[] at the end of HIT_DATA (include/p"
-        "l_data.h); no routine in src/ reads it.",
+        "Extra hit stun (stun_add, this fork's: the first of the two last bytes of HIT_DATA, include/pl_data.h): "
+        "the frames a grounded victim's hit stun is lengthened by; 0 changes nothing. Blocks, air hits and "
+        "throws do not read it. Read by: src/pl_dmg.c:dm_zuri (to the victim's timer1); "
+        "src/pl_dm.c:dm_zuri_move (holds the damage animation's last frame that long).",
     },
     {
         "hd_unk1a1",
