@@ -239,6 +239,8 @@ drawn: it unpacks the sprite's cells (`lz_unpack`), cuts them into square tiles 
 as a texture. `sprite_disp` later draws one textured square for each tile. A frame can use 384 tiles. There are two
 banks of tile textures, and they swap each frame, so the one being loaded is never the one on the screen.
 
+New sprites can be made from a character's own and added to its file: [SPRITE_TOOLS.md](SPRITE_TOOLS.md) is the guide.
+
 Every work has a draw priority (`prio`), and `disp_prio_set` files it under that priority. `game_disp` then walks the
 priorities and gives each one its own depth, so the board draws them in the right order. The fighters' priorities are
 worked out again each frame (`pl_prio_set`) from what each one is doing: attacking, being hit, in the air.

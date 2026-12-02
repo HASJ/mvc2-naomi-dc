@@ -82,7 +82,9 @@ decompilation, pass `-DMVC2_DECOMP=FOLDER` and make its tables with `tools/point
 `-DMVC2_ARCADE=ON`), SDL's DLL, the signed patch folder, the movelists, `PLAYING.md` and a sample `mvc2.cfg` (kept if
 the folder has one), from `port/dist`, and `licenses/unifont/`. On Windows the install signs the patch folder with
 `tools/c/build/sign_patch_manifest.exe`: build `tools/c` first (`tools/c/README.md`), or the install stops and names the
-missing program.
+missing program. When the prefix has a `disc` folder, the install also runs `tools/c/build/char_dat_build.exe` for every
+character with a sprite recipe (`data/sprites/char_XX.txt`): it rebuilds that character's `PLxx_DAT.BIN` from `data/`
+and the recipe, and writes it only when it differs (`docs/SPRITE_TOOLS.md`).
 
 Native Windows builds compile `gen_unifont` and `gen_patch_api` under the port's build directory.
 They use `tools/c` with `MVC2_EDITOR=OFF` and require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
@@ -172,7 +174,11 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   ground: the fighter can act out of it, but the frames are shown as their own kind and not counted as recovery, so the
   startup/active/recovery numbers do not change). A landing never starts a new sequence and never clears the held one: its frames are
   appended to the sequence it belongs to (an air attack that recovered in the air, a jump's take-off). With `MVC2_MEASURE_TRACE=1` the measurement prints the P1 row of each pass
-  as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle);
+  as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle).
+  A measurement draws no frames, so `MVC2_SHOT` alone saves nothing in one: `MVC2_MEASURE_SHOT=n[,limit]` draws every
+  nth tick of the first special P1 performs in each job (at most `limit` frames in the run, 40 by default), and
+  `MVC2_SHOT=1,2,3,...` then saves them in order as `shot_1.bmp`, `shot_2.bmp` and so on. `MVC2_MEASURE_REFIRE=1` has P1
+  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal

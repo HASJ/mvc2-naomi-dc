@@ -233,11 +233,15 @@
       - [] Third frame: Morrigan does an air dash
     - [] Costs 25% gauge units
 - New moves
-  - [] `214P` Diagonal Soul Fist
+  - [x] `214P` Diagonal Soul Fist
     - LP aims at 30 degrees
     - HP aims at 60 degrees
-    - Her sprite aims before firing: in the swing, firing and recovery frames (sprites 577 to 581) her upper body is turned to the angle at the hip; the two wind-up frames and the two return frames stay as they are
-      - [/] Pictures made for 30 and 60 degrees with `sprite_export` (`tools/c/cmd/sprite_export.c`); not in the game yet
+    - Ground only. Same damage, hit data and timing as Soul Fist (startup 16, active 1, recovery 35); the shot keeps `236LP`'s or `236HP`'s speed along its angle
+    - The shot's sprite is turned to its flight; its hit box is not turned
+    - A shot that leaves the screen through the top frees the next Soul Fist, as one that leaves sideways does
+    - `63214P` (Vector Drain) is checked before it, and `41236P` still gives Soul Fist
+    - [x] Her sprite aims before firing: in the swing, firing and recovery frames (sprites 577 to 581) her upper body is turned to the angle at the hip; the two wind-up frames and the two return frames stay as they are
+      - The turned sprites (943 to 952) come from the recipe `data/sprites/char_03.txt`; `docs/SPRITE_TOOLS.md` says how they were made
   - [] `j214P` Horizontal Aerial Soul Fist
     - Same speeds as the grounded versions
     - Rotate her aerial Soul Fist sprite to match the aim
