@@ -52,6 +52,8 @@ typedef struct PL27_LOCAL_W {
 	Uint8	dash_free_cnt;	/* dash cancels counted under neither (a Hadouken cancelled before its shot touched) that wait to see what the shot starts: pl27_dash_free_ck moves them to the combo or guard string, or drops them */
 	Uint8	air_shot_cnt;	/* air Hadoukens (shl27_00 type 1) that can still touch: shot_flag only knows the ground one */
 	Uint8	hadou_row_cnt;	/* Hadoukens dash-cancelled on whiff in a row (pl27_dash.h): the row ends when he recovers from one without cancelling it */
+	Uint8	hadou_chain_combo;	/* Hadoukens cancelled into a Hadouken in the combo under way (pl27_dash.h): cleared when the combo ends */
+	Uint8	hadou_chain_guard;	/* and in the guard string under way: cleared when a new guard string starts or the opponent leaves guard stun */
 } PL27_LOCAL_W;
 
 /* sp_contact */

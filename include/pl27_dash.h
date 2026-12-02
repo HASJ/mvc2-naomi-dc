@@ -1,5 +1,5 @@
 /* Ken's dash cancels out of specials and hypers (s_pl27.c): what one costs, how many a combo or a guard
-   string allows and how many Hadoukens in a row may be cancelled on whiff. Plain C89 with no game header, so tools/c/tests/test_ken_dash_cancel.c builds it too. */
+   string allows, how many Hadoukens in a row may be cancelled on whiff and how many may be chained into each other. Plain C89 with no game header, so tools/c/tests/test_ken_dash_cancel.c builds it too. */
 #ifndef PL27_DASH_H
 #define PL27_DASH_H
 
@@ -10,6 +10,7 @@
 #define	PL27_DASH_COMBO_MAX		3	/* dash cancels a combo */
 #define	PL27_DASH_GUARD_MAX		1	/* dash cancels a guard string */
 #define	PL27_HADOU_ROW_MAX		3	/* Hadoukens in a row that may be dash-cancelled on whiff */
+#define	PL27_HADOU_CHAIN_MAX	3	/* Hadoukens chained into each other (a Hadouken cancelled into a Hadouken) in a combo or in a guard string */
 
 /* what a dash cancel is counted under */
 #define	PL27_DASH_FREE		0	/* neither (a Hadouken before its shot touches): the price on hit; counted in free_cnt until
@@ -53,6 +54,28 @@ static int pl27_hadou_row_ok( int hadou, int kind, int row )
 {
 	if( !hadou || kind != PL27_DASH_FREE ) return 1 ;
 	return row < PL27_HADOU_ROW_MAX ;
+}
+
+/* Whether a Hadouken may be cancelled into another Hadouken now, by the Hadouken-into-Hadouken cancels already
+   made in the combo under way (combo_chain) and in the guard string under way (guard_chain). A cancel counts
+   under the combo or the guard string it is made in (kind, as pl27_dash_kind gives it): three Hadoukens in a
+   row are two cancels, so the third cancel is refused. A cancel under neither (PL27_DASH_FREE: nothing of his
+   is under way) is neither limited nor counted. Cancels into other moves are not limited here (dash cancels
+   have pl27_dash_ok and pl27_hadou_row_ok). */
+static int pl27_hadou_chain_ok( int kind, int combo_chain, int guard_chain )
+{
+	if( kind == PL27_DASH_GUARD ) return guard_chain < PL27_HADOU_CHAIN_MAX - 1 ;
+	if( kind == PL27_DASH_COMBO ) return combo_chain < PL27_HADOU_CHAIN_MAX - 1 ;
+	return 1 ;
+}
+
+/* Counts a Hadouken cancelled into a Hadouken under the combo or the guard string it is made in; under
+   neither it is not counted. The counts clear with the combo or the guard string, and a Hadouken that does not
+   start by a cancel from a Hadouken clears both (a new row). */
+static void pl27_hadou_chain_add( int kind, unsigned char *combo_chain, unsigned char *guard_chain )
+{
+	if( kind == PL27_DASH_GUARD ) ( *guard_chain ) ++ ;
+	else if( kind == PL27_DASH_COMBO ) ( *combo_chain ) ++ ;
 }
 
 /* what pl27_dash_free_ck did */

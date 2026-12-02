@@ -3412,7 +3412,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         return RS_OK;
     }
     /* Ken's jump_k_dust only requests landing sound and dust effects
-     * (s_pl27.c:3019, sound.c:812, ef_dust.c:92). */
+     * (s_pl27.c:3051, sound.c:812, ef_dust.c:92). */
     if (m->preview_throw_air && m->data->char_id == 0x27 &&
         !strcmp(name,"jump_k_dust") && n == 1 && routine_run_is_work(args[0]) &&
         args[0].u.work == m->fighter) {

@@ -22,8 +22,9 @@
   counted before this line's own (after the move, on a free-* line); act and sp Ken's act_st and pl_sp_type; contact
   the SP_CONTACT_ bits; hits his combo count; em_guard the opponent's guard_cnt; em_dm whether the opponent is being
   hit; free the dash cancels counted under neither (a Hadouken's, before its shot touches) that still wait to see
-  what their shot starts; row (last) the Hadoukens dash-cancelled on whiff in a row, before this line's own (a
-  free-off line shows it after the cancel that line follows).
+  what their shot starts; row the Hadoukens dash-cancelled on whiff in a row, before this line's own (a
+  free-off line shows it after the cancel that line follows); hchain and hchain_g (last) the Hadouken-into-Hadouken
+  cancels in the combo and in the guard string, a chain line's own counted (the lines' leading fields are unchanged).
     paid         a dash cancel went through and took cost
     no-touch     refused: the special or hyper has not touched yet (contact=0), so a whiff can't be cancelled; the
                  Hadouken is exempt once its shot is out
@@ -33,6 +34,10 @@
     no-row       refused: a Hadouken on whiff (kind=0) with three Hadoukens already dash-cancelled on whiff in a row
                  (row=3); it is checked after no-touch and no-window and before no-count and no-gauge, and nothing is paid
     no-gauge     refused: the gauge is short of cost
+    chain        a Hadouken was cancelled into a Hadouken (cost 0: no dash); kind 1 or 2 counts it in hchain or hchain_g,
+                 kind 0 (nothing of his under way) is not counted
+    no-chain     refused: a Hadouken into a Hadouken with two such cancels already in the combo (kind=1) or the guard
+                 string (kind=2), hchain=2 or hchain_g=2: at most three Hadoukens chained; nothing else changes
     combo-end    the game ended the combo (combo_reset): the combo's count is cleared
     combo-off    cleared by the once-a-frame check, no combo under way
     guard-start  the opponent guarded a hit out of guard stun, a new guard string: the string's count is cleared
@@ -153,6 +158,23 @@
        'dash' every second frame from 4787 (-Frames 5000): f=4780 no-row kind=0 row=3 (the double tap of forward
        asked for a dash, refused); the Shouryuuken comes out; f=4788 no-touch kind=0 sp=1 contact=0 row=3 (the
        Shouryuuken whiffs, so the dash is no-touch; the row is still 3: the cancel into it did not count)
+  Hadouken chain (a Hadouken cancelled into a Hadouken, at most three chained in a combo or in a guard string;
+  src/s_pl27.c hadou_ck; run once each with -Gauge, Ken in the corner). Positioning '4500+340:right,
+  4500+320:p2:right' (P2 is pushed into the corner), then a Hadouken every period frames from t = 4860,
+  't+2:down,(t+1)+3:right,(t+2)+2:b1' (written out as 4860+2:down,4861+3:right,4862+2:b1, then t + period, ...);
+  the loop repeats the keys, so more than three Hadoukens ask for the fourth cancel.
+  a) hit loop, period 14, eight Hadoukens (-Frames 5300): the first (4860) is from neutral and has no line;
+       f=4877 chain kind=1 hits=1 hchain=1
+       f=4891 chain kind=1 hits=2 hchain=2
+       f=4905 no-chain kind=1 hits=3 hchain=2 (the fourth Hadouken is refused; the combo goes on, so the next
+                   cancel, f=4919, is refused again with the same counts)
+       f=4947 chain kind=1 hits=1 hchain=1 (the next combo counts afresh)
+  b) blocked, the same with P2 guarding ('4600+500:p2:down,4600+500:p2:right'), period 16, six Hadoukens: at 14
+       only the first cancel chains and at 18 or 20 the guard stun mostly ends between the Hadoukens (a new string)
+       f=4879 chain kind=2 em_guard=1 hchain_g=1
+       f=4895 chain kind=2 em_guard=2 hchain_g=2
+       f=4911 no-chain kind=2 em_guard=3 hchain_g=2
+       f=4927 chain kind=0 em_guard=0 hchain_g=0 (the guard stun ended: the Hadouken is not counted)
   Frame order: the game runs the commands (pl27_com_ck, where the dash is asked for) before the move's routine in
   the same tick, and skips the routine on a hit stop tick (the hit stop is counted down after it). The routine
   takes the HP's second-hit mark (56 on the ground, 57 in the air) after the check, so the check looks one

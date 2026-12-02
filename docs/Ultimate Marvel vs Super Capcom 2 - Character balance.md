@@ -72,10 +72,14 @@
       - It counts in the combo its shot starts when the shot hits, and as the block string's one when the shot is blocked
       - It isn't counted if the shot is gone (it hit nothing or left the screen) with neither under way
   - [x] At most three Hadoukens in a row dash-cancelled on whiff
-    - Only dash cancels count and are refused: cancelling a Hadouken into a special or a hyper is not limited
+    - Only dash cancels count and are refused here: cancelling a Hadouken into a special or a hyper is not limited by this row (a Hadouken into a Hadouken has its own limit, below)
     - The row ends, and the count goes back to zero, only when Ken recovers from a Hadouken without cancelling it; hits and blocks in between and time do not clear it
 - [x] 623LP launches higher and soft knockdowns
 - [x] Hadouken (ground and air) is cancellable into specials, hypers and dashes from the moment the shot is out
+  - [x] At most three Hadoukens (ground or air) chained into each other in one combo, and three in one block string
+    - The cancel of the third into a fourth Hadouken is refused, which ends the corner Hadouken loop; cancels into other specials, hypers and dashes are unchanged
+    - A Hadouken started any other way (from neutral, a normal or a dash) starts a new row; each count starts again when its combo or block string ends
+    - Not counted: a Hadouken cancelled into one while neither a combo nor a block string is under way
 - [x] 623HP causes a hard knockdown
 - [x] Air tatsu (j214K) has no landing recovery
 - [x] Air dashes show a flame behind Ken, opposite the dash direction

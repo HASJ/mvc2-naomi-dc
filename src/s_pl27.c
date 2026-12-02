@@ -181,7 +181,9 @@ static int sp_mark_next( PLAYER_WORK *pl_w )
 /* MVC2_KEN_DASH_TRACE=1: a log line for each dash out of a special or hyper, each one refused and each
    count cleared or moved, for headless checks (ports/tools/ken_dash_trace.ps1). gauge is the side's in points,
    after the payment on a paid line; combo, guard and free are the dash cancels counted before the line's own
-   (after the move, on a free-* line), row the Hadoukens dash-cancelled on whiff in a row before it */
+   (after the move, on a free-* line), row the Hadoukens dash-cancelled on whiff in a row before it, hchain
+   and hchain_g the Hadouken-into-Hadouken cancels in the combo and the guard string (a chain line's own is
+   counted, a no-chain line's is not). The new fields come last, for parsers that read the leading ones */
 static void dash_trace( PLAYER_WORK *pl_w, const char *ev, int kind, int cost )
 {
 	static int on = -1 ;
@@ -190,10 +192,11 @@ static void dash_trace( PLAYER_WORK *pl_w, const char *ev, int kind, int cost )
 
 	if( on < 0 ) on = host_env_on( "MVC2_KEN_DASH_TRACE" ) ;
 	if( !on ) return ;
-	host_log( "KENDASH f=%u pl=%d ev=%s kind=%d cost=%d gauge=%d combo=%d guard=%d act=%d sp=%d contact=%d hits=%d em_guard=%d em_dm=%d free=%d row=%d",
+	host_log( "KENDASH f=%u pl=%d ev=%s kind=%d cost=%d gauge=%d combo=%d guard=%d act=%d sp=%d contact=%d hits=%d em_guard=%d em_dm=%d free=%d row=%d hchain=%d hchain_g=%d",
 		host_frame(), pl_w->pl_no, ev, kind, cost, *pl_w->gauge_level * PL27_GAUGE_LEVEL + *pl_w->gauge,
 		lw->dash_combo_cnt, lw->dash_guard_cnt, pl_w->act_st, pl_w->pl_sp_type, lw->sp_contact, pl_w->combo_cnt,
-		em ? em->guard_cnt : -1, em ? em->routine_1 == PL_DAMAGE : -1, lw->dash_free_cnt, lw->hadou_row_cnt ) ;
+		em ? em->guard_cnt : -1, em ? em->routine_1 == PL_DAMAGE : -1, lw->dash_free_cnt, lw->hadou_row_cnt,
+		lw->hadou_chain_combo, lw->hadou_chain_guard ) ;
 }
 
 /* MVC2_KEN_DASH_GAUGE=1 in a test run (MVC2_FRAMES set): fills his side's gauge once, the first frame he
@@ -215,7 +218,8 @@ static void dash_test_gauge( PLAYER_WORK *pl_w )
 
 /****************************************************************/
 /*			A combo of at_w's side has ended (combo_reset):		*/
-/*			the dash cancels of a combo are counted afresh		*/
+/*			the dash cancels of a combo are counted afresh,		*/
+/*			and so are its Hadouken-into-Hadouken cancels		*/
 /****************************************************************/
 void pl27_dash_combo_end( PLAYER_WORK *at_w )
 {
@@ -229,13 +233,15 @@ void pl27_dash_combo_end( PLAYER_WORK *at_w )
 		lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 		if( lw->dash_combo_cnt ) dash_trace( pl_w, "combo-end", PL27_DASH_COMBO, 0 ) ;
 		lw->dash_combo_cnt = 0 ;
+		lw->hadou_chain_combo = 0 ;
 	}
 }
 
 /****************************************************************/
 /*			dm_w is about to guard a hit (guard_set). Out of	*/
 /*			guard stun, that starts a guard string: the dash	*/
-/*			cancels of one are counted afresh					*/
+/*			cancels of one are counted afresh, and so are its	*/
+/*			Hadouken-into-Hadouken cancels						*/
 /****************************************************************/
 void pl27_dash_guard_set( PLAYER_WORK *dm_w )
 {
@@ -250,13 +256,17 @@ void pl27_dash_guard_set( PLAYER_WORK *dm_w )
 		lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 		if( lw->dash_guard_cnt ) dash_trace( pl_w, "guard-start", PL27_DASH_GUARD, 0 ) ;
 		lw->dash_guard_cnt = 0 ;
+		lw->hadou_chain_guard = 0 ;
 	}
 }
 
 /*==============================================================*/
 /*			Clears the counts of dash cancels while nothing		*/
 /*			is under way: no combo of his, the opponent out		*/
-/*			of guard stun. pl27_dash_combo_end and				*/
+/*			of guard stun. The counts of Hadouken-into-			*/
+/*			Hadouken cancels (hadou_chain_combo, _guard) clear	*/
+/*			with them, whatever the dash counts are.			*/
+/*			pl27_dash_combo_end and								*/
 /*			pl27_dash_guard_set clear them on the frame a new	*/
 /*			combo or guard string follows the last. Neither		*/
 /*			touches dash_free_cnt, the cancels counted under	*/
@@ -272,6 +282,8 @@ static void dash_cnt_ck( PLAYER_WORK *pl_w )
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 	int ev ;
 
+	if( !pl_w->combo_cnt ) lw->hadou_chain_combo = 0 ;
+	if( !guard_stun_ck( pl_w->target_w ) ) lw->hadou_chain_guard = 0 ;
 	if( lw->dash_combo_cnt && !pl_w->combo_cnt ){
 		dash_trace( pl_w, "combo-off", PL27_DASH_COMBO, 0 ) ;
 		lw->dash_combo_cnt = 0 ;
@@ -521,15 +533,29 @@ static Uint8 sp_dash_cancel_ck( PLAYER_WORK *pl_w )
 
 /*==============================================================*/
 /*			On the ground, or in the air once a jump; only		*/
-/*			while shot_flag is clear							*/
+/*			while shot_flag is clear. Out of a Hadouken under	*/
+/*			way (a cancel into a Hadouken) it is refused when	*/
+/*			two such cancels are already in the combo or guard	*/
+/*			string it is made in (pl27_dash.h: three Hadoukens	*/
+/*			chained); else it is counted. Started any other		*/
+/*			way, it starts a new row: both counts clear			*/
 /*==============================================================*/
 static Uint8 hadou_ck( PLAYER_WORK *pl_w )
 {
 	PL27_LOCAL_W *lw = ( PL27_LOCAL_W * )pl_w->tlocal ;
 	Uint8 sp ;
+	int from, kind = PL27_DASH_FREE ;
 
 	if( !com_nml_ck( pl_w, com_hadou, &pl_w->com_w ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
+	from = sp_hadou_ck( pl_w ) ;
+	if( from ){
+		kind = sp_dash_kind( pl_w ) ;
+		if( !pl27_hadou_chain_ok( kind, lw->hadou_chain_combo, lw->hadou_chain_guard ) ){
+			dash_trace( pl_w, "no-chain", kind, 0 ) ;
+			return 0 ;
+		}
+	}
 	sp = pl27_sp_hadou ;
 	if( pl_w->pl_stance == STANCE_AIR ){
 		if( !pl_w->sjump_flag ){
@@ -543,6 +569,12 @@ static Uint8 hadou_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = sp ;
 	act_st_set( pl_w, N_SPECIAL ) ;
+	if( from ){
+		pl27_hadou_chain_add( kind, &lw->hadou_chain_combo, &lw->hadou_chain_guard ) ;
+		dash_trace( pl_w, "chain", kind, 0 ) ;
+	} else {
+		lw->hadou_chain_combo = lw->hadou_chain_guard = 0 ;
+	}
 	return 1 ;
 }
 

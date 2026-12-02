@@ -154,6 +154,44 @@ static void test_hadou_row(void)
     for (row = 0; row < 8; row++) CHECK(pl27_hadou_row_ok(0, PL27_DASH_FREE, row));
 }
 
+/* At most three Hadoukens chained into each other in a combo or a guard string: two cancels are allowed, the
+   third is refused; a cancel under neither is not limited or counted. */
+static void test_hadou_chain(void)
+{
+    unsigned char combo = 0, guard = 0;
+    int n;
+
+    CHECK_INT_EQ(PL27_HADOU_CHAIN_MAX, 3);
+    /* COMBO and GUARD: allowed at 0 and 1, refused from 2; the other count means nothing */
+    for (n = 0; n < 2; n++) {
+        CHECK(pl27_hadou_chain_ok(PL27_DASH_COMBO, n, 0));
+        CHECK(pl27_hadou_chain_ok(PL27_DASH_COMBO, n, 9));
+        CHECK(pl27_hadou_chain_ok(PL27_DASH_GUARD, 0, n));
+        CHECK(pl27_hadou_chain_ok(PL27_DASH_GUARD, 9, n));
+    }
+    for (n = 2; n < 8; n++) {
+        CHECK(!pl27_hadou_chain_ok(PL27_DASH_COMBO, n, 0));
+        CHECK(!pl27_hadou_chain_ok(PL27_DASH_GUARD, 0, n));
+    }
+    /* FREE is always allowed */
+    for (n = 0; n < 8; n++) CHECK(pl27_hadou_chain_ok(PL27_DASH_FREE, n, n));
+    /* add: COMBO and GUARD into their own counters, FREE into neither */
+    pl27_hadou_chain_add(PL27_DASH_COMBO, &combo, &guard);
+    CHECK_INT_EQ(combo, 1); CHECK_INT_EQ(guard, 0);
+    pl27_hadou_chain_add(PL27_DASH_GUARD, &combo, &guard);
+    CHECK_INT_EQ(combo, 1); CHECK_INT_EQ(guard, 1);
+    pl27_hadou_chain_add(PL27_DASH_FREE, &combo, &guard);
+    CHECK_INT_EQ(combo, 1); CHECK_INT_EQ(guard, 1);
+    /* three Hadoukens in a combo: two cancels counted, then refused */
+    combo = 0; guard = 0;
+    CHECK(pl27_hadou_chain_ok(PL27_DASH_COMBO, combo, guard));
+    pl27_hadou_chain_add(PL27_DASH_COMBO, &combo, &guard);
+    CHECK(pl27_hadou_chain_ok(PL27_DASH_COMBO, combo, guard));
+    pl27_hadou_chain_add(PL27_DASH_COMBO, &combo, &guard);
+    CHECK(!pl27_hadou_chain_ok(PL27_DASH_COMBO, combo, guard));
+    CHECK(pl27_hadou_chain_ok(PL27_DASH_GUARD, combo, guard));
+}
+
 /* The rise's first half, in whole gravity steps: the LP launches at 20, the HP at 32. */
 static void test_rise_half(void)
 {
@@ -252,4 +290,5 @@ void suite_ken_dash_cancel(void)
     test_counts_apart();
     test_free();
     test_hadou_row();
+    test_hadou_chain();
 }
