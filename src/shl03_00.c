@@ -74,6 +74,17 @@ static void shl03_00_drain( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 #endif
 }
 
+/*==============================================================*/
+/*			A shot's end frees the flag that stops her next		*/
+/*			ground shot, unless a dash cancel has let go of it	*/
+/*			since the shot was made (lw->shot_gen moved on):	*/
+/*			the flag is then the newer shot's					*/
+/*==============================================================*/
+static void shl03_00_flag_free( PLAYER_WORK *ew, PL03_LOCAL_W *lw )
+{
+	if( ew->sub_type == lw->shot_gen ) lw->shot_flag = 0 ;
+}
+
 /****************************************************************/
 /*			It returns nothing: its callers test r0, which		*/
 /*			is left 0 only when no work was free				*/
@@ -81,13 +92,14 @@ static void shl03_00_drain( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 int shl03_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
 		ew->work_func = shl03_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = type ;
-		ew->sub_type = no ;
+		ew->sub_type = lw->shot_gen ;	/* not `no`, which every caller leaves 0: the number of the shot flag's owner, see shl03_00_flag_free */
 		ew->ef_no = 0x300 ;
 	}
 }
@@ -277,7 +289,7 @@ static void shl03_00_soul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	if( ew->hit_flag || ew->hit_box_no ){
 		shl03_00_drain( ew, pl_w ) ;
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_1 ++ ;
 		ew->char_no.b.grp = 21 ;
 		ew->char_no.b.no = 12 ;
@@ -332,7 +344,7 @@ static void shl03_00_soul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->sub_prio = -6 ;
 	if( !shl03_00_scr_ck( ew, 0 ) ){
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
 		return ;
@@ -347,7 +359,7 @@ static void shl03_00_jsoul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	if( ew->hit_flag || ew->hit_box_no || ew->pos.y < pl_w->ground_y ){
 		shl03_00_drain( ew, pl_w ) ;
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_1 ++ ;
 		ew->char_no.b.grp = 21 ;
 		ew->char_no.b.no = 14 ;
@@ -381,7 +393,7 @@ static void shl03_00_jsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->sub_prio = -6 ;
 	if( !shl03_00_scr_ck( ew, 0 ) ){
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
 		return ;
@@ -399,7 +411,7 @@ static void shl03_00_dsoul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	if( ew->hit_flag || ew->hit_box_no ){
 		shl03_00_drain( ew, pl_w ) ;
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_1 ++ ;
 		ew->rot[2] = 0 ;
 		ew->char_no.b.grp = 21 ;
@@ -425,7 +437,7 @@ static void shl03_00_dsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->sub_prio = -6 ;
 	if( !shl03_00_scr_ck( ew, 1 ) ){
-		lw->shot_flag = 0 ;
+		shl03_00_flag_free( ew, lw ) ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
 		return ;

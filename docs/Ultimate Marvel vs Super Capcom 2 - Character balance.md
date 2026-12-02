@@ -249,10 +249,16 @@
     - The down dashes still end at the floor, and near the floor the press gives an air normal, as before
 - Soul Fist
   - [x] Dash cancellable
-    - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc
-    - `236P` and `214P`, from the tick the shot is out to the end of the move; not Soul Drain, and not the air versions
-    - The input is up held and both punches pressed (a fresh press: punches held since before the shot do not count). No gauge cost, no hit needed
-    - The dash goes up even if the stick is let go after the press, counts as one of the jump's three air dashes, and leaves the shot flying
+    - All six shot moves: `236P`, `214P` and `236K` on the ground, `j236P`, `j214P` and `j236K` in the air. From the tick the shot is out to the end of the move, no gauge cost, no hit needed, and the shot keeps flying (`shot_dash_ck`, `src/s_pl03.c`)
+    - [x] On the ground, into any dash by the stick: forward or neutral gives the ground forward dash, back the ground back dash, up the up air dash (her aerial Up+Dash arc), up-back the up-back air dash
+      - An air dash out of a ground move does not count as one of the jump's three: she has three left after it
+    - [x] In the air, into an air dash in any of the six directions, each counting as one of the three. With none left, or too close to the floor for an air dash, there is no cancel
+    - The input is the game's own dash input: both punches pressed (a fresh press: punches held since before the shot do not count), or the double tap. The dash keeps the direction of the press even if the stick is let go
+    - [x] A dash cancel frees her next shot: she can fire again at once, though the earlier shot still flies and though she already did an aerial one this jump. Without a cancel the limits are as before (one shot of hers in flight on the ground; the aerial ones once a jump unless super jumping). The aerial ones still cannot start close to the floor
+      - A shot remembers the count of cancels at its start (`shot_gen`), so the end of an old shot does not free a newer one's flag
+    - The aerial moves can start from about the eleventh tick of the air dash she cancelled into. The sequence `236P` > up dash > `j214P` > up-back dash > `j236P` > down-back dash > `j236LK` > down dash > `j236P` works
+      - After a down dash the next `236` has to start within about 11 ticks: the dash's down on the stick is the motion's first step, and the game keeps a half-read motion only 12 to 17 ticks. A down dash also drops her fast, and the aerial moves need about 140 dots of height
+    - Not for a computer-controlled Morrigan
   - Recovery stays at 35 frames on the ground: with the dash cancel it does not need to be lower (ruling of 2026-12-02, which withdrew the planned "lower recovery")
 - Shadow Blade
   - [x] Both strengths cause a soft knockdown

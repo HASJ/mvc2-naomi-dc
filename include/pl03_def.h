@@ -108,12 +108,15 @@ typedef struct PL03_LOCAL_W {
 	Uint8	renda_cnt;		/* presses left to make a hyper combo last longer */
 	Uint8	shot_cnt;		/* shots still out */
 	Sint8	spark_no;		/* which pair of hit sparks */
-	Uint8	dash_up;		/* the air dash that is starting goes up whatever the stick says: the ground Soul Fist cancelled into Up + Dash (soul_dash_ck) */
+	Uint8	dash_up;		/* the air dash that is starting goes the way dash_lever says, whatever the stick says by then: a Soul Fist or Soul Drain cancelled into a dash (shot_dash_ck) */
 	Uint8	blade_tick;		/* the ground Shadow Blade's frames that have run (PL03_BLADE_DASH_FIRST), saturating at 255 */
 	Uint8	dash_flag;		/* in an air dash */
 	Uint8	shot_flag;		/* a Soul Fist (shl03_00) is out */
 	Sint8	leave_flag;		/* set when the throw's grip (pls03_01) lets go */
 	Uint8	dash_ef_flag;	/* the dash effect is on */
+	Uint8	shot_out;		/* the shot of the Soul Fist or Soul Drain she is doing (any of the six) is out: its dash cancel window is open (shot_dash_ck) */
+	Uint8	shot_gen;		/* which shot owns shot_flag: every shot keeps this number in its sub_type when it is made, and a shot's end frees shot_flag only if the numbers match; a dash cancel adds one, so the shots it leaves flying cannot free the next one's flag */
+	Uint16	dash_lever;		/* the stick a dash cancel was made with: the air dash that is starting goes that way (dash_up is set) */
 } PL03_LOCAL_W;
 
 #endif

@@ -104,7 +104,8 @@ static Uint8 dsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 jhsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 drain_ck( PLAYER_WORK *pl_w );
 static Uint8 jdrain_ck( PLAYER_WORK *pl_w );
-static Uint8 soul_dash_ck( PLAYER_WORK *pl_w );
+static Uint8 shot_dash_ck( PLAYER_WORK *pl_w );
+static Uint8 shot_move_ck( PLAYER_WORK *pl_w );
 static void jhsoul_turn_clr( PLAYER_WORK *pl_w );
 static Uint8 blade_ck( PLAYER_WORK *pl_w );
 static Uint8 jblade_ck( PLAYER_WORK *pl_w );
@@ -151,13 +152,13 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( jhsoul_ck( pl_w ) ) return ;		/* air 214 + P; the ground 214 + P is dsoul_ck's */
 	if( drain_ck( pl_w ) ) return ;		/* 236 + K: after Darkness Illusion (236 + KK), which a single K must not steal */
 	if( jdrain_ck( pl_w ) ) return ;		/* air 236 + K; the ground one is drain_ck's */
-	if( soul_dash_ck( pl_w ) ) return ;		/* the ground Soul Fist cancelled into the up air dash */
 	if( shell_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
 	if( pl_air_dash_ck( pl_w, &pl_w->com_w9 ) ) return ;
 	pl_dash_ck( pl_w ) ;
 	if( blade_dash_ck( pl_w ) ) return ;		/* after pl_dash_ck: it reads the dash input that call has made this frame */
+	if( shot_dash_ck( pl_w ) ) return ;		/* the same input: a Soul Fist or Soul Drain, ground or air, cancelled into a dash */
 	pl_sjump_ck( pl_w ) ;
 }
 
@@ -494,6 +495,7 @@ void pl03_main( PLAYER_WORK *pl_w )
 
 	pl03_mirror_main( pl_w ) ;
 	if( lw->dash_up && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_AIR_DASH ) ) lw->dash_up = 0 ;	/* the cancelled dash never started */
+	if( lw->shot_out && !shot_move_ck( pl_w ) ) lw->shot_out = 0 ;	/* the move is over, or was cut off: no more dash cancel */
 	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && ( pl_w->pl_sp_type == pl03_sp_jhsoul || pl_w->pl_sp_type == pl03_sp_jdrain ) ) )
 		jhsoul_turn_clr( pl_w ) ;
 	if( !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL )
@@ -1201,12 +1203,12 @@ static void air_dash_start( PLAYER_WORK *pl_w )
 		pl_w->timer0 = 32 ;
 		lever = pl_w->pl_sw_new ;
 		if( pl_w->cpu_flag ) lever = lw->dash_sw ;
-		no = ( lever & 0x3000 ) / 0x1000 ;
-		if( no > 2 ) no = 0 ;	/* up and down together: the level dash, not past the table */
-		if( lw->dash_up ){	/* a Soul Fist cancelled into Up + Dash: up, even if the stick has been let go since */
-			no = 2 ;
+		if( lw->dash_up ){	/* a Soul Fist or Soul Drain cancelled into a dash: the way the stick said then, even if it has been let go since */
+			lever = lw->dash_lever ;
 			lw->dash_up = 0 ;
 		}
+		no = ( lever & 0x3000 ) / 0x1000 ;
+		if( no > 2 ) no = 0 ;	/* up and down together: the level dash, not past the table */
 		if( !pl_w->cpu_flag && ( lever & KEY_BACK ) && !( lever & KEY_FORWARD ) ){	/* the computer's dash stays forward */
 			back = 1 ;
 			if( !no ) scale = AIR_DASH_BACK_LEVEL_PCT / 100.0f ;
@@ -1665,7 +1667,8 @@ static void soul_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		if( shl03_00_set( pl_w, 0, 0 ) ){
 			lw->shot_flag = 1 ;
-			pl_w->routine_3 = 2 ;	/* the shot is out: Up + Dash cancels from here (soul_dash_ck) */
+			lw->shot_out = 1 ;
+			pl_w->routine_3 = 2 ;	/* the shot is out (the dash cancel is by lw->shot_out: shot_dash_ck) */
 			pl_voice_req( pl_w, 30 ) ;
 		}
 	}
@@ -1713,6 +1716,7 @@ static void dsoul_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		if( shl03_00_set( pl_w, 2, 0 ) ){
 			lw->shot_flag = 1 ;
+			lw->shot_out = 1 ;
 			pl_w->routine_3 = 2 ;
 			pl_voice_req( pl_w, 30 ) ;
 		}
@@ -1724,37 +1728,94 @@ static void dsoul_move( PLAYER_WORK *pl_w )
 }
 
 /*--------------------------------------------------------------*/
-/*			The ground Soul Fist and the Diagonal Soul Fist,	*/
-/*			from the tick the shot is out (routine_3 is 2) to	*/
-/*			the end of the move, cancel into the up air dash	*/
-/*			with the dash input and up held, from where she		*/
-/*			stands: no gauge, and no hit needed. The air dash	*/
-/*			is pl_act_set's N_AIR_DASH, as pl_air_dash_ck does	*/
-/*			it, with up for its direction (lw->dash_up holds it:	*/
-/*			the stick again when its start ends). The shot is	*/
-/*			left flying and lw->shot_flag as it is				*/
+/*			Which of the six shot moves she is in: 1 on the		*/
+/*			ground (Soul Fist 236P, Diagonal Soul Fist 214P,	*/
+/*			Soul Drain 236K), 2 in the air (j236P, j214P,		*/
+/*			j236K), 0 for any other move						*/
 /*--------------------------------------------------------------*/
-static Uint8 soul_dash_ck( PLAYER_WORK *pl_w )
+static Uint8 shot_move_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->act_st != N_SPECIAL || pl_w->routine_1 != PL_NORM ) return 0 ;
+	switch( pl_w->pl_sp_type ){
+	case pl03_sp_soul:
+		return pl_w->routine_2 ? 2 : 1 ;	/* routine_2 is 1 for the air one */
+	case pl03_sp_dsoul:
+	case pl03_sp_drain:
+		return 1 ;
+	case pl03_sp_jhsoul:
+	case pl03_sp_jdrain:
+		return 2 ;
+	}
+	return 0 ;
+}
+
+/*--------------------------------------------------------------*/
+/*			The six shot moves (the Soul Fist, the Diagonal		*/
+/*			Soul Fist and the Soul Drain on the ground, their	*/
+/*			air versions in the air), from the tick the shot is	*/
+/*			out (lw->shot_out) to the end of the move, cancel	*/
+/*			into a dash with the dash input pl_dash_ck has just	*/
+/*			read (both punches pressed fresh, the dash button, or	*/
+/*			a double tap): no gauge, and no hit needed. On the	*/
+/*			ground the stick says which: up or up-back the air	*/
+/*			dash that way (it does not count as one of the		*/
+/*			jump's three: pl_air_set starts the count at 0),	*/
+/*			back her back dash, anything else her forward dash.	*/
+/*			In the air any stick gives the air dash that way,	*/
+/*			and it counts as one of the three (with none left	*/
+/*			there is no cancel). The air dash is pl_act_set's	*/
+/*			N_AIR_DASH, as pl_air_dash_ck does it; lw->dash_up	*/
+/*			and dash_lever hold the stick for air_dash_start,	*/
+/*			which reads it again a few ticks on. A cancel frees	*/
+/*			her next shot though this one still flies: the		*/
+/*			flag that stops the ground shots is let go and a	*/
+/*			new owner number is taken (shl03_00_flag_free), so	*/
+/*			the shots flying cannot free the next one's flag;	*/
+/*			the air shots' once-a-jump mark (jump_com_cnt) is	*/
+/*			reset by the air dash's own start (act_air_dash)	*/
+/*--------------------------------------------------------------*/
+static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+	Uint16 lever ;
+	Uint8 kind ;
+	Float y ;
 
-	if( pl_w->act_st != N_SPECIAL || pl_w->routine_1 != PL_NORM ) return 0 ;
-	if( pl_w->pl_stance == STANCE_AIR || pl_w->routine_3 != 2 ) return 0 ;
-	if( pl_w->pl_sp_type == pl03_sp_soul ){
-		if( pl_w->routine_2 ) return 0 ;	/* the air one */
-	} else if( pl_w->pl_sp_type != pl03_sp_dsoul ) return 0 ;
-	if( !( pl_w->pl_sw_new & KEY_UP ) ) return 0 ;
-	if( !pl_dash_sw_ck( pl_w ) ) return 0 ;
+	if( !lw->shot_out || pl_w->cpu_flag ) return 0 ;
+	if( !( kind = shot_move_ck( pl_w ) ) ) return 0 ;
+	if( ( kind == 2 ) != ( pl_w->pl_stance == STANCE_AIR ) ) return 0 ;	/* a landing in the middle of the air move */
+	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
+	lever = pl_w->pl_sw_new & KEY_LEVER ;
+	if( kind == 2 ){
+		if( pl_w->target_w->fly_screen_flag ) return 0 ;
+		y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
+		if( pl_w->pos.y < y ) return 0 ;
+		if( pl_w->jump_dash_cnt >= pl_air_dash_max( pl_w ) ) return 0 ;
+	} else if( lever & KEY_UP ) lever &= ~KEY_DOWN ;	/* up wins over down: the up dash */
 	pl_w->cg_atck_flag = 0 ;
 	pl_w->atck_flag = 0 ;
 	lw->bat_mode = 0 ;
-	pl_air_set( pl_w ) ;			/* the air stance, with the counters of a fresh jump */
-	pl_w->sjump_cnt = 0 ;
-	pl_w->jump_dash_cnt ++ ;		/* this is the jump's air dash */
-	pl_w->atck_lever = KEY_UP ;
-	pl_w->dir = KEY_UP >> 10 ;
+	lw->shot_out = 0 ;
+	lw->shot_flag = 0 ;
+	lw->shot_gen ++ ;
+	if( kind == 1 && !( lever & KEY_UP ) ){	/* the ground dashes, as the Shadow Blade's cancel makes them */
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_dash_set( pl_w ) ;		/* dash_w.dir is the stick's back (pl_dash_ck) */
+		pl_w->pl_now_lvbt &= ~KEY_ATCK ;	/* the press is the dash's: the dash routine, which runs this tick, would take it for a normal */
+		return 1 ;
+	}
+	pl_w->dash_w.ok_flag = 0 ;
+	if( kind == 1 ){
+		pl_air_set( pl_w ) ;		/* the air stance, with the counters of a fresh jump: the air dash is not one of the three */
+		pl_w->sjump_cnt = 0 ;
+	} else pl_w->jump_dash_cnt ++ ;
+	pl_w->atck_lever = lever ;
+	pl_w->dir = lever >> 10 ;
 	if( !pl_act_set( pl_w, N_AIR_DASH ) ) return 0 ;
-	lw->dash_up = 1 ;				/* air_dash_start reads the stick again a few ticks on: up all the same */
+	lw->dash_up = 1 ;				/* air_dash_start reads the stick again a few ticks on: the cancel's all the same */
+	lw->dash_lever = lever ;
 	return 1 ;
 }
 
@@ -1797,6 +1858,7 @@ static void jsoul_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		shl03_00_set( pl_w, 1, 0 ) ;
+		lw->shot_out = 1 ;
 		pl_voice_req( pl_w, 30 ) ;
 	}
 	pl_w->pos.x += pl_w->spd.x ;
@@ -1885,6 +1947,7 @@ static void jhsoul_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		shl03_00_set( pl_w, 3, 0 ) ;
+		lw->shot_out = 1 ;
 		pl_voice_req( pl_w, 30 ) ;
 	}
 	pl_w->pos.x += pl_w->spd.x ;
@@ -1949,6 +2012,7 @@ static void drain_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		if( shl03_00_set( pl_w, 4, 0 ) ){	/* the shot takes its speed from atck_level (shl03_00_soul_init) */
 			lw->shot_flag = 1 ;
+			lw->shot_out = 1 ;
 			pl_voice_req( pl_w, 30 ) ;
 		}
 	}
@@ -2012,6 +2076,7 @@ static void jdrain_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		shl03_00_set( pl_w, 6 + pl_w->atck_level, 0 ) ;
+		lw->shot_out = 1 ;
 		pl_voice_req( pl_w, 30 ) ;
 	}
 	pl_w->pos.x += pl_w->spd.x ;
