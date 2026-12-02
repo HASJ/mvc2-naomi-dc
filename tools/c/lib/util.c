@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "input_log.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -324,6 +326,7 @@ unsigned char *util_read_bytes(const char *path, size_t *len)
     FILE *f = fopen(path, "rb");
     unsigned char *buf = NULL;
     size_t n = 0, cap = 0;
+    input_log_note_file(path);
     if (!f) return NULL;
     for (;;) {
         size_t got;
@@ -388,6 +391,7 @@ bool util_write_text(const char *path, const char *text)
 
 bool util_file_exists(const char *path)
 {
+    input_log_note_file(path);
 #ifdef _WIN32
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 #else
@@ -436,7 +440,10 @@ StrList util_list_dir(const char *dir, const char *pattern)
     WIN32_FIND_DATAA fd;
     HANDLE h = FindFirstFileA(glob, &fd);
     free(glob);
-    if (h == INVALID_HANDLE_VALUE) return out;
+    if (h == INVALID_HANDLE_VALUE) {
+        input_log_note_dir(dir, pattern, &out);
+        return out;
+    }
     do {
         if (strcmp(fd.cFileName, ".") && strcmp(fd.cFileName, "..") && glob_match(pattern, fd.cFileName))
             strlist_push(&out, fd.cFileName);
@@ -445,13 +452,17 @@ StrList util_list_dir(const char *dir, const char *pattern)
 #else
     DIR *d = opendir(dir);
     struct dirent *ent;
-    if (!d) return out;
+    if (!d) {
+        input_log_note_dir(dir, pattern, &out);
+        return out;
+    }
     while ((ent = readdir(d)) != NULL)
         if (strcmp(ent->d_name, ".") && strcmp(ent->d_name, "..") && glob_match(pattern, ent->d_name))
             strlist_push(&out, ent->d_name);
     closedir(d);
 #endif
     if (out.n > 1) qsort(out.v, out.n, sizeof *out.v, cmp_str);
+    input_log_note_dir(dir, pattern, &out);
     return out;
 }
 

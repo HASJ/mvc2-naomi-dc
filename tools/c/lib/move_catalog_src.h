@@ -44,6 +44,8 @@ typedef struct {
 
 /* _parse_defs(root, char_id). Stops the program (as an uncaught ValueError does) on a number the Python's int(x, 0) refuses. */
 McDefs *move_catalog_src_parse_defs(const char *root, int char_id);
+/* Notes to the input log the files move_catalog_src_parse_defs reads, for a cache of its result that hits. */
+void move_catalog_src_note_defs(const char *root, int char_id);
 void move_catalog_src_defs_free(McDefs *d);
 /* sp_by_value.get(value) or at_by_value.get(value): NULL when absent. */
 const McDefRow *move_catalog_src_def_row(const McDefRowVec *rows, int64_t value);

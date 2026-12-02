@@ -8,6 +8,7 @@
 
 #include "calc_core.h"
 #include "code_timing.h"
+#include "input_log.h"
 #include "pyre.h"
 #include "util.h"
 
@@ -259,6 +260,10 @@ void ct_repo_index_free(CtRepoIndex *idx);
 bool ct_repo_touches(const char *name, CtReach *out);
 /* _repo_cache[str(SOURCE_ROOT)], built as _repo_touches builds it when it is not there. */
 CtRepoIndex *ct_repo_index_current(void);
+/* The root of that cached index (what code_timing_source_root gave when it was built); NULL before the first. */
+const char *ct_repo_index_root(void);
+/* The files and listings the scan of an index read, noted while it was built (the index owns the log). */
+const InputLog *ct_repo_index_reads(const CtRepoIndex *idx);
 /* idx.defs.get(name): false when the name is not there, else *n definitions. */
 bool ct_repo_index_defs(const CtRepoIndex *idx, const char *name, size_t *n);
 /* The body of the i-th definition of name. */

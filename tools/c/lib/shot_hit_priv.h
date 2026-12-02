@@ -17,6 +17,8 @@ void sh_funcs_free(ShFuncs *f);
 const char *sh_text(ShFuncs *f, const char *name);
 
 /* Sets of names: a StrMap whose values are 1. */
+/* Whether a routine reachable from name through the calls of its definitions in idx names hit_work_set (no cache). */
+bool sh_hit_work_set_search(const CtRepoIndex *idx, const char *name);
 void sh_set_add(StrMap *s, const char *name);
 bool sh_set_has(const StrMap *s, const char *name);
 /* sorted(s), malloc'ed copies. */

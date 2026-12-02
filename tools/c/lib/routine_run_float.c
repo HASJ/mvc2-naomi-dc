@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "csrc.h"
+#include "input_log.h"
 #include "pyfloat.h"
 #include "pyre.h"
 
@@ -166,7 +167,10 @@ const CalcSet *rrf_float_members(void)
     char *path, *text;
     PyReIter *it;
     PyReMatch *m;
-    if (members) return members;
+    if (members) {
+        input_log_note_join(calc_root(), "include/pl_work.h");
+        return members;
+    }
     members = calc_set_new();
     path = util_path_join(calc_root(), "include/pl_work.h");
     text = util_read_text(path);
@@ -205,7 +209,10 @@ const CalcSet *rrf_fmac_routines(const char *stem)
         smap_init(&cache);
         init = true;
     }
-    if (smap_get(&cache, stem, &v)) return v.p;
+    if (smap_get(&cache, stem, &v)) {
+        input_log_note_join(calc_root(), "ports/port/data/fmac_dc.tsv");
+        return v.p;
+    }
     out = calc_set_new();
     path = util_path_join(calc_root(), "ports/port/data/fmac_dc.tsv");
     text = util_read_text(path);
@@ -589,7 +596,14 @@ const RrfFileTables *rrf_file_tables(int char_id)
     StrBuf text;
     bool first = true;
     if (char_id < 0 || char_id > 255) util_die("rrf_file_tables: id %d", char_id);
-    if (cache[char_id]) return cache[char_id];
+    if (cache[char_id]) {
+        char rel[64];
+        snprintf(rel, sizeof rel, "src/s_pl%02x.c", char_id);
+        input_log_note_join(calc_root(), rel);
+        snprintf(rel, sizeof rel, "include/pl%02x_def.h", char_id);
+        input_log_note_join(calc_root(), rel);
+        return cache[char_id];
+    }
     sb_init(&text);
     for (int k = 0; k < 2; k++) {
         char rel[64], *path, *raw, *s;

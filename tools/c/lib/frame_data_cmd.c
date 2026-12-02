@@ -15,6 +15,7 @@
 
 #include "csrc.h"
 #include "frame_data.h"
+#include "input_log.h"
 #include "move_catalog.h"
 #include "move_catalog_src.h"
 #include "pyre.h"
@@ -220,14 +221,21 @@ typedef struct {
     char *root;
     int64_t id;
     NmlSource *src;
+    InputLog *reads; /* what filling the entry read, noted again on a hit */
 } NmlCacheEnt;
 static VEC(NmlCacheEnt) nml_cache;
 
 /* _nml_source(repo_root, char_id): NULL is None. */
 static const NmlSource *nml_source(const char *root, int64_t char_id)
 {
-    for (size_t i = 0; i < nml_cache.n; i++)
-        if (nml_cache.v[i].id == char_id && !strcmp(nml_cache.v[i].root, root)) return nml_cache.v[i].src;
+    for (size_t i = 0; i < nml_cache.n; i++) {
+        if (nml_cache.v[i].id == char_id && !strcmp(nml_cache.v[i].root, root)) {
+            input_log_note_log(nml_cache.v[i].reads);
+            return nml_cache.v[i].src;
+        }
+    }
+    InputLog *reads = input_log_new();
+    input_log_push(reads);
     char rel[64];
     snprintf(rel, sizeof rel, "src/s_pl%02llx.c", (long long)char_id);
     char *p = util_path_join(root, rel);
@@ -284,7 +292,8 @@ static const NmlSource *nml_source(const char *root, int64_t char_id)
         out->text = stripped;
     }
     free(p);
-    NmlCacheEnt e = {util_xstrdup(root), char_id, out};
+    input_log_pop();
+    NmlCacheEnt e = {util_xstrdup(root), char_id, out, reads};
     VEC_PUSH(&nml_cache, e);
     return out;
 }
@@ -293,6 +302,7 @@ void frame_data_cmd_caches_clear(void)
 {
     for (size_t i = 0; i < nml_cache.n; i++) {
         free(nml_cache.v[i].root);
+        input_log_free(nml_cache.v[i].reads);
         nml_source_free(nml_cache.v[i].src);
     }
     VEC_FREE(&nml_cache);

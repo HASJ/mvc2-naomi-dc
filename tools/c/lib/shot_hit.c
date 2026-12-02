@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "input_log.h"
 #include "shot_hit_priv.h"
 
 const ShotHit SHOT_HIT_NO_SHOT = {-1, false, 0, false, 0, false, 0, false};
@@ -752,6 +753,7 @@ static struct {
 const StrMap *sh_hit_defines(void)
 {
     const char *root = code_timing_source_root();
+    input_log_note_join(root, "include/pl_work.h"); /* read once per root, but every call depends on it */
     if (!hit_cache.root || strcmp(hit_cache.root, root) != 0) {
         char *inc = util_path_join(root, "include"), *path = util_path_join(inc, "pl_work.h");
         char *text = util_read_text(path);

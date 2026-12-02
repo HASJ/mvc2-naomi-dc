@@ -10,6 +10,7 @@
 
 #include "calc_core.h"
 #include "code_timing_priv.h"
+#include "input_log.h"
 #include "move_catalog_src.h"
 #include "pyre.h"
 
@@ -1243,7 +1244,10 @@ static McSrc *load_src(const char *path)
 {
     SmapVal v;
     McSrc *src;
-    if (smap_get(&src_cache, path, &v)) return v.p;
+    if (smap_get(&src_cache, path, &v)) {
+        input_log_note_file(path);
+        return v.p;
+    }
     src = move_catalog_src_load(path);
     if (src) smap_set(&src_cache, path, smap_val_p(src));
     return src;
@@ -1276,6 +1280,8 @@ bool rearm_normal_rearm(int64_t char_id, int64_t nml_group, int64_t nml_no, int6
     sb_init(&key);
     sb_printf(&key, "%s\n%lld", root, (long long)char_id);
     if (smap_get(&consts_cache, key.s, &v)) {
+        move_catalog_src_note_defs(root, (int)char_id); /* what the miss read */
+        input_log_note_join(root, "include/pl_work.h");
         consts = v.p;
     } else {
         McDefs *defs = move_catalog_src_parse_defs(root, (int)char_id);

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "constants.h"
+#include "input_log.h"
 
 /* ---- _Src ---- */
 
@@ -114,6 +115,14 @@ static int64_t py_int0(const char *text, const char *where)
     int64_t v;
     if (!util_py_int(text, 0, &v)) util_die("%s: int(%s, 0) raises ValueError", where, text);
     return v;
+}
+
+void move_catalog_src_note_defs(const char *root, int char_id)
+{
+    char name[64];
+    snprintf(name, sizeof name, "include/pl%02x_def.h", char_id);
+    input_log_note_join(root, name);
+    input_log_note_join(root, "include/pl_def.h");
 }
 
 McDefs *move_catalog_src_parse_defs(const char *root, int char_id)

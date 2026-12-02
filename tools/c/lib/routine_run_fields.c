@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "code_timing.h"
+#include "input_log.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
 
@@ -151,7 +152,12 @@ const StrMap *rr_header_types(const char *name)
         smap_init(&cache);
         init = true;
     }
-    if (smap_get(&cache, name, &v)) return v.p;
+    if (smap_get(&cache, name, &v)) {
+        char rel[96];
+        snprintf(rel, sizeof rel, "include/%s", name); /* a hit reads nothing but still depends on the file */
+        input_log_note_join(calc_root(), rel);
+        return v.p;
+    }
     hit = util_xmalloc(sizeof *hit);
     smap_init(hit);
     text = read_stripped("include", name);
@@ -175,82 +181,66 @@ const StrMap *rr_header_types(const char *name)
 
 /* ---- foreign_lw_writes ---- */
 
-/* One C file of src: the ids whose tag `PLXX_L` its upper-cased text holds, and its stripped text once needed. */
-typedef struct {
-    char *name;
-    uint8_t tags[32]; /* bit id */
-    char *stripped;   /* NULL until read */
-} SrcFile;
-typedef VEC(SrcFile) SrcFileVec;
-
-static int hexval(char c)
+/* The files of src (besides s_plXX.c) whose text holds the tag `PLXX_L` of char_id, in the order of the listing, and the
+ * inputs a build that used only them depends on, noted at every call (a hit of a cache of the callers reads nothing and
+ * still depends on them): the T entry (which files hold the tag) and each of those files. The own file s_plXX.c holds the
+ * tag too and counts in the T entry, but its text is not used here. The set is found once per character in a process, like
+ * the caches of the callers. */
+const StrList *routine_run_tagged_sources(int char_id)
 {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
-static const SrcFileVec *src_files(void)
-{
-    static SrcFileVec files;
-    static bool init;
-    if (!init) {
-        char *dir = util_path_join(calc_root(), "src");
-        StrList names = util_list_dir(dir, "*.c");
-        init = true;
-        for (size_t i = 0; i < names.n; i++) {
-            SrcFile f = {0};
-            char *path = util_path_join(dir, names.v[i]);
-            char *raw = util_read_text(path);
-            free(path);
-            if (!raw) continue;
-            f.name = util_xstrdup(names.v[i]);
-            for (char *p = raw; *p; p++)
-                if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
-            for (const char *p = strstr(raw, "PL"); p; p = strstr(p + 1, "PL")) {
-                int h = p[2] ? hexval(p[2]) : -1, l = h >= 0 && p[3] ? hexval(p[3]) : -1;
-                if (h >= 0 && l >= 0 && p[4] == '_' && p[5] == 'L') f.tags[(h * 16 + l) / 8] |= (uint8_t)(1u << ((h * 16 + l) % 8));
-            }
-            free(raw);
-            VEC_PUSH(&files, f);
-        }
-        strlist_free(&names);
-        free(dir);
+    typedef struct {
+        bool init;
+        char *dir;
+        StrList names; /* without the own file */
+        char hash[65]; /* the T entry: every file with the tag, the own one included */
+    } TagCache;
+    static TagCache cache[256];
+    TagCache *c;
+    if (char_id < 0 || char_id > 255) util_die("tagged_sources: char_id %d", char_id);
+    c = &cache[char_id];
+    if (!c->init) {
+        StrList all = {0};
+        char own[32];
+        c->dir = util_path_join(calc_root(), "src");
+        input_log_char_tag_scan(c->dir, "*.c", char_id, &all, c->hash);
+        snprintf(own, sizeof own, "s_pl%02x.c", char_id);
+        for (size_t i = 0; i < all.n; i++)
+            if (strcmp(all.v[i], own)) strlist_push(&c->names, all.v[i]);
+        strlist_free(&all);
+        c->init = true;
     }
-    return &files;
+    if (input_log_active()) {
+        input_log_note_char_tag(c->dir, "*.c", char_id, c->hash);
+        for (size_t i = 0; i < c->names.n; i++) input_log_note_join(c->dir, c->names.v[i]);
+    }
+    return &c->names;
 }
 
 const CalcSet *routine_run_foreign_lw_writes(int char_id)
 {
     static CalcSet *cache[256];
     CalcSet *names;
-    SrcFileVec *files = (SrcFileVec *)src_files();
-    char own[32];
-    if (char_id < 0 || char_id > 255) util_die("foreign_lw_writes: char_id %d", char_id);
+    const StrList *files = routine_run_tagged_sources(char_id);
+    char *dir;
     if (cache[char_id]) return cache[char_id];
     names = calc_set_new();
-    snprintf(own, sizeof own, "s_pl%02x.c", char_id);
+    dir = util_path_join(calc_root(), "src");
     for (size_t i = 0; i < files->n; i++) {
-        SrcFile *f = &files->v[i];
         PyReIter *it;
         PyReMatch *m;
-        if (!strcmp(f->name, own) || !(f->tags[char_id / 8] & (1u << (char_id % 8)))) continue;
-        if (!f->stripped) {
-            char *dir = util_path_join(calc_root(), "src");
-            char *path = util_path_join(dir, f->name);
-            char *raw = util_read_text(path);
-            f->stripped = raw ? csrc_strip_comments(raw) : util_xstrdup("");
-            free(raw);
-            free(path);
-            free(dir);
-        }
-        it = pyre_finditer(routine_run_foreign_write_re(), f->stripped, 0, PYRE_END);
+        char *path = util_path_join(dir, files->v[i]), *raw = util_read_text(path), *stripped;
+        free(path);
+        stripped = raw ? csrc_strip_comments(raw) : util_xstrdup("");
+        free(raw);
+        it = pyre_finditer(routine_run_foreign_write_re(), stripped, 0, PYRE_END);
         while ((m = pyre_iter_next(it))) {
             calc_set_add(names, first_group(m));
             pyre_match_free(m);
         }
         pyre_iter_free(it);
+        free(stripped);
     }
+    free(dir);
     cache[char_id] = names;
     return names;
 }
@@ -268,7 +258,12 @@ const CalcSet *routine_run_file_statics(const char *stem)
         smap_init(&cache);
         init = true;
     }
-    if (smap_get(&cache, stem, &v)) return v.p;
+    if (smap_get(&cache, stem, &v)) {
+        char rel[96];
+        snprintf(rel, sizeof rel, "src/%s.c", stem);
+        input_log_note_join(calc_root(), rel);
+        return v.p;
+    }
     hit = calc_set_new();
     text = read_src_stripped(stem);
     if (text) {
@@ -738,7 +733,12 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
         smap_init(&empty);
         init = true;
     }
-    if (smap_get(&cache, stem, &v)) return v.p;
+    if (smap_get(&cache, stem, &v)) {
+        char rel[96];
+        snprintf(rel, sizeof rel, "src/%s.c", stem);
+        input_log_note_join(calc_root(), rel);
+        return v.p;
+    }
     text = read_src_stripped(stem);
     if (!text) {
         smap_set(&cache, stem, smap_val_p(NULL));
@@ -1154,11 +1154,13 @@ StrMap *routine_run_shot_master_writes(const char *stem, bool has_type, int64_t 
 
 const StrMap *routine_run_shot_writes(const char *stem, bool has_type, int64_t shot_type)
 {
+    static StrMap reads; /* key -> InputLog *: what computing the entry read */
     static StrMap cache;
     static bool init;
     SmapVal v;
     StrBuf key;
     StrMap *w;
+    InputLog *log;
     if (!init) {
         smap_init(&cache);
         init = true;
@@ -1167,10 +1169,13 @@ const StrMap *routine_run_shot_writes(const char *stem, bool has_type, int64_t s
     if (has_type) sb_printf(&key, "%s|%lld", stem, (long long)shot_type);
     else sb_printf(&key, "%s|None", stem);
     if (smap_get(&cache, key.s, &v)) {
+        input_log_capture_replay(&reads, key.s);
         sb_free(&key);
         return v.p;
     }
+    log = input_log_capture_begin();
     w = routine_run_shot_master_writes(stem, has_type, shot_type);
+    input_log_capture_end(&reads, key.s, log);
     smap_set(&cache, key.s, smap_val_p(w));
     sb_free(&key);
     return w;
@@ -1279,6 +1284,11 @@ const StrMap *routine_run_engine_defs(void)
     static StrMap cache;
     static bool init;
     static const char *const headers[] = {"pl_def.h", "pl_work.h", "key.h", "char_tbl.h", "scr.h", "vs_sys.h"};
+    char rel[64];
+    for (size_t i = 0; i < sizeof headers / sizeof headers[0] && input_log_active(); i++) {
+        snprintf(rel, sizeof rel, "include/%s", headers[i]); /* read once, but every call depends on them */
+        input_log_note_join(calc_root(), rel);
+    }
     if (!init) {
         smap_init(&cache);
         init = true;

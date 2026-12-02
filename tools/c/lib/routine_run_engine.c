@@ -6,6 +6,7 @@
 
 #include "c_data.h"
 #include "csrc.h"
+#include "input_log.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
 
@@ -180,6 +181,7 @@ RrStatus rr_c_sp_catch_ck(const RrCall *self, RrMachine *m, RrWork *w, const Cal
 
 static IntVec cancel_cache;
 static bool cancel_cache_init;
+static StrMap cancel_reads; /* "" -> InputLog *: what reading the cancel rules read */
 static IntVec cancel_override;
 static bool cancel_override_active;
 
@@ -193,7 +195,10 @@ static bool intvec_has(const IntVec *v, int64_t x)
 const IntVec *routine_run_custom_sp_types(void)
 {
     if (cancel_override_active) return &cancel_override;
-    if (!cancel_cache_init) {
+    if (cancel_cache_init) {
+        input_log_capture_replay(&cancel_reads, "");
+    } else {
+        InputLog *log = input_log_capture_begin();
         CancelVec rules = {0};
         c_data_parse_cancel_rules(calc_root(), &rules);
         for (size_t i = 0; i < rules.n; i++) {
@@ -204,6 +209,7 @@ const IntVec *routine_run_custom_sp_types(void)
         }
         VEC_FREE(&rules);
         cancel_cache_init = true;
+        input_log_capture_end(&cancel_reads, "", log);
     }
     return &cancel_cache;
 }
@@ -223,6 +229,7 @@ static int64_t rr_pl_akuma(void)
 {
     static bool loaded;
     static int64_t akuma_id;
+    input_log_note_join(calc_root(), "include/fighter.h"); /* read once, but every call depends on it */
     if (!loaded) {
         char *path = util_path_join(calc_root(), "include/fighter.h");
         char *raw = util_read_text(path);

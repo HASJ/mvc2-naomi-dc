@@ -10,6 +10,7 @@
 
 #include "calc_core.h"
 #include "shot_hit_priv.h"
+#include "repo_values.h"
 
 /* ---- keys and regexes ---- */
 
@@ -535,16 +536,11 @@ void sh_test_set_runs_hit_work_set(int answer)
     runs_hit_work_set_answer = answer;
 }
 
-static bool runs_hit_work_set(RegCtx *rc, const char *name)
+bool sh_hit_work_set_search(const CtRepoIndex *idx, const char *name)
 {
-    SmapVal v;
-    CtRepoIndex *idx;
     StrMap seen;
     StrList todo = {0};
     bool found = false;
-    if (runs_hit_work_set_answer >= 0) return runs_hit_work_set_answer != 0;
-    if (smap_get(&rc->hits, name, &v)) return v.i != 0;
-    idx = ct_repo_index_current();
     smap_init(&seen);
     strlist_push(&todo, name);
     while (todo.n && !found) {
@@ -574,7 +570,21 @@ static bool runs_hit_work_set(RegCtx *rc, const char *name)
     }
     strlist_free(&todo);
     smap_free(&seen);
-    smap_set(&rc->hits, name, smap_val_i(found));
+    return found;
+}
+
+static bool runs_hit_work_set(RegCtx *rc, const char *name)
+{
+    SmapVal v;
+    bool found;
+    if (runs_hit_work_set_answer >= 0) return runs_hit_work_set_answer != 0;
+    if (smap_get(&rc->hits, name, &v)) {
+        found = v.i != 0;
+    } else {
+        found = sh_hit_work_set_search(ct_repo_index_current(), name);
+        smap_set(&rc->hits, name, smap_val_i(found));
+    }
+    repo_values_note_hit_work(name, found); /* a hit of the cache above still depends on the definitions */
     return found;
 }
 

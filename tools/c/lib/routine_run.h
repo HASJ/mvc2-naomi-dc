@@ -526,6 +526,9 @@ typedef struct RrFullSnap { /* Machine._full_snap: the eight items of its tuple,
 PyRe *routine_run_foreign_write_re(void);
 /* foreign_lw_writes(char_id): cached for the process; never free it. */
 const CalcSet *routine_run_foreign_lw_writes(int char_id);
+/* The src files besides s_plXX.c that hold the tag PLXX_L of char_id, in the order of the listing; notes the inputs that
+ * depend on them (a T entry and the files) in the input log at each call. */
+const StrList *routine_run_tagged_sources(int char_id);
 /* file_statics(stem): cached for the process. */
 const CalcSet *routine_run_file_statics(const char *stem);
 /* tlocal_statics(stem): a new set the caller frees. */

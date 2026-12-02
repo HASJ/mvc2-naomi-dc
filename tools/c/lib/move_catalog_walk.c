@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "input_log.h"
 #include "move_catalog.h"
 
 /* ---- the effect-source cache ---- */
@@ -36,6 +37,7 @@ static const McSrc *load_src_cached(const char *path)
     struct stat st;
     McSrc *src;
     CacheEntry e;
+    input_log_note_file(path); /* the stat below is the check of the cache and a read of the file */
     if (stat(path, &st) != 0) return NULL;
     for (size_t i = 0; i < src_cache.n; i++) {
         CacheEntry *c = &src_cache.v[i];

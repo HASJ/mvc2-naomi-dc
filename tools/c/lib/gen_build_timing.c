@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "calc_core.h"
+#include "input_log.h"
 #include "pyre.h"
 #include "rearm.h"
 
@@ -102,7 +103,10 @@ static CachedSrc *load_cached_src(const char *path)
         smap_init(&src_cache);
         src_cache_init = true;
     }
-    if (smap_get(&src_cache, path, &sv)) return sv.p;
+    if (smap_get(&src_cache, path, &sv)) {
+        input_log_note_file(path); /* a hit reads nothing but still depends on the file (or on its absence) */
+        return sv.p;
+    }
     src = move_catalog_src_load(path);
     if (!src) {
         smap_set(&src_cache, path, smap_val_p(NULL));
@@ -145,6 +149,7 @@ static const McDefs *cached_defs(int char_id)
     sb_init(&key);
     sb_printf(&key, "%s\x1f%d", root, char_id);
     if (smap_get(&defs_cache, key.s, &sv)) {
+        move_catalog_src_note_defs(root, char_id);
         sb_free(&key);
         return sv.p;
     }
@@ -485,6 +490,7 @@ void gen_build_effect_steps_of(const FdPlDatCharData *data, const GenState *stat
             sb_init(&key);
             sb_printf(&key, "%s\x1f%lld:%lld", paths.v[pi], (long long)states[i].group, (long long)states[i].anim);
             if (smap_get(&eff_step_cache, key.s, &sv)) {
+                move_catalog_src_note_defs(gen_build_src_root(), (int)data->char_id); /* the consts of the miss */
                 ent = sv.p;
             } else {
                 CtAnim anim = {states[i].group, states[i].anim};
@@ -1210,6 +1216,7 @@ bool gen_build_super_freeze_ticks(const char *root, int64_t *out, char **err)
     }
     path = util_path_join(root, "src/hyper_ef.c");
     if (smap_get(&freeze_cache, path, &sv)) {
+        input_log_note_file(path);
         free(path);
         *out = sv.i;
         return true;

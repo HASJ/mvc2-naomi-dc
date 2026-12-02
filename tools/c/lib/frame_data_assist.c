@@ -8,6 +8,7 @@
 
 #include "frame_data.h"
 #include "frame_data_cmd.h"
+#include "input_log.h"
 #include "pyre.h"
 #include "util.h"
 
@@ -330,7 +331,11 @@ static const FdSelTypes *fd_assist_types(const char *repo_root)
     char *light, *label;
     PyReMatch *m;
     fd_caches_init();
-    if (smap_get(&fd_sel_cache, repo_root, &v)) return v.p;
+    if (smap_get(&fd_sel_cache, repo_root, &v)) {
+        input_log_note_join(repo_root, "src/sel_light.c"); /* a hit reads nothing but still depends on the files */
+        input_log_note_join(repo_root, "src/sel_label.c");
+        return v.p;
+    }
     st = util_xcalloc(1, sizeof *st);
     light = fd_read_src(repo_root, "src/sel_light.c");
     m = pyre_search(pyre_cached("sel_glow_step_tbl\\s*\\[\\s*\\d+\\s*\\]\\s*\\[\\s*3\\s*\\]\\s*=\\s*\\{", 0), light, 0, PYRE_END);
@@ -377,7 +382,10 @@ const IntVec *frame_data_assist_offsets(const char *repo_root)
     char *text;
     PyReMatch *m;
     fd_caches_init();
-    if (smap_get(&fd_ofs_cache, repo_root, &v)) return v.p;
+    if (smap_get(&fd_ofs_cache, repo_root, &v)) {
+        input_log_note_join(repo_root, "src/chrdef.c");
+        return v.p;
+    }
     ofs = util_xcalloc(1, sizeof *ofs);
     text = fd_read_src(repo_root, "src/chrdef.c");
     m = pyre_search(pyre_cached("change_in_ofs_tbl\\s*\\[[^\\]]*\\]\\s*\\[\\s*3\\s*\\]\\s*=\\s*\\{", 0), text, 0, PYRE_END);
@@ -643,10 +651,19 @@ static const StrMap *fd_names_of(const char *repo_root, int64_t char_id)
     if (smap_get(&fd_name_cache, repo_root, &v)) {
         chars = v.p;
     } else {
+        bool was = input_log_suspend(true); /* the cache holds the names of the 59 characters; the caller depends on one */
         chars = fd_read_moves(repo_root);
+        input_log_suspend(was);
         smap_set(&fd_name_cache, repo_root, smap_val_p(chars));
     }
-    if (char_id >= 0 && char_id < 0x3B) return chars[char_id];
+    if (char_id >= 0 && char_id < 0x3B) {
+        if (input_log_active()) { /* a hit reads nothing but the page still depends on the file of its character */
+            char rel[40];
+            snprintf(rel, sizeof rel, "include/pl%02x_def.h", (int)char_id);
+            input_log_note_join(repo_root, rel);
+        }
+        return chars[char_id];
+    }
     if (!empty_ready) {
         smap_init(&empty);
         empty_ready = true;

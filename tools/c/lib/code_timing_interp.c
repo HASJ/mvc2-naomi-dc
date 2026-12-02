@@ -16,6 +16,8 @@
 #include "calc_core.h"
 #include "code_timing_priv.h"
 #include "csrc.h"
+#include "input_log.h"
+#include "repo_values.h"
 
 /* ---- regexes ---- */
 
@@ -2447,6 +2449,7 @@ struct CtRepoIndex {
     VEC(CtRepoName) names;
     bool solved;
     CtReach *memo; /* one per name */
+    InputLog *reads; /* what ct_repo_index_new read (the files and listings of the scan), for a snapshot of the index */
 };
 
 static CtRepoName *repo_entry(CtRepoIndex *idx, const char *name)
@@ -2544,6 +2547,8 @@ CtRepoIndex *ct_repo_index_new(const char *root)
     const char *dirs[2] = {src, dc};
     StrList hs;
     smap_init(&idx->index);
+    InputLogSaved saved;
+    idx->reads = input_log_private_begin(&saved); /* what the scan read stays in the index, out of the logs of the caller */
     for (int d = 0; d < 2; d++) {
         StrList files = util_list_dir(dirs[d], "*.c");
         for (size_t i = 0; i < files.n; i++) {
@@ -2560,6 +2565,7 @@ CtRepoIndex *ct_repo_index_new(const char *root)
         free(p);
     }
     strlist_free(&hs);
+    input_log_private_end(&saved);
     free(src);
     free(dc);
     free(inc);
@@ -2708,6 +2714,7 @@ void ct_repo_index_free(CtRepoIndex *idx)
     VEC_FREE(&idx->names);
     smap_free(&idx->index);
     free(idx->memo);
+    input_log_free(idx->reads);
     free(idx);
 }
 
@@ -2730,7 +2737,9 @@ CtRepoIndex *ct_repo_index_current(void)
 
 bool ct_repo_touches(const char *name, CtReach *out)
 {
-    return ct_repo_index_touches(ct_repo_index_current(), name, out);
+    bool found = ct_repo_index_touches(ct_repo_index_current(), name, out);
+    repo_values_note_reach(name, found, out); /* what a stamp keeps: the value, not the files the index scanned */
+    return found;
 }
 
 bool ct_repo_index_defs(const CtRepoIndex *idx, const char *name, size_t *n)
@@ -2739,6 +2748,16 @@ bool ct_repo_index_defs(const CtRepoIndex *idx, const char *name, size_t *n)
     if (!smap_get(&idx->index, name, &v)) return false;
     *n = idx->names.v[v.i].defs.n;
     return true;
+}
+
+const InputLog *ct_repo_index_reads(const CtRepoIndex *idx)
+{
+    return idx->reads;
+}
+
+const char *ct_repo_index_root(void)
+{
+    return repo_cache.root;
 }
 
 const char *ct_repo_index_def_body(const CtRepoIndex *idx, const char *name, size_t i)

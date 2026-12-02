@@ -7,6 +7,7 @@
 
 #include "code_timing.h"
 #include "csrc.h"
+#include "input_log.h"
 #include "pyfloat.h"
 #include "pyre.h"
 #include "routine_run.h"
@@ -74,6 +75,7 @@ static bool offsets_init;
 
 const StrMap *routine_run_effects_offsets(void)
 {
+    input_log_note_join(calc_root(), "include/pl_work.h"); /* read once, but every call depends on it */
     if (!offsets_init) {
         smap_init(&offsets_cache);
         offsets_init = true;
@@ -112,6 +114,7 @@ static bool hw_defs_init;
 
 const StrMap *routine_run_effects_hit_work_defines(void)
 {
+    input_log_note_join(calc_root(), "include/hit_work.h");
     if (!hw_defs_init) {
         smap_init(&hw_defs_cache);
         hw_defs_init = true;
@@ -184,6 +187,7 @@ bool routine_run_effects_anchored(const char *text)
 /* ---- _file ---- */
 
 static StrMap files_cache;
+static StrMap files_reads; /* stem -> InputLog *: what filling the entry read */
 static bool files_init;
 
 static int64_t width_for_type(const char *ty)
@@ -208,6 +212,7 @@ const RrxFile *routine_run_effects_file(const char *stem)
     SmapVal sv;
     const RrShotSrc *loaded;
     RrxFile *f;
+    InputLog *reads;
     char *rel, *path, *raw, *text;
     PyReIter *it;
     PyReMatch *m;
@@ -221,10 +226,15 @@ const RrxFile *routine_run_effects_file(const char *stem)
         smap_init(&files_cache);
         files_init = true;
     }
-    if (smap_get(&files_cache, stem, &sv)) return sv.p;
+    if (smap_get(&files_cache, stem, &sv)) {
+        input_log_capture_replay(&files_reads, stem);
+        return sv.p;
+    }
+    reads = input_log_capture_begin();
 
     loaded = routine_run_shot_src(stem);
     if (!loaded) {
+        input_log_capture_end(&files_reads, stem, reads);
         smap_set(&files_cache, stem, smap_val_p(NULL));
         return NULL;
     }
@@ -301,6 +311,7 @@ const RrxFile *routine_run_effects_file(const char *stem)
     }
 
     f->stripped = text;
+    input_log_capture_end(&files_reads, stem, reads);
     smap_set(&files_cache, stem, smap_val_p(f));
     return f;
 }
@@ -337,6 +348,7 @@ const IntVec *routine_run_effects_const_writes(const char *stem, const char *mem
     sb_init(&kbuf);
     sb_printf(&kbuf, "%s\x1f%s", stem, member);
     if (smap_get(&const_cache, kbuf.s, &sv)) {
+        (void)routine_run_effects_file(stem); /* what the entry was computed from: notes its files */
         sb_free(&kbuf);
         return sv.p;
     }
@@ -410,30 +422,13 @@ const IntVec *routine_run_effects_const_writes(const char *stem, const char *mem
 static StrMap lw_writers_cache;
 static bool lw_writers_init;
 
-static bool has_substr_upper(const char *text, const char *upper_tag)
-{
-    size_t n = strlen(upper_tag);
-    for (const char *p = text; *p; p++) {
-        size_t i = 0;
-        while (i < n && p[i] && (char)toupper((unsigned char)p[i]) == upper_tag[i]) i++;
-        if (i == n) return true;
-    }
-    return false;
-}
-
-static bool ends_with_c(const char *s)
-{
-    size_t n = strlen(s);
-    return n >= 2 && s[n - 2] == '.' && (s[n - 1] == 'c' || s[n - 1] == 'C');
-}
-
 const StrMap *routine_run_effects_lw_writers(int char_id)
 {
-    char key[32], tag[16], own[32];
+    char key[32];
     SmapVal sv;
     StrMap *hit;
     char *srcdir;
-    StrList files;
+    const StrList *files = routine_run_tagged_sources(char_id); /* notes the T entry and its files at every call */
 
     if (!lw_writers_init) {
         smap_init(&lw_writers_cache);
@@ -444,25 +439,17 @@ const StrMap *routine_run_effects_lw_writers(int char_id)
 
     hit = util_xmalloc(sizeof *hit);
     smap_init(hit);
-    snprintf(tag, sizeof tag, "PL%02X_L", (unsigned)(char_id & 0xFF));
-    snprintf(own, sizeof own, "s_pl%02x.c", (unsigned)(char_id & 0xFF));
     srcdir = util_path_join(calc_root(), "src");
-    files = util_list_dir(srcdir, "*.c");
-    for (size_t i = 0; i < files.n; i++) {
-        const char *fname = files.v[i];
+    for (size_t i = 0; i < files->n; i++) {
+        const char *fname = files->v[i];
         char *fpath, *raw, *stripped;
         PyReIter *it;
         PyReMatch *m;
         CalcSym stem;
-        if (!ends_with_c(fname) || !strcmp(fname, own)) continue;
         fpath = util_path_join(srcdir, fname);
         raw = util_read_text(fpath);
         free(fpath);
         if (!raw) continue;
-        if (!has_substr_upper(raw, tag)) {
-            free(raw);
-            continue;
-        }
         stripped = csrc_strip_comments(raw);
         free(raw);
         stem = calc_sym_n(fname, strlen(fname) - 2);
@@ -492,7 +479,6 @@ const StrMap *routine_run_effects_lw_writers(int char_id)
         pyre_iter_free(it);
         free(stripped);
     }
-    strlist_free(&files);
     free(srcdir);
 
     smap_set(&lw_writers_cache, key, smap_val_p(hit));
