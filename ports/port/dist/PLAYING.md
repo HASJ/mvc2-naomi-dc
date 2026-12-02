@@ -261,9 +261,8 @@ prediction win; both run at the slower side's frame rate.
 
 **A LAN tournament:** wired, both sides delay-based with a frame of delay (`net_mode = delay`, `net_delay = 1`):
 on a wired LAN the inputs come within a few milliseconds, so nothing is ever put right, and a late packet holds both
-screens a frame rather than redrawing a moment that both players saw. On the MiSTer against a PC it ran as smoothly as
-local play. `net_delay = 0` adds no latency to the board's own but makes each frame wait for the other side's input;
-the MiSTer then had a few more slow frames.
+screens a frame rather than redrawing a moment that both players saw. `net_delay = 0` adds no latency to the
+board's own, but makes each frame wait for the other side's input.
 
 ## Sound
 
