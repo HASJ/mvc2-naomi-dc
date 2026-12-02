@@ -44,7 +44,7 @@ Specials
 --------
   Move                          | Input      | St | Act | Rec | Hit    | Blk | Src | Properties
   ------------------------------+------------+----+-----+-----+--------+-----+-----+-----------------
-  Carbonadium Coil (LP)         | 236+LP     | 23 | 4   | 71  | Launch | -10 | [M] | Projectile,Throw
+  Carbonadium Coil (LP)         | 236+LP     | 23 | -   | -   | Launch | -10 | [M] | Projectile,Throw
   Carbonadium Coil (HP)         | 236+HP     | 23 | 4   | 72  | -      | -   | [M] | Projectile,Throw
   Kuuchuu Carbonadium Coil (LK) | air 236+LK | 16 | 4   | 55  | Launch | -10 | [M] | Projectile
   Kuuchuu Carbonadium Coil (HK) | air 236+HK | 16 | 4   | 56  | -12    | +4  | [M] | Projectile
@@ -62,4 +62,5 @@ Hypers
 
 Notes
 -----
+  * Carbonadium Coil (LP): recovery continues in a later state, so it is not listed
   * Omega Strike (LK): recovery continues in a later state, so it is not listed

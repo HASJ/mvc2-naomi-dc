@@ -21,10 +21,12 @@ Input `236+LP`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 1 | 23 | +22 |
-| act | - | 4 |  |
-| rec | - | 71 |  |
+| act | - | - |  |
+| rec | - | - |  |
 | hit | - | Launch |  |
 | blk | - | -10 |  |
+
+Harness note: st_from_hit,contact_cut,keep_act,keep_rec
 - code timer: `pls30_00_init:88 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `pls30_00_move:110 timer0 {'LP': 1, 'HP': 1}`
 - code timer: `shl30_01_hit:740 timer0 {'LP': 45, 'HP': 45}`

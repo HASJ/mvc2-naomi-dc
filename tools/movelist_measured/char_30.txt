@@ -17,7 +17,7 @@ RES	30	norm_jhp	OK	15	13	13	13	+18	+13	keep_rec
 RES	30	norm_jlk	OK	5	4	4	6	+10	+9	air_low
 RES	30	norm_jmk	OK	5	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	30	norm_jhk	OK	13	12	12	16	+16	+11	keep_rec
-RES	30	sp_coil:LP	OK	23	4	4	71	Launch	-10	
+RES	30	sp_coil:LP	OK	23	4	4	59	Launch	-10	st_from_hit,contact_cut,keep_act,keep_rec
 RES	30	sp_coil:HP	OK	23	4	4	72	-	-	whiffed,unblocked
 RES	30	sp_jcoil:LK	OK	16	4	4	55	Launch	-10	air_low
 RES	30	sp_jcoil:HK	OK	16	4	4	56	-12	+4	air_low
