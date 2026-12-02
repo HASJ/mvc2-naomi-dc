@@ -1,13 +1,13 @@
 # Computed versus measured mismatches
 
-589 move(s) where the in-game measurement differs from the computed frame data.
+587 move(s) where the in-game measurement differs from the computed frame data.
 
 | Character | Moves |
 |-----------|------:|
 | [Ryu (00)](char_00.md) | 9 |
 | [Zangief (01)](char_01.md) | 9 |
 | [Guile (02)](char_02.md) | 11 |
-| [Morrigan (03)](char_03.md) | 17 |
+| [Morrigan (03)](char_03.md) | 15 |
 | [Anakaris (04)](char_04.md) | 3 |
 | [Strider Hiryu (05)](char_05.md) | 29 |
 | [Cyclops (06)](char_06.md) | 7 |

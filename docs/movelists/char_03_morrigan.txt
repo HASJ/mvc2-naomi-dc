@@ -61,8 +61,7 @@ Specials
   Diagonal Soul Fist (HP)          | 214+HP     | 16 | 1   | 35  | +0     | -7  | [M] | Projectile,Calc:Hit/Blk
   Horizontal Aerial Soul Fist (LP) | air 214+LP | 11 | 1   | 44  | -      | -   | [M] | Air Finisher,Projectile
   Horizontal Aerial Soul Fist (HP) | air 214+HP | 11 | 1   | 44  | -      | -   | [M] | Air Finisher,Projectile
-  Soul Drain (LK)                  | 236+LK     | 26 | 1   | 35  | +0     | -7  | [M] | Projectile
-  Soul Drain (HK)                  | 236+HK     | 26 | 1   | 35  | +0     | -7  | [M] | Projectile,Calc:Hit/Blk
+  Soul Drain                       | 236+K      | 26 | -   | 35  | +0     | -7  | [C] | Projectile
   Aerial Soul Drain (LK)           | air 236+LK | 21 | 1   | 44  | -      | -   | [M] | Air Finisher,Projectile
   Aerial Soul Drain (HK)           | air 236+HK | 21 | 1   | 44  | -      | -   | [M] | Air Finisher,Projectile
   Shell Kick (air)                 | air 214+K  | 13 | -   | -   | +21    | +14 | [M] | Overhead

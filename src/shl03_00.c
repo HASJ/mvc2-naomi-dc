@@ -183,10 +183,10 @@ static void shl03_00_dsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	static Sint32 shl03_00_spd[] = { 0x50000, 0x60000 } ;	/* by strength, in 16.16: the straight shot's */
 	/* where the shot starts, in dots forward and up from her feet: the straight shot's (32, 48) turned about her
 	   hip (PL03_AIM_PIVOT_BACK dots behind her and PL03_AIM_PIVOT_Y up, the pivot the turned body sprites were made
-	   with) by the angle (pl03_aim: 30, 60, and 45 for the Soul Drain's, type 5) */
+	   with) by the angle (pl03_aim: 30, 60, and 45 for the Soul Drain double's twin, type 5: no command fires it) */
 	static Float shl03_00_start[][2] = { { 18.0f, 85.0f }, { -12.0f, 110.0f }, { 5.0f, 100.0f } } ;
 	int lv = ew->atck_level ;
-	int ang = ew->type == 5 ? 2 : lv ;	/* the angle by strength (30, 60), or 45 for the Soul Drain's shot */
+	int ang = ew->type == 5 ? 2 : lv ;	/* the angle by strength (30, 60), or 45 for the double's Soul Drain twin */
 
 	BODY_SIZE_SET( ew, 0x20202424 ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;

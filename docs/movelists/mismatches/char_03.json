@@ -209,8 +209,8 @@
       "shl03_03_illusion_appear:109 timer0 {'LK': 1, 'HK': 1}",
       "shl03_03_illusion_land:192 timer0 {'LK': 30, 'HK': 30}",
       "shl03_03_jillusion_appear:230 timer0 {'LK': 1, 'HK': 1}",
-      "illusion_wait:2672 timer0 {'LK': 40, 'HK': 40}",
-      "jillusion_wait:3072 timer0 {'LK': 30, 'HK': 30}"
+      "illusion_wait:2674 timer0 {'LK': 40, 'HK': 40}",
+      "jillusion_wait:3074 timer0 {'LK': 30, 'HK': 30}"
     ]
   },
   {
@@ -248,9 +248,9 @@
       "pls03_00_a_fly:202 timer0 {'LP': 4, 'HP': 4}",
       "pls03_00_a_fly:204 timer0 {'LP': 1, 'HP': 1}",
       "pls03_00_a_fly:206 timer0 {'LP': 1, 'HP': 1}",
-      "shower_init:2331 timer0 {'LP': 114, 'HP': 114}",
-      "shower_wait:2354 timer0 {'LP': 44, 'HP': 44}",
-      "shower_pose:2381 timer0 {'LP': 70, 'HP': 70}"
+      "shower_init:2333 timer0 {'LP': 114, 'HP': 114}",
+      "shower_wait:2356 timer0 {'LP': 44, 'HP': 44}",
+      "shower_pose:2383 timer0 {'LP': 70, 'HP': 70}"
     ]
   },
   {
@@ -283,7 +283,7 @@
     },
     "note": "st_from_hit",
     "code_timers": [
-      "silhouette_wait:2588 timer0 {'LP': 300, 'HP': 300}"
+      "silhouette_wait:2590 timer0 {'LP': 300, 'HP': 300}"
     ]
   },
   {
@@ -396,64 +396,6 @@
       "rec": "44",
       "hit": "-",
       "blk": "-"
-    },
-    "deltas": {
-      "act": null
-    },
-    "note": "whiffed,unblocked",
-    "code_timers": []
-  },
-  {
-    "char": "03",
-    "name": "Morrigan",
-    "move_id": "sp_drain:LK",
-    "move": "Soul Drain (LK)",
-    "input": "236+LK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "26",
-      "act": "-",
-      "rec": "35",
-      "hit": "+0",
-      "blk": "-7"
-    },
-    "measured": {
-      "st": "26",
-      "act": "1",
-      "rec": "35",
-      "hit": "+0",
-      "blk": "-7"
-    },
-    "deltas": {
-      "act": null
-    },
-    "note": "st_from_hit",
-    "code_timers": []
-  },
-  {
-    "char": "03",
-    "name": "Morrigan",
-    "move_id": "sp_drain:HK",
-    "move": "Soul Drain (HK)",
-    "input": "236+HK",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "26",
-      "act": "-",
-      "rec": "35",
-      "hit": "+0",
-      "blk": "-7"
-    },
-    "measured": {
-      "st": "26",
-      "act": "1",
-      "rec": "35",
-      "hit": "+0",
-      "blk": "-7"
     },
     "deltas": {
       "act": null

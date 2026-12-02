@@ -30,8 +30,7 @@ JOB	sp_dsoul:LP	SPEC	214+LP	auto	close
 JOB	sp_dsoul:HP	SPEC	214+HP	auto	close
 JOB	sp_jhsoul:LP	SPEC	air 214+LP	auto	close,air:12
 JOB	sp_jhsoul:HP	SPEC	air 214+HP	auto	close,air:12
-JOB	sp_drain:LK	SPEC	236+LK	auto	close
-JOB	sp_drain:HK	SPEC	236+HK	auto	close
+JOB	sp_drain:*	SPEC	236+LK	auto	close
 JOB	sp_jdrain:LK	SPEC	air 236+LK	auto	close,air:12
 JOB	sp_jdrain:HK	SPEC	air 236+HK	auto	close,air:12
 JOB	sp_shell:*	SPEC	air 214+LK	stand	close,air:12

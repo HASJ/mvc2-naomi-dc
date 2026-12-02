@@ -281,9 +281,10 @@
     - Fires a Soul Fist with a slow startup that drains 25% meter from the opponent on hit
       - Startup 26 (the Soul Fist's 16 plus 10), active 1, recovery 35; same damage, hit data and shot speed as the Soul Fist of that strength
       - On a hit that is not blocked, the opponent's side loses 36 gauge points (a quarter of a level of 144), or what it has if that is less, and Morrigan's side gains what was taken, up to a full gauge. A blocked shot takes nothing
-    - LK is horizontal
-    - HK is diagonal, at 45 degrees
-      - Her upper body is turned 45 degrees in the same five frames as `214P` (sprites 953 to 957 of the recipe), and the shot's sprite is turned to its flight
+    - LK is horizontal and slow: `236LP`'s speed
+    - [x] HK is horizontal and fast: `236HP`'s speed. Same pose, startup and recovery as LK
+      - It was diagonal, at 45 degrees, until 2026-12-02. No command of hers fires the 45 degree Soul Drain now; the shot stays as the Mirror Image's twin of a grounded Soul Drain, of the same strength
+      - The turned body sprites for it (953 to 957 of the recipe) and the animation that used them (21:21) are still in the data, unused
     - Ground only. `236KK` (Darkness Illusion) is checked before it; a Soul Fist or Soul Drain shot in flight stops another
   - [x] `j236K` Aerial Soul Drain
     - Not `j214K`: that command is Shell Kick, which stays

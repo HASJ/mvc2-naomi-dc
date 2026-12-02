@@ -1908,10 +1908,12 @@ static void jhsoul_move( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 /*			Soul Drain: the Soul Fist's body animation with ten	*/
 /*			more ticks before the fist goes out (Char_Special	*/
-/*			20 at LK; 21 at HK, with the upper body turned 45	*/
-/*			degrees); the shot is type 4 (LK, level) or 5 (HK,	*/
-/*			up at 45 degrees) of shl03_00 and takes gauge		*/
-/*			from the opponent when it hits						*/
+/*			20 at both strengths); the shot is type 4 of		*/
+/*			shl03_00, level, at the Soul Fist's speed by the	*/
+/*			strength (LK the LP one's, HK the HP one's), and	*/
+/*			takes gauge from the opponent when it hits (the		*/
+/*			Mirror Image double's twin is type 5, up at 45		*/
+/*			degrees)											*/
 /*--------------------------------------------------------------*/
 static void drain_init( PLAYER_WORK *pl_w );
 static void drain_move( PLAYER_WORK *pl_w );
@@ -1935,7 +1937,7 @@ static void drain_init( PLAYER_WORK *pl_w )
 	pl_gauge_add( pl_w, 5 ) ;
 	sp_stand_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->char_no.b.no = 20 + pl_w->atck_level ;
+	pl_w->char_no.b.no = 20 ;	/* the level pose at LK and HK */
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 }
 
@@ -1945,7 +1947,7 @@ static void drain_move( PLAYER_WORK *pl_w )
 
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		if( shl03_00_set( pl_w, 4 + pl_w->atck_level, 0 ) ){
+		if( shl03_00_set( pl_w, 4, 0 ) ){	/* the shot takes its speed from atck_level (shl03_00_soul_init) */
 			lw->shot_flag = 1 ;
 			pl_voice_req( pl_w, 30 ) ;
 		}

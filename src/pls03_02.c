@@ -1011,7 +1011,7 @@ static void pls03_02_turn( PLAYER_WORK *ew, const PLS03_02_SPOT *spot, const PL0
 
 /*--------------------------------------------------------------*/
 /*			The aimed Soul Fists (Diagonal Soul Fist 21:18 and	*/
-/*			21:19, Soul Drain HK 21:21): the body sprites of the	*/
+/*			21:19): the body sprites of the						*/
 /*			rows with the code 2 and up are turned about her hip	*/
 /*			(PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y), so the		*/
 /*			flash turns with them. The other rows (the wind-up,	*/
@@ -1024,7 +1024,6 @@ static void pls03_02_aim_turn( PLAYER_WORK *ew, PLAYER_WORK *pl_w, const PLS03_0
 	switch( pl_w->char_no.b.no ){
 	case 18:	pls03_02_turn( ew, spot, pl03_aim( 0 ), -PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y ) ; break ;
 	case 19:	pls03_02_turn( ew, spot, pl03_aim( 1 ), -PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y ) ; break ;
-	case 21:	pls03_02_turn( ew, spot, pl03_aim( 2 ), -PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y ) ; break ;
 	}
 }
 
