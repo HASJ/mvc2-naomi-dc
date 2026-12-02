@@ -200,6 +200,76 @@
 - 236KK
   - [x] Reduce recovery, allowing Strider to move while the animals are out
 
+## Morrigan
+
+- Ground throw
+  - HP
+    - [] Causes a ground bounce
+  - HK
+    - [] Causes a wall bounce
+- 5HP
+  - [] Has enough hitstun that Soul Drain can combo at max range
+- 2HP
+  - [] Increase the enemy-facing side of its hitbox by 20%, for more consistency
+- 5HK
+  - [] Causes a wall bounce
+- [] 6-way air dash
+  - Her original Up, Forward/Neutral and Down air dashes
+  - [] Plus UpBack, Backwards and DownBack air dashes
+    - These have the same movement arcs as their opposite direction counterparts
+    - [] The Backwards air dash is slower, at 60% of the forward dash's speed
+- [] Three air dashes while in the air
+- Soul Fist
+  - [] Dash cancellable
+    - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc
+  - [] Lower recovery
+- Shadow Blade
+  - [] Both strengths cause a soft knockdown
+  - [] Can be done in the air
+  - [] LP Shadow Blade (`623LP`) can be dash cancelled
+    - Three-frame cancel window, the first being the frame before the move becomes active
+      - [] First frame: the enemy isn't hit, no dash comes out, Morrigan is left airborne and can act one frame after the cancel
+      - [] Second frame: Morrigan does a grounded dash
+      - [] Third frame: Morrigan does an air dash
+    - [] Costs 25% gauge units
+- New moves
+  - [] `214P` Diagonal Soul Fist
+    - LP aims at 30 degrees
+    - HP aims at 60 degrees
+    - To find out: can the hands in her sprite be made to aim correctly before firing?
+  - [] `j214P` Horizontal Aerial Soul Fist
+    - Same speeds as the grounded versions
+    - Rotate her aerial Soul Fist sprite to match the aim
+  - [] `236K` Soul Drain
+    - Fires a Soul Fist with a slow startup that drains 25% meter from the opponent on hit
+    - LK is horizontal
+    - HK is diagonal, at 45 degrees
+  - [] `j214K` Aerial Soul Drain
+    - Same idea as the grounded one
+    - LK is diagonal
+    - HK is horizontal
+  - [] `22PP` Mirror Image (hyper)
+    - [] The startup uses Morrigan's intro animation, except that Lilith moves to the opposite side of the opponent instead of merging with Morrigan
+    - [] When the hyper is manually cancelled or the meter reaches 0, Lilith merges with Morrigan, regardless of the state she is in (being hit, knocked down, guarding, etc.)
+    - [] Does NOT end if Morrigan is being hit; the meter drain continues as normal
+    - Same idea as UMvC3 Morrigan's Astral Vision:
+      - Morrigan gets a mirrored copy of herself, always on the opposite side of the opponent's character and at the same distance from it as she is
+      - The copy is invulnerable
+      - The copy repeats Morrigan's movement and attacks, except hypers, and its attacks deal the same damage
+      - The copy's attacks build meter as Morrigan's do, Soul Drain's meter steal included
+      - In UMvC3 it ends when Morrigan tags out or uses another hyper, or after 590 frames
+    - UMvSC2 differences
+      - [] Does NOT end when Morrigan is tagged out: the meter drain stops, and continues when she tags back in
+      - [] No timer: it has to be cancelled manually with `22PP` on the ground
+      - [] The meter drains until it reaches 0, which ends the install
+      - [] Each Soul Fist costs 15% gauge units while the install is active
+      - [] The Mirror Image doesn't mirror the angle of a Soul Fist: it fires at the other one
+        - `236LP`: the Mirror Image fires a Soul Fist at the 30 degree angle
+        - `236HP`: the Mirror Image fires a Soul Fist at the 60 degree angle
+        - `214LP`: the Mirror Image fires horizontally, at `236LP`'s speed
+        - `214HP`: the Mirror Image fires horizontally, at `236HP`'s speed
+        - Aerial Soul Fists, Soul Drains and Aerial Soul Drains follow the same inverted direction logic
+
 # Marvel
 
 ## Sentinel
