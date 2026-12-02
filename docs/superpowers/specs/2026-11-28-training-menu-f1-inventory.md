@@ -10,21 +10,21 @@ Citation markers:
 ## 1. What the F1 menu is
 
 - It is the SDL port's controls overlay, drawn over the running game. It is not a game-side menu.
-- Opened by F1, ignoring key repeat: `ports/port/sdl/menu_sdl.c:1431` (`SDL_EVENT_KEY_DOWN`,
+- Opened by F1, ignoring key repeat: `ports/port/sdl/menu_sdl.c:1432` (`SDL_EVENT_KEY_DOWN`,
   `SDL_SCANCODE_F1`, `!e->key.repeat`).
-- Opened also by the gamepad combo: `ports/port/sdl/menu_sdl.c:1436` (`input_menu_combo(pl)`).
+- Opened also by the gamepad combo: `ports/port/sdl/menu_sdl.c:1437` (`input_menu_combo(pl)`).
   The combo is defined at `ports/port/sdl/input_sdl.c:389` and also called at `input_sdl.c:453`.
-- Closed by F1 again: `menu_sdl.c:1462`. The page 0 hint reads "ESC/B DONE" (`menu_sdl.c:992`).
-- Close calls `close_menu()` (`menu_sdl.c:996-1003`, earlier read), which calls `input_save()` for both
+- Closed by F1 again: `menu_sdl.c:1463`. The page 0 hint reads "ESC/B DONE" (`menu_sdl.c:993`).
+- Close calls `close_menu()` (`menu_sdl.c:997-1004`, earlier read), which calls `input_save()` for both
   players, so button bindings are saved on close (earlier read).
-- Key routing: `menu_event` is at `menu_sdl.c:1428` (earlier read). `main_sdl.c:1518` and `1521` route
+- Key routing: `menu_event` is at `menu_sdl.c:1429` (earlier read). `main_sdl.c:1518` and `1521` route
   keys to it, and `menu_active` gates the main loop at `main_sdl.c:1546-1549` (earlier read).
-- Drawn by `menu_draw` (`menu_sdl.c:887-994`, earlier read), called from `main_sdl.c:1001` (earlier read).
+- Drawn by `menu_draw` (`menu_sdl.c:888-995`, earlier read), called from `main_sdl.c:1001` (earlier read).
 - Pages (earlier read):
-  - 0: controls and settings, `menu_sdl.c:949-994`.
-  - 1: extra buttons, `menu_sdl.c:924-947`.
-  - 2: training displays, `menu_sdl.c:899-923`.
-  - 3: training dummy, `menu_sdl.c:895-898`. Its draw function is `draw_dummy_page` at `menu_sdl.c:726`.
+  - 0: controls and settings, `menu_sdl.c:950-995`.
+  - 1: extra buttons, `menu_sdl.c:925-948`.
+  - 2: training displays, `menu_sdl.c:900-924`.
+  - 3: training dummy, `menu_sdl.c:896-899`. Its draw function is `draw_dummy_page` at `menu_sdl.c:727`.
 - Row enum: `menu_sdl.c:389-405` (`ROW_EXTRAS = ACTIONS` at `:390`, `ROW_DUMMY` at `:392`,
   `ROW_DEFAULTS` at `:402`, `ROW_DONE` at `:403`). Action labels: `menu_sdl.c:383-387` (earlier read).
   `ACTIONS = 14` is in `ports/port/sdl/input_sdl.h:13` (earlier read).
@@ -51,7 +51,7 @@ Citation markers:
 Values are listed in the order the code uses. Saved means it is written to `mvc2.cfg` (or the
 training dummy settings file) when it changes.
 
-### 2a. Page 0: settings (`menu_sdl.c:949-994`)
+### 2a. Page 0: settings (`menu_sdl.c:950-995`)
 
 - RENDERER (values: GPU, SOFT; `menu_sdl.c:569`, earlier read)
   - Set: `config_set("renderer", ...)` at `menu_sdl.c:569` through `change_renderer` (`menu_sdl.c:565-574`).
@@ -73,49 +73,49 @@ training dummy settings file) when it changes.
   - Read: `view_settings` (`main_sdl.c:403`). GPU only: `menu_sdl.c:621`.
   - Saved: yes.
 - ASPECT (values: 4:3, 16:9; `menu_sdl.c:576`)
-  - Set: `cycle_mode` (`menu_sdl.c:605-611`), called at `menu_sdl.c:1272` (earlier read).
+  - Set: `cycle_mode` (`menu_sdl.c:605-611`), called at `menu_sdl.c:1273` (earlier read).
   - Read: `view_settings` (`main_sdl.c:405`). GPU only: `menu_sdl.c:624`.
   - Saved: yes.
 - TEX FILTER (values: off, bilinear, cubic, xbr, nnedi3, artcnn; `menu_sdl.c:579`)
-  - Set: `menu_sdl.c:1274`. Read: `view_settings` (`main_sdl.c:406`). GPU only: `menu_sdl.c:627`.
+  - Set: `menu_sdl.c:1275`. Read: `view_settings` (`main_sdl.c:406`). GPU only: `menu_sdl.c:627`.
   - Saved: yes.
 - FILTER TARGET (values: all, sprites, 3d; `menu_sdl.c:582`)
-  - Set: `menu_sdl.c:1276`. Read: `view_settings` (`main_sdl.c:407`). GPU only: `menu_sdl.c:630`.
+  - Set: `menu_sdl.c:1277`. Read: `view_settings` (`main_sdl.c:407`). GPU only: `menu_sdl.c:630`.
   - Saved: yes.
 - FILTER SCALE (values: 2, 4, shown as "2x" and "4x"; `menu_sdl.c:585`)
-  - Set: `menu_sdl.c:1278`. Read: `view_settings` (`main_sdl.c:408`). GPU only: `menu_sdl.c:632-633`.
+  - Set: `menu_sdl.c:1279`. Read: `view_settings` (`main_sdl.c:408`). GPU only: `menu_sdl.c:632-633`.
   - Saved: yes.
 - 3D ANISO (values: on, off; `menu_sdl.c:588`)
-  - Set: `menu_sdl.c:1280`. Read: `view_settings` (`main_sdl.c:409`). GPU only: `menu_sdl.c:635-636`.
+  - Set: `menu_sdl.c:1281`. Read: `view_settings` (`main_sdl.c:409`). GPU only: `menu_sdl.c:635-636`.
   - Saved: yes.
 - Keys for these rows are also listed in `docs/graphics-test-results.md:117-122` (earlier read, in part).
 - Sprite name order differs by table. `sprite_names` in `main_sdl.c:386` is arcade, sharp, pixel, smooth,
   texel. `sprite_modes` in `menu_sdl.c:497` is sharp, texel, texel own grids, smooth, pixel, arcade. Both
   are looked up by string, so the order does not matter (grep this pass).
 
-Input on page 0 (`act()`, `menu_sdl.c:1265-1316`, earlier read unless marked):
-- Left, right and enter on the value rows: `menu_sdl.c:1267-1282` (earlier read).
-- PICTURE: left and right at `menu_sdl.c:1265-1266`, enter at `1283-1284` (earlier read).
-- EXTRA BUTTONS: `ROW_EXTRAS` at `menu_sdl.c:1289` (grep this pass).
-- TRAINING DISPLAYS: `1293-1296` (earlier read). TRAINING DUMMY: `ROW_DUMMY` at `menu_sdl.c:1297` (grep).
-- DONE: `ROW_DONE` at `menu_sdl.c:1302` (grep). SET TO DEFAULT: `ROW_DEFAULTS` at `menu_sdl.c:1304` (grep).
+Input on page 0 (`act()`, `menu_sdl.c:1266-1317`, earlier read unless marked):
+- Left, right and enter on the value rows: `menu_sdl.c:1268-1283` (earlier read).
+- PICTURE: left and right at `menu_sdl.c:1266-1267`, enter at `1283-1284` (earlier read).
+- EXTRA BUTTONS: `ROW_EXTRAS` at `menu_sdl.c:1290` (grep this pass).
+- TRAINING DISPLAYS: `1293-1296` (earlier read). TRAINING DUMMY: `ROW_DUMMY` at `menu_sdl.c:1298` (grep).
+- DONE: `ROW_DONE` at `menu_sdl.c:1303` (grep). SET TO DEFAULT: `ROW_DEFAULTS` at `menu_sdl.c:1305` (grep).
   The reset calls themselves were not re-read.
-- Bindings (14 action rows): enter starts waiting at `menu_sdl.c:1311-1312` (earlier read).
-  Reset at `menu_sdl.c:1313-1314` (earlier read).
+- Bindings (14 action rows): enter starts waiting at `menu_sdl.c:1312-1313` (earlier read).
+  Reset at `menu_sdl.c:1314-1315` (earlier read).
 - Binding storage: `ports/port/sdl/input_sdl.h:29` (earlier read).
 
-### 2b. Page 1: extra buttons (`menu_sdl.c:924-947`)
+### 2b. Page 1: extra buttons (`menu_sdl.c:925-948`)
 
 - 7 slots, in the order L1, R1, L2, R2, L3, R3, SELECT. Labels are in `ports/port/sdl/input_extra.h:27-28`
   (earlier read). The action table is `extra_actions[XA_COUNT]` (`input_extra.h:26`, `input_extra.c:11`).
-- Set: enter starts waiting at `menu_sdl.c:1311-1312`, storing into `extra_action[player][a]` and
+- Set: enter starts waiting at `menu_sdl.c:1312-1313`, storing into `extra_action[player][a]` and
   `extra_bindings`. Applied through `extra_apply` (`input_extra.h:32`).
-- Read: `menu_sdl.c:928-941` (earlier read).
-- Saved: on close, through `input_save` (`menu_sdl.c:996-1003`, `ports/port/sdl/input_sdl.c:284-323`).
-- Rows after the slots: SET TO DEFAULT (`EXTRA_ROW_DEFAULTS` at `menu_sdl.c:1250`, grep) and BACK
-  (`EXTRA_ROW_BACK` at `menu_sdl.c:1247`, grep).
+- Read: `menu_sdl.c:929-942` (earlier read).
+- Saved: on close, through `input_save` (`menu_sdl.c:997-1004`, `ports/port/sdl/input_sdl.c:284-323`).
+- Rows after the slots: SET TO DEFAULT (`EXTRA_ROW_DEFAULTS` at `menu_sdl.c:1251`, grep) and BACK
+  (`EXTRA_ROW_BACK` at `menu_sdl.c:1248`, grep).
 
-### 2c. Page 2: training displays (`menu_sdl.c:899-923`)
+### 2c. Page 2: training displays (`menu_sdl.c:900-924`)
 
 - Enum `DISP_ROW_*` at `menu_sdl.c:446-455` (grep): BOXES, METER, INPUTS, READOUTS, MOVELIST, DEFAULTS,
   BACK. That is 5 valued rows and 2 action rows.
@@ -124,23 +124,23 @@ Input on page 0 (`act()`, `menu_sdl.c:1265-1316`, earlier read unless marked):
   `training_displays.c:92-93` (earlier read). The file write is at `training_displays.c:120-121` when persist
   is on (earlier read).
 - Rows:
-  - HITBOXES: `< ON >` / `< OFF >`. Key `tr_disp_boxes`. Hint "F12 / CTRL+1" at `menu_sdl.c:900-901`.
+  - HITBOXES: `< ON >` / `< OFF >`. Key `tr_disp_boxes`. Hint "F12 / CTRL+1" at `menu_sdl.c:901-902`.
     Saved if persist is on.
   - FRAME METER: `< ON >` / `< OFF >`. Key `tr_disp_meter`. Hint "CTRL+2". Saved if persist is on.
   - INPUT DISPLAY: `< ON >` / `< OFF >`. Key `tr_disp_inputs`. Hint "CTRL+3". Saved if persist is on.
   - COMBAT READOUTS: `< ON >` / `< OFF >`. Key `tr_disp_readouts`. Hint "CTRL+4". Saved if persist is on.
-  - MOVELIST: `< ON >` / `< OFF >`, read from `training_movelist_is_open()` (`menu_sdl.c:915`, earlier read).
-    The hint is "CTRL+5 / CTRL+M" (`menu_sdl.c:916`). Its set path and save behaviour were not read.
-- Read on page: `training_displays_get` at `menu_sdl.c:907` and `909` (earlier read).
+  - MOVELIST: `< ON >` / `< OFF >`, read from `training_movelist_is_open()` (`menu_sdl.c:916`, earlier read).
+    The hint is "CTRL+5 / CTRL+M" (`menu_sdl.c:917`). Its set path and save behaviour were not read.
+- Read on page: `training_displays_get` at `menu_sdl.c:908` and `909` (earlier read).
 - Who calls `training_displays_set_persist` was not searched.
-- SET TO DEFAULT: `DISP_ROW_DEFAULTS` at `menu_sdl.c:1229` (grep). BACK: `DISP_ROW_BACK` at `menu_sdl.c:1234` (grep).
+- SET TO DEFAULT: `DISP_ROW_DEFAULTS` at `menu_sdl.c:1230` (grep). BACK: `DISP_ROW_BACK` at `menu_sdl.c:1235` (grep).
 
-### 2d. Page 3: training dummy (`menu_sdl.c:895-898`, sub-pages A, B, C)
+### 2d. Page 3: training dummy (`menu_sdl.c:896-899`, sub-pages A, B, C)
 
 Sub-page A (`DUMMY_A_*` enum at `menu_sdl.c:415-419`, grep): 9 options, then DEFAULTS and BACK.
-- Option rows are `DUMMY_A_OPT0 + i` (`menu_sdl.c:1054-1055`, grep). DEFAULTS at `menu_sdl.c:1063`, BACK at
-  `menu_sdl.c:1069` (grep). Each option is written at once: `config_set(td_cfg_keys[opt], ...)` at
-  `training_dummy.c:287` (earlier read).
+- Option rows are `DUMMY_A_OPT0 + i` (`menu_sdl.c:1055-1056`, grep). DEFAULTS at `menu_sdl.c:1064`, BACK at
+  `menu_sdl.c:1070` (grep). Each option is written at once: `config_set(td_cfg_keys[opt], ...)` at
+  `training_dummy.c:288` (earlier read).
 
 1. GUARD: OFF, STAND, CROUCH, AUTO, AFTER HIT STAND, AFTER HIT CROUCH. Key `td_guard`.
    Labels: `training_dummy.c:121-126` (earlier read).
@@ -155,16 +155,17 @@ Sub-page A (`DUMMY_A_*` enum at `menu_sdl.c:415-419`, grep): 9 options, then DEF
 9. ASSIST TRIG: key `td_assist_trig`. Its values were not read.
 
 - Config keys: `training_dummy.c:97-106`. Option names: `training_dummy.c:109-119`. Both earlier read.
-- Accessors into `tdummy_cfg`: `training_dummy.c:213-221` (earlier read).
+- Accessors into `tdummy_cfg`: `training_dummy.c:214-222` (earlier read).
 - Enum: `ports/port/training/training_dummy.h:86-95` (earlier read). `TDUMMY_OPT_COUNT` is 9.
 - Whether the scripted dummy reads these values is not read.
 
 Sub-page B (`DUMMY_B_*` enum at `menu_sdl.c:422-436`, grep): SLOT, REC, PLAY, CLEAR, MODE, TIMING, TRIGGER,
 WEIGHT, EXPORT, IMPORT (10 action rows), then BACK (`DUMMY_B_BACK`, `menu_sdl.c:434`).
-Sub-page C (`DUMMY_C_*` enum at `menu_sdl.c:438-444`, grep): SIDE, then 10 character slots CS0 to CS9,
-then BACK (`DUMMY_C_BACK = DUMMY_C_CS0 + 10`, `menu_sdl.c:442`). That is 11 non-BACK rows.
-- BACK on B: `menu_sdl.c:1154`. BACK on C: `menu_sdl.c:1203`. Character slot range check: `menu_sdl.c:1166` (grep).
-- Values, labels and save paths for B and C were not read (`draw_dummy_page` at `menu_sdl.c:726`).
+Sub-page C (`DUMMY_C_*` enum at `menu_sdl.c:438-444`, grep): SIDE, then 11 character slots CS0 to CS10
+(the 11th, Morrigan's Mirror Image, added after this inventory), then BACK (`DUMMY_C_BACK = DUMMY_C_CS0 + 11`,
+`menu_sdl.c:442`). That is 12 non-BACK rows.
+- BACK on B: `menu_sdl.c:1155`. BACK on C: `menu_sdl.c:1204`. Character slot range check: `menu_sdl.c:1167` (grep).
+- Values, labels and save paths for B and C were not read (`draw_dummy_page` at `menu_sdl.c:727`).
 
 ## 3. The in-game training menu (training mode, pad)
 
@@ -255,10 +256,10 @@ Drawing:
 
 Valued F1 options (23):
 - RENDERER, PICTURE, SPRITES, HUD, ASPECT, TEX FILTER, FILTER TARGET, FILTER SCALE, 3D ANISO
-  (9, page 0): none. These are PC graphics settings with no in-game entry. Source: `menu_sdl.c:949-994`.
+  (9, page 0): none. These are PC graphics settings with no in-game entry. Source: `menu_sdl.c:950-995`.
 - HITBOXES, FRAME METER, INPUT DISPLAY, COMBAT READOUTS (4, page 2): none in `pl_sw.c:1005-1396`.
   Source: `training_displays.c:47-51`. The src/dc pause files were not searched for these.
-- MOVELIST (1, page 2): none. Source: `menu_sdl.c:912-917`.
+- MOVELIST (1, page 2): none. Source: `menu_sdl.c:913-918`.
 - GUARD (page 3, sub-page A): partial. Same name as `dummy_guard` (3 states, `pl_sw.c:1347-1349`), but the
   F1 option has 6 states (`training_dummy.c:121-126`).
 - AIR TECH (page 3, sub-page A): partial. Name matches `dummy_air_recover` (2 states, `pl_sw.c:1351-1353`).
@@ -269,8 +270,8 @@ Valued F1 options (23):
 Non-valued F1 rows:
 - Dummy sub-page B (10 action rows plus BACK): none. Source: `menu_sdl.c:422-436`.
 - Dummy sub-page C (SIDE plus 10 character slots, plus BACK): none. Source: `menu_sdl.c:438-444`.
-- Extra buttons (7 slots): none. Source: `menu_sdl.c:924-947`.
-- Button bindings (14 action rows): none in the training menu. Source: `menu_sdl.c:949-990`. The docs say the
+- Extra buttons (7 slots): none. Source: `menu_sdl.c:925-948`.
+- Button bindings (14 action rows): none in the training menu. Source: `menu_sdl.c:950-991`. The docs say the
   pause menu's text button config is the easier place to change bindings (`docs/Ultimate Marvel vs Super
   Capcom 2.md:356`, grep this pass). Not checked in code.
 - SET TO DEFAULT (the reset rows on each page): partial. Only the in-game settings have a reset
@@ -347,7 +348,7 @@ Each entry gives the path, a one-line summary, and any quoted line. Quotes are v
 Notes:
 - The docs and code agree on the F1 rows, the page 3 and page 2 entries, and the Back plus right shoulder
   combo. Grep confirms these lines in `PLAYING.md:35`, `ports/README.md:321`, and the menu titles at
-  `menu_sdl.c:730`, `903`, `959` and `963`.
+  `menu_sdl.c:731`, `903`, `959` and `963`.
 - The 2026-11-19 spec, line 112, is the only doc line that defers the native training menu. No plan was found
   that replaces it.
 
@@ -355,7 +356,7 @@ Notes:
 
 - In-game sprite labels and state meanings: not decoded. The sprite data for `pause_opt.c` and `pause_cfg.c`
   was not read, so the meaning of states such as auto gauge 0/1 or mash level 0-7 is unknown.
-- Dummy sub-pages B and C: values and labels not read. `draw_dummy_page` (`menu_sdl.c:726`) was read only
+- Dummy sub-pages B and C: values and labels not read. `draw_dummy_page` (`menu_sdl.c:727`) was read only
   for its enum, not its body.
 - MOVELIST persistence and the toggle path (`training_movelist_is_open()`): not read.
 - The caller of `training_displays_set_persist` (`training_displays.c:92-93`): not searched.

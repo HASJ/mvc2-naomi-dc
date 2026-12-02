@@ -1,7 +1,7 @@
 {
  "2e:sp_cannon:HP": {
   "cause": "The owner is not frozen by the missile's hit stop, now applied to the first missile. HP fires 5 missiles and LP 3, one every four ticks; the model's recovery is 26 short of the measured one because the count is not read, and the measured hit advantage belongs to a missile after the first. Which missile is not traced.",
-  "source": "src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:183-185",
+  "source": "src/s_pl2e.c:1412-1413,1440-1443; src/shl2e_05.c:310; src/pl_dmg.c:177-179",
   "kind": "residual"
  },
  "2e:sp_ccannon:HK": {

@@ -66,6 +66,7 @@ typedef struct MVC2_TR_FIGHTER {
     float         x, y;              /* stage coordinates */
     unsigned short anim_no;          /* the animation pl_char_set() last set: group << 8 | number (CHAR_NO). A chained normal is
                                         a new animation; a later atck_no change inside one animation keeps the same value */
+    unsigned char shot_dash_cnt;     /* Morrigan (char_no 3) only, else 0: the dash cancels out of her shot moves made in this combo (PL03_SHOT_DASH_COMBO_MAX is the limit) */
 } MVC2_TR_FIGHTER;
 
 typedef struct MVC2_TR_SIDE {
@@ -140,7 +141,8 @@ typedef enum MVC2_TR_CHAR_STATE {
     MVC2_CS_SILVER_SAMURAI_INSTALL = 7,/* a = 0 off / 1 fire / 2 ice / 3 thunder */
     MVC2_CS_ZANGIEF_MECH = 8,          /* a = 0 off / 1 on */
     MVC2_CS_COLOSSUS_ARMOR = 9,        /* a = 0 off / 1 on */
-    MVC2_CS_SPIRAL_INSTALL = 10        /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_SPIRAL_INSTALL = 10,       /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_MORRIGAN_MIRROR = 11       /* a = 0 off / 1 on (Mirror Image, at no gauge cost) */
 } MVC2_TR_CHAR_STATE;
 
 typedef struct MVC2_TRAINING_API {

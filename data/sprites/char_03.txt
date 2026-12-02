@@ -1,0 +1,45 @@
+# Sprites added to PL03_DAT.BIN (Morrigan) by tools/c/build/sprite_import:
+#
+#   sprite_import --dat PL03_DAT.BIN --out NEW_PL03_DAT.BIN --recipe data/sprites/char_03.txt [--verify]
+#
+# One command per line; blank lines and lines starting with # are ignored. The words are separated by white space.
+#
+#   base_sprites N   the number of sprites the original file has (the first new sprite is number N)
+#   base_cells N     the number of cells the original file has (the first new cell is number N)
+#
+# The tool drops every sprite and cell past these two numbers before it adds the ones below, so running it on its own
+# output gives the same file again. Old sprite and cell numbers never change.
+#
+#   sprite SOURCE ANGLE MODE PIVOT POLYGON
+#
+# makes one new sprite, numbered in the order of these lines from base_sprites on, out of the original sprite SOURCE:
+#   ANGLE    degrees, counter-clockwise on screen. The sprites face left, so a negative angle raises the arm.
+#   MODE     rotsprite (the cut part is scaled 8x by three EPX passes, turned, and point-sampled down) or nearest.
+#   PIVOT    x,y in pixels of the source sprite's image (as sprite_export writes it at scale 1).
+#   POLYGON  x,y;x,y;... in the same pixels, no spaces: the pixels inside are cut out, turned around the pivot and drawn
+#            back over the rest, the canvas growing where they leave it (the same as sprite_export --rotate-poly).
+# The turned sprite keeps each pixel's palette bank and colour index, so it follows every costume colour.
+
+base_sprites 943
+base_cells 3135
+
+# 30 degrees: the swing, firing and recovery poses of the grounded Soul Fist, the upper body turned at the hip
+sprite 577 -30 rotsprite 68,76 0,0;112,0;112,58;92,58;88,60;78,61;78,76;62,76;57,75;0,75
+sprite 578 -30 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45
+sprite 579 -30 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 580 -30 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 581 -30 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45
+
+# 60 degrees: the same five poses
+sprite 577 -60 rotsprite 68,76 0,0;112,0;112,58;92,58;88,60;78,61;78,76;62,76;57,75;0,75
+sprite 578 -60 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45
+sprite 579 -60 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 580 -60 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 581 -60 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45
+
+# 45 degrees (Soul Drain, 236HK): the same five poses
+sprite 577 -45 rotsprite 68,76 0,0;112,0;112,58;92,58;88,60;78,61;78,76;62,76;57,75;0,75
+sprite 578 -45 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45
+sprite 579 -45 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 580 -45 rotsprite 68,39 0,0;112,0;112,22;92,22;87,24;80,24;78,26;78,39;62,39;57,37;0,37
+sprite 581 -45 rotsprite 68,47 0,0;112,0;112,28;90,28;86,32;80,32;78,34;78,47;62,47;57,45;0,45

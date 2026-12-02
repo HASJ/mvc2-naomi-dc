@@ -9,10 +9,10 @@
 #include "routine_run_priv.h"
 
 const RrInertEntry routine_run_core_inert[] = {
-    {"pl_gauge_add", "writes the power gauge only; src/pl_dmg.c:624-632 (pl_gauge_add, gauge_add)"},
+    {"pl_gauge_add", "writes the power gauge only; src/pl_dmg.c:721-729 (pl_gauge_add, gauge_add)"},
     {"pl_dir_set", "writes pl_dir and disp_dir only; src/pl_act.c:570-579 (no timer, routine or animation field)"},
     {"pl_color_set", "writes the palette tables only; src/pl_char.c:215-"},
-    {"pl_sp_ef_set", "makes a ground effect through sp_ef_set; src/pl_sub.c:1619-1627"},
+    {"pl_sp_ef_set", "makes a ground effect through sp_ef_set; src/pl_sub.c:1634-1642"},
     {"pl_voice_req", "asks the sound driver for a voice; src/sound.c:633-636"},
     {"pl_se_req", "asks the sound driver for a sound effect; src/sound.c:724-"},
     {"vib_req", "the pad's vibration; src/vib.c:96-"},

@@ -516,7 +516,7 @@ RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
     if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released) {
         /* s_pl16.c:2192-2209 repeats its release marker on multiple
-         * CG events. caught_blow (pl_main.c:1946-2025) has already
+         * CG events. caught_blow (pl_main.c:1949-2029) has already
          * advanced routine_2; it cannot rerun damage init from these
          * assignments, which never reset routine_1 or routine_2.
          * Accept only the same release, and retain unknown victim state. */

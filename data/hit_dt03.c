@@ -34,7 +34,9 @@
      cnt     the hits it counts for, 0 for one
      answer  what a computer opponent does when it sees the attack coming: a record of its own
              yokXX.c (YK_GD030 and YK_GD060 guard)
-     13, 15, 1a  bytes the program is not seen to read */
+     13, 15  bytes the program is not seen to read
+     1a      stun_add: frames a grounded victim's hit stun is lengthened by (src/pl_dm.c dm_zuri_move), 0 none; counted only when
+             the attacker did not chain into this normal from another one (PLAYER_WORK.nml_chained, set in src/pl_act.c) */
 #include "player.h"
 #include "hit_equ.h"
 
@@ -42,10 +44,10 @@ const HIT_DATA hit_dt_03[] = {
 	/* dmg                     type              kind              elem  piyo  stop  sand  sleep   vec  pow  range     mark  score        se  shc  jug  box  box2                     flag  13  guard  15  catch  abyss  cnt    answer        1a */
 	{   3,             ZU | NO_VEC,            A_NOM,              K_S,    4,   10,   10,     0, 0x18,   4,  0x70, MARK_N1, SC100, SD_NOR_S,   0,  20,  32,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD030, { 0, 0 } },	/* 00: ATCK_STAND_LP */
 	{   6,             ZU | NO_VEC,            A_NOM,             K_LM,    2,   10,   16,     0, 0x1e,   6,  0x80, MARK_N2, SC200, SD_NOR_M,   0,  40,  33,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 01: ATCK_STAND_MP */
-	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1a,   8,  0x80, MARK_N3, SC300, SD_NOR_L,   0,  50,  34,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 02: ATCK_STAND_HP */
+	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1a,   8,  0x80, MARK_N3, SC300, SD_NOR_L,   0,  50,  34,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 27, 0 } },	/* 02: ATCK_STAND_HP */
 	{   3,             ZU | NO_VEC,            A_NOM,              K_S,    4,   10,   10,     0, 0x18,   4,  0x60, MARK_N1, SC100, SD_KIK_S,   0,  20,  35,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD030, { 0, 0 } },	/* 03: ATCK_STAND_LK */
 	{   6,             ZU | NO_VEC,            A_NOM,             K_LM,    2,   10,   16,     0, 0x1a,   6,  0x60, MARK_N2, SC200, SD_KIK_M,   0,  40,  65,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 04: ATCK_STAND_MK */
-	{  12,             ZU | NO_VEC,            A_NOM,              K_L,    1,   11,   24,     0, 0x1c,   8,  0x80, MARK_N3, SC300, SD_KIK_L,   0,  50,  37,   11,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 05: ATCK_STAND_HK */
+	{  12,             BU_O,                   A_NOM,              K_L,    1,   11,   60,     0, 0x1f,  10,  0x80, MARK_N3, SC300, SD_KIK_L,   0,  50,  37,   11,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 05: ATCK_STAND_HK */
 	{   3,             ZU | NO_VEC,            A_NOM,             K_LS,    4,   10,   10,     0, 0x1c,   4,  0x70, MARK_N1, SC100, SD_NOR_S,   0,  10,  38,   20,                       0,  0,     0,  0,     0,     0,   0, YK_GD030, { 0, 0 } },	/* 06: ATCK_CROUCH_LP */
 	{   6,             ZU | NO_VEC,            A_NOM,             K_LM,    2,   10,   16,     0, 0x1d,   6,  0x80, MARK_N2, SC200, SD_NOR_M,   0,  40,  39,    0,                       0,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 07: ATCK_CROUCH_MP */
 	{  12,           BU_O | NO_VEC,            A_NOM,              K_L,    1,   10,   24,     0, 0x00,  11,  0x80, MARK_N3, SC300, SD_KIK_L,   0,  50, 101,    0, NO_WEIGHT | BLACK_COMBO,  0,     0,  0,     0,     0,   0, YK_GD060, { 0, 0 } },	/* 08: ATCK_CROUCH_HP */
@@ -117,4 +119,5 @@ const HIT_DATA hit_dt_03[] = {
 	{   8,            BU_O | NO_ZU,          A_HYPER,              K_L,    0,   10,   24,    15, 0x1c,  11,  0x80,       3, SC300,        8,   0,  90,  91,   92,               NO_WEIGHT,  1,     0, 45,     0,     0,   0,        3, { 0, 0 } },	/* 4a */
 	{   8,            BU_O | NO_ZU,          A_HYPER,              K_L,    0,   10,   24,    15, 0x1c,  11,  0x80,       3, SC300,        8,   0,  90,  92,   93,               NO_WEIGHT,  1,     0, 45,     0,     0,   0,        3, { 0, 0 } },	/* 4b */
 	{  18,            BU_O | NO_ZU,          A_HYPER,              K_L,    0,   10,   24,    15, 0x1c,  15,  0x80,       3, SC300,        8,   0,  90,  93,   94,               NO_WEIGHT,  1,     0, 45,     0,     0,   0,        3, { 0, 0 } },	/* 4c */
+	{  15,     ZU | NO_VEC | NO_ZU,        A_SPECIAL,              K_L,    0,   10,   24,     0, 0x1d,   8,  0x80,       3, SC300,        8,   0,  50,  69,   96,               NO_WEIGHT,  1,     0,  0,     0,     0,   0,        4, { 0, 0 } },	/* 4d: pl03_at_dsoul_h, Diagonal Soul Fist at 60 degrees on the ground (HP): a copy of 37 so that it alone can end in a soft knockdown (src/pl_bounce.c soft_down_rules) */
 };

@@ -4,6 +4,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl03_def.h"
+#include "pl03_mirror.h"
 
 void pl03_main( PLAYER_WORK *pl_w );
 void pl03_com_ck( PLAYER_WORK *pl_w );
@@ -27,6 +28,7 @@ void pl03_sp_assist( PLAYER_WORK *pl_w );
 void pl03_sp_zero( PLAYER_WORK *pl_w );
 void pl03_air_dash( PLAYER_WORK *pl_w );
 void pl03_tlocal_init( PLAYER_WORK *pl_w );
+extern Sint16 air_dash_y_tbl[];
 
 /* the palette for each of the six colours, used with ef_color_set() */
 static Sint32 appear_color[6] = { 0x42, 0x4b, 0x54, 0x5d, 0x66, 0x6f } ;
@@ -55,14 +57,19 @@ static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_soul[] = { 3, COM_GROUND, pl03_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Soul Fist */
+static Uint16 com_dsoul[] = { 3, COM_GROUND, pl03_sp_dsoul, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Diagonal Soul Fist (on the ground only) */
 static Uint16 com_jsoul[] = { 3, COM_AIR, pl03_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Soul Fist in the air */
-static Uint16 com_blade[] = { 3, COM_GROUND, pl03_sp_blade, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Shadow Blade */
+static Uint16 com_jhsoul[] = { 3, COM_AIR, pl03_sp_jhsoul, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Horizontal Aerial Soul Fist (in the air only) */
+static Uint16 com_blade[] ={ 3, COM_GROUND, pl03_sp_blade, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Shadow Blade */
 static Uint16 com_jblade[] = { 3, COM_AIR, pl03_sp_blade, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Shadow Blade in the air */
 static Uint16 com_vector[] = { 5, COM_GROUND, pl03_sp_vector, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Vector Drain */
 static Uint16 com_shower[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_shower, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Finishing Shower (hyper) */
 static Uint16 com_silhouette[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_silhouette, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Silhouette Blade (hyper) */
 static Uint16 com_illusion[] = { 3, COM_HYPER | COM_ALL_SW, pl03_sp_illusion, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Darkness Illusion (hyper) */
 static Uint16 com_shell[] = { 3, COM_AIR, pl03_sp_shell, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Shell Kick (in the air) */
+/* Soul Drain, on the ground and in the air: one slot (com_w12) for both, since each check reads it only in its own stance */
+static Uint16 com_drain[] = { 3, COM_GROUND, pl03_sp_drain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Soul Drain (on the ground only) */
+static Uint16 com_jdrain[] = { 3, COM_AIR, pl03_sp_jdrain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Aerial Soul Drain (in the air only) */
 
 static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl03_main,
@@ -91,10 +98,20 @@ static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl03_tlocal_init,
 } ;
 
+static void pl03_com_ck_std( PLAYER_WORK *pl_w );
+extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );
 static Uint8 soul_ck( PLAYER_WORK *pl_w );
 static Uint8 jsoul_ck( PLAYER_WORK *pl_w );
+static Uint8 dsoul_ck( PLAYER_WORK *pl_w );
+static Uint8 jhsoul_ck( PLAYER_WORK *pl_w );
+static Uint8 drain_ck( PLAYER_WORK *pl_w );
+static Uint8 jdrain_ck( PLAYER_WORK *pl_w );
+static Uint8 shot_dash_ck( PLAYER_WORK *pl_w );
+static Uint8 shot_move_ck( PLAYER_WORK *pl_w );
+static void jhsoul_turn_clr( PLAYER_WORK *pl_w );
 static Uint8 blade_ck( PLAYER_WORK *pl_w );
 static Uint8 jblade_ck( PLAYER_WORK *pl_w );
+static Uint8 blade_dash_ck( PLAYER_WORK *pl_w );
 static Uint8 vector_ck( PLAYER_WORK *pl_w );
 static Uint8 shower_ck( PLAYER_WORK *pl_w );
 static Uint8 silhouette_ck( PLAYER_WORK *pl_w );
@@ -118,12 +135,65 @@ void pl03_tbl_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			Commands											*/
 /****************************************************************/
+/*--------------------------------------------------------------*/
+/*			6HK's cancel: once its last hit (pl03_at_fwd_hk_last)*/
+/*			has hit, she may cancel it into 2HP (the stick down,	*/
+/*			HP) or into any ground special or hyper. The hop has	*/
+/*			her in the air with the whole move marked as no		*/
+/*			cancel (CG_ATCK_NG), and those moves start only on	*/
+/*			the ground, so for the checks she is stood on the	*/
+/*			ground with the marks cleared; if nothing starts,		*/
+/*			every field is put back and the hop goes on as it	*/
+/*			was (recovery unchanged). If a move starts, the hop's	*/
+/*			speed is dropped. Never a dash or a jump: those		*/
+/*			checks (pl03_com_ck_std) only set flags, and the		*/
+/*			kara window of pl_main.c that starts a dash leaves	*/
+/*			this move out (pl_nml_atck_kara_ok).					*/
+/*--------------------------------------------------------------*/
+static Sint8 hk_last_tbl[4] = { -1, 2, -1, -1 } ;	/* by button LP, HP, LK, HK: only HP, as the heavy punch */
+
 void pl03_com_ck( PLAYER_WORK *pl_w )
+{
+	Uint8 sv_stance = pl_w->pl_stance ;
+	Uint8 sv_cg = pl_w->cg_atck_flag ;
+	Float sv_y = pl_w->pos.y ;
+	Sint8 *sv_chain = pl_w->chain_tbl ;
+
+	if( pl_w->act_st != N_NML_ATCK || pl_w->routine_1 != PL_NORM || pl_w->routine_2 != 1
+	 || ( pl_w->atck_no & ATCK_NO_MASK ) != pl03_at_fwd_hk_last || sv_stance != STANCE_AIR
+	 || ( ( Uint8 )pl_w->hit_flag & ( HR_HIT | HR_GUARD | HR_ARMOR | HR_KIND_MASK ) ) != HR_HIT ){
+		pl03_com_ck_std( pl_w ) ;
+		return ;
+	}
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->cg_atck_flag &= ~CG_ATCK_ALL ;
+	pl03_com_ck_std( pl_w ) ;
+	if( pl_w->act_st == N_NML_ATCK && ( pl_w->pl_new_lvbt & KEY_DOWN ) ){
+		pl_w->chain_tbl = hk_last_tbl ;
+		if( pl_nml_atck_ck( pl_w ) ){
+			pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+			return ;
+		}
+	}
+	if( pl_w->act_st == N_NML_ATCK ){	/* nothing started (or an assist, which leaves her in the hop) */
+		pl_w->pl_stance = sv_stance ;
+		pl_w->pos.y = sv_y ;
+		pl_w->cg_atck_flag = sv_cg ;
+		pl_w->chain_tbl = sv_chain ;
+		return ;
+	}
+	pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+}
+
+/*==============================================================*/
+static void pl03_com_ck_std( PLAYER_WORK *pl_w )
 {
 	if( pl_v_combi_ck( pl_w ) ) return ;
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( pl03_mirror_ck( pl_w ) ) return ;
 	if( silhouette_ck( pl_w ) ) return ;
 	if( illusion_ck( pl_w ) ) return ;
 	if( shower_ck( pl_w ) ) return ;
@@ -132,11 +202,17 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( jsoul_ck( pl_w ) ) return ;
 	if( soul_ck( pl_w ) ) return ;
 	if( vector_ck( pl_w ) ) return ;
+	if( dsoul_ck( pl_w ) ) return ;		/* after Vector Drain: 63214 + P holds 214 + P */
+	if( jhsoul_ck( pl_w ) ) return ;		/* air 214 + P; the ground 214 + P is dsoul_ck's */
+	if( drain_ck( pl_w ) ) return ;		/* 236 + K: after Darkness Illusion (236 + KK), which a single K must not steal */
+	if( jdrain_ck( pl_w ) ) return ;		/* air 236 + K; the ground one is drain_ck's */
 	if( shell_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
 	if( pl_air_dash_ck( pl_w, &pl_w->com_w9 ) ) return ;
 	pl_dash_ck( pl_w ) ;
+	if( blade_dash_ck( pl_w ) ) return ;		/* after pl_dash_ck: it reads the dash input that call has made this frame */
+	if( shot_dash_ck( pl_w ) ) return ;		/* the same input: a Soul Fist or Soul Drain, ground or air, cancelled into a dash */
 	pl_sjump_ck( pl_w ) ;
 }
 
@@ -147,10 +223,31 @@ static Uint8 soul_ck( PLAYER_WORK *pl_w )
 
 	if( !com_nml_ck( pl_w, com_soul, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_soul ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Diagonal Soul Fist: the soul fist up at 30 or 60	*/
+/*			degrees, on the ground only; a shot in flight stops	*/
+/*			another, as for the ordinary one					*/
+/*==============================================================*/
+static Uint8 dsoul_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( !com_nml_ck( pl_w, com_dsoul, &pl_w->com_w10 ) ) return 0 ;
+	if( lw->shot_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_dsoul ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -164,12 +261,72 @@ static Uint8 jsoul_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_jsoul, &pl_w->com_w1 ) ) return 0 ;
 	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 1 ;
 	pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_soul ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Horizontal Aerial Soul Fist: in the air only, on	*/
+/*			the air Soul Fist's rules (once a jump unless super	*/
+/*			jumping, and not too low)							*/
+/*==============================================================*/
+static Uint8 jhsoul_ck( PLAYER_WORK *pl_w )
+{
+	if( !com_nml_ck( pl_w, com_jhsoul, &pl_w->com_w11 ) ) return 0 ;
+	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
+	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
+	pl_w->jump_com_cnt = 1 ;
+	com_sw_set( pl_w, &pl_w->com_w11 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_jhsoul ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Soul Drain: the Soul Fist's motion with a kick, on	*/
+/*			the ground only; a shot in flight stops another		*/
+/*==============================================================*/
+static Uint8 drain_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	if( !com_nml_ck( pl_w, com_drain, &pl_w->com_w12 ) ) return 0 ;
+	if( lw->shot_flag ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_drain ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Aerial Soul Drain: in the air only, on the air		*/
+/*			Soul Fist's rules (once a jump unless super			*/
+/*			jumping, and not too low)							*/
+/*==============================================================*/
+static Uint8 jdrain_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_stance != STANCE_AIR ) return 0 ;
+	if( !com_nml_ck( pl_w, com_jdrain, &pl_w->com_w12 ) ) return 0 ;
+	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
+	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	pl_w->jump_com_cnt = 1 ;
+	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_jdrain ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -183,6 +340,59 @@ static Uint8 blade_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_blade ;
 	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			The Shadow Blade on the ground, light punch only,	*/
+/*			cancelled into a dash by the dash input that		*/
+/*			pl_dash_ck has just read (the dash button, both		*/
+/*			punches or a double tap: the input of Ken's dash	*/
+/*			cancels, s_pl27.c sp_dash_cancel_ck), no hit needed.*/
+/*			Three frames of the move, by lw->blade_tick:		*/
+/*			3 (the last of startup): no hit and no dash, she is	*/
+/*			in the air in the ordinary jump pose, free to act	*/
+/*			next frame; 4 (the first active frame, and its hit	*/
+/*			stop): a ground dash; 5: an air dash. Each takes	*/
+/*			PL03_BLADE_DASH_COST gauge points; with fewer, or	*/
+/*			outside these frames, nothing happens				*/
+/*==============================================================*/
+static Uint8 blade_dash_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+	int step ;
+	Float y ;
+
+	if( pl_w->act_st != N_SPECIAL || pl_w->pl_sp_type != pl03_sp_blade ) return 0 ;
+	if( pl_w->routine_1 != PL_NORM || pl_w->routine_2 != 0 || pl_w->routine_3 != 1 ) return 0 ;	/* the ground blade, rising */
+	if( pl_w->atck_level != 0 || pl_w->team_type == 3 ) return 0 ;	/* LP, her own */
+	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
+	step = ( int )lw->blade_tick - PL03_BLADE_DASH_FIRST ;
+	if( step < 0 || step > 2 ) return 0 ;
+	if( !pl_gauge_pay( pl_w, PL03_BLADE_DASH_COST ) ) return 0 ;
+	pl_w->cg_atck_flag = 0 ;
+	pl_w->atck_flag = 0 ;
+	if( step == 1 ){
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_dash_set( pl_w ) ;
+		return 1 ;
+	}
+	pl_w->dash_w.ok_flag = 0 ;
+	pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	if( step == 0 ){
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( 64.0f ) ;
+		pl_air_set( pl_w ) ;
+		pl_jump_ret( pl_w ) ;
+		return 1 ;
+	}
+	y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
+	if( pl_w->pos.y < y ) pl_w->pos.y = y ;
+	pl_air_set( pl_w ) ;
+	pl_w->jump_dash_cnt ++ ;
+	pl_act_set( pl_w, N_AIR_DASH ) ;
 	return 1 ;
 }
 
@@ -337,6 +547,12 @@ void pl03_main( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
+	pl03_mirror_main( pl_w ) ;
+	if( pl_w->combo_cnt <= 0 ) lw->shot_dash_cnt = 0 ;	/* the combo is over: the shot dash cancels start over (shot_dash_ck) */
+	if( lw->dash_up && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_AIR_DASH ) ) lw->dash_up = 0 ;	/* the cancelled dash never started */
+	if( lw->shot_out && !shot_move_ck( pl_w ) ) lw->shot_out = 0 ;	/* the move is over, or was cut off: no more dash cancel */
+	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && ( pl_w->pl_sp_type == pl03_sp_jhsoul || pl_w->pl_sp_type == pl03_sp_jdrain ) ) )
+		jhsoul_turn_clr( pl_w ) ;
 	if( !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL )
 	 && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SUPER ) ){
 		if( lw->col_timer && !-- lw->col_timer ) pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -989,8 +1205,9 @@ static void air_dash_start( PLAYER_WORK *pl_w );
 static void air_dash_move( PLAYER_WORK *pl_w );
 
 /****************************************************************/
-/*			The dash in the air, level, up or down as the		*/
-/*			stick says											*/
+/*			The dash in the air, six ways as the stick says:	*/
+/*			level, up or down, each forward or (back held)		*/
+/*			back. Three a jump (pl_air_dash_max)				*/
 /****************************************************************/
 void pl03_air_dash( PLAYER_WORK *pl_w )
 {
@@ -1021,12 +1238,18 @@ static Sint32 air_dash_spd[3][4] = {
 	{ -0x70000,  0x1000,   0xb8000, -0xb000 },
 } ;
 
+/* the back dashes (back held when the dash starts) turn the sideways speed and its change round: up and down
+   the same arcs the other way, the level dash at this share of its speed */
+#define AIR_DASH_BACK_LEVEL_PCT		60
+
 /*--------------------------------------------------------------*/
 static void air_dash_start( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 	Uint16 lever ;
 	Uint16 no ;
+	Float scale = 1.0f ;	/* the share of the speed: all, or backwards on the level AIR_DASH_BACK_LEVEL_PCT */
+	Uint8 back = 0 ;	/* the dash goes the way she is not facing */
 
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_2 ++ ;
@@ -1035,11 +1258,24 @@ static void air_dash_start( PLAYER_WORK *pl_w )
 		pl_w->timer0 = 32 ;
 		lever = pl_w->pl_sw_new ;
 		if( pl_w->cpu_flag ) lever = lw->dash_sw ;
+		if( lw->dash_up ){	/* a Soul Fist or Soul Drain cancelled into a dash: the way the stick said then, even if it has been let go since */
+			lever = lw->dash_lever ;
+			lw->dash_up = 0 ;
+		}
 		no = ( lever & 0x3000 ) / 0x1000 ;
-		pl_w->spd.x = air_dash_spd[no][0] * 1.6666666f / 65536.0f ;
-		pl_w->acc.x = air_dash_spd[no][1] * 1.6666666f / 65536.0f ;
+		if( no > 2 ) no = 0 ;	/* up and down together: the level dash, not past the table */
+		if( !pl_w->cpu_flag && ( lever & KEY_BACK ) && !( lever & KEY_FORWARD ) ){	/* the computer's dash stays forward */
+			back = 1 ;
+			if( !no ) scale = AIR_DASH_BACK_LEVEL_PCT / 100.0f ;
+		}
+		pl_w->spd.x = air_dash_spd[no][0] * 1.6666666f / 65536.0f * scale ;
+		pl_w->acc.x = air_dash_spd[no][1] * 1.6666666f / 65536.0f * scale ;
 		pl_w->spd.y = air_dash_spd[no][2] * 2.142857f / 65536.0f ;
 		pl_w->acc.y = air_dash_spd[no][3] * 2.142857f / 65536.0f ;
+		if( back ){
+			pl_w->spd.x = -pl_w->spd.x ;
+			pl_w->acc.x = -pl_w->acc.x ;
+		}
 		if( pl_w->disp_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;
@@ -1376,6 +1612,10 @@ static void win_move( PLAYER_WORK *pl_w )
 
 static void sp_soul( PLAYER_WORK *pl_w );
 static void sp_blade( PLAYER_WORK *pl_w );
+static void sp_dsoul( PLAYER_WORK *pl_w );
+static void sp_jhsoul( PLAYER_WORK *pl_w );
+static void sp_drain( PLAYER_WORK *pl_w );
+static void sp_jdrain( PLAYER_WORK *pl_w );
 static void sp_vector( PLAYER_WORK *pl_w );
 static void sp_illusion( PLAYER_WORK *pl_w );
 static void sp_shower( PLAYER_WORK *pl_w );
@@ -1392,15 +1632,15 @@ void pl03_sp_atck( PLAYER_WORK *pl_w )
 		sp_soul,				/* 01 Soul Fist */
 		sp_blade,				/* 02 Shadow Blade */
 		sp_vector,					/* 03 Vector Drain */
-		sp_soul,				/* 04 */
-		sp_soul,				/* 05 */
+		sp_dsoul,				/* 04 Diagonal Soul Fist */
+		sp_jhsoul,				/* 05 Horizontal Aerial Soul Fist */
 		sp_illusion,					/* 06 Darkness Illusion (hyper) */
 		sp_shower,					/* 07 Finishing Shower (hyper) */
 		sp_chouhatsu,					/* 08 the taunt */
 		sp_silhouette,					/* 09 Silhouette Blade (hyper) */
-		sp_soul,				/* 0a */
-		sp_soul,				/* 0b */
-		sp_soul,				/* 0c */
+		sp_drain,				/* 0a Soul Drain */
+		sp_jdrain,				/* 0b Aerial Soul Drain */
+		pl03_sp_mirror_move,	/* 0c Mirror Image (hyper, pls03_mirror.c) */
 		sp_soul,				/* 0d */
 		sp_snapback,					/* 0e the snapback */
 		sp_shell,					/* 0f Shell Kick (in the air) */
@@ -1450,7 +1690,7 @@ static void sp_soul( PLAYER_WORK *pl_w )
 static void soul( PLAYER_WORK *pl_w )
 {
 	static void ( *soul_jmp[])( PLAYER_WORK *pl_w ) = {
-		soul_init, soul_move,
+		soul_init, soul_move, soul_move,
 	} ;
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
@@ -1482,6 +1722,8 @@ static void soul_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		if( shl03_00_set( pl_w, 0, 0 ) ){
 			lw->shot_flag = 1 ;
+			lw->shot_out = 1 ;
+			pl_w->routine_3 = 2 ;	/* the shot is out (the dash cancel is by lw->shot_out: shot_dash_ck) */
 			pl_voice_req( pl_w, 30 ) ;
 		}
 	}
@@ -1489,6 +1731,164 @@ static void soul_move( PLAYER_WORK *pl_w )
 		lw->bat_mode = 0 ;
 		pl_stand_ret( pl_w ) ;
 	}
+}
+
+/*--------------------------------------------------------------*/
+/*			Diagonal Soul Fist: the same body animation turned	*/
+/*			up, Char_Special 18 (30 degrees) and 19 (60)		*/
+/*--------------------------------------------------------------*/
+static void dsoul_init( PLAYER_WORK *pl_w );
+static void dsoul_move( PLAYER_WORK *pl_w );
+
+static void sp_dsoul( PLAYER_WORK *pl_w )
+{
+	static void ( *dsoul_jmp[])( PLAYER_WORK *pl_w ) = {
+		dsoul_init, dsoul_move, dsoul_move,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 10 ;
+	dsoul_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void dsoul_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_soul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	sp_stand_set( pl_w ) ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_w->char_no.b.no = 18 + pl_w->atck_level ;
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+}
+
+static void dsoul_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		if( shl03_00_set( pl_w, 2, 0 ) ){
+			lw->shot_flag = 1 ;
+			lw->shot_out = 1 ;
+			pl_w->routine_3 = 2 ;
+			pl_voice_req( pl_w, 30 ) ;
+		}
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		lw->bat_mode = 0 ;
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+/*			Which of the six shot moves she is in: 1 on the		*/
+/*			ground (Soul Fist 236P, Diagonal Soul Fist 214P,	*/
+/*			Soul Drain 236K), 2 in the air (j236P, j214P,		*/
+/*			j236K), 0 for any other move						*/
+/*--------------------------------------------------------------*/
+static Uint8 shot_move_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->act_st != N_SPECIAL || pl_w->routine_1 != PL_NORM ) return 0 ;
+	switch( pl_w->pl_sp_type ){
+	case pl03_sp_soul:
+		return pl_w->routine_2 ? 2 : 1 ;	/* routine_2 is 1 for the air one */
+	case pl03_sp_dsoul:
+	case pl03_sp_drain:
+		return 1 ;
+	case pl03_sp_jhsoul:
+	case pl03_sp_jdrain:
+		return 2 ;
+	}
+	return 0 ;
+}
+
+/* a dash cancel made in a combo is one of its PL03_SHOT_DASH_COMBO_MAX */
+static void shot_dash_count( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->combo_cnt > 0 && lw->shot_dash_cnt < 255 ) lw->shot_dash_cnt ++ ;
+}
+
+/*--------------------------------------------------------------*/
+/*			The six shot moves (the Soul Fist, the Diagonal		*/
+/*			Soul Fist and the Soul Drain on the ground, their	*/
+/*			air versions in the air), from the tick the shot is	*/
+/*			out (lw->shot_out) to the end of the move, cancel	*/
+/*			into a dash with the dash input pl_dash_ck has just	*/
+/*			read (both punches pressed fresh, the dash button, or	*/
+/*			a double tap): no gauge, and no hit needed. On the	*/
+/*			ground the stick says which: up or up-back the air	*/
+/*			dash that way (it does not count as one of the		*/
+/*			jump's three: pl_air_set starts the count at 0),	*/
+/*			back her back dash, anything else her forward dash.	*/
+/*			In the air any stick gives the air dash that way,	*/
+/*			and it counts as one of the three (with none left	*/
+/*			there is no cancel). The air dash is pl_act_set's	*/
+/*			N_AIR_DASH, as pl_air_dash_ck does it; lw->dash_up	*/
+/*			and dash_lever hold the stick for air_dash_start,	*/
+/*			which reads it again a few ticks on. A cancel frees	*/
+/*			her next shot though this one still flies: the		*/
+/*			flag that stops the ground shots is let go and a	*/
+/*			new owner number is taken (shl03_00_flag_free), so	*/
+/*			the shots flying cannot free the next one's flag;	*/
+/*			the air shots' once-a-jump mark (jump_com_cnt) is	*/
+/*			reset by the air dash's own start (act_air_dash).	*/
+/*			In a combo (her combo count above 0) only			*/
+/*			PL03_SHOT_DASH_COMBO_MAX cancels are allowed, ground	*/
+/*			and air together (lw->shot_dash_cnt, back to 0 by	*/
+/*			pl03_main when the combo is over); the next is		*/
+/*			refused and the move plays on. No limit out of a	*/
+/*			combo. A tag-in clears the count (pl03_tlocal_init)	*/
+/*--------------------------------------------------------------*/
+static Uint8 shot_dash_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+	Uint16 lever ;
+	Uint8 kind ;
+	Float y ;
+
+	if( !lw->shot_out || pl_w->cpu_flag ) return 0 ;
+	if( !( kind = shot_move_ck( pl_w ) ) ) return 0 ;
+	if( ( kind == 2 ) != ( pl_w->pl_stance == STANCE_AIR ) ) return 0 ;	/* a landing in the middle of the air move */
+	if( pl_w->dash_w.ok_flag != 1 ) return 0 ;
+	if( pl_w->combo_cnt > 0 && lw->shot_dash_cnt >= PL03_SHOT_DASH_COMBO_MAX ) return 0 ;	/* the combo's last cancel is spent: the move plays on */
+	lever = pl_w->pl_sw_new & KEY_LEVER ;
+	if( kind == 2 ){
+		if( pl_w->target_w->fly_screen_flag ) return 0 ;
+		y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
+		if( pl_w->pos.y < y ) return 0 ;
+		if( pl_w->jump_dash_cnt >= pl_air_dash_max( pl_w ) ) return 0 ;
+	} else if( lever & KEY_UP ) lever &= ~KEY_DOWN ;	/* up wins over down: the up dash */
+	pl_w->cg_atck_flag = 0 ;
+	pl_w->atck_flag = 0 ;
+	lw->bat_mode = 0 ;
+	lw->shot_out = 0 ;
+	lw->shot_flag = 0 ;
+	lw->shot_gen ++ ;
+	if( kind == 1 && !( lever & KEY_UP ) ){	/* the ground dashes, as the Shadow Blade's cancel makes them */
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_dash_set( pl_w ) ;		/* dash_w.dir is the stick's back (pl_dash_ck) */
+		pl_w->pl_now_lvbt &= ~KEY_ATCK ;	/* the press is the dash's: the dash routine, which runs this tick, would take it for a normal */
+		shot_dash_count( pl_w ) ;
+		return 1 ;
+	}
+	pl_w->dash_w.ok_flag = 0 ;
+	if( kind == 1 ){
+		pl_air_set( pl_w ) ;		/* the air stance, with the counters of a fresh jump: the air dash is not one of the three */
+		pl_w->sjump_cnt = 0 ;
+	} else pl_w->jump_dash_cnt ++ ;
+	pl_w->atck_lever = lever ;
+	pl_w->dir = lever >> 10 ;
+	if( !pl_act_set( pl_w, N_AIR_DASH ) ) return 0 ;
+	lw->dash_up = 1 ;				/* air_dash_start reads the stick again a few ticks on: the cancel's all the same */
+	lw->dash_lever = lever ;
+	shot_dash_count( pl_w ) ;
+	return 1 ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1530,6 +1930,7 @@ static void jsoul_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		shl03_00_set( pl_w, 1, 0 ) ;
+		lw->shot_out = 1 ;
 		pl_voice_req( pl_w, 30 ) ;
 	}
 	pl_w->pos.x += pl_w->spd.x ;
@@ -1561,6 +1962,210 @@ static void jsoul_land( PLAYER_WORK *pl_w )
 	pl_w->spd.y += pl_w->acc.y ;
 	land = pl_char_move( pl_w ) ;
 	if( land < 0 ) pl_jump_ret( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+/*			Horizontal Aerial Soul Fist: the air Soul Fist's	*/
+/*			body animation, damage and timing, its fall and		*/
+/*			landing; the shot is type 3 of shl03_00				*/
+/*--------------------------------------------------------------*/
+static void jhsoul_init( PLAYER_WORK *pl_w );
+static void jhsoul_move( PLAYER_WORK *pl_w );
+
+static void sp_jhsoul( PLAYER_WORK *pl_w )
+{
+	static void ( *jhsoul_jmp[])( PLAYER_WORK *pl_w ) = {
+		jhsoul_init, jhsoul_move, jsoul_land,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 11 ;
+	jhsoul_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+/*			The body is drawn turned while the move plays:		*/
+/*			rot[2] and the point it turns about. It is put		*/
+/*			right where the animation ends, and by pl03_main	*/
+/*			on the first frame after any other way out (a hit,	*/
+/*			a tag, a knock out); the hit and the act changes	*/
+/*			clear rot[2] too (dm_set, pl_act_set)				*/
+/*--------------------------------------------------------------*/
+static void jhsoul_turn_clr( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->turn_flag = 0 ;
+	pl_w->rot[2] = 0 ;
+	pl_w->rot_ofs_x = 0 ;
+	pl_w->rot_ofs_y = 0 ;
+}
+
+static void jhsoul_init( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	jsoul_init( pl_w ) ;
+	lw->turn_flag = 1 ;
+	pl_w->rot[2] = -PL03_JHSOUL_TURN & 0xffff ;
+	pl_w->rot_ofs_x = 0 ;
+	pl_w->rot_ofs_y = -PL03_JHSOUL_PIVOT_Y ;
+}
+
+static void jhsoul_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		shl03_00_set( pl_w, 3, 0 ) ;
+		lw->shot_out = 1 ;
+		pl_voice_req( pl_w, 30 ) ;
+	}
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->pos.y < pl_w->ground_y ) pl_w->pos.y = pl_w->ground_y ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->routine_3 ++ ;
+		lw->bat_mode = 0 ;
+		jhsoul_turn_clr( pl_w ) ;
+		pl_w->spd.x = pl_w->pl_dir ? -1.6666666f : 1.6666666f ;
+		pl_w->acc.x = pl_w->pl_dir ? 0.026041666f : -0.026041666f ;
+		pl_w->spd.y = 7.5f ;
+		pl_w->acc.y = -0.4017857f ;
+		pl_char_set( pl_w, Char_Special, 4 ) ;
+	}
+}
+
+
+/*--------------------------------------------------------------*/
+/*			Soul Drain: the Soul Fist's body animation with ten	*/
+/*			more ticks before the fist goes out (Char_Special	*/
+/*			20 at both strengths); the shot is type 4 of		*/
+/*			shl03_00, level, at the Soul Fist's speed by the	*/
+/*			strength (LK the LP one's, HK the HP one's), and	*/
+/*			takes gauge from the opponent when it hits (the		*/
+/*			Mirror Image double's twin is type 5, up at 45		*/
+/*			degrees)											*/
+/*--------------------------------------------------------------*/
+static void drain_init( PLAYER_WORK *pl_w );
+static void drain_move( PLAYER_WORK *pl_w );
+
+static void sp_drain( PLAYER_WORK *pl_w )
+{
+	static void ( *drain_jmp[])( PLAYER_WORK *pl_w ) = {
+		drain_init, drain_move,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 10 ;
+	drain_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void drain_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_soul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	sp_stand_set( pl_w ) ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_w->char_no.b.no = 20 ;	/* the level pose at LK and HK */
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+}
+
+static void drain_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		if( shl03_00_set( pl_w, 4, 0 ) ){	/* the shot takes its speed from atck_level (shl03_00_soul_init) */
+			lw->shot_flag = 1 ;
+			lw->shot_out = 1 ;
+			pl_voice_req( pl_w, 30 ) ;
+		}
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		lw->bat_mode = 0 ;
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+/*			Aerial Soul Drain: the air Soul Fist's body			*/
+/*			animation, damage, fall and landing with ten more	*/
+/*			ticks before the fist goes out (Char_Special 22).	*/
+/*			At LK the shot is the air Soul Fist's (type 6), at	*/
+/*			HK the Horizontal Aerial Soul Fist's (type 7) with	*/
+/*			her body turned the same way; both take gauge from	*/
+/*			the opponent when they hit							*/
+/*--------------------------------------------------------------*/
+static void jdrain_init( PLAYER_WORK *pl_w );
+static void jdrain_move( PLAYER_WORK *pl_w );
+
+static void sp_jdrain( PLAYER_WORK *pl_w )
+{
+	static void ( *jdrain_jmp[])( PLAYER_WORK *pl_w ) = {
+		jdrain_init, jdrain_move, jsoul_land,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 11 ;
+	jdrain_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void jdrain_init( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_jsoul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	pl_dir_set( pl_w ) ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->spd.x /= 8.0f ;
+	pl_w->acc.x /= 8.0f ;
+	pl_w->spd.y /= 8.0f ;
+	pl_w->acc.y /= 8.0f ;
+	pl_w->char_no.b.no = 22 ;
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+	if( pl_w->atck_level ){		/* HK: her body turned as the Horizontal Aerial Soul Fist's is */
+		lw->turn_flag = 1 ;
+		pl_w->rot[2] = -PL03_JHSOUL_TURN & 0xffff ;
+		pl_w->rot_ofs_x = 0 ;
+		pl_w->rot_ofs_y = -PL03_JHSOUL_PIVOT_Y ;
+	}
+}
+
+static void jdrain_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		shl03_00_set( pl_w, 6 + pl_w->atck_level, 0 ) ;
+		lw->shot_out = 1 ;
+		pl_voice_req( pl_w, 30 ) ;
+	}
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->pos.y < pl_w->ground_y ) pl_w->pos.y = pl_w->ground_y ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->routine_3 ++ ;
+		lw->bat_mode = 0 ;
+		if( lw->turn_flag ) jhsoul_turn_clr( pl_w ) ;
+		pl_w->spd.x = pl_w->pl_dir ? -1.6666666f : 1.6666666f ;
+		pl_w->acc.x = pl_w->pl_dir ? 0.026041666f : -0.026041666f ;
+		pl_w->spd.y = 7.5f ;
+		pl_w->acc.y = -0.4017857f ;
+		pl_char_set( pl_w, Char_Special, 4 ) ;
+	}
 }
 
 static void blade( PLAYER_WORK *pl_w );
@@ -1605,7 +2210,10 @@ static Float blade_spd[][4] = {
 /*==============================================================*/
 static void blade_init( PLAYER_WORK *pl_w )
 {
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
 	pl_w->routine_3 ++ ;
+	lw->blade_tick = 1 ;
 	if( pl_w->team_type == 3 ){
 		pl_w->atck_no = pl03_at_blade_h ;
 		HIT_RESET( pl_w ) ;
@@ -1629,6 +2237,9 @@ static void blade_init( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void blade_move( PLAYER_WORK *pl_w )
 {
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( lw->blade_tick < 255 ) lw->blade_tick ++ ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
 		pl_w->spd.x = 0.0f ;
@@ -3662,15 +4273,19 @@ void pl03_sp_zero( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
-/*			Clear the work, all but bat_mode					*/
+/*			Clear the work, all but bat_mode and Mirror Image's	*/
+/*			state												*/
 /****************************************************************/
 void pl03_tlocal_init( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 	Uint8 keep = lw->bat_mode ;
+	PL03_MIRROR_W mirror ;
 
+	pl03_mirror_tlocal_keep( pl_w, &mirror, 0 ) ;
 	memset( pl_w->tlocal, 0, sizeof( pl_w->tlocal ) ) ;
 	lw->bat_mode = keep ;
+	pl03_mirror_tlocal_keep( pl_w, &mirror, 1 ) ;
 }
 
 /*==============================================================*/

@@ -4,8 +4,8 @@
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
-| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | hit -8, blk -8 | timers | The routine run gives the hold of `cg_type` ticks before the second animation, and the recovery agrees (41). The advantage is computed on the timing from before the run, with the beam's hit stop not freezing Iron Man (the beam's work carries no HIT_OWNER). It is 8 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185`) |
-| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | hit -5, blk -5 | timers | The same as the LP row: the recovery agrees through the routine run (58), and the advantage is 5 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:183-185`) |
+| `33:sp_unibeam:LP` | Iron Man: Unibeam (LP) | hit -8, blk -8 | timers | The routine run gives the hold of `cg_type` ticks before the second animation, and the recovery agrees (41). The advantage is computed on the timing from before the run, with the beam's hit stop not freezing Iron Man (the beam's work carries no HIT_OWNER). It is 8 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:177-179`) |
+| `33:sp_unibeam:HP` | Iron Man: Unibeam (HP) | hit -5, blk -5 | timers | The same as the LP row: the recovery agrees through the routine run (58), and the advantage is 5 above the measured one, for a reason not known. (residual, `src/s_pl33.c:1320,1352-1355; src/shl33_00.c:98,200-201; src/pl_dmg.c:177-179`) |
 | `33:sp_proton:*` | Iron Man: Proton Cannon | blk +21 | timers | As War Machine's Proton Cannon: the effect run gives the startup and the recovery as measured (14, 199). The hit column is the reaction of the beam's first hit (Launch) where the measured pass ends in KD, and the block advantage keeps the model's basis, which does not take the run's total. (residual, `src/s_pl33.c:1775,1800; tools/gen_movelists.py:799-809,881-883`) |
 
 ## adv-normal (1)

@@ -236,8 +236,8 @@ static RrStatus grav_place(RrMachine *m, RrWork *w, float x)
     return st;
 }
 
-/* The assist entrance, as rr_heal_setup (src/chrdef.c change_in_ofs_tbl, src/chrmove.c walk_spd_tbl; pl_sub.c:821-840,
- * pl_main.c:499-517): the point partner (Ryu) walks back while the assist drops in; both end where the loop puts them. */
+/* The assist entrance, as rr_heal_setup (src/chrdef.c change_in_ofs_tbl, src/chrmove.c walk_spd_tbl; pl_sub.c:836-855,
+ * pl_main.c:501-519): the point partner (Ryu) walks back while the assist drops in; both end where the loop puts them. */
 static RrStatus grav_assist_entrance(RrMachine *m, const RrRunOpts *opts, float *x_out, float *point_out)
 {
     CharPropsInts table = {0};
@@ -430,7 +430,7 @@ static RrStatus c_ef_catch_set(RrMachine *m, RrWork *mg, RrWork *em)
 static const int8_t renda_rnd[32] = {3, -2, -1, 0, -3, -2, -1, -1, -1, 4, 3, -2, 4, 2, -4, 1,
                                      -2, 1, -3, 1, -4, 0, 2, 0, 1, 3, 0, -2, 1, 2, 0, -3};
 
-/* pl_sub.c:1249-1255 with the preview machine's Rnd() of 1. */
+/* pl_sub.c:1264-1270 with the preview machine's Rnd() of 1. */
 static RrStatus c_hold_renda_set(RrMachine *m, RrWork *em, int64_t no)
 {
     (void)m;
@@ -439,7 +439,7 @@ static RrStatus c_hold_renda_set(RrMachine *m, RrWork *em, int64_t no)
     return RS_OK;
 }
 
-/* pl_sub.c:1279-1287 for a neutral dummy: renda_get() is 0 (no button edge), the fight is running (vs_st < VS_END_WAIT). */
+/* pl_sub.c:1294-1302 for a neutral dummy: renda_get() is 0 (no button edge), the fight is running (vs_st < VS_END_WAIT). */
 static RrStatus c_hold_renda_ck(RrMachine *m, RrWork *em, CalcVal *out)
 {
     (void)m;

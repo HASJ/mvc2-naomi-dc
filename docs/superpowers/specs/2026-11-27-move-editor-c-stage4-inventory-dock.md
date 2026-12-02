@@ -12,7 +12,7 @@ Sources, all read line by line:
   dispatch), 822-910 (`_wire_field`), 2182 (`_push_undo`), 2588 (`_has_attack_hitbox`), 3401-3430 (box helpers, read
   only for the names they are called by).
 - `tools/move_editor/tooltip.py` 163-164, 182-213, 325-340, 437-438, 470-486 (FIELD_TOOLTIPS and the text-keyed map).
-- `include/pl_data.h:109` and `src/s_pl00.c`, `s_pl03.c`, `s_pl07.c`, `s_pl0a.c`, `s_pl15.c`, `s_pl1e.c`, `s_pl20.c`
+- `include/pl_data.h:119` and `src/s_pl00.c`, `s_pl03.c`, `s_pl07.c`, `s_pl0a.c`, `s_pl15.c`, `s_pl1e.c`, `s_pl20.c`
   (the engine lines cited in the `_flag1_target_atck` docstring; checked by grep, see method 13).
 - Callers and tests grepped across `tools/move_editor/` (`app.py`, `key_actions.py`, `keymap.py`, `test_*.py`).
 
@@ -445,11 +445,11 @@ sections), `_redraw_canvas` (3431, canvas section), `_has_attack_hitbox` (2588, 
 - **Number formatting:** none (the value is a decimal index).
 - **Docstring check (verified this stage):** the sources it cites are in the repo.
   - Direct `pl_w->atck_no = pl_w->cg_flag1`: `src/s_pl0a.c:699`, `src/s_pl1e.c:1168`, `src/s_pl00.c:2023`.
-  - Offset forms: `src/s_pl03.c:1650` (`+ 49`), `src/s_pl15.c:1132` (`+ 0x33`), `src/s_pl20.c:1919` (`+ 73`),
+  - Offset forms: `src/s_pl03.c:2261` (`+ 49`), `src/s_pl15.c:1132` (`+ 0x33`), `src/s_pl20.c:1919` (`+ 73`),
     `src/s_pl07.c:1511` (`(atck_level << 1) + cg_flag1 + 75`). All match the docstring.
   - Not matching: the docstring cites `s_pl00.c:1630` for the direct form. Lines 1627-1629 use a local `no`, and the direct
     assignment is at 2023 (open question 4).
-  - `include/pl_data.h:109` declares `cg_flag1` as `"set by the animation"`. The claim that the engine copies flag1 into
+  - `include/pl_data.h:119` declares `cg_flag1` as `"set by the animation"`. The claim that the engine copies flag1 into
     cg_flag1 when the frame starts is not stated there, so it is still unverified.
 - **Tests:** no direct test.
 

@@ -162,12 +162,33 @@ static DM_FUNC dm_tbl[4][22] = {
 /* the damage rate by the hits in a combo, for each side's damage level */
 static Uint8 *dm_lv_tbl[4] = { dm_hit_rate_tbl[1], dm_hit_rate_tbl[1], dm_hit_rate_tbl[2], dm_hit_rate_tbl[3] } ;
 
+/* Morrigan's Mirror Image: pl_damage_mirror runs pl_damage for a hit of the double's body, which gives its damage, mark and
+   sound and nothing else (mir_on); mir_full tells it the hit went the ordinary way (a knock-out), so it keeps the hit's fields */
+static Uint8 mir_on, mir_full, mir_guard ;
+static int mirror_hit( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd );
+static void dm_life_take( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Sint16 dmg );
+extern void pl03_mirror_hit_log( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, int how, int vit_old );	/* pls03_mirror.c: a trace line */
+
+/*==============================================================*/
+/*			The start of a hit: the hit stop, for both of them	*/
+/*==============================================================*/
+static void dm_hit_open( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd )
+{
+	dm_w->dm_elem_old = dm_w->dm_elem ;
+	dm_w->dm_elem = 0 ;
+	dm_w->hit_stop = hd->hit_stop ;
+	at_w->hit_stop = hd->hit_stop ;
+	if( at_w->atck_flag & HIT_OWNER ) dm_w->dm_at_w->hit_stop = hd->hit_stop ;
+	dm_w->renda_cnt = 0 ;
+}
+
 /****************************************************************/
 /*			A player struck by an attack						*/
 /****************************************************************/
 void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 {
 	HIT_DATA *hd ;
+	int mir = mir_on ;
 
 	if( dm_w->cpu_flag ){
 		if( dm_w->cpu_vcounter_cnt ) dm_w->cpu_vcounter_cnt -- ;
@@ -180,12 +201,7 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		abyss_damage( dm_w, at_w ) ;
 		return ;
 	}
-	dm_w->dm_elem_old = dm_w->dm_elem ;
-	dm_w->dm_elem = 0 ;
-	dm_w->hit_stop = hd->hit_stop ;
-	at_w->hit_stop = hd->hit_stop ;
-	if( at_w->atck_flag & HIT_OWNER ) dm_w->dm_at_w->hit_stop = hd->hit_stop ;
-	dm_w->renda_cnt = 0 ;
+	if( !mir ) dm_hit_open( dm_w, at_w, hd ) ;
 	if( dm_w->pl_type == PL_CAPTAIN_AMERICA ){
 		if( ( ( DM_CK )dm_w->pl_tbl[TBL_EX1] )( dm_w, at_w ) ){
 			armor_guard( dm_w, at_w ) ;
@@ -233,6 +249,11 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 				return ;
 			}
 		}
+	}
+	if( mir ){
+		if( mirror_hit( dm_w, at_w, hd ) ) return ;
+		mir_full = 1 ;	/* the knock-out: it goes the ordinary way, from the hit stop on */
+		dm_hit_open( dm_w, at_w, hd ) ;
 	}
 	pl_color_set( dm_w, 1 ) ;
 	dm_w->guard_cnt = 0 ;
@@ -361,27 +382,7 @@ static void dm_data_set( register PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( dmg ){
 		if( vs_sys_work.vs_st == VS_FIGHT ) dmg = dm_calc( dm_w, &pl_work[at_w->work_no], hd, dmg ) ;
 	}
-	if( vs_sys_work.vs_st == VS_FIGHT && dm_w->vital_new ){
-		dm_red_set( dm_w, &dmg ) ;
-		if( ( dm_w->vital_new -= dmg ) <= 0 ){
-#ifdef TARGET_DC	/* nobody is knocked out in the training */
-			if( !( hd->hit_flag & NO_KO ) && !Sys->no_ko_flag ) dm_ko_req( dm_w ) ;
-#else
-			if( !( hd->hit_flag & NO_KO ) ) dm_ko_req( dm_w ) ;
-#endif
-			else {
-				dm_w->vital_new = 1 ;
-				if( dm_w->vital_red <= 0 ) dm_w->vital_red = 1 ;
-			}
-		}
-		dm_vital_disp( dm_w, dmg ) ;
-#if defined( HOST_PORT ) && defined( TARGET_DC )
-		training_note_damage_host( at_w->pl_no & 1, dmg, 0 ) ;
-#endif
-#ifdef TARGET_DC
-		team_ko_set( dm_w ) ;
-#endif
-	}
+	if( vs_sys_work.vs_st == VS_FIGHT && dm_w->vital_new ) dm_life_take( dm_w, at_w, hd, dmg ) ;
 	dm_w->dm_guard_type = hd->atck_kind ;
 	dm_w->dm_recover_time = hd->sandbag_time ;
 	dm_w->dm_down_time = hd->sleep_time ;
@@ -423,6 +424,96 @@ static void dm_data_set( register PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	dm_w->stun_reset_timer = 60 ;
 	if( vs_sys_work.vs_st == VS_FIGHT ) hit_score_add( dm_w->dm_at_w, dm_w->hit_data_adrs ) ;
 	if( hd->unk_13 ){ }
+}
+
+/*==============================================================*/
+/*			Takes dmg from the vital: the red part, the			*/
+/*			knock-out (or the training's last point), the bar	*/
+/*==============================================================*/
+static void dm_life_take( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Sint16 dmg )
+{
+	dm_red_set( dm_w, &dmg ) ;
+	if( ( dm_w->vital_new -= dmg ) <= 0 ){
+#ifdef TARGET_DC	/* nobody is knocked out in the training */
+		if( !( hd->hit_flag & NO_KO ) && !Sys->no_ko_flag ) dm_ko_req( dm_w ) ;
+#else
+		if( !( hd->hit_flag & NO_KO ) ) dm_ko_req( dm_w ) ;
+#endif
+		else {
+			dm_w->vital_new = 1 ;
+			if( dm_w->vital_red <= 0 ) dm_w->vital_red = 1 ;
+		}
+	}
+	dm_vital_disp( dm_w, dmg ) ;
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+	training_note_damage_host( at_w->pl_no & 1, dmg, 0 ) ;
+#endif
+#ifdef TARGET_DC
+	team_ko_set( dm_w ) ;
+#endif
+}
+
+/*==============================================================*/
+/*			The hit of Morrigan's Mirror Image double: the		*/
+/*			damage (scaled as the next hit of the combo, then	*/
+/*			the hit is counted in it: combo count, scaling step	*/
+/*			and totals), the gauge, the mark and the sound, and	*/
+/*			nothing else: no stun, push, launch or change of	*/
+/*			state. 0 when it takes the last of the vital: the	*/
+/*			knock-out goes the ordinary way (it counts there)	*/
+/*==============================================================*/
+static int mirror_hit( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd )
+{
+	Sint16 dmg = hd->damage ;
+
+	if( vs_sys_work.vs_st == VS_FIGHT ){
+		if( !dm_w->vital_new ) return !dm_w->ko_flag ? 0 : 1 ;	/* a chip that took the last of it knocks out, the hit way */
+		if( dmg ) dmg = dm_calc( dm_w, dm_w->dm_at_w, hd, dmg ) ;
+		if( dm_w->vital_new <= dmg && !( hd->hit_flag & NO_KO )
+#ifdef TARGET_DC
+		 && !Sys->no_ko_flag
+#endif
+		 ) return 0 ;
+		combo_hit2( dm_w, at_w, hd ) ;	/* counted after the scaling above and before the life goes (it starts the bar when no combo is on him) */
+		dm_w->combo_reset_flag = 0xff ;
+		dm_life_take( dm_w, at_w, hd, dmg ) ;
+	}
+	dm_gauge_add( dm_w ) ;
+	dm_hitmark_set( dm_w, at_w ) ;
+	return 1 ;
+}
+
+/****************************************************************/
+/*			pl_damage for a hit of the Mirror Image double's	*/
+/*			body (hit.c: pl_hit_ck). The hit's fields go on the	*/
+/*			one hit as pl_hit_ck sets them, and come back after	*/
+/*			unless the hit went the ordinary way				*/
+/****************************************************************/
+void pl_damage_mirror( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
+{
+	HIT_DATA *hd_old = dm_w->hit_data_adrs ;
+	PLAYER_WORK *at_old = dm_w->dm_at_w ;
+	Uint8 atck_old = dm_w->dm_atck_no, dir_old = dm_w->dm_at_dir, pl_dir_old = dm_w->dm_pl_dir ;
+	Uint8 type_old = dm_w->dm_guard_type, no_old = dm_w->dm_no ;
+	Sint16 vit_old = dm_w->vital_new ;
+
+	dm_w->dm_atck_no = at_w->atck_no ;
+	dm_w->dm_at_w = &pl_work[at_w->work_no] ;
+	dm_w->dm_at_dir = at_w->disp_dir ;	/* HIT_OWN_DIR */
+	dm_w->dm_pl_dir = dm_w->pl_dir ;
+	mir_on = 1 ;
+	mir_full = mir_guard = 0 ;
+	pl_damage( dm_w, at_w ) ;
+	mir_on = 0 ;
+	pl03_mirror_hit_log( dm_w, at_w, mir_full ? 0 : mir_guard ? 2 : 1, vit_old ) ;
+	if( mir_full ) return ;
+	dm_w->hit_data_adrs = hd_old ;
+	dm_w->dm_at_w = at_old ;
+	dm_w->dm_atck_no = atck_old ;
+	dm_w->dm_at_dir = dir_old ;
+	dm_w->dm_pl_dir = pl_dir_old ;
+	dm_w->dm_guard_type = type_old ;
+	dm_w->dm_no = no_old ;
 }
 
 /*==============================================================*/
@@ -557,6 +648,12 @@ static void armor_guard( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 /*==============================================================*/
 static void guard_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 {
+	if( mir_on ){	/* the double's hit, guarded: the chip and the mark, no guard stun and no push */
+		mir_guard = 1 ;
+		at_w->hit_flag |= HR_GUARD ;
+		guard_ef_set( dm_w, at_w ) ;
+		return ;
+	}
 	pl27_dash_guard_set( dm_w ) ;	/* before the count: it tells a new guard string from one under way */
 	dm_w->guard_cnt ++ ;
 	dm_w->hit_box_no |= -0x80 ;	/* the top bit: the hit was guarded */
@@ -1247,7 +1344,7 @@ static void dm_zuri( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	dm_w->recover_ng_flag = 0 ;
 	guard_back_set( dm_w, at_w ) ;
 	dm_elem_set( dm_w, at_w ) ;
-	dm_char_set( dm_w ) ;
+	dm_w->timer1 = dm_w->pl_stance == STANCE_AIR || at_w->nml_chained ? 0 : dm_w->hit_data_adrs->stun_add ; dm_char_set( dm_w ) ;	/* a grounded victim holds the damage animation's last frame stun_add frames longer (dm_zuri_move, pl_dm.c), unless the attacker chained into this normal (nml_chained: pl_act.c) */
 }
 
 /*==============================================================*/
@@ -2690,6 +2787,24 @@ Sint8 *guard_tbl_get( PLAYER_WORK *pl_w, HIT_DATA *hd )
 {
 	if( hd->atck_kind & A_HYPER ) return guard_hyper_tbl ;
 	return guard_tbl ;
+}
+
+/****************************************************************/
+/*			Takes no gauge points from the side's gauge, or		*/
+/*			returns 0 if there aren't that many (a level is 144	*/
+/*			points); no <= 0 costs nothing						*/
+/****************************************************************/
+int pl_gauge_pay( PLAYER_WORK *pl_w, Sint16 no )
+{
+	Sint32 total ;
+
+	if( no <= 0 ) return 1 ;
+	total = *pl_w->gauge_level * 144 + *pl_w->gauge ;
+	if( total < no ) return 0 ;
+	total -= no ;
+	*pl_w->gauge_level = ( Sint8 )( total / 144 ) ;
+	*pl_w->gauge = ( Sint16 )( total % 144 ) ;
+	return 1 ;
 }
 
 /*==============================================================*/

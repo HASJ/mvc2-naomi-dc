@@ -1,6 +1,6 @@
 /* Cammy's Killer Bee Assault against a living Ryu: see routine_run_bee.h.
  *
- * Frame order (src/all_move.c:15-53, src/pl_team.c:185-224, src/hit.c:34-42): pl_list_set builds the move list starting
+ * Frame order (src/all_move.c:15-53, src/pl_team.c:185-224, src/hit.c:38-46): pl_list_set builds the move list starting
  * with side game_timer0 & 1 (a caught player goes to the second list), the players move, pl_push_ck, the effect lists,
  * scr_move, then the hit check. Cammy's routine is interpreted by the machine; everything of Ryu's and the camera is
  * here, from the lines cited at each function.
@@ -309,7 +309,7 @@ static RrStatus bee_camera(RrMachine *m, RrBee *g, bool stop)
     int64_t fr1;
     if (!gfloat(m, m->fighter, "pos.y", &fy) || !gint(m->fighter, "routine_1", &fr1))
         return rr_unknown("Killer Bee Assault camera needs the fighter's height and state");
-    int ym = stop ? 10 : g->y_mode; /* pl_sub.c:1560 hyper_stop_set */
+    int ym = stop ? 10 : g->y_mode; /* pl_sub.c:1575 hyper_stop_set */
     if (g->x_mode != 1 && g->x_mode != 0) return rr_unknown("Killer Bee Assault camera x mode %d is not modeled", g->x_mode);
     if (g->x_mode == 0 && !stop) { /* scr_x_normal (scr.c:842-867), scr_x_limit, scr_eye_x_set(0, 8) */
         float p1, p2 = g->x;
@@ -450,7 +450,7 @@ RrStatus rr_bee_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out,
 
 /* ---- Ryu ---- */
 
-/* pl_sub.c:1074-1105 with no wall timers and no flight. */
+/* pl_sub.c:1089-1120 with no wall timers and no flight. */
 static void wall_ck(float eye, float *x, int *flag)
 {
     float e = eye - 285.0f;
@@ -514,7 +514,7 @@ static RrStatus ryu_char_move(RrBee *g)
     }
 }
 
-/* pl_dmg.c:1904-1911 */
+/* pl_dmg.c:2001-2008 */
 static void dm_spd_get(const RrBee *g, int dir, int no, float *x, float *y)
 {
     float pow = (float)g->pow_tbl[no];
@@ -525,7 +525,7 @@ static void dm_spd_get(const RrBee *g, int dir, int no, float *x, float *y)
     *y = pow * rrf_preview_nlsin(ang) / 125.0f * DY;
 }
 
-/* The knock-back strength (pl_dmg.c:1713-1729 dm_back_no_get). */
+/* The knock-back strength (pl_dmg.c:1810-1826 dm_back_no_get). */
 static int back_no(const RrBee *g, const HitData *hd)
 {
     int no = g->dm_lv;
@@ -537,7 +537,7 @@ static int back_no(const RrBee *g, const HitData *hd)
     return no;
 }
 
-/* hit.c:132-173 hit_set, hit.c:382-403 pl_hit_ck, pl_dmg.c:167-340 pl_damage for a hit of the fighter's body that knocks
+/* hit.c:136-177 hit_set, hit.c:386-409 pl_hit_ck, pl_dmg.c:187-361 pl_damage for a hit of the fighter's body that knocks
  * the dummy into the air (reaction 2, dm_buttobi_ng). */
 static RrStatus ryu_damage(RrMachine *m, RrBee *g)
 {
@@ -620,7 +620,7 @@ static RrStatus ryu_damage(RrMachine *m, RrBee *g)
     return bee_sync(m, g);
 }
 
-/* pl_dm.c:276-345 dm_buttobi_move with recover_ng_flag set (dm_buttobi_ng) and a neutral stick. */
+/* pl_dm.c:277-346 dm_buttobi_move with recover_ng_flag set (dm_buttobi_ng) and a neutral stick. */
 static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
 {
     RrStatus st;
@@ -633,7 +633,7 @@ static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
         g->acy = -1.4732143f;
         g->timer1 = 0;
     }
-    /* dm_blow_move (pl_dmg.c:1932-1957) */
+    /* dm_blow_move (pl_dmg.c:2029-2054) */
     g->blow_spd += g->blow_acc;
     if (g->blow_acc != 0.0f && g->blow_acc * g->blow_spd > 0.0f) g->blow_spd = g->blow_acc = 0.0f;
     if (g->wall_flag && !(g->dm_type & 0x80) && ((g->dm_dir + 1) & 31) > 2) {
@@ -673,7 +673,7 @@ static RrStatus ryu_buttobi(RrMachine *m, RrBee *g)
     return RS_OK;
 }
 
-/* pl_main.c:2113-2194 caught_slam for a victim that stays alive and is knocked down (dm_no 2). */
+/* pl_main.c:2117-2198 caught_slam for a victim that stays alive and is knocked down (dm_no 2). */
 static RrStatus ryu_slam(RrMachine *m, RrBee *g)
 {
     RrWork *f = m->fighter;
@@ -683,7 +683,7 @@ static RrStatus ryu_slam(RrMachine *m, RrBee *g)
     int dir = g->dm_dir;
     if (dir > 16) dir = (32 - dir) & 31;
     switch (g->r2) {
-    case 0: { /* caught_slam_init: catch_hit_set (pl_dmg.c:2040-2058), catch_blow_spd_set -> catch_blow_spd_fix */
+    case 0: { /* caught_slam_init: catch_hit_set (pl_dmg.c:2137-2155), catch_blow_spd_set -> catch_blow_spd_fix */
         const HitData *hd = frame_data_hit(m->data, g->atck_no & 0x7f);
         if (!hd || !gint(f, "pl_dir", &fdir))
             return rr_unknown("Killer Bee Assault slam: the throw's hit data or the fighter's facing is unknown");
@@ -752,7 +752,7 @@ static RrStatus ryu_slam(RrMachine *m, RrBee *g)
     }
 }
 
-/* pl_main.c:1892-1926 pl_caught. catch_no 0xc6 carries CATCH_ESC_NG, so pl_catch_escape cannot break the hold. */
+/* pl_main.c:1895-1929 pl_caught. catch_no 0xc6 carries CATCH_ESC_NG, so pl_catch_escape cannot break the hold. */
 static RrStatus ryu_caught(RrMachine *m, RrBee *g)
 {
     RrWork *f = m->fighter;
@@ -794,14 +794,14 @@ static RrStatus ryu_caught(RrMachine *m, RrBee *g)
     return RS_OK;
 }
 
-/* pl_main.c:220-316 for the dummy. */
+/* pl_main.c:222-318 for the dummy. */
 static RrStatus ryu_move(RrMachine *m, RrBee *g)
 {
     RrStatus st;
     g->moved = true;
     if (g->hit_stop) {
         g->hit_stop--;
-        if (g->r1 == PL_DAMAGE) { /* dm_ko_shake (pl_dmg.c:2433-2444) */
+        if (g->r1 == PL_DAMAGE) { /* dm_ko_shake (pl_dmg.c:2530-2541) */
             float sx = DX;
             if (!(0xCCCCCCCCu & (1u << (g->hit_stop & 31)))) sx = -DX;
             if (g->disp_dir) sx = -sx;
@@ -868,7 +868,7 @@ RrStatus rr_bee_after(RrMachine *m, int32_t t, bool stopped)
     RrStatus st = RS_OK;
     (void)stopped;
     if (!g) return RS_OK;
-    /* the fighter's own wall check (pl_main.c:297) */
+    /* the fighter's own wall check (pl_main.c:299) */
     float fx, fy;
     int64_t wng, wwd;
     if (!gfloat(m, f, "pos.x", &fx) || !gfloat(m, f, "pos.y", &fy) || !gint(f, "wall_ng_timer", &wng) ||
@@ -892,7 +892,7 @@ RrStatus rr_bee_after(RrMachine *m, int32_t t, bool stopped)
      * that catches him (pl_team.c:193-218). */
     if ((!g->moved || g->r1 == PL_CAUGHT) && (st = ryu_move(m, g)) != RS_OK) return st;
     if (!gfloat(m, f, "pos.x", &fx)) return rr_unknown("Killer Bee Assault: the fighter's position is unknown at tick %d", t);
-    /* pl_push_ck (pl_sub.c:563-660) never acts: the fighter keeps push_ng_timer set from the first dive on, and before
+    /* pl_push_ck (pl_sub.c:565-675) never acts: the fighter keeps push_ng_timer set from the first dive on, and before
      * it the two stand a screen apart. */
     int64_t png;
     if ((!gint(f, "push_ng_timer", &png) || !png) && fabsf(fx - g->x) < 160.0f)

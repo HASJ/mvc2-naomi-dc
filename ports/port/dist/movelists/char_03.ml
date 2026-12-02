@@ -13,7 +13,7 @@ MOVE	NORM	Stand MP	5MP	7	6	15	-2	-7	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	9	6	22	-1	-8	M	
 MOVE	NORM	Stand LK	5LK	3	2	7	+3	+2	M	
 MOVE	NORM	Stand MK	5MK	6	3	21	-2	-7	M	Calc:Act/Rec
-MOVE	NORM	Stand HK	5HK	8	6	27	-8	-15	M	
+MOVE	NORM	Stand HK	5HK	8	6	27	KD	-15	M	WB
 MOVE	NORM	Crouch LP	2LP	4	4	4	+6	+5	M	
 MOVE	NORM	Crouch MP	2MP	4	3	16	+3	-2	M	Calc:Act/Rec
 MOVE	NORM	Crouch HP	2HP	7	6	24	Launch	-12	M	Launcher
@@ -34,6 +34,13 @@ MOVE	SPEC	Soul Fist (HP)	236+HP	16	1	35	+0	-7	M	Projectile
 MOVE	SPEC	Shadow Blade (LP)	623+LP	4	12	32	Launch	-26	M	
 MOVE	SPEC	Shadow Blade (HP)	623+HP	4	26	48	Launch	-54	M	
 MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	Throw
+MOVE	SPEC	Diagonal Soul Fist (LP)	214+LP	16	1	35	+2	-7	M	Projectile,Calc:Blk
+MOVE	SPEC	Diagonal Soul Fist (HP)	214+HP	16	1	35	+0	-7	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Horizontal Aerial Soul Fist (LP)	air 214+LP	11	1	44	-	-	M	AirFin,Projectile
+MOVE	SPEC	Horizontal Aerial Soul Fist (HP)	air 214+HP	11	1	44	-	-	M	AirFin,Projectile
+MOVE	SPEC	Soul Drain	236+K	26	-	35	+0	-7	C	Projectile
+MOVE	SPEC	Aerial Soul Drain (LK)	air 236+LK	21	1	44	-	-	M	AirFin,Projectile
+MOVE	SPEC	Aerial Soul Drain (HK)	air 236+HK	21	1	44	-	-	M	AirFin,Projectile
 MOVE	SPEC	Shell Kick (air)	air 214+K	13	-	-	+21	+14	M	Overhead
 MOVE	HYPER	Darkness Illusion	236+KK	30	8	-	KD	-39	M	Calc:Act
 MOVE	HYPER	Finishing Shower	236+PP	33	1	128	KD	-40	M	Projectile

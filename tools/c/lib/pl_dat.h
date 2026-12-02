@@ -117,6 +117,25 @@ const PlPalLine *pl_dat_palette_line(const PlDatArchive *a, int64_t attr, int64_
 bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bool flip_h, const int64_t *spr_prm, int64_t form,
                           PlImage *out);
 
+/* The same image as render_sprite makes (before any zoom or flip), as codes instead of colours: 0 is transparent, else
+ * (palette bank << 4) | colour index, the bank being (attr & 0x3ff) >> 4 of the cell that drew the pixel and the colour
+ * index its 4-bit value (never 0). A later cell overwrites an earlier one wherever its index is not 0. The origin is
+ * the one render_sprite reports. */
+typedef struct {
+    int64_t width, height;
+    uint32_t *code; /* malloc'ed, width * height codes */
+    double origin_x, origin_y;
+} PlIndexed;
+
+/* render_sprite_indexed: false for Python's None (the sprites render_sprite gives none for). On true free with pl_indexed_free. */
+bool pl_dat_render_sprite_indexed(PlDatArchive *a, int64_t spr_no, PlIndexed *out);
+void pl_indexed_free(PlIndexed *img);
+
+/* pl_dat_assemble: the file image of the 16 parts (what patch_pl_dat writes): every part padded to 32 bytes from offset
+ * 0x40 on, the header offsets rebuilt, parts 4, 14 and 15 left at offset 0 when empty. Malloc'ed, *out_len bytes; NULL
+ * with a message in err when a part is invalid or the file would pass 4 GiB. */
+uint8_t *pl_dat_assemble(const PlSlice parts[16], size_t *out_len, char *err, size_t err_size);
+
 /* patch_pl_dat: replaces parts 5..8 and rebuilds the header offsets, writing a .BIN.tmp beside the
  * target and then replacing the target (out_path NULL writes bin_path). Returns the length written, or -1
  * with a message in err. */

@@ -170,7 +170,7 @@ Module constants used by these methods: `_JUMP_LIVE` (char_panel.py 33), `COLS_2
   - group titles: `Walk`, `Jump`, `Super jump`, `Air jump`, `Super Hop`, `Air limits`, `Air dash`, `Dash & flight`, `Body`,
     and the wide group `Shared by every character (read-only)`.
   - lines 290-292 (shared note): `"They are the same for every character, so they are not editable here."` The note quotes
-    `src/pl_sub.c:787-790` and `src/pl_sub.c:825`, and it is tooltipped with `FIELD_TOOLTIPS["char_shared_note"]`.
+    `src/pl_sub.c:802-805` and `src/pl_sub.c:840`, and it is tooltipped with `FIELD_TOOLTIPS["char_shared_note"]`.
   - line 270: `"This character runs its own air dash routine, so the shared table is not read."`
   - line 279: `"Nothing found in this character's dash code."`
 

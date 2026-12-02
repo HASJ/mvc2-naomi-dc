@@ -714,7 +714,7 @@ static void build_panel(App *app, const CharProps *cp)
     f = char_group(app, "Shared by every character (read-only)", true);
     static const char note[] =
         "Speed-up multipliers: a sped-up character's jump rises x1.25, falls x1.5 and moves sideways x1.1 "
-        "(jump_spd_from, src/pl_sub.c:787-790), and walks x1.25 (pl_walk_spd_set, src/pl_sub.c:825). "
+        "(jump_spd_from, src/pl_sub.c:802-805), and walks x1.25 (pl_walk_spd_set, src/pl_sub.c:840). "
         "They are the same for every character, so they are not editable here.";
     app->char_note = muted(app, f, note, "char_shared_note", 0, 0, 1);
     TKC(tk, app->char_note, "configure", "-wraplength", "900", "-justify", "left");

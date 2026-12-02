@@ -346,7 +346,7 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         key && pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(key),"sp_explosion") &&
         !strcmp(pyjson_get_str(kind),"hyper") && row->input && !strcmp(row->input,"214+KK"))
         opts.sp_type = (GenOptionalInt){true,10};
-    /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1462-1465
+    /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1478-1481
      * selects punch/kick and level from the accepted command bits. Only
      * use the exact catalog variant, never infer from the animation. */
     if (data->char_id == 0x05 && row->input && key && pyjson_type(key) == PYJSON_STRING &&
@@ -597,7 +597,7 @@ retry_scenarios:
              !strcmp(pyjson_get_str(key), "sp_inferno") &&
              strstr(msg, "inferno_move:") && strstr(msg, "lever &"))) needs_release = true;
     }
-    /* pl_sub.c:766-770: a button released on the tick following the
+    /* pl_sub.c:781-785: a button released on the tick following the
      * activation has neither a held bit nor a new press edge. Do not
      * guess the original activation edge on tick one. No new presses,
      * no held direction, and no repeated mash/release durations invented. */

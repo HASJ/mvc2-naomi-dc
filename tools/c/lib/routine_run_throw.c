@@ -75,7 +75,7 @@ static const FrameBox *standing_box(const FdPlDatCharData *d, int64_t *idx)
     return row_box(d,*idx);
 }
 
-/* hit.c:354-378, both ordinary fighters have unit scale and ground y=0.
+/* hit.c:358-382, both ordinary fighters have unit scale and ground y=0.
  * Attacker faces right at x=0, Ryu faces left at standing push-box contact. */
 static bool overlap(const HitBox *a, const HitBox *b, float fx, float fy, float ex, float ey)
 {
@@ -94,7 +94,7 @@ static bool overlap(const HitBox *a, const HitBox *b, float fx, float fy, float 
         fabsf((-ay * 2.142857f + fy) - (-by * 2.142857f + ey)) <= ah+bh;
 }
 
-/* pl_sub.c:586-619, the ordinary standing push boxes have unit scale.
+/* pl_sub.c:589-629, the ordinary standing push boxes have unit scale.
  * Place their inner edges at contact, with the two centers on the
  * correct sides. This does not require the fighters to interpenetrate
  * (the former fixed 50-world-unit separation could do so). */
@@ -310,7 +310,7 @@ RrStatus rr_ground_throw_check(RrMachine *m, CalcVal *out)
             standing_box(d,&row)!=NULL) || !standing_box(ed,&erow) || f->cur != row || e->cur != erow)
             return rr_unknown("ground throw requires known entry rows");
     }
-    /* hit.c:287-345, explicit VS_FIGHT with CTRL_NO_THROW clear. */
+    /* hit.c:291-349, explicit VS_FIGHT with CTRL_NO_THROW clear. */
     if (!a || !b ||
         !known(f,"catch_atck_ng_timer",0) || !known(f,"pl_stance",stance) ||
         !known(f,"disp_dir",1) || !known(e,"disp_dir",0) ||
@@ -494,10 +494,10 @@ RrStatus rr_ground_throw_init(RrMachine *m)
     return RS_OK;
 }
 
-/* pl_dmg.c:2040,2229: a held hit updates the victim's damage
+/* pl_dmg.c:2137,2326: a held hit updates the victim's damage
  * bookkeeping, but unlike pl_damage does not install hit stop. In the
  * reviewed unboosted, standard-damage scenario the nominal hit damage
- * bounds actual damage (chrdef.c:110-146; pl_dmg.c:430-469).
+ * bounds actual damage (chrdef.c:110-146; pl_dmg.c:521-560).
  * Retain the bound only to exclude KO; do not expose it as exact health. */
 RrStatus rr_ground_throw_damage(RrMachine *m)
 {
@@ -735,7 +735,7 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
             hit->hit_stop<0 || hit->hit_stop>127)
             return rr_unknown("unmodeled caught release");
         /* caught_blow_init, caught_slam_init, caught_down and
-         * caught_slam_hard_init (pl_main.c:1957,2123,2240,2547).
+         * caught_slam_hard_init (pl_main.c:1960,2127,2244,2551).
          * Slam and down releases install hit stop; caught_down
          * increments catch_cnt by two. */
         put(e,"routine_2",1);put(e,"catch_cnt",type.u.i==3?2:1);put(e,"pl_stance",2);

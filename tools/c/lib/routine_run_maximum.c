@@ -4,16 +4,16 @@
  * opponent and the engine around both players, each with its source:
  *   - the frame order: pl_list_set (src/pl_team.c:260-292), both players, pl_push_ck, the effect lists, scr_move, the
  *     W_DM list, then hit_ck0 (src/all_move.c:15-53);
- *   - the opponent's pl_move_fight (src/pl_main.c:220-316): hit stop with dm_ko_shake (src/pl_dmg.c:2433), the idle
- *     stand, pl_dm_move -> dm_buttobi_move (src/pl_dm.c:276-345), dm_blow_move (src/pl_dmg.c:1932), pl_wall_ck
- *     (src/pl_sub.c:1074-1105);
- *   - the hit: hit_ck_side / hit_ck_work / hit_set (src/hit.c:54-176) with rr_contact_boxes, pl_hit_ck
- *     (src/hit.c:381-401), pl_damage (src/pl_dmg.c:167-340), combo_hit2 (src/combo.c:58), dm_data_set
- *     (src/pl_dmg.c:346-425), dm_buttobi_ng, dm_blow_set, dm_blow_spd_set, blow_spd_fix, blow_spd_nml, dm_spd_get
- *     (src/pl_dmg.c:900-913, 1293-1307, 1735-1911), the damage animations (src/pl_dmg.c:1617-1660,
- *     src/pl_dm.c:1384-1406) stepped as pl_char_set / pl_char_move do (src/pl_char.c:97-137);
+ *   - the opponent's pl_move_fight (src/pl_main.c:222-318): hit stop with dm_ko_shake (src/pl_dmg.c:2530), the idle
+ *     stand, pl_dm_move -> dm_buttobi_move (src/pl_dm.c:277-346), dm_blow_move (src/pl_dmg.c:2029), pl_wall_ck
+ *     (src/pl_sub.c:1089-1120);
+ *   - the hit: hit_ck_side / hit_ck_work / hit_set (src/hit.c:58-180) with rr_contact_boxes, pl_hit_ck
+ *     (src/hit.c:385-407), pl_damage (src/pl_dmg.c:187-361), combo_hit2 (src/combo.c:58), dm_data_set
+ *     (src/pl_dmg.c:367-426), dm_buttobi_ng, dm_blow_set, dm_blow_spd_set, blow_spd_fix, blow_spd_nml, dm_spd_get
+ *     (src/pl_dmg.c:997-1010, 1293-1307, 1735-1911), the damage animations (src/pl_dmg.c:1714-1757,
+ *     src/pl_dm.c:1385-1407) stepped as pl_char_set / pl_char_move do (src/pl_char.c:97-137);
  *   - the end of the flash (src/hyper_ef.c:75-99);
- *   - the fighter's hit stop, pl_stage_end_ck (src/pl_sub.c:1147-1200) and the skipped wall check (src/pl_main.c:295);
+ *   - the fighter's hit stop, pl_stage_end_ck (src/pl_sub.c:1162-1215) and the skipped wall check (src/pl_main.c:297);
  *   - the camera: scr_mode_move's fly-screen follow, scr_x_stop, scr_x_normal, scr_x_pl2, scr_y_pl2 and the other
  *     y modes the move sets (src/scr.c:842-1035, 1377-1418).
  *
@@ -238,9 +238,9 @@ RrStatus rr_maximum_setup(RrMachine *m, const RrRunOpts *opts)
     return st;
 }
 
-/* ---- the opponent's frame (pl_main.c:220-316) ---- */
+/* ---- the opponent's frame (pl_main.c:222-318) ---- */
 
-/* pl_sub.c:1074-1105 with the eye of the previous scr_move. */
+/* pl_sub.c:1089-1120 with the eye of the previous scr_move. */
 static void ryu_wall_ck(RrMaximum *g)
 {
     g->wall_flag = 0;
@@ -257,7 +257,7 @@ static void ryu_wall_ck(RrMaximum *g)
     }
 }
 
-/* pl_dm.c:1384-1406 */
+/* pl_dm.c:1385-1407 */
 static RrStatus ryu_dir_char(RrMaximum *g, int base)
 {
     int dir = g->dm_dir & 255;
@@ -265,7 +265,7 @@ static RrStatus ryu_dir_char(RrMaximum *g, int base)
     return ryu_char_set(g, 13, (dir + 2) / 4 + base);
 }
 
-/* pl_dmg.c:1932-1955 */
+/* pl_dmg.c:2029-2052 */
 static RrStatus ryu_blow_move(RrMaximum *g)
 {
     if (g->dm_attr & (0x0010 | 0x1000)) return rr_unknown("Maximum Spider: a knock-back attribute the model does not hold");
@@ -282,7 +282,7 @@ static RrStatus ryu_blow_move(RrMaximum *g)
     return RS_OK;
 }
 
-/* pl_dm.c:276-345. recover_ng_flag is 1 on every hit of this move (dm_buttobi_ng), so there is no air recovery. */
+/* pl_dm.c:277-346. recover_ng_flag is 1 on every hit of this move (dm_buttobi_ng), so there is no air recovery. */
 static RrStatus ryu_buttobi(RrMachine *m, RrMaximum *g)
 {
     RrStatus st;
@@ -340,7 +340,7 @@ static RrStatus ryu_move(RrMachine *m)
     if (g->hit_stop) {
         g->hit_stop--;
         if (g->routine_1 == PL_DAMAGE) {
-            /* dm_ko_shake (pl_dmg.c:2433-2444) */
+            /* dm_ko_shake (pl_dmg.c:2530-2541) */
             float d = 1.6666666f;
             if (!(0xCCCCCCCCu & (1u << (g->hit_stop & 31)))) d = -1.6666666f;
             if (g->disp_dir) d = -d;
@@ -370,7 +370,7 @@ static bool ryu_first(const RrMachine *m, const RrMaximum *g, int32_t tick)
     return ((g->parity + frames) & 1) != 0;
 }
 
-/* pl_sub.c:1147-1200 for the fighter while the opponent flies off the screen. */
+/* pl_sub.c:1162-1215 for the fighter while the opponent flies off the screen. */
 static RrStatus fighter_stage_end(RrMachine *m, RrMaximum *g)
 {
     float px;
@@ -435,7 +435,7 @@ bool rr_maximum_skips_wall(const RrMachine *m, bool stopped)
     return m->maximum && !stopped && m->maximum->fly_screen_flag;
 }
 
-/* pl_push (pl_sub.c:586-631). The model holds no push: an overlap of the two push boxes is an Unknown. */
+/* pl_push (pl_sub.c:589-641). The model holds no push: an overlap of the two push boxes is an Unknown. */
 static RrStatus push_ck(RrMachine *m, RrMaximum *g)
 {
     RrWork *f = m->fighter;
@@ -464,7 +464,7 @@ static RrStatus push_ck(RrMachine *m, RrMaximum *g)
             if (!(hsum < dy)) return rr_unknown("Maximum Spider: the bodies push apart at tick %d, not modeled", m->tick);
         }
     }
-    /* pl_push_ck's tail (pl_sub.c:579-582) */
+    /* pl_push_ck's tail (pl_sub.c:581-584) */
     if (png && !fhs) gput(f, "push_ng_timer", png - 1);
     return RS_OK;
 }
@@ -583,7 +583,7 @@ static RrStatus ryu_damage(RrMachine *m, RrMaximum *g, const HitData *hd, int64_
     if (hd->hit_flag & 0x10) return rr_unknown("Maximum Spider: hit data %d is not counted in the combo", (int)atck_no);
     if (g->stance == ST_DOWN) return rr_unknown("Maximum Spider: a hit on the downed opponent, not modeled");
     if (hd->damage < 0 || g->vital - hd->damage <= 0) return rr_unknown("Maximum Spider: the hits would knock the opponent out");
-    /* pl_hit_ck (hit.c:393-397) */
+    /* pl_hit_ck (hit.c:398-403) */
     g->dm_at_dir = (int)fdir;
     /* pl_damage: the neutral dummy does not guard (no back input, Sys->dummy_guard 0). */
     g->hit_stop = (int)hd->hit_stop;

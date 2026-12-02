@@ -2211,8 +2211,8 @@ static const Mc2Case MC2_CASES[] = {
      " state 21 14 label=\"Soul Fist: jsoul fly [projectile/effect]\" funcs=[\"shl03_00_jsoul_fly\"] versions=[\"HP\" \"LP\"] hits={\"LP\":[56] \"HP\":[56]} effect=T tags=[] custom=F stance=\"air\" vc=F\n"
      " hit 55 versions=[\"HP\" \"LP\"] label=\"Soul Fist\" sym=\"pl03_at_soul\" note=\"Soul Fist on the ground (Morrigan and shl03_00)\" vcounter=F effect=F stance=\"ground\" vc=F\n"
      " hit 56 versions=[\"HP\" \"LP\"] label=\"Soul Fist \\xe2\\x80\\x93 jsoul\" sym=\"pl03_at_jsoul\" note=\"Soul Fist in the air (Morrigan and shl03_00)\" vcounter=F effect=F stance=\"air\" vc=F\n"
-     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1470 `pl_w->char_no.b.no = pl_w->atck_level`\"\n"
-     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1521 `pl_w->char_no.b.no = pl_w->atck_level + 2`\"\n"
+     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1710 `pl_w->char_no.b.no = pl_w->atck_level`\"\n"
+     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1921 `pl_w->char_no.b.no = pl_w->atck_level + 2`\"\n"
      " alts []\n"
      "",
      " seen [\"sp_soul\" \"soul\" \"soul_init\" \"sp_stand_set\" \"soul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_soul_fly\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_soul_fly\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul\" \"jsoul_init\" \"jsoul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_jsoul_fly\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_jsoul_fly\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul_land\"]\n"

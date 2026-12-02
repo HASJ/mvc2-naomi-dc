@@ -132,7 +132,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         calc_map_set(fighter->fields, calc_sym("routine_3"), calc_int(0));
     }
     if (opts.has_level && !m->preview_assist) calc_map_set(fighter->fields, calc_sym("atck_level"), calc_int(opts.level));
-    /* pl_sub.c:130,149: point character's team slot is zero. */
+    /* pl_sub.c:132,151: point character's team slot is zero. */
     if (m->preview && !m->preview_assist && data->char_id == 0x11 &&
         opts.has_sp_type && opts.sp_type == 7)
         calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0));
@@ -145,7 +145,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         (opts.preview_sakura_form == 1 || opts.preview_sakura_form == 2))
         calc_map_set(fighter->fields, calc_sym("obj_flag"), calc_int(opts.preview_sakura_form - 1));
     /* First-round ordinary Zangief, before a Mecha transformation.
-     * pl_sub.c:127,146 clear PLAYER_WORK including armor_flag;
+     * pl_sub.c:129,148 clear PLAYER_WORK including armor_flag;
      * s_pl01.c:3067 selects the Russian Slam velocity by its heavy bit.
      * Assist personal 2 explicitly selects the same special (4711-4728).
      * Never assume this context for unrelated or strict generator runs. */
@@ -186,7 +186,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         calc_map_set(fighter->local, calc_sym("com_timer"), calc_int(0));
     }
     if (opts.preview && opts.preview_fresh_entry) {
-        /* pl_sub.c:352-355,406,431-434: reset attack fields and clear
+        /* pl_sub.c:354-357,408,433-436: reset attack fields and clear
          * character locals before a round. This fallback is explicitly
          * a first attack, not a claim about arbitrary prior move history. */
         calc_map_set(fighter->fields, calc_sym("atck_no"), calc_int(0));
@@ -212,7 +212,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         if (opts.airborne == 0 && !opts.normal_init)
             calc_map_set(fighter->fields, calc_sym("pl_stance"), calc_int(0));
         if (opts.airborne == 1 && opts.preview_jump) {
-            /* pl_act.c:1373-1397, pl_main.c:527-563: takeoff is
+            /* pl_act.c:1373-1397, pl_main.c:529-565: takeoff is
              * Char_Jump 0/1/2, before attack setup replaces it. */
             calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(1));
             calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(opts.preview_jump_direction));
@@ -259,7 +259,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             }
         } else if (data->char_id == 0x0b &&
                    (opts.normal_init || (opts.has_sp_type && (opts.sp_type == 1 || opts.sp_type == 8)))) {
-            /* pl_sub.c:512 and shl0b_00.c:23-38,284-294.
+            /* pl_sub.c:514 and shl0b_00.c:23-38,284-294.
              * The initial shield is held. These attacks do not throw
              * or lose it on a whiff. Never seed the shield pointer. */
             calc_map_set(fighter->local, calc_sym("shield_st"), calc_int(0));
@@ -306,7 +306,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("beam_lv[0]"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("beam_time[0]"), calc_int(0));
         } else if (data->char_id == 0x37) {
-            /* First round, full health (pl_sub.c:212), before Saotome
+            /* First round, full health (pl_sub.c:214), before Saotome
              * Shine (s_pl37.c:267-285). Later-round burning_flag is
              * deliberately not assumed clear outside this scenario. */
             calc_map_set(fighter->local, calc_sym("burning_flag"), calc_int(0));
@@ -336,7 +336,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             if (opts.has_sp_type && opts.sp_type == 3 && !m->preview_assist)
                 calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0));
             if (!m->preview_assist && opts.has_sp_type && opts.sp_type == 2)
-                calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0)); /* pl_sub.c:130,149: point fighter */
+                calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0)); /* pl_sub.c:132,151: point fighter */
             calc_map_set(fighter->fields, calc_sym("tlocal[19]"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("tlocal[0]"), calc_int(0));
             calc_map_set(fighter->fields, calc_sym("tlocal[16]"), calc_int(0));
@@ -388,7 +388,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->local, calc_sym("kick_timer"), calc_int(0));
             calc_map_set(fighter->local, calc_sym("color_flag"), calc_int(0));
         } else if (data->char_id == 0x36) {
-            /* Fresh tlocal (pl_sub.c:431-434). pl36_main decrements
+            /* Fresh tlocal (pl_sub.c:433-436). pl36_main decrements
              * these timers; the sphere's own effect writes shot_timer[0]
              * in its init and move routines. */
             calc_map_set(fighter->local, calc_sym("titan_timer"), calc_int(0));
@@ -792,7 +792,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = routine_run_local_get(&l,alias);
             return RS_OK;
         }
-        /* pl_sub.c:765-771: previous relative switch follows the
+        /* pl_sub.c:780-786: previous relative switch follows the
          * preceding raw input. After the unknown activation window,
          * an explicitly released human Inferno has neither direction. */
         if (m->preview_fresh_main && m->data->char_id == 0x25 &&
@@ -805,7 +805,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         bool is_press = routine_run_is_button_press(name);
         if (is_press || routine_run_is_button_held(name)) {
-            /* pl_sub.c:765-771: UP is unchanged by relative facing.
+            /* pl_sub.c:780-786: UP is unchanged by relative facing.
              * This scenario holds UP after activation; the source's
              * maximum_dash_start samples the relative held lever. */
             if (m->preview_dynamic_camera && m->data->char_id==0x0c &&
@@ -1718,7 +1718,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             }
             return rr_unknown("the giant's button word is read outside its tap scenario");
         }
-        /* pl_sub.c:765-766 and the pad's edge word: pad_sw.on is set only on the
+        /* pl_sub.c:780-781 and the pad's edge word: pad_sw.on is set only on the
          * frame a button goes down. Wall Walk's wall_off_ck (s_pl14.c:2962,2975)
          * reads it after the command's window; with no scripted presses it is 0. */
         if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x14 && !strcmp(n->s, "pad_sw.on") &&
@@ -2678,7 +2678,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
                 !routine_run_val_eq(rrf_fget(m,f,"scale.x"),calc_f32(1.0f)) ||
                 !routine_run_val_eq(rrf_fget(m,f,"scale.y"),calc_f32(1.0f)))
                 return rr_unknown("Heal reach requires known unit-scale geometry");
-            /* hit.c:354-378, atck_box2 low byte vs body0..3,
+            /* hit.c:358-382, atck_box2 low byte vs body0..3,
              * with body3 checked only when nonzero (heal_hit_ck). */
             const HitBox *a=&d->hit_boxes.v[ai];
             bool hit=false;
@@ -2982,7 +2982,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         !strcmp(name,"shl0b_00_hit_ck") && n == 2 &&
         routine_run_is_work(args[0]) && args[0].u.work->fx &&
         !strcmp(args[0].u.work->fx->stem,"shl0b_00")) {
-        /* hit.c:354-378 and shl0b_00.c:1113-1125: the shield can
+        /* hit.c:358-382 and shl0b_00.c:1113-1125: the shield can
          * collide with its own master even on a whiff. */
         RrWork *a = args[0].u.work, *b = m->fighter;
         const FdPlDatCharData *d = m->data;
@@ -3169,7 +3169,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     }
     /* Preview only: dm_ef2_set makes W_EF lightning sparks; it reads the master, writes only the sparks,
      * and does not affect the fighter's pose/clock (src/dm_ef2.c:38-179). Do not change timing-generator coverage. */
-    /* pl_land_ef_set emits dust and audio only (src/pl_sub.c:1633-1642). */
+    /* pl_land_ef_set emits dust and audio only (src/pl_sub.c:1648-1657). */
     if (m->preview && (!strcmp(name, "dm_ef2_set") || !strcmp(name, "pl_land_ef_set"))) {
         *out = calc_none();
         return RS_OK;
@@ -3245,7 +3245,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* pl_dmg.c:2466-2475: attack power-up writes these exact fields,
+    /* pl_dmg.c:2563-2572: attack power-up writes these exact fields,
      * clearing mutually exclusive defence and speed power-ups. */
     if (m->preview && !strcmp(name,"atck_plus_set") && n==3 &&
         args[0].kind==CV_WORK && args[0].u.work==m->fighter &&
@@ -3264,7 +3264,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out=calc_none();
         return RS_OK;
     }
-    /* pl_sub.c:1415-1438,1504-1527: both direct flash helpers call
+    /* pl_sub.c:1430-1453,1519-1542: both direct flash helpers call
      * hyper_stop_set, as does ordinary pl_hyper_start. Use the same
      * freeze model, not a separately invented duration. */
     if (m->preview && ((!strcmp(name, "pl_hyper_flash") && n == 3) ||
@@ -3303,7 +3303,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter &&
         args[1].kind == CV_INT && args[1].u.i == 0)
         return RS_MOVE_END;
-    /* pl_com.c:896-954,1303-1335. The representative fresh standing
+    /* pl_com.c:912-970,1319-1351. The representative fresh standing
      * command uses consecutive direction changes and a new button on
      * the final direction (timer 14, enough for light or heavy).
      * Validate the actual command array before admitting its final edge;
@@ -3348,7 +3348,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out=calc_none();
         return RS_OK;
     }
-    /* pl_sub.c:1249-1327. Both mash thresholds are strictly positive
+    /* pl_sub.c:1264-1342. Both mash thresholds are strictly positive
      * regardless of RNG; with no inputs after the initial throw, neither
      * count decreases. Keep the random counters unknown to direct reads. */
     if (((m->preview_throw_crouch && m->data->char_id==1 && m->tick>10) ||
@@ -3454,7 +3454,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* hit.c:287-314: both catch checks return NULL when no throw box
+    /* hit.c:291-318: both catch checks return NULL when no throw box
      * overlaps the target. A preview is explicitly a no-contact whiff. */
     if (m->preview && (!strcmp(name, "pl_catch_ck") || !strcmp(name, "pl_catch_ck2")) &&
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {
@@ -3465,7 +3465,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_int(0);
         return RS_OK;
     }
-    /* pl_dmg.c:2492-2503. Model the explicit armour parameters; resetting to
+    /* pl_dmg.c:2589-2600. Model the explicit armour parameters; resetting to
      * character defaults requires armor_tbl (not modeled here). No hit occurs
      * in preview, but retain the actual fields rather than making the call inert. */
     if (m->preview && !strcmp(name, "armor_set") && n == 4 &&
