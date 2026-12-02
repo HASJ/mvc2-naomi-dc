@@ -11,6 +11,7 @@
 #include "naomi.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 
 static NLA_SYSTEM_FLAG system_flag = {
     NLA_COUNTRY_USA, NLA_ADVSND_ON, NLA_MONITOR_HORIZONTAL, NLA_DISPLAY_31K, { 'B', 'B', 'G', '0' },
@@ -151,9 +152,16 @@ static int user_backup_size;
 static char* user_eeprom;
 static int user_eeprom_size;
 
+long long host_shared_clock;
+int host_saves_off;
+
 static int load_file(const char* name, char* p, int size) {
-    FILE* f = fopen(name, "rb");
+    FILE* f;
     int ok;
+    if (host_saves_off) {
+        return 0;
+    }
+    f = fopen(name, "rb");
     if (f == NULL) {
         return 0;
     }
@@ -182,6 +190,9 @@ void host_save_file(const char* name, const void* p, int size) {
 }
 
 static void save_file(const char* name, const char* p, int size) {
+    if (host_saves_off) {
+        return;
+    }
 #ifdef __3DS__
     if (ctr_save_later(name, p, size)) {
         return;
@@ -256,8 +267,8 @@ void host_clock(struct tm* out) {
     time_t t;
     if (!looked) {
         const char* e = getenv("MVC2_FRAMES") != NULL ? getenv("MVC2_CLOCK") : NULL;
-        fixed = e != NULL;
-        fixed_t = fixed ? (time_t)strtoll(e, NULL, 10) : 0;
+        fixed = e != NULL || host_shared_clock != 0;
+        fixed_t = e != NULL ? (time_t)strtoll(e, NULL, 10) : (time_t)host_shared_clock;
         looked = 1;
     }
     t = fixed ? fixed_t : time(NULL);
@@ -300,4 +311,12 @@ void nla_frame_input(void) {
     if (in->coin) {
         add_credit();
     }
+}
+
+/* the I/O board's part of the game's state: the credits and the report the game reads */
+void nla_state(STATE_ADD add) {
+    add(&credits, sizeof credits, "credits");
+    add(&backup_credit, sizeof backup_credit, "backup_credit");
+    add(nlaJAMMAInput[1], sizeof nlaJAMMAInput[1], "nlaJAMMAInput");
+    add(nlaInput6149, sizeof nlaInput6149, "nlaInput6149");
 }

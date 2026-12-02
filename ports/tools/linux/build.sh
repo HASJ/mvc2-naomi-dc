@@ -15,4 +15,4 @@ docker build --platform linux/386 -q -t mvc2-linux-i386 "$(host "$port/tools/lin
 MSYS_NO_PATHCONV=1 docker run --rm --platform linux/386 -v "$(host "$port"):/port" -v "$(host "$dec"):/decomp:ro" \
     -v "$(host "$out"):/out" -e MVC2_DECOMP=/decomp -w /port mvc2-linux-i386 setarch i686 sh -c \
     "cmake -S . -B build-linux -G Ninja -DCMAKE_PREFIX_PATH=/opt/sdl3 -DMVC2_DECOMP=/decomp -DMVC2_VERSION=$v > /dev/null &&
-     ninja -C build-linux mvc2 mvc2dc && sh tools/linux/package.sh $v build-linux /out"
+     ninja -C build-linux mvc2 mvc2dc mvc2-relay && sh tools/linux/package.sh $v build-linux /out"

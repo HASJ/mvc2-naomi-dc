@@ -271,18 +271,61 @@ index 97c9b1d..5a842de 100644
  
  extern char joy_bnames[NUMBUTTONS][32];
 diff --git a/menu.cpp b/menu.cpp
-index a8d8bd8..82eaf78 100644
+index a8d8bd8..c2398cf 100644
 --- a/menu.cpp
 +++ b/menu.cpp
-@@ -224,6 +224,7 @@ static uint32_t parentstate;
+@@ -166,6 +166,10 @@ enum MENU
+ 	MENU_ARCADE_DIP1,
+ 	MENU_ARCADE_DIP2,
+ 
++	// the program's own page (menu_extra)
++	MENU_EXTRA1,
++	MENU_EXTRA2,
++
+ 	// Minimig
+ 	MENU_MINIMIG_MAIN1,
+ 	MENU_MINIMIG_MAIN2,
+@@ -224,6 +228,10 @@ static uint32_t parentstate;
  static uint32_t menusub = 0;
  static uint32_t menusub_last = 0; //for when we allocate it dynamically and need to know last row
  static uint64_t menumask = 0; // Used to determine which rows are selectable...
 +int menu_core_entry = 0;
++menu_extra_t menu_extra = {};
++static int extra_entry = -1;
++static int extra_rows[16], extra_raw;
  static uint32_t menu_timer = 0;
  static uint32_t menu_save_timer = 0;
  static uint32_t load_addr = 0;
-@@ -2749,16 +2750,20 @@ void HandleUI(void)
+@@ -2125,6 +2133,16 @@ void HandleUI(void)
+ 
+ 			if (!entry) break;
+ 
++			extra_entry = -1;
++			if (!page && menu_extra.label && entry < OsdGetSize() - 2)
++			{
++				if (!last_space) MenuWrite(entry++, "", 0, 0);
++				extra_entry = selentry;
++				MenuWrite(entry++, menu_extra.label, menusub == selentry, 0);
++				menumask = (menumask << 1) | 1;
++				selentry++;
++			}
++
+ 			for (; entry < OsdGetSize() - 1; entry++) MenuWrite(entry, "", 0, 0);
+ 
+ 			// exit row
+@@ -2225,6 +2243,11 @@ void HandleUI(void)
+ 				page = 0;
+ 			}
+ 		}
++		else if (select && !page && extra_entry >= 0 && menusub == (uint32_t)extra_entry && mgl->done)
++		{
++			menustate = MENU_EXTRA1;
++			menusub = 0;
++		}
+ 		else if (select || recent || minus || plus || !mgl->done)
+ 		{
+ 			if (!mgl->done)
+@@ -2749,16 +2772,20 @@ void HandleUI(void)
  			parentstate = MENU_COMMON1;
  			int n;
  
@@ -306,15 +349,104 @@ index a8d8bd8..82eaf78 100644
  
  				if (cfg.osd_lock[0] && !cfg.osd_lock_time)
  				{
+@@ -3437,6 +3464,73 @@ void HandleUI(void)
+ 		}
+ 		break;
+ 
++	case MENU_EXTRA1:
++	{
++		helptext_idx = 0;
++		OsdSetTitle(menu_extra.title);
++		menustate = MENU_EXTRA2;
++		parentstate = MENU_EXTRA1;
++		char line[16][32] = {};
++		uint32_t pick = 0;
++		int max = OsdGetSize() - 1;
++		int n = menu_extra.rows(line, max > 16 ? 16 : max, &pick, &extra_raw);
++		uint32_t picks = 0;
++		for (int i = 0; i < n && !extra_raw; i++) picks += pick >> i & 1;
++		if (menusub > picks) menusub = picks;
++		while (1)
++		{
++			uint32_t selentry = 0;
++			int entry = 0;
++			if (!menusub) firstmenu = 0;
++			adjvisible = 0;
++			menumask = 0;
++			for (; entry < n; entry++)
++			{
++				int can = !extra_raw && (pick >> entry & 1);
++				MenuWrite(entry, line[entry], can && menusub == selentry, 0);
++				if (can)
++				{
++					extra_rows[selentry++] = entry;
++					menumask = (menumask << 1) | 1;
++				}
++			}
++			for (; entry < OsdGetSize() - 1; entry++) MenuWrite(entry, "", 0, 0);
++			MenuWrite(entry, STD_BACK, !extra_raw && menusub == selentry, 0, 0);
++			menusub_last = selentry;
++			menumask = (menumask << 1) | 1;
++			if (!adjvisible) break;
++			firstmenu += adjvisible;
++		}
++	}
++	break;
++
++	case MENU_EXTRA2:
++	{
++		int r = MENU_EXTRA_STAY;
++		if (menu) r = MENU_EXTRA_CLOSE;
++		else if (extra_raw)
++		{
++			int key = select ? MENU_KEY_SELECT : left ? MENU_KEY_LEFT : right ? MENU_KEY_RIGHT : up ? MENU_KEY_UP :
++				down ? MENU_KEY_DOWN : back ? MENU_KEY_BACK : -1;
++			if (key >= 0) r = menu_extra.act(-1, key);
++		}
++		else if (back || (select && menusub == menusub_last)) r = MENU_EXTRA_PARENT;
++		else if (select || left || right || minus || plus)
++		{
++			int key = select ? MENU_KEY_SELECT : (left || minus) ? MENU_KEY_LEFT : MENU_KEY_RIGHT;
++			r = menu_extra.act(extra_rows[menusub], key);
++		}
++		if (r == MENU_EXTRA_STAY && menu_extra.poll) r = menu_extra.poll();
++		if (r == MENU_EXTRA_DRAW) menustate = MENU_EXTRA1;
++		else if (r == MENU_EXTRA_CLOSE) menustate = MENU_NONE1;
++		else if (r == MENU_EXTRA_PARENT)
++		{
++			menustate = MENU_GENERIC_MAIN1;
++			menusub = extra_entry >= 0 ? extra_entry : 0;
++		}
++	}
++	break;
++
+ 	case MENU_ARCADE_DIP2:
+ 		if (menu || left)
+ 		{
 diff --git a/menu.h b/menu.h
-index b69bdfb..db510d5 100644
+index b69bdfb..bf471c1 100644
 --- a/menu.h
 +++ b/menu.h
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,22 @@
  void SelectFile(const char* path, const char* pFileExt, int Options, unsigned char MenuSelect, unsigned char MenuCancel);
  
  void HandleUI(void);
 +extern int menu_core_entry;
++
++// A page of the program's own, as the core page's last line before Exit (label NULL: none). rows fills up to max lines
++// and returns how many; *pick has a bit per line that can be chosen, *raw asks for the keys as they come (no list).
++// key: MENU_KEY_*, row the chosen line (or -1 for raw keys); it returns MENU_EXTRA_*. poll, called while the page
++// shows, returns MENU_EXTRA_* too (STAY: no change).
++enum { MENU_KEY_SELECT, MENU_KEY_LEFT, MENU_KEY_RIGHT, MENU_KEY_UP, MENU_KEY_DOWN, MENU_KEY_BACK };
++enum { MENU_EXTRA_STAY, MENU_EXTRA_DRAW, MENU_EXTRA_CLOSE, MENU_EXTRA_PARENT };
++struct menu_extra_t
++{
++	const char *label, *title;
++	int (*rows)(char (*line)[32], int max, uint32_t *pick, int *raw);
++	int (*act)(int row, int key);
++	int (*poll)(void);
++};
++extern menu_extra_t menu_extra;
  void menu_key_set(unsigned int c);
  void menu_process_save();
  void PrintDirectory(int expand = 0);

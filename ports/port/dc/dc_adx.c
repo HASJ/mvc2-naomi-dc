@@ -37,6 +37,7 @@
 #define ADX_BLOCK 18            /* a channel's 32 samples: a 16-bit scale and 16 bytes of 4-bit deltas */
 
 Sint32 gdFsSeek(GDFS gd, Sint32 offset, Sint32 origin);    /* dc_gd.c */
+GDFS dc_gd_open_host(const char* fname);
 
 struct _adx_talk {
     Sint32 vol;                 /* 0.1 dB steps, 0 the file's own level */
@@ -818,7 +819,7 @@ static void ADXT_StartFname_body(ADXT adxt, char* fname) {
     ctr_stream_close();
     adxt->head = 0;
 #endif
-    if ((adxt->gd = gdFsOpen(fname, NULL)) == NULL) {
+    if ((adxt->gd = dc_gd_open_host(fname)) == NULL) {
         return;
     }
     if (!open_header(adxt)) {

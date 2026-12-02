@@ -9,6 +9,7 @@
 #include <time.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "types.h"
 
 enum {
@@ -181,6 +182,14 @@ static void save_card(void) {
     rename(tmp, path);
 }
 
+void dc_vmu_state(STATE_ADD add) {
+    add(card, sizeof card, "vmu card");
+    add(&present, sizeof present, "vmu present");
+    add(&complete, sizeof complete, "vmu callback");
+    add(done, sizeof done, "vmu done");
+    add(&ndone, sizeof ndone, "vmu done count");
+}
+
 void dc_vmu_flush(void) {
     if (unsaved) {
         unsaved = later = 0;
@@ -287,7 +296,7 @@ int buInit(int capacity, int drives, void* work, void (*func)(void)) {
     (void)work;
     ndone = 0;
     complete = NULL;
-    present = (drives & 1) && (getenv("MVC2_FRAMES") == NULL || getenv("MVC2_VMU") != NULL);
+    present = (drives & 1) && !host_saves_off && (getenv("MVC2_FRAMES") == NULL || getenv("MVC2_VMU") != NULL);
     keep = present;
     later = getenv("MVC2_VMU_LATER") != NULL && atoi(getenv("MVC2_VMU_LATER")) != 0;
     format();

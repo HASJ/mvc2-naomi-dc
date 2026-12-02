@@ -7,6 +7,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "naomi_state.h"
+
 typedef float NLMTX[16];
 
 typedef struct {
@@ -158,9 +160,10 @@ static void stack_init(NLMATRIXSTACK* s, NLMTX* base, int n) {
 }
 
 /* the model stack is the game's array, the others the library's; nlMatrixStack[0] is the one in
-   use, 1 to 3 keep each while another is */
+   use, 1 to 3 keep each while another is. The SH-4's 32-byte rounding is left out: the array has room for n
+   matrices alone, and the stack lies at the same place in it on every host */
 NLMTX* nlInitMatrix(NLMTX* m, int n) {
-    NLMTX* base = (NLMTX*)(((unsigned long)m + 31) & ~31ul);
+    NLMTX* base = m;
     stack_init(&nlMatrixStack[1], base, n);
     stack_init(&nlMatrixStack[2], view_stack, VIEW_DEPTH);
     stack_init(&nlMatrixStack[3], proj_stack, PROJ_DEPTH);
@@ -466,4 +469,76 @@ __attribute__((section(".text.nlhot"))) const float* nl_xmtrx(void) {
 
 __attribute__((section(".text.nlhot"))) const float* nl_view_matrix(void) {
     return *nlMatrixStack[2].matrix;
+}
+
+/* the library's own work, which the game's frames leave set: the matrices, the projection, the random numbers */
+extern uint32_t nl_random_next;
+extern float nl_fade_r, nl_fade_g, nl_fade_b;
+extern float nl_focusX, nl_focusY, nl_focus, nl_sft_pers_x, nl_sft_pers_y, nl_projectMatrixWidth,
+    nl_projectMatrixHeight, nl_projectMatrixLeft, nl_projectMatrixTop, nl_focusX2, nl_focusY2, nl_windowSizeWidth,
+    nl_windowSizeHeight, nl_windowSizeLeft, nl_windowSizeTop, nl_requset_PixelClipping_left,
+    nl_requset_PixelClipping_top, nl_requset_PixelClipping_width, nl_requset_PixelClipping_height;
+extern int32_t nl_reg_clip_xmin, nl_reg_clip_xmax, nl_reg_clip_ymin, nl_reg_clip_ymax, nl_reg_clip_xmin0,
+    nl_reg_clip_xmax0, nl_reg_clip_ymin0, nl_reg_clip_ymax0, nl_reg_clip_start, nl_requset_PixelClipping_on,
+    nl_VGA_flag, nl_PAL_EXT_flag, nl_ext_pal_height;
+extern NLMTX nl_modelviewMatrix, nl_projectMatrix, nl_projConvMat, nl_cnv_proj_pers, nl_cnv_proj_pers0[2];
+extern float nl_sideclip_vector[4][4];
+extern uint8_t nl_objput_param[0x2c];
+
+#define ADD(v) add(&(v), sizeof(v), #v)
+
+void nl_matrices(const void** p, size_t* n) {
+    *p = nlMatrixStack[1].base;
+    *n = nlMatrixStack[1].base != NULL ? (size_t)(nlMatrixStack[1].max + 1) * sizeof(NLMTX) : 0;
+}
+
+void nl_state(STATE_ADD add) {
+    ADD(nlMatrixStack);
+    ADD(matrix_mode);
+    ADD(xm);
+    ADD(view_stack);
+    ADD(proj_stack);
+    ADD(nl_random_next);
+    ADD(nl_fade_r);
+    ADD(nl_fade_g);
+    ADD(nl_fade_b);
+    ADD(nl_focusX);
+    ADD(nl_focusY);
+    ADD(nl_focus);
+    ADD(nl_sft_pers_x);
+    ADD(nl_sft_pers_y);
+    ADD(nl_projectMatrixWidth);
+    ADD(nl_projectMatrixHeight);
+    ADD(nl_projectMatrixLeft);
+    ADD(nl_projectMatrixTop);
+    ADD(nl_focusX2);
+    ADD(nl_focusY2);
+    ADD(nl_windowSizeWidth);
+    ADD(nl_windowSizeHeight);
+    ADD(nl_windowSizeLeft);
+    ADD(nl_windowSizeTop);
+    ADD(nl_requset_PixelClipping_left);
+    ADD(nl_requset_PixelClipping_top);
+    ADD(nl_requset_PixelClipping_width);
+    ADD(nl_requset_PixelClipping_height);
+    ADD(nl_reg_clip_xmin);
+    ADD(nl_reg_clip_xmax);
+    ADD(nl_reg_clip_ymin);
+    ADD(nl_reg_clip_ymax);
+    ADD(nl_reg_clip_xmin0);
+    ADD(nl_reg_clip_xmax0);
+    ADD(nl_reg_clip_ymin0);
+    ADD(nl_reg_clip_ymax0);
+    ADD(nl_reg_clip_start);
+    ADD(nl_requset_PixelClipping_on);
+    ADD(nl_VGA_flag);
+    ADD(nl_PAL_EXT_flag);
+    ADD(nl_ext_pal_height);
+    ADD(nl_modelviewMatrix);
+    ADD(nl_projectMatrix);
+    ADD(nl_projConvMat);
+    ADD(nl_cnv_proj_pers);
+    ADD(nl_cnv_proj_pers0);
+    ADD(nl_sideclip_vector);
+    ADD(nl_objput_param);
 }

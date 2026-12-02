@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "prof.h"
 #include "shinobi.h"
 #include "frame_log.h"
@@ -24,7 +25,14 @@ FRAME_LOG fl;
 #define GD_READER 1
 #endif
 
+#ifdef GD_READER
+static int gd_async(void);
+#define GD_BARRIER (STATE_READ | (gd_async() ? STATE_READ_ASYNC : 0))
+#else
+#define GD_BARRIER STATE_READ
+#endif
 #define GD_MAX_OPEN 16
+#define GD_HOST_OPEN 2          /* the music player's, after the game's */
 #define GDD_DRVSTAT_PAUSE 1
 
 struct GDS_FS_HANDLE {
@@ -49,8 +57,11 @@ static void open_test(void);
 static int no_buf = -1;
 #endif
 static int trace;
-static struct GDS_FS_HANDLE files[GD_MAX_OPEN];
+static struct GDS_FS_HANDLE files[GD_MAX_OPEN + GD_HOST_OPEN];
+static int host_open;
 static struct GDS_FS_HANDLE sys_handle = { NULL, 0, 0, GDD_STAT_COMPLETE };
+/* each game handle's file, as the game's state has it and as the host has it open (they differ after a load) */
+static char state_name[GD_MAX_OPEN][32], host_name[GD_MAX_OPEN][32];
 
 /* the USA disc is told by its program's size and a few of the files it reads first */
 static const struct {
@@ -744,6 +755,7 @@ static int file_now(DC_FILE* d, const char* path) {
 }
 
 size_t dc_file_read(DC_FILE* d, long off, void* to, size_t want) {
+    state_undo_touch(to, want);     /* the kernel's writes into main RAM are no fault the undo log's watch sees */
     if (d->f == NULL && d->later[0] == 0) {
         return dc_image_read(d->lba, d->size, (uint32_t)off, to, want);
     }
@@ -858,7 +870,7 @@ void gdFsFinish(void) {
     host_small_drop();
     keep_close_all();
 #endif
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = 0; i < GD_MAX_OPEN + GD_HOST_OPEN; i++) {
         if (files[i].f != NULL) {
             dc_file_close(files[i].f);
             files[i].f = NULL;
@@ -870,8 +882,22 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec);
 GDFS gdFsOpen(const char* fname, void* dirrec) {
     uint64_t t = fl_now();
     GDFS r = gdFsOpen_body(fname, dirrec);
+    state_barrier = GD_BARRIER;
     fl.open_ns += fl_now() - t;
     return r;
+}
+
+/* a handle of the host's (the music player's), apart from the game's: its reads are no part of the game's state */
+GDFS dc_gd_open_host(const char* fname) {
+    GDFS r;
+    host_open = 1;
+    r = gdFsOpen_body(fname, NULL);
+    host_open = 0;
+    return r;
+}
+
+static int game_handle(GDFS gd) {
+    return gd == NULL || gd < &files[GD_MAX_OPEN] || gd >= &files[GD_MAX_OPEN + GD_HOST_OPEN];
 }
 
 static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
@@ -891,7 +917,7 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
         host_log("fl open %s (frame %u)", fname, host_frame());
     }
 #endif
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = host_open ? GD_MAX_OPEN : 0; i < GD_MAX_OPEN + (host_open ? GD_HOST_OPEN : 0); i++) {
         if (files[i].f == NULL) {
             GDFS gd = &files[i];
 #ifdef GD_READER
@@ -914,6 +940,10 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
                 host_log("gdFsOpen: no %s on the disc", fname);
                 return NULL;
             }
+            if (i < GD_MAX_OPEN) {
+                snprintf(state_name[i], sizeof state_name[i], "%s", fname);
+                memcpy(host_name[i], state_name[i], sizeof host_name[i]);
+            }
             if (getenv("MVC2_TRACE_GD")) {
                 host_log("gd %s %X (frame %u, %d files open)", fname, gd->size, host_frame(), dc_files_open());
             }
@@ -928,6 +958,7 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
 
 static void gdFsClose_body(GDFS gd);
 void gdFsClose(GDFS gd) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     uint64_t t = fl_now();
     gdFsClose_body(gd);
     fl.open_ns += fl_now() - t;
@@ -946,6 +977,9 @@ static void gdFsClose_body(GDFS gd) {
 #endif
         gd->f = NULL;
         PROF_STOP(PZ_GD_OPEN, t0);
+    }
+    if (gd != NULL && gd >= files && gd < &files[GD_MAX_OPEN]) {
+        state_name[gd - files][0] = host_name[gd - files][0] = 0;
     }
 }
 
@@ -1015,6 +1049,7 @@ static Sint32 gdFsRead_body(GDFS gd, Sint32 nsct, void* buf) {
 }
 
 Sint32 gdFsRead(GDFS gd, Sint32 nsct, void* buf) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     uint64_t t = fl_now();
     Sint32 r = gdFsRead_body(gd, nsct, buf);
     fl.sync_ns += fl_now() - t;
@@ -1025,6 +1060,7 @@ Sint32 gdFsRead(GDFS gd, Sint32 nsct, void* buf) {
 }
 
 Sint32 gdFsReqRd32(GDFS gd, Sint32 nsct, void* buf) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     if (gd == NULL || gd->f == NULL) {
         return -1;
     }
@@ -1116,4 +1152,44 @@ Sint32 gdFsReqDrvStat(void) {
 void gdFsEntryErrFuncAll(GDFS_ERRFUNC func, void* obj) {
     (void)func;
     (void)obj;
+}
+
+/* the Dreamcast's part of the game's state: its pads and the disc's handles (not the host's files under them), whose
+   reads complete when looked at */
+void dc_state(STATE_ADD add) {
+    int i;
+    dc_pads_state(add);
+    dc_vmu_state(add);
+    for (i = 0; i <= GD_MAX_OPEN; i++) {
+        struct GDS_FS_HANDLE* h = i < GD_MAX_OPEN ? &files[i] : &sys_handle;
+        add(&h->size, (size_t)((char*)(&h->stat + 1) - (char*)&h->size), "gd handle");
+    }
+    add(state_name, sizeof state_name, "gd files");
+}
+
+/* after a load: the host's files opened and closed to be the state's, so that a load can go back past the game's
+   opens, reads and closes (a disc read on another thread can't follow: MVC2_GD_ASYNC keeps the barrier) */
+void dc_state_loaded(void) {
+    int i;
+#ifdef GD_READER
+    if (gd_async()) {
+        return;
+    }
+#endif
+    for (i = 0; i < GD_MAX_OPEN; i++) {
+        if (strcmp(state_name[i], host_name[i]) != 0) {
+            Sint32 size;
+            if (files[i].f != NULL) {
+                dc_file_close(files[i].f);
+                files[i].f = NULL;
+            }
+            if (state_name[i][0]) {
+                files[i].f = open_file(state_name[i], &size);
+            }
+            memcpy(host_name[i], state_name[i], sizeof host_name[i]);
+#ifdef GD_READER
+            memcpy(files[i].name, state_name[i], sizeof files[i].name);
+#endif
+        }
+    }
 }

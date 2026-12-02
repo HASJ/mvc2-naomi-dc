@@ -23,6 +23,8 @@
 #include "coro.h"
 #include "prof.h"
 #include "nl_port.h"
+#include "naomi_state.h"
+#include "rd.h"
 #include "snd.h"
 
 typedef int (*INTR_FUNC)(void);
@@ -197,8 +199,16 @@ static void init_data(void) {
     }
 }
 
+/* rollback (naomi_state.c): where the game waits for the vertical blank, and how deep its stack is there */
+static void* wait_jb[5];
+static char* wait_low;
+static char* stack_top;
+static int state_on, state_jump;
+int board_resim;
+
 static void game_entry(void* arg) {
     (void)arg;
+    stack_top = __builtin_frame_address(0);
     HOST_CRUMB("the game's main");
     program->main();
     host_log("the game's main() returned");
@@ -258,12 +268,50 @@ int naomi_init(const HOST_PROGRAM* prog, const char* rom_path) {
         return 0;
     }
     arcade = 1;
+    state_program = NULL;
+    state_loaded = NULL;
     board_start(prog);
     return 1;
 }
 
+/* the game's floats as the SH-4 runs them, the same on every host: rounded to nearest, denormals flushed to zero (x86's
+   FTZ and DAZ, ARM's FZ and default NaNs), set at each frame's start on the game's thread, the only one that runs the
+   game's code (a coroutine switch and a load leave it alone). MVC2_FLUSH=0 keeps denormals, but not in netplay */
+int board_flush = -1;
+
+static void float_mode(void) {
+    static int set;     /* 1 once set, 2 once host code was seen to change it */
+    uint32_t was = 0, now = 0;
+    if (board_flush < 0) {
+        board_flush = getenv("MVC2_FLUSH") == NULL || atoi(getenv("MVC2_FLUSH")) != 0;
+    }
+    if (!board_flush) {
+        return;
+    }
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__ volatile("stmxcsr %0" : "=m"(was));
+    now = (was & ~0x6000u) | 0x8040u;                   /* to nearest, FTZ, DAZ */
+    if (now != was) {
+        __asm__ volatile("ldmxcsr %0" : : "m"(now));
+    }
+#elif defined(__arm__) && defined(__ARM_FP)
+    __asm__ volatile("vmrs %0, fpscr" : "=r"(was));
+    now = (was & ~0x00C00000u) | 0x03000000u;           /* to nearest, FZ, DN */
+    if (now != was) {
+        __asm__ volatile("vmsr fpscr, %0" : : "r"(now));
+    }
+#endif
+    if (now != was && set == 1) {
+        host_log("board: host code changed the float mode (%08X): set again each frame", (unsigned)was);
+        set = 2;
+    }
+    set += set == 0;
+}
+
 void naomi_run_frame(void) {
+    int discard = rd_discard;
     PROF_START(t0);
+    float_mode();
     frames++;
     this_frame_us = snd_base_us();
     frames_us += this_frame_us;
@@ -281,7 +329,13 @@ void naomi_run_frame(void) {
     if (frames == 1) {
         HOST_CRUMB("the first switch to the game");
     }
+    if (board_resim) {
+        rd_discard = 1;             /* a frame run again is not drawn */
+    }
     coro_switch(game_coro);
+    if (board_resim) {
+        rd_discard = discard;
+    }
 }
 
 __attribute__((section(".text.nlhot"))) unsigned host_frame(void) {
@@ -300,11 +354,92 @@ void host_poll(void) {
     }
 }
 
+/* the lowest byte of its caller's frame, or near it */
+static __attribute__((noinline)) char* stack_low(void) {
+    volatile char c = 0;
+    uintptr_t a = (uintptr_t)&c;
+    __asm__ volatile("" : "+r"(a));
+    return (char*)(a - 64);
+}
+
+/* the game's wait below the deepest it goes, so that a load can put back the stack above it; wait_deep's frame is
+   below the floor */
+#define WAIT_FLOOR (96 << 10)
+
+/* Some of the game's routines read a local they never set (burst_set's callers leave pos.z unset): the stack below
+   the wait is cleared as the game goes on, so that what they read is the same each time a frame is run, and after a
+   load. MVC2_STATE_FILL=n fills it with n instead, to find such reads. */
+static int stack_fill = -1;
+
+static __attribute__((noinline)) void wait_deep(void) {
+    coro_switch(host_coro);
+    if (stack_fill < 0) {
+        stack_fill = getenv("MVC2_STATE_FILL") != NULL ? atoi(getenv("MVC2_STATE_FILL")) & 0xFF : 0;
+    }
+    memset(stack_top - WAIT_FLOOR, stack_fill, (size_t)(wait_low - (stack_top - WAIT_FLOOR)));
+    if (state_jump) {
+        state_jump = 0;
+        __builtin_longjmp(wait_jb, 1);
+    }
+}
+
 void nlWaitVSync(void) {
     x87_check();
     nl_tex_frame();
-    host_present();
-    coro_switch(host_coro);
+    if (board_resim) {
+        rd_begin_frame();
+    } else {
+        host_present();
+    }
+    if (!state_on) {
+        coro_switch(host_coro);
+        return;
+    }
+    if (__builtin_setjmp(wait_jb) == 0) {
+        size_t pad;
+        wait_low = stack_low();
+        if (stack_top - wait_low > WAIT_FLOOR - 4096) {
+            host_log("state: the game's stack is too deep to keep (%u bytes)", (unsigned)(stack_top - wait_low));
+            abort();
+        }
+        pad = (size_t)(wait_low - (stack_top - WAIT_FLOOR));
+        {
+            volatile char* below = __builtin_alloca(pad + 1024);
+            below[0] = 0;
+            wait_deep();
+        }
+    }
+}
+
+void board_state_on(void) {
+    state_on = 1;
+}
+
+int board_waited(void) {
+    return wait_low != NULL;
+}
+
+size_t board_stack_used(void) {
+    return sizeof wait_jb + (size_t)(stack_top - wait_low);
+}
+
+size_t board_stack_save(void* to) {
+    size_t n = (size_t)(stack_top - wait_low);
+    memcpy(to, wait_jb, sizeof wait_jb);
+    memcpy((char*)to + sizeof wait_jb, wait_low, n);
+    return sizeof wait_jb + n;
+}
+
+void board_stack_load(const void* from, size_t n) {
+    n -= sizeof wait_jb;
+    memcpy(wait_jb, from, sizeof wait_jb);
+    wait_low = stack_top - n;
+    memcpy(wait_low, (const char*)from + sizeof wait_jb, n);
+    state_jump = 1;
+}
+
+const HOST_PROGRAM* board_program(void) {
+    return program;
 }
 
 void nlInitInterrupt(void) {
@@ -401,6 +536,7 @@ int nlaReadROMDMA(uint32_t offset, char* dst, uint32_t size, int wait) {
         host_log("rom %08X -> %08X %X", offset, (uint32_t)(uintptr_t)dst, size);
     }
     host_fills++;
+    state_barrier = STATE_READ;
 #ifdef __3DS__
     if (ctr_rom_dma(offset, dst, size)) {
         return 0;
@@ -420,6 +556,7 @@ void nlaNRSDecodeRead(uint32_t offset, char* dst, uint32_t size, int wait) {
         host_log("packed %08X -> %08X %X", offset, (uint32_t)(uintptr_t)dst, size);
     }
     host_fills++;
+    state_barrier = STATE_READ;
 #ifdef __3DS__
     if (ctr_rom_packed(offset, dst, size)) {
         return;
@@ -437,8 +574,8 @@ int nlaCheckWaitROMDMA(void) {
    each block read since the frame began, and 6600 for the work before the queue runs (6500 to 7500 there), so it reads
    80 blocks (160 KB) a frame and the first fight's 7.5 MB in 52 frames, as Flycast does; the frames the game waits for
    its loads advance its random numbers. On the 3DS, whose SD card streams the ROM, the queue reads 116 KB a frame
-   (speed 256 at 0), or MVC2_LOAD_KB=n. The Dreamcast's program reads its disc apart from it and paces only copies by
-   it, so it is given 0. */
+   (speed 256 at 0), or MVC2_LOAD_KB=n, or as the PC's with MVC2_LOAD_KB=pc. The Dreamcast's program reads its disc
+   apart from it and paces only copies by it, so it is given 0. */
 void nlSysMetricsCpuPowerStart(void) {
     rom_us = 0;
 }
@@ -449,16 +586,32 @@ int32_t nlSysMetricsCpuPowerGet(void) {
     if (!arcade) {
         return 0;
     }
-    if (used < 0) {
+    if (used == -1) {
         const char* e = getenv("MVC2_LOAD_KB");
         int32_t blocks = e != NULL ? atoi(e) / 2 : 0;
         used = blocks <= 0 || blocks >= 15000 / 256 ? 0 : 15000 - blocks * 256;
-        if (used > 0) {
+        if (e != NULL && strcmp(e, "pc") == 0) {
+            used = -2;
+            host_log("load queue: as the PC's (MVC2_LOAD_KB=pc)");
+        } else if (used > 0) {
             host_log("load queue: %ld KB a frame (MVC2_LOAD_KB)", (long)blocks * 2);
         }
     }
-    return used;
+    return used == -2 ? 6600 + rom_us : used;
 #else
     return arcade ? 6600 + rom_us : 0;
 #endif
+}
+
+/* the board's own part of the game's state */
+void board_state(STATE_ADD add) {
+    add(&frames, sizeof frames, "frames");
+    add(&tmr_base, sizeof tmr_base, "tmr_base");
+    add(&frame_polls, sizeof frame_polls, "frame_polls");
+    add(&polls_frame, sizeof polls_frame, "polls_frame");
+    add(&render_done, sizeof render_done, "render_done");
+    add(&imask, sizeof imask, "imask");
+    add(&rom_us, sizeof rom_us, "rom_us");
+    add(intr, sizeof intr, "interrupts");      /* the game sets them as it starts */
+    add(&frame_fn, sizeof frame_fn, "frame_fn");
 }

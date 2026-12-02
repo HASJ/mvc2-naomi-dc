@@ -15,6 +15,7 @@
 #include "prof.h"
 #include "snd.h"
 #include "snd_drv.h"
+#include "naomi_state.h"
 
 #define NLSND_RAM 0xA0800000u
 #define NLSND_G2_BASE 0x5F800000u
@@ -172,7 +173,7 @@ int32_t nlsndSeqRequest(uint32_t request) {
     if (!(request & SND_REQ_VALID)) {
         return -2;
     }
-    if (!snd_enabled() || !inited) {
+    if (!snd_enabled() || !inited || board_resim) {     /* a frame run again after a load was heard the first time */
         return 0;
     }
     if (!snd_defer(seq_work, (int)request, 0)) {
@@ -912,4 +913,11 @@ int snd_frame_extra(const int16_t** out) {
     aica_render(frame_buf, (int)n);
     *out = frame_buf;
     return (int)n;
+}
+
+/* the sound library's part of the game's state: where the packs are, which the game reads back */
+void snd_state(STATE_ADD add) {
+    add(slot, sizeof slot, "sound slots");
+    add(&used, sizeof used, "sound used");
+    add(stream, sizeof stream, "sound streams");
 }

@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -207,8 +208,8 @@ static void read_dev(int i) {
     }
 }
 
-/* the wrapper's page (/dev/shm/mvc2-joy): the reference's MisterJoyShm, its own magic; the unpack's progress, for
-   its OSD, where the page is that long */
+/* the wrapper's page (/dev/shm/mvc2-joy): the reference's MisterJoyShm, its own magic; the unpack's progress, and a
+   line for the player (the netplay's), for its OSD, where the page is that long */
 #define JOY_MAGIC 0x3243564Du        /* "MVC2" */
 typedef struct {
     uint32_t magic, version;
@@ -216,10 +217,14 @@ typedef struct {
     int8_t left_x[2], left_y[2], right_x[2], right_y[2];
     uint32_t unpack_kb, unpack_kb_total;
     char unpack_name[32];
+    uint32_t note_serial;
+    char note[96];
+    uint32_t net_state, net_ping;           /* MISTER_NET_*; ms, or ~0 unknown */
+    char net_code[24];
 } JOY_SHM;
 
 static volatile JOY_SHM* joy;
-static int joy_tried, joy_unpack;
+static int joy_tried, joy_unpack, joy_note, joy_net;
 static uint32_t joy_last[2];
 
 static int joy_open(void) {
@@ -233,7 +238,9 @@ static int joy_open(void) {
     if (path == NULL || (fd = open(path, O_RDWR)) < 0) {
         return 0;
     }
-    joy_unpack = fstat(fd, &st) == 0 && st.st_size >= (off_t)sizeof *joy;
+    joy_unpack = fstat(fd, &st) == 0 && st.st_size >= (off_t)offsetof(JOY_SHM, note_serial);
+    joy_note = joy_unpack && st.st_size >= (off_t)offsetof(JOY_SHM, net_state);
+    joy_net = joy_unpack && st.st_size >= (off_t)sizeof *joy;
     joy = mmap(NULL, sizeof *joy, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
     if (joy == MAP_FAILED || joy->magic != JOY_MAGIC || joy->version != 1) {
@@ -243,6 +250,33 @@ static int joy_open(void) {
     }
     host_log("input: the wrapper's pads, from %s", path);
     return 1;
+}
+
+void mister_note(const char* text) {
+    size_t i;
+    if (!joy_open() || !joy_note) {
+        return;
+    }
+    for (i = 0; i + 1 < sizeof joy->note && text[i] != 0; i++) {
+        joy->note[i] = text[i];
+    }
+    joy->note[i] = 0;
+    __sync_synchronize();
+    joy->note_serial++;
+}
+
+void mister_net_status(unsigned state, int ping, const char* code) {
+    size_t i;
+    if (!joy_open() || !joy_net) {
+        return;
+    }
+    for (i = 0; i + 1 < sizeof joy->net_code && code[i] != 0; i++) {
+        joy->net_code[i] = code[i];
+    }
+    joy->net_code[i] = 0;
+    joy->net_ping = ping >= 0 ? (uint32_t)ping : ~0u;
+    __sync_synchronize();
+    joy->net_state = state;
 }
 
 void mister_unpacking(const char* name, uint32_t done_kb, uint32_t total_kb) {

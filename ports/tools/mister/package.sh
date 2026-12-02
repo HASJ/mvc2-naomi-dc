@@ -17,6 +17,9 @@ cp "$port/MISTER.md" "$s/games/mvc2/README.md"
 lic=$port/LICENSE; [ -f "$lic" ] || lic=$port/../LICENSE    # the public tree has it at its root
 cp "$lic" "$s/games/mvc2/licenses/LICENSE.txt"
 cp "$port/NOTICE.md" "$s/games/mvc2/licenses/NOTICE.md"
+cp "$port/port/ext/gekkonet/LICENSE" "$s/games/mvc2/licenses/GekkoNet.txt"         # netplay's libraries
+cp "$port/port/ext/gekkonet/thirdparty/zpp/LICENSE" "$s/games/mvc2/licenses/zpp_bits.txt"
+cp "$port/port/ext/monocypher/LICENCE.md" "$s/games/mvc2/licenses/Monocypher.txt"
 cp "$port/tools/mister/agpl/LICENSE" "$port/tools/mister/agpl/NOTICE.md" "$s/games/mvc2/licenses/MiSTer_MVC2/"
 cp "$port/tools/mister/agpl/wrapper/"* "$port/tools/mister/build-hps.sh" "$s/games/mvc2/licenses/MiSTer_MVC2/source/"
 cp "$port/tools/mister/mvc2_setup.sh" "$s/Scripts/mvc2_setup.sh"

@@ -22,6 +22,7 @@
 #include "mister_front.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #include "../nl/nl_port.h"
 #include "rd_gl1.h"
@@ -30,6 +31,9 @@
 #include "snd_drv.h"
 #include "test_mode.h"
 #include "menu_font.h"
+#ifdef MVC2_NETPLAY
+#include "net_play.h"
+#endif
 
 int fl_timing;
 
@@ -145,6 +149,11 @@ static void read_input(void) {
     if (!test_run) {
         mister_input_read(&input);
     }
+#ifdef MVC2_NETPLAY
+    if (net_on()) {
+        input.test = 0;     /* netplay: no test mode, which would stop this side's game */
+    }
+#endif
     if (input.test && !test_held && strstr(game_title(), "Dreamcast") == NULL) {
         test_mode_open("A", "B");
         test_open = 1;
@@ -255,6 +264,56 @@ static void screenshot(const uint32_t* px, const char* kind) {
 
 static double frame_rate;
 static uint64_t next_frame;
+
+#ifdef MVC2_NETPLAY
+/* netplay's schedule: a frame each vblank of the display, counted by the clock at the boards' rate (the display's is a
+   little faster, and a count that runs ahead of it is put back). Netplay holds frames when ahead; with
+   MVC2_NET_CATCHUP=1 it also makes up frames run late unshown (up to half a second) and runs net_step's extra ones. */
+#define NET_PERIOD_US (858.0 * 525.0 / 27.0)
+static double net_debt;
+static uint64_t net_t0;
+static int64_t net_counted;         /* the frames run and held, against the vblanks since net_t0 */
+static unsigned net_held, net_held_last, net_extra, net_late;
+static int net_hide;                /* a frame run unshown: nothing drawn or swapped */
+static int net_waited;
+
+static int64_t net_behind(void) {
+    uint64_t now = mister_us();
+    int64_t d;
+    if (net_t0 == 0) {
+        net_t0 = now;
+    }
+    d = (int64_t)((double)(now - net_t0) / NET_PERIOD_US) - net_counted;
+    if (d < 0 || d > 30) {
+        net_counted += d;
+        d = 0;
+    }
+    return d;
+}
+
+static void net_hold(void) {
+    uint64_t until = mister_us() + (uint64_t)NET_PERIOD_US;
+    net_counted++;
+    net_held++, net_held_last = host_frame();
+    if (net_held <= 200) {
+        host_log("netplay: frame %u held", net_held_last);
+    }
+    while (mister_us() < until) {
+        usleep(1000);
+        net_poll();
+    }
+}
+
+static void net_unshown(void) {
+    int discard = rd_discard;
+    net_hide = 1, rd_discard = 1;
+    if (net_frame(&input, test_run)) {
+        net_counted++;
+        mister_audio_frame();
+    }
+    net_hide = 0, rd_discard = discard;
+}
+#endif
 
 /* after mvc2.cfg is read: its rate, for the timer, the scan (mister_pinedra.c) and the sound */
 static void pace_init(void) {
@@ -585,7 +644,13 @@ static void present_gl(uint64_t start) {
     rd_begin_frame();
     drawn = span_us();
     span_add(T_DRAW, drawn - start);
+#ifdef MVC2_NETPLAY
+    net_poll();     /* the other side's packets on either side of the swap's wait for the vblank, not a frame later */
+#endif
     mister_gl_swap();
+#ifdef MVC2_NETPLAY
+    net_poll();
+#endif
     span_add(T_OUT, span_us() - drawn);
     pace();
     present_us += span_us() - start;
@@ -631,6 +696,12 @@ static void state_log(void) {
 
 void host_present(void) {
     uint64_t start = span_us(), cpu = span_cpu();
+#ifdef MVC2_NETPLAY
+    if (net_hide) {
+        rd_begin_frame();
+        return;
+    }
+#endif
     state_log();
     mister_prof_phase = 1;
     if (mister_gl_piped()) {
@@ -763,6 +834,10 @@ static void on_stop(int sig) {
     stop_req = 1;
 }
 
+int mister_stopping(void) {
+    return stop_req;
+}
+
 /* an abort or a fault: the thread's stack to stderr (the run's log), by address, for addr2line on the build's
    unstripped binary; then the signal as it would have been */
 extern char __executable_start[], etext[];
@@ -812,6 +887,27 @@ int main(int argc, char** argv) {
     long frames_left = getenv("MVC2_FRAMES") ? atol(getenv("MVC2_FRAMES")) : -1;
     uint64_t frame_start = 0;
     test_run = frames_left >= 0;
+#ifdef MVC2_NETPLAY
+    /* MVC2_NET="--host PORT" or "--join IP:PORT" (env.txt's, or a test's), as the command line takes them */
+    {
+        static char line[128], *args[16];
+        const char* e = getenv("MVC2_NET");
+        int n = 0, i;
+        char* w;
+        if (e != NULL && strlen(e) < sizeof line && argc < 12) {
+            for (i = 0; i < argc; i++) {
+                args[n++] = argv[i];
+            }
+            strcpy(line, e);
+            for (w = strtok(line, " "); w != NULL && n < 15; w = strtok(NULL, " ")) {
+                args[n++] = w;
+            }
+            args[n] = NULL;
+            argc = n, argv = args;
+        }
+    }
+    net_args(&argc, argv);
+#endif
     hunting = hunt_init(!test_run);
     atexit(mister_log_flush);
     stat_every = test_run ? 300 : 0;
@@ -857,6 +953,12 @@ int main(int argc, char** argv) {
     mister_prof_start();
     host_keep_start();
     rd_begin_frame();
+    state_test_on();
+#ifdef MVC2_NETPLAY
+    if (!mister_net_start()) {
+        return MISTER_NET_EXIT;
+    }
+#endif
     if (!start_game()) {
         return pick_why() != PICK_QUIT ? 10 + pick_why() : 1;
     }
@@ -890,7 +992,53 @@ int main(int argc, char** argv) {
         gap_check(&gap);
         start = span_us(), presenting = present_us;
         cpu = span_cpu(), cpu_presenting = present_cpu;
-        naomi_run_frame();
+#ifdef MVC2_NETPLAY
+        if (net_on()) {
+            /* once a frame, not each ms of a wait */
+            if (!net_waited) {
+                double step = mister_net_catches_up() ? net_step() : net_slow();
+                net_debt = step != 0 ? net_debt + step : 0;
+            }
+            net_waited = 0;
+            mister_net_frame();
+            if (net_debt >= 1) {
+                net_debt -= 1;
+                net_hold();
+                continue;
+            }
+            if (net_debt <= -1) {
+                net_debt += 1;
+                net_extra++;
+                net_unshown();
+            } else if (mister_net_catches_up() && net_t0 != 0 && net_behind() >= 1) {
+                net_late++;
+                net_unshown();
+            }
+            if (!net_frame(&input, test_run)) {
+                /* a wait on the other side: a held frame, or one the schedule makes up after */
+                if (net_wait_holds()) {
+                    net_hold();
+                } else {
+                    usleep(1000);
+                    net_poll();
+                    net_waited = 1;
+                }
+                if (net_over() || mister_input_quit() || stop_req) {
+                    break;
+                }
+                continue;
+            }
+            net_counted++;
+            if (net_t0 == 0) {
+                net_behind();
+            }
+        } else
+#endif
+        {
+            state_test_before(&input, 0);
+            naomi_run_frame();
+            state_test_after(&input);
+        }
         sounded = span_us();
         span_add(T_CPU, span_cpu() - cpu - (present_cpu - cpu_presenting));
         mister_prof_phase = 2;
@@ -912,10 +1060,26 @@ int main(int argc, char** argv) {
         if ((frames_left > 0 && --frames_left == 0) || (hunt_done && test_run) || mister_input_quit() || stop_req) {
             break;
         }
+#ifdef MVC2_NETPLAY
+        if (net_on() && net_over()) {
+            break;
+        }
+#endif
     }
     if (frame_file != NULL) {
         fclose(frame_file);
     }
+    state_test_report();
+#ifdef MVC2_NETPLAY
+    if (net_over()) {
+        host_log("netplay: %s", net_over_text());
+        mister_note(net_over_text());
+        mister_net_status(MISTER_NET_OVER, -1, "");
+    }
+    host_log("netplay: %u frames held (the last at frame %u), %u run unshown to make up for late ones, %u more for the "
+             "other side", net_held, net_held_last, net_late, net_extra);
+    net_report();
+#endif
     mister_save_flush();
     mister_prof_stop();
     snd_close();
@@ -924,5 +1088,10 @@ int main(int argc, char** argv) {
     if (stat_every != 0) {
         host_stub_report();
     }
+#ifdef MVC2_NETPLAY
+    if (net_play()) {
+        return MISTER_NET_EXIT;
+    }
+#endif
     return 0;
 }

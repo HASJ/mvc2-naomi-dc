@@ -196,6 +196,72 @@ audio_exclusive = on
   holds it, or an ASIO host runs it at another sample rate: set the output's format (Windows' Sound settings, the
   output's Properties, Advanced) to that rate, such as 44100 Hz.
 
+## Netplay
+
+Two players over a LAN or the internet ([GekkoNet](https://github.com/HeatXD/GekkoNet)), each with their own
+player 1 controls. Both need the same release and the data of the version the host plays. Both start from the
+game's own defaults, with no saves read or written, and the host's unlock and free play. F1, F2 and F9 are off while
+playing; Escape leaves.
+
+**From the game:** F1, then **Netplay**:
+
+- **Host:** the game starts again and waits for the other player, showing your code. Ctrl+C (or Y on a pad)
+  copies it; send it to them. On the same network they don't need it.
+- **Join on this network:** joins the first game hosted on your network.
+- **Join with code or IP:** type or paste (Ctrl+V) the host's code, or an `IP:PORT`, then Enter. On a pad, A puts
+  the code together a character at a time with up and down. A code copied before opening the page is filled in.
+
+If a router keeps the joining side out, its screen shows a code of its own: the host pastes it into **Their code**
+on their screen, and each router then lets the other in.
+
+**From the command line** (a shortcut, a launcher or a chat bot's link; on Linux, the AppImage in place of `mvc2`):
+
+- `mvc2 --host` (or `--host PORT`) hosts.
+- `mvc2 --join CODE`, `mvc2 --join IP:PORT` or `mvc2 --join lan` joins.
+- `mvc2 mvc2://join/CODE` opens the Netplay page with the code filled in; the player presses Enter to join. A
+  `mvc2://` link handler can hand the game this.
+
+**In `mvc2.cfg`**, for a machine that should always host or join, and for the mode and the delay:
+
+- **On a LAN:** one side sets `net_host = 7000` in `mvc2.cfg` (or starts `mvc2 --host 7000`), the other
+  `net_join = lan`. The joining side finds the host on the network by itself.
+- **Over the internet, with a code:** the host shows a code such as `600010-302N4H-MASW94` once it has asked a
+  STUN server (`stun.l.google.com` unless `net_stun` names another) for its public address. The other player
+  sets `net_join = 600010-302N4H-MASW94`. If the host's router doesn't let them in, the joining side shows its own
+  code: the host enters it on its screen (or sets `net_peer =` that code and starts again, when its own code is
+  new), and each side's router then lets the other in. A code holds your public address and a key that is new
+  each time you host: only someone with it can join from the internet. Give it only to the player you mean to
+  play, and keep it off a stream. `net_stun = off` asks no server.
+- **Over the internet, by address:** the host forwards its UDP port on the router and sets `net_open = on`, which
+  lets anyone who finds the port join; the other player sets `net_join = 203.0.113.10:7000`. On a LAN or a VPN
+  (Radmin, Hamachi) an address needs neither.
+- **Through a relay, so that neither player sees the other's address:** the host sets `net_relay =` a relay's
+  address (`relay.example.org:7100`, someone's server running `mvc2-relay`). Its code is then the relay's, and the
+  other player joins it as any code. The relay also gets through routers that keep a direct game out.
+
+Everything after the handshake is encrypted, with keys agreed for the session; a code's key goes into them, so only
+someone who has the code can join or listen in. If the two games ever go out of step (a different build, or a
+cheat changing one side's memory), the match stops and says so. When it ends, the screen says how often the other
+side's input stopped for a tenth of a second or more, the mark of a bad line or a lag switch.
+
+The feel:
+
+- **Rollback** (the PC's, Linux's and the MiSTer's default): `net_delay` frames of input delay, and up to
+  `net_prediction` frames (8) played ahead of the other side's input, then put right when it comes. `net_delay =
+  auto` (the default) sets the delay from the ping: 1 up to a one-way trip of about 45 ms, then a frame more
+  for each 17 ms, up to 5.
+- **Delay-based** (`net_mode = delay`, and always against a 3DS or a PSP): each frame waits for the other side's
+  input, never put right afterwards. Its delay is at least what the ping needs.
+
+The two sides play the lower of their settings: if one plays delay-based, both do; the longer delay and the smaller
+prediction win; both run at the slower side's frame rate.
+
+**A LAN tournament:** wired, both sides delay-based with a frame of delay (`net_mode = delay`, `net_delay = 1`):
+on a wired LAN the inputs come within a few milliseconds, so nothing is ever put right, and a late packet holds both
+screens a frame rather than redrawing a moment that both players saw. On the MiSTer against a PC it ran as smoothly as
+local play. `net_delay = 0` adds no latency to the board's own but makes each frame wait for the other side's input;
+the MiSTer then had a few more slow frames.
+
 ## Sound
 
 The AICA's own driver runs on an emulated ARM7 with its DSP; the Dreamcast's ADX music is decoded by the

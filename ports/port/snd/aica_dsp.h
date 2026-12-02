@@ -17,6 +17,7 @@ typedef struct {
     uint8_t* ring;
     uint32_t rbl_mask;
     int32_t unpack[32];     /* the translator's: a word's sign and exponent, as its top bits and its shift */
+    int32_t* window;        /* and its copy of temp: temp[(n + mdec) & 127] at window[n] */
 } DSP_REGS;
 
 /* a step of the program, decoded when the program changes */
@@ -36,6 +37,8 @@ enum {
 /* the program as ARM code, run a sample at a time with the same results as aica.c's dsp_sample where its ring
    doesn't wrap at the RAM's end and is past the sound CPU's code; its words, or 0 */
 int aica_dsp_jit_make(const DSP_STEP* prog, int n, DSP_REGS* d);
+void aica_dsp_jit_enter(DSP_REGS* d);   /* temp into the program's copy, before its samples */
 void aica_dsp_jit_run(DSP_REGS* d, const int32_t* mix);
+void aica_dsp_jit_leave(DSP_REGS* d);   /* and back */
 
 #endif

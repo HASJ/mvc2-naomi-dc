@@ -4,7 +4,8 @@
  *
  *   MVC2_HUNT=script  MVC2_HUNT_SYMS=name=addr,...  MVC2_HUNT_DUMP=name:len,...  MVC2_HUNT_TRACE=file
  *
- * The script's "sym NAME ADDR" lines name addresses as MVC2_HUNT_SYMS does, before the lines that use them.
+ * The script's "sym NAME ADDR" lines name addresses as MVC2_HUNT_SYMS does. The addresses are the executable's as
+ * linked; hunt_init's among them gives how far it loaded from there.
  */
 
 #include <stdio.h>
@@ -41,6 +42,7 @@ static int ndumps;
 static FILE* trace;
 static int tracing, quiet;
 static uint32_t timer_addr, last_timer = 0xFFFFFFFF;
+static uint32_t slide;     /* how far the executable loaded from its link address (ASLR) */
 
 static uint32_t sym(const char* name) {
     int i;
@@ -53,11 +55,19 @@ static uint32_t sym(const char* name) {
     exit(2);
 }
 
+/* a number, or &NUMBER: an address in the executable as linked */
+static uint32_t value_of(const char* s) {
+    return s[0] == '&' ? (uint32_t)strtoul(s + 1, NULL, 0) + slide : (uint32_t)strtoul(s, NULL, 0);
+}
+
 /* NAME, NAME+OFF or a number */
 static uint32_t addr_of(const char* s) {
     char name[32];
     const char* plus = strchr(s, '+');
     size_t n = plus ? (size_t)(plus - s) : strlen(s);
+    if (s[0] == '&') {
+        return value_of(s);
+    }
     if (s[0] >= '0' && s[0] <= '9') {
         return (uint32_t)strtoul(s, NULL, 0);
     }
@@ -91,6 +101,22 @@ static uint32_t keys_of(const char* s) {
     return bits;
 }
 
+/* the script's sym lines, before its other lines are read */
+static void load_syms(const char* path) {
+    FILE* f = fopen(path, "r");
+    char line[256], w[3][64];
+    if (f == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (sscanf(line, "%63s %63s %63s", w[0], w[1], w[2]) == 3 && strcmp(w[0], "sym") == 0 && nsyms < MAX_SYMS) {
+            snprintf(syms[nsyms].name, sizeof syms[nsyms].name, "%.31s", w[1]);
+            syms[nsyms++].addr = (uint32_t)strtoul(w[2], NULL, 0);
+        }
+    }
+    fclose(f);
+}
+
 static void load(const char* path) {
     FILE* f = fopen(path, "r");
     char line[256];
@@ -108,12 +134,8 @@ static void load(const char* path) {
         if (n < 1 || w[0][0] == '#') {
             continue;
         }
-        if (strcmp(w[0], "sym") == 0 && n == 3) {
-            if (nsyms < MAX_SYMS) {
-                snprintf(syms[nsyms].name, sizeof syms[nsyms].name, "%.31s", w[1]);
-                syms[nsyms++].addr = (uint32_t)strtoul(w[2], NULL, 0);
-            }
-            continue;
+        if (strcmp(w[0], "sym") == 0) {
+            continue;   /* read first, by load_syms */
         }
         if ((strcmp(w[0], "wait") == 0 || strcmp(w[0], "waitne") == 0 || strcmp(w[0], "poke") == 0 ||
              strcmp(w[0], "keep") == 0) && n == 4) {
@@ -121,13 +143,13 @@ static void load(const char* path) {
             o->op = w[0][0] == 'p' ? OP_POKE : w[0][0] == 'k' ? OP_KEEP : strcmp(w[0], "wait") == 0 ? OP_WAIT : OP_WAITNE;
             o->addr = addr_of(w[1]);
             o->size = atoi(w[2]);
-            o->val = (uint32_t)strtoul(w[3], NULL, 0);
+            o->val = value_of(w[3]);
         } else if (strcmp(w[0], "until") == 0 && n >= 5) {
             /* until ADDR SIZE VALUE KEYS1 [KEYS2]: tap the keys every 16 frames until it holds */
             o->op = OP_UNTIL;
             o->addr = addr_of(w[1]);
             o->size = atoi(w[2]);
-            o->val = (uint32_t)strtoul(w[3], NULL, 0);
+            o->val = value_of(w[3]);
             o->keys[0] = keys_of(w[4]);
             o->keys[1] = n >= 6 ? keys_of(w[5]) : 0;
         } else if (strcmp(w[0], "frames") == 0 && n == 2) {
@@ -163,21 +185,51 @@ static void load(const char* path) {
 
 static OP* kept[64];
 static int nkept;
+int hunt_poked;
+
+HUNT_POKE* hunt_pokes;
+int hunt_npokes;
+static int pokes_most;
+
+void hunt_poke(const HUNT_POKE* p) {
+    if (p->size == 1) {
+        *(volatile uint8_t*)(uintptr_t)p->addr = (uint8_t)p->val;
+    } else if (p->size == 2) {
+        *(volatile uint16_t*)(uintptr_t)p->addr = (uint16_t)p->val;
+    } else {
+        *(volatile uint32_t*)(uintptr_t)p->addr = p->val;
+    }
+}
 
 static void poke(const OP* o) {
-    if (o->size == 1) {
-        *(volatile uint8_t*)(uintptr_t)o->addr = (uint8_t)o->val;
-    } else if (o->size == 2) {
-        *(volatile uint16_t*)(uintptr_t)o->addr = (uint16_t)o->val;
-    } else {
-        *(volatile uint32_t*)(uintptr_t)o->addr = o->val;
+    HUNT_POKE p;
+    p.addr = o->addr;
+    p.val = o->val;
+    p.size = o->size;
+    hunt_poked = 1;
+    hunt_poke(&p);
+    if (hunt_npokes == pokes_most) {
+        HUNT_POKE* more = realloc(hunt_pokes, (size_t)(pokes_most + 1024) * sizeof *more);
+        if (more == NULL) {
+            return;
+        }
+        hunt_pokes = more;
+        pokes_most += 1024;
     }
+    hunt_pokes[hunt_npokes++] = p;
 }
 
 static uint32_t peek(uint32_t a, int size) {
     return size == 1 ? *(volatile uint8_t*)(uintptr_t)a : size == 2 ? *(volatile uint16_t*)(uintptr_t)a
                                                                      : *(volatile uint32_t*)(uintptr_t)a;
 }
+
+/* an ARM build's code is Thumb: a pointer to it has its low bit set, the symbol not */
+#ifdef __arm__
+#define HUNT_CODE_MASK ~1u
+#else
+#define HUNT_CODE_MASK ~0u
+#endif
 
 int hunt_init(int no_log) {
     const char* script = getenv("MVC2_HUNT");
@@ -193,6 +245,19 @@ int hunt_init(int no_log) {
         }
         s = strchr(s, ',');
         s = s ? s + 1 : NULL;
+    }
+    load_syms(script);
+    {
+        int i;
+        for (i = 0; i < nsyms; i++) {
+            if (strcmp(syms[i].name, "hunt_init") == 0) {
+                slide = ((uint32_t)(uintptr_t)hunt_init & HUNT_CODE_MASK) - syms[i].addr;
+            }
+        }
+        for (i = 0; i < nsyms; i++) {
+            syms[i].addr += slide;
+        }
+        fprintf(stderr, "hunt: slide 0x%X\n", (unsigned)slide);   /* for the tools' pointer compares */
     }
     load(script);
     timer_addr = sym("sys_work") + 0x1C;    /* game_timer0 */
@@ -217,6 +282,7 @@ int hunt_frame(HOST_INPUT* in, unsigned frame) {
     uint32_t timer = peek(timer_addr, 4);
     int i;
     in->coin = 0;
+    hunt_npokes = 0;
     if (timer == last_timer) {
         /* the game did not move: keep what is held */
         in->player[0] = late[0], in->player[1] = late[1];
@@ -299,5 +365,7 @@ int hunt_frame(HOST_INPUT* in, unsigned frame) {
     in->coin = late_coin;
     late[0] = held[0], late[1] = held[1];
     late_coin = coin_now;
+    last_timer = peek(timer_addr, 4);   /* as the script's writes left it: a netplay side may call again before
+                                           the next frame */
     return pc >= nops;
 }

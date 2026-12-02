@@ -10,4 +10,15 @@
 int hunt_init(int no_log);     /* no_log: no line as the script moves on */
 int hunt_frame(HOST_INPUT* in, unsigned frame);
 
+extern int hunt_poked;     /* the script wrote the game's memory */
+
+/* the frame's writes, for a rollback to write again (netplay.c's stress session) */
+typedef struct {
+    uint32_t addr, val;
+    int size;
+} HUNT_POKE;
+extern HUNT_POKE* hunt_pokes;
+extern int hunt_npokes;
+void hunt_poke(const HUNT_POKE* p);
+
 #endif

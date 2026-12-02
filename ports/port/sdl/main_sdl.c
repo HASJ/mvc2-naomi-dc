@@ -16,6 +16,7 @@
 #include "naomi_host.h"
 #include "snd.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #ifdef MVC2_SDL3
 #include "rd_gpu.h"
@@ -26,6 +27,10 @@
 #include "menu_sdl.h"
 #include "test_mode.h"
 #include "hunt.h"
+#ifdef MVC2_NETPLAY
+#include "netplay.h"
+#include "netmenu_sdl.h"
+#endif
 #ifdef _WIN32
 #include "console_win32.h"
 #include "display_win32.h"
@@ -232,6 +237,41 @@ static int sync_keep;       /* after a stall, the frames kept on the display's r
 #ifdef MVC2_SDL3
 static void sync_snap(void);
 #endif
+static double pace_slow;    /* netplay: each frame this much longer (or shorter), to keep in step with the other side */
+static int pace_skip;       /* a frame run outside the schedule: no wait, not shown */
+
+#ifdef MVC2_NETPLAY
+/* tests: MVC2_NET_FIXED=1 keeps in step as a front at a fixed rate must (the MiSTer's), with frames left out or run
+   extra; MVC2_NET_FIXED=2 as the 3DS does, only leaving frames out and never catching up; MVC2_NET_STALL=every,ms stalls every so many frames, as a busy PC does */
+static int net_fixed, net_held, net_extra, stall_every, stall_ms, net_frames;
+static double net_debt;
+static int net_ui;          /* started by the netplay page (--host or --join, not a test): its end goes back to the game */
+#endif
+
+#ifdef MVC2_NETPLAY
+void net_set_rate(double hz) {
+    if (frame_rate > 0) {
+        frame_rate = hz;    /* a test run stays unpaced */
+        snd_set_rate(frame_rate);
+    }
+}
+#endif
+
+static int netting(void) {
+#ifdef MVC2_NETPLAY
+    return net_on();
+#else
+    return 0;
+#endif
+}
+
+static int holds_only(void) {
+#ifdef MVC2_NETPLAY
+    return net_fixed == 2;
+#else
+    return 0;
+#endif
+}
 
 /* after mvc2.cfg is read: its rate, and each frame's sound as long */
 static void pace_init(void) {
@@ -239,31 +279,56 @@ static void pace_init(void) {
     snd_set_rate(frame_rate);
 }
 
-/* sleep most of the way, then spin the last 2 ms */
-static void pace(void) {
+/* sleep most of the way, then spin the last 2 ms; 1 when the frame is a whole frame late (behind after a stall) */
+static int pace(void) {
     double freq = (double)SDL_GetPerformanceFrequency(), step, now;
+    int late;
     snd_set_rate(frame_rate);   /* again after a restart, which puts the sound's statics back */
+    if (pace_skip) {
+        return 1;
+    }
     if (frame_rate <= 0) {
-        return;
+        return 0;
     }
-    step = sync_step > 0 ? sync_step : freq / frame_rate;
-    now = (double)SDL_GetPerformanceCounter();
-    if (next_at == 0 || (now > next_at + step * 4 && !sync_keep)) {
-        next_at = now;      /* after a stall, don't catch up */
-    } else if (now > next_at + step * 4) {
-        next_at += floor((now - next_at) / step) * step;
-    }
+    if (netting()) {
+        /* netplay keeps the timer's steps, a little longer or shorter to keep in step with the other side */
+        step = freq / frame_rate * (1.0 + pace_slow);
+        now = (double)SDL_GetPerformanceCounter();
+        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30)) {
+            next_at = now;  /* after a stall, don't catch up (up to half a second, unless it holds only) */
+        }
+    } else {
+        step = sync_step > 0 ? sync_step : freq / frame_rate;
+        now = (double)SDL_GetPerformanceCounter();
+        if (next_at == 0 || (now > next_at + step * 4 && !sync_keep)) {
+            next_at = now;  /* after a stall, don't catch up */
+        } else if (now > next_at + step * 4) {
+            next_at += floor((now - next_at) / step) * step;
+        }
 #ifdef MVC2_SDL3
-    sync_snap();
+        sync_snap();
 #endif
+    }
     while (now < next_at) {
         double left_ms = (next_at - now) * 1000 / freq;
+#ifdef MVC2_NETPLAY
+        if (netting()) {
+            static double polled;
+            if (now - polled > freq / 2000) {
+                net_poll();     /* the other side's packets as they come, half a ms apart */
+                polled = now;
+            }
+            left_ms = left_ms > 3 ? 3 : left_ms;
+        }
+#endif
         if (left_ms > 2) {
             SDL_Delay((Uint32)(left_ms - 2));
         }
         now = (double)SDL_GetPerformanceCounter();
     }
+    late = now >= next_at + step;
     next_at += step;
+    return late;
 }
 
 #ifdef MVC2_SDL3
@@ -731,8 +796,11 @@ static void show(SDL_Texture* t) {
         window_shot[0] = 0;
     }
 #endif
-    pace();
-    SDL_RenderPresent(renderer);
+    /* in netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made
+       up, and the side that fell behind catches up */
+    if (!pace() || !netting() || holds_only()) {
+        SDL_RenderPresent(renderer);
+    }
 #ifdef MVC2_SDL3
     watch_vsync();
 #endif
@@ -1307,6 +1375,16 @@ static int draw_wrapped(int x, int y, int cols, const char* text, uint32_t color
     return y;
 }
 
+/* a front end's own screen (netplay's), at the game's size */
+void page_show(const uint32_t* pixels) {
+    SDL_UpdateTexture(screen, NULL, pixels, RD_WIDTH * 4);
+    show(screen);
+}
+
+int page_window_event(const SDL_Event* e) {
+    return window_key(e);
+}
+
 /* what data is missing, until Enter finds it (1) or Escape quits (0) */
 static int missing_screen(int argc, char** argv) {
     if (pick_message()[0] == 0 || getenv("MVC2_FRAMES") != NULL) {
@@ -1329,6 +1407,7 @@ static int missing_screen(int argc, char** argv) {
         SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
         show(screen);
         while (SDL_PollEvent(&e)) {
+            input_event(&e);
             if (window_key(&e)) {
                 continue;
             }
@@ -1388,6 +1467,13 @@ int main(int argc, char** argv) {
     int quit = 0;
     long frames_left = getenv("MVC2_FRAMES") ? atol(getenv("MVC2_FRAMES")) : -1;
 
+#ifdef MVC2_NETPLAY
+    net_ui = net_args(&argc, argv) && frames_left < 0;
+    net_fixed = getenv("MVC2_NET_FIXED") != NULL ? atoi(getenv("MVC2_NET_FIXED")) : 0;
+    if (getenv("MVC2_NET_STALL") != NULL) {
+        sscanf(getenv("MVC2_NET_STALL"), "%d,%d", &stall_every, &stall_ms);
+    }
+#endif
     test_run = frames_left >= 0;
 #ifdef _WIN32
     console_read = console_start();
@@ -1438,10 +1524,30 @@ int main(int argc, char** argv) {
     }
     host_keep_start();
     rd_begin_frame();
+    state_test_on();
+#ifdef MVC2_NETPLAY
+    if (!net_connect(window, net_ui)) {
+        if (!net_ui || net_quit_asked()) {
+            return 1;
+        }
+        net_relaunch(NULL, NULL);   /* given up, or refused: back to the game */
+        if (gpu || glr) {
+            close_renderer();
+        }
+        SDL_Quit();
+        net_relaunch_go(argv);
+        return 0;
+    }
+#endif
     if (!start_game()) {
         not_started();
         return 1;
     }
+#ifdef MVC2_NETPLAY
+    if (net_link()[0] != 0 && !test_run) {
+        menu_open_join(net_link());     /* a mvc2://join/CODE link: the player chooses to join */
+    }
+#endif
     while (!quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -1462,16 +1568,31 @@ int main(int argc, char** argv) {
                 }
                 continue;
             }
+#ifdef MVC2_NETPLAY
+            /* netplay: no menus, test mode or switch, which would stop this side's game */
+            if (net_on() && e.type == SDL_EVENT_KEY_DOWN && (key_sym(&e) == SDLK_F2 || key_sym(&e) == SDLK_F9)) {
+                continue;
+            }
+#endif
             if (e.type == SDL_EVENT_KEY_DOWN && key_scancode(&e) == SDL_SCANCODE_F2 && !e.key.repeat &&
                 !menu_active() && strstr(game_title(), "Dreamcast") == NULL) {
                 test_mode_open("ENTER", "ESC");
                 test_open = 1;
                 continue;
             }
+#ifdef MVC2_NETPLAY
+            if (!net_on() && menu_event(&e)) {
+#else
             if (menu_event(&e)) {
+#endif
                 continue;
             }
             if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_ESCAPE)) {
+#ifdef MVC2_NETPLAY
+                if (e.type != SDL_EVENT_QUIT && net_ui && net_play()) {
+                    net_relaunch(NULL, NULL);   /* leaves the session for the game */
+                }
+#endif
                 quit = 1;
             }
             if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat) {
@@ -1503,10 +1624,67 @@ int main(int argc, char** argv) {
             SDL_SetWindowTitle(window, game_title());
             rd_begin_frame();
         }
+#ifdef MVC2_NETPLAY
+        if (net_on()) {
+            int shown;
+            if (net_fixed) {
+                double s = net_step();
+                s = holds_only() && s < 0 ? 0 : s;
+                net_debt = s != 0 ? net_debt + s : 0;
+            }
+            if (net_fixed && net_debt >= 1) {
+                net_debt -= 1;
+                net_held++;
+                pace();     /* a frame left out, as a front at a fixed rate does */
+                continue;
+            }
+            if (net_fixed && net_debt <= -1) {
+                net_debt += 1;
+                net_extra++;
+                pace_skip = 1;  /* and one more run, not shown */
+                if (net_frame(&input, test_run)) {
+                    sdl_audio_frame();
+                }
+                pace_skip = 0;
+            }
+            if (stall_every > 0 && ++net_frames % stall_every == 0) {
+                SDL_Delay((Uint32)stall_ms);
+            }
+            shown = net_frame(&input, test_run);
+            if (shown) {
+                sdl_audio_frame();
+            } else {
+                /* waiting on the other side: the schedule stays, so that the frames the wait cost are made up,
+                   unless the wait is a held frame */
+                if (holds_only() || net_wait_holds()) {
+                    pace();
+                } else {
+                    net_poll();
+                    SDL_Delay(1);
+                }
+            }
+            pace_slow = net_fixed ? 0 : net_pace();
+            if (net_over()) {
+                if (!test_run) {
+                    net_said(net_over_text(), net_ui);
+                    if (net_ui && !net_quit_asked()) {
+                        net_relaunch(NULL, NULL);
+                    }
+                }
+                quit = 1;
+            }
+            if (!shown) {
+                continue;
+            }
+        } else
+#endif
         {
             Uint64 start = SDL_GetPerformanceCounter(), presenting = present_ticks;
+            state_test_before(&input, hunt_poked);
+            hunt_poked = 0;
             naomi_run_frame();
             sdl_audio_frame();
+            state_test_after(&input);
             game_ticks += SDL_GetPerformanceCounter() - start - (present_ticks - presenting);
             if (getenv("MVC2_FRAMELOG")) {
                 static FILE* f;
@@ -1530,6 +1708,13 @@ int main(int argc, char** argv) {
         }
     }
     save_window();
+#ifdef MVC2_NETPLAY
+    net_report();
+    if (net_fixed) {
+        host_log("netplay: %d frames left out and %d run extra to keep in step (MVC2_NET_FIXED)", net_held, net_extra);
+    }
+#endif
+    state_test_report();
     sdl_save_flush();
     snd_close();
     sdl_audio_close();
@@ -1538,5 +1723,8 @@ int main(int argc, char** argv) {
         close_renderer();
     }
     SDL_Quit();
+#ifdef MVC2_NETPLAY
+    net_relaunch_go(argv);
+#endif
     return 0;
 }

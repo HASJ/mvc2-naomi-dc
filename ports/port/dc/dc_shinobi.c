@@ -13,6 +13,7 @@
 
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "shinobi.h"
 
 /* ---- start-up, the heap, the boot ROM ---- */
@@ -238,4 +239,9 @@ void mdmFinish(void) {
 
 Sint32 ntInfIsNetworkInfo(void) {
     return NTD_ERR_NOINFO;
+}
+
+/* Shinobi's part of the game's state: the pads, whose presses are told from the frame before */
+void dc_pads_state(STATE_ADD add) {
+    add(pads, sizeof pads, "pads");
 }

@@ -23,6 +23,8 @@ option(MVC2_SDL3 "the PC front end on SDL3, with the GPU renderer (OFF: SDL2)" O
 # the MiSTer (DE10-Nano, 32-bit ARM Linux): no SDL, its own front end (port/mister), drawn on the Pinedra GPU core by
 # its OpenGL (rd_gl1), its libGL.so.1 loaded at run time, so linked dynamically
 option(MVC2_MISTER "the MiSTer front end" OFF)
+# two players over UDP with rollback (port/sdl/netplay.c, GekkoNet in port/ext/gekkonet: C++20)
+option(MVC2_NETPLAY "the PC front end's netplay" ON)
 if(MVC2_MISTER)
     set(MVC2_SDL3 OFF)
     add_compile_definitions(MVC2_MISTER)
@@ -378,7 +380,7 @@ elseif(NOT NINTENDO_3DS)
     target_link_libraries(mvc2_port PRIVATE SDL2::SDL2)
 endif()
 # the coroutines and the division by zero, which keep their state when the rest starts again
-add_library(mvc2_sys OBJECT ${SYS_SOURCES})
+add_library(mvc2_sys OBJECT ${SYS_SOURCES} ${PORT}/naomi/naomi_state.c ${PORT}/naomi/state_undo.c ${PORT}/sys/state_watch.c)
 target_include_directories(mvc2_sys PRIVATE ${PORT}/include ${PORT}/sys)
 target_compile_options(mvc2_sys PRIVATE -O2 -std=gnu17 -Wall ${HOST_FLOAT})
 # the names that bracket a relocatable's .data and .bss, linked first and last in it (port/sys/restart.c)
@@ -391,6 +393,30 @@ add_library(mvc2_span_end OBJECT ${PORT}/game/span_end.c)
 # (objcopy -G). What it uses and does not define binds to the host, and two programs can share one
 # executable. The names it keeps in place become NAME.name, and the executable's link gives their addresses.
 set(GEN ${CMAKE_BINARY_DIR}/gen)
+# the game's code id (port/tools/game_id.py): every file that shapes how the game plays, on every host
+file(GLOB_RECURSE ID_GAME CONFIGURE_DEPENDS ${GAME}/src/*.c ${GAME}/src/*.h ${GAME}/include/*.h)
+list(FILTER ID_GAME EXCLUDE REGEX "^${GAME}/src/lib/")
+file(GLOB ID_LIB CONFIGURE_DEPENDS ${GAME}/src/lib/libnaomi/nlmath.c ${GAME}/src/lib/libnaomi/nlproj.c
+     ${GAME}/src/lib/libnaomi/*.h ${GAME}/symbols.txt ${GAME}/symbols_dc.txt ${GAME}/mvc2.sub ${GAME}/mvc2dc.sub)
+file(GLOB ID_POINTERS CONFIGURE_DEPENDS ${POINTERS}/pointers.tsv ${POINTERS}/pointers_dc.tsv)
+file(GLOB ID_PORT CONFIGURE_DEPENDS ${PORT}/game/*.c ${PORT}/naomi/*.c ${PORT}/nl/*.c ${PORT}/snd/*.c ${PORT}/dc/*.c
+     ${PORT}/sys/*.c ${PORT}/include/*.h ${PORT}/data/*.tsv ${PORT}/tools/fmac.py ${PORT}/tools/gen_host.py)
+set(ID_ROWS)
+foreach(f ${ID_GAME} ${ID_LIB})
+    string(APPEND ID_ROWS "game\t${GAME}\t${f}\n")
+endforeach()
+foreach(f ${ID_POINTERS})
+    string(APPEND ID_ROWS "pointers\t${POINTERS}\t${f}\n")
+endforeach()
+foreach(f ${ID_PORT})
+    string(APPEND ID_ROWS "port\t${PORT}\t${f}\n")
+endforeach()
+file(WRITE ${GEN}/game_id_files.txt "${ID_ROWS}")
+add_custom_command(OUTPUT ${GEN}/game_id.h
+    COMMAND Python3::Interpreter ${PORT}/tools/game_id.py ${GEN}/game_id.h ${GEN}/game_id_files.txt
+    DEPENDS ${ID_GAME} ${ID_LIB} ${ID_POINTERS} ${ID_PORT} ${GEN}/game_id_files.txt ${PORT}/tools/game_id.py
+    COMMENT "Hashing the game's code for its id")
+add_custom_target(mvc2_game_id DEPENDS ${GEN}/game_id.h)
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     set(UNDERSCORE --underscore)
     set(SYM_PREFIX _)
@@ -406,8 +432,15 @@ function(mvc2_program NAME)
         file(WRITE ${SITES} "")
     endif()
     # and on every host, the calls whose arguments SHC's code takes in an order gcc may not (port/data/arg_order.tsv)
-    # and the reads past a table that need the board's word after it (port/data/board_reads.tsv)
+    # and the reads past a table that need the board's word after it, the arguments a call leaves out that the
+    # board's register holds, and a module's declarations made the routine's own, as the board's code converts
+    # (port/data/board_reads.tsv, its addresses from the program's map)
     set(EDITS ${PORT}/data/arg_order.tsv ${PORT}/data/board_reads.tsv)
+    if(P_PROGRAM STREQUAL "dc")
+        set(MAP ${GAME}/symbols_dc.txt)
+    else()
+        set(MAP ${GAME}/symbols.txt)
+    endif()
     if(NINTENDO_3DS OR CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
         list(APPEND EDITS ${PORT}/data/arm_u32.tsv)
     endif()
@@ -431,8 +464,8 @@ function(mvc2_program NAME)
                 endif()
                 add_custom_command(OUTPUT ${OUT}/fmac/${module}.c
                     COMMAND Python3::Interpreter ${PORT}/tools/fmac.py rewrite ${SITES} ${from} ${OUT}/fmac/${module}.c
-                            ${EDITS}
-                    DEPENDS ${from} ${SITES} ${EDITS} ${PORT}/tools/fmac.py)
+                            --symbols=${MAP} ${EDITS}
+                    DEPENDS ${from} ${SITES} ${EDITS} ${MAP} ${PORT}/tools/fmac.py)
                 if(NOT module STREQUAL stem)
                     add_custom_command(OUTPUT ${OUT}/fmac/${stem}.c
                         COMMAND ${CMAKE_COMMAND} -E copy ${s} ${OUT}/fmac/${stem}.c
@@ -489,6 +522,12 @@ function(mvc2_program NAME)
                 ${OUT}/host_rename.txt ${OUT}/objects.rsp
         COMMENT "Making the ${P_PROGRAM} program one relocatable")
     set_source_files_properties(${CMAKE_BINARY_DIR}/${NAME}.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+    # its names, for the state checksum that every host makes the same (port/tools/state_syms.py)
+    add_custom_command(OUTPUT ${OUT}/state_syms.c
+        COMMAND Python3::Interpreter ${PORT}/tools/state_syms.py ${CMAKE_NM} ${OUT}/state_syms.c ${NAME}
+                ${CMAKE_BINARY_DIR}/${NAME}.o ${OUT}/objects.rsp
+        DEPENDS ${CMAKE_BINARY_DIR}/${NAME}.o ${PORT}/tools/state_syms.py
+        COMMENT "Listing the ${P_PROGRAM} program's names for the state checksum")
 endfunction()
 
 # the PSP has the Dreamcast's alone for now: the arcade's ROM wants streaming
@@ -524,6 +563,35 @@ add_library(mvc2_chdr STATIC ${CHDR_SOURCES} ${CHDR}/deps/lzma-26.02/src/LzmaDec
 target_compile_definitions(mvc2_chdr PRIVATE MINIZ_NO_ARCHIVE_APIS MINIZ_NO_DEFLATE_APIS MINIZ_NO_STDIO MINIZ_NO_TIME
                            WANT_RAW_DATA_SECTOR=0 WANT_SUBCODE=0 VERIFY_BLOCK_CRC=0 LOWRAM_TARGET=0)
 target_compile_options(mvc2_chdr PRIVATE -O2 -w ${HOST_ABI} ${HOST_FLOAT})
+if(MVC2_NETPLAY AND NOT NINTENDO_3DS AND NOT PSP)
+    enable_language(CXX)
+    set(GEKKO ${PORT}/ext/gekkonet)
+    file(GLOB GEKKO_SOURCES ${GEKKO}/src/*.cpp)
+    add_library(mvc2_gekkonet STATIC ${GEKKO_SOURCES})
+    target_compile_features(mvc2_gekkonet PRIVATE cxx_std_20)
+    target_include_directories(mvc2_gekkonet PUBLIC ${GEKKO}/include
+                               PRIVATE ${GEKKO}/include/private ${GEKKO}/thirdparty)
+    # its packets go through port/net/net_udp.c, not asio
+    target_compile_definitions(mvc2_gekkonet PUBLIC GEKKONET_STATIC GEKKONET_NO_ASIO PRIVATE NDEBUG)
+    target_compile_options(mvc2_gekkonet PRIVATE -O2 -w)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11)
+        target_compile_options(mvc2_gekkonet PRIVATE -include ${PORT}/net/bit_cast.h)
+    endif()
+    if(WIN32)
+        target_link_libraries(mvc2_gekkonet PUBLIC ws2_32 iphlpapi)
+    endif()
+    if(NOT MVC2_MISTER)
+        # the relay a host may go through (port/relay), for a server of anyone's
+        add_executable(mvc2-relay ${PORT}/relay/mvc2_relay.c)
+        target_include_directories(mvc2-relay PRIVATE ${PORT}/net ${GEKKO}/include)
+        target_compile_options(mvc2-relay PRIVATE -O2 -Wall)
+        if(WIN32)
+            target_link_libraries(mvc2-relay PRIVATE ws2_32)
+        endif()
+    endif()
+else()
+    set(MVC2_NETPLAY OFF)
+endif()
 
 # an executable of the host and one or more programs (arc, dc), with the front end told which
 function(mvc2_executable TARGET)
@@ -532,6 +600,9 @@ function(mvc2_executable TARGET)
     set(DEFS)
     foreach(p ${ARGN})
         list(APPEND OBJECTS ${CMAKE_BINARY_DIR}/${p}.o)
+        if(MVC2_NETPLAY)
+            list(APPEND OBJECTS ${GEN}/${p}/state_syms.c)     # netplay's checksum alone needs the names
+        endif()
         if(p STREQUAL "dc")
             list(APPEND HOST_LIBS mvc2_dc)
             list(APPEND DEFS MVC2_DC)
@@ -560,7 +631,7 @@ function(mvc2_executable TARGET)
         DEPENDS ${HOST_DEPENDS} ${HOST_RSP}
         COMMENT "Making the host's layers one relocatable for ${TARGET}")
     set_source_files_properties(${CMAKE_BINARY_DIR}/${TARGET}_host.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
-    add_executable(${TARGET} ${OBJECTS} ${FRONT_SOURCES} ${PORT}/sys/restart.c)
+    add_executable(${TARGET} ${OBJECTS} ${FRONT_SOURCES} ${PORT}/sys/restart.c ${PORT}/naomi/state_syms.c)
     if(MVC2_PGO_LINK)
         target_link_options(${TARGET} PRIVATE ${MVC2_PGO_LINK})
     endif()
@@ -568,6 +639,20 @@ function(mvc2_executable TARGET)
     target_compile_definitions(${TARGET} PRIVATE ${DEFS})
     if("dc" IN_LIST ARGN)
         target_link_libraries(${TARGET} PRIVATE mvc2_chdr)
+    endif()
+    if(MVC2_NETPLAY)
+        if(MVC2_MISTER)
+            target_sources(${TARGET} PRIVATE ${PORT}/mister/mister_net.c ${PORT}/net/net_play.c ${PORT}/net/net_udp.c ${PORT}/net/net_code.c
+                ${PORT}/net/net_relay.c ${PORT}/ext/monocypher/monocypher.c)
+        else()
+            target_sources(${TARGET} PRIVATE ${PORT}/sdl/netplay.c ${PORT}/sdl/netmenu_sdl.c ${PORT}/net/net_play.c ${PORT}/net/net_udp.c ${PORT}/net/net_code.c
+                ${PORT}/net/net_relay.c ${PORT}/ext/monocypher/monocypher.c)
+        endif()
+        target_include_directories(${TARGET} PRIVATE ${PORT}/net ${PORT}/ext/monocypher ${GEN})
+        add_dependencies(${TARGET} mvc2_game_id)
+        target_compile_definitions(${TARGET} PRIVATE MVC2_NETPLAY)
+        target_link_libraries(${TARGET} PRIVATE mvc2_gekkonet)
+        target_link_options(${TARGET} PRIVATE -static-libstdc++ -static-libgcc)
     endif()
     target_compile_options(${TARGET} PRIVATE -O2 -std=gnu17 -Wall ${HOST_FLOAT})
     foreach(p ${ARGN})
@@ -675,13 +760,15 @@ function(mvc2_executable TARGET)
             if(MVC2_SDL3)
                 target_link_libraries(${TARGET} PRIVATE ole32)    # WASAPI (wasapi_win32.c)
             endif()
-            # a fixed load address, so the RAM at MVC2_RAM_BASE stays free and runs are repeatable
-            target_link_options(${TARGET} PRIVATE "-Wl,--disable-dynamicbase"
+            # loaded at a random address (ASLR), well below the RAM at MVC2_RAM_BASE
+            target_link_options(${TARGET} PRIVATE -Wl,--dynamicbase
                 -Wl,--major-os-version,6,--minor-os-version,0,--major-subsystem-version,6,--minor-subsystem-version,0
                 -Wl,--nxcompat,--tsaware)
             if(CMAKE_SIZEOF_VOID_P EQUAL 4)
                 # 4 GB of addresses on 64-bit Windows, not 2: the GPU driver's room at large frames
                 target_link_options(${TARGET} PRIVATE -Wl,--large-address-aware)
+            else()
+                target_link_options(${TARGET} PRIVATE -Wl,--high-entropy-va)
             endif()
             # the icon and the version that Explorer shows
             if("${TARGET}" STREQUAL "mvc2dc")
@@ -754,6 +841,14 @@ elseif(NOT NINTENDO_3DS AND NOT PSP)
 endif()
 if(NOT NINTENDO_3DS AND NOT PSP)
     install(FILES ${PORT}/dist/PLAYING.md DESTINATION .)
+    if(MVC2_NETPLAY)
+        install(FILES ${GEKKO}/LICENSE DESTINATION licenses RENAME GekkoNet.txt)
+        install(FILES ${GEKKO}/thirdparty/zpp/LICENSE DESTINATION licenses RENAME zpp_bits.txt)
+        install(FILES ${PORT}/ext/monocypher/LICENCE.md DESTINATION licenses RENAME Monocypher.txt)
+    endif()
+    if(TARGET mvc2-relay)
+        install(TARGETS mvc2-relay RUNTIME DESTINATION .)
+    endif()
     install(CODE "if(NOT EXISTS \"\${CMAKE_INSTALL_PREFIX}/mvc2.cfg\")
         file(INSTALL \"${PORT}/dist/mvc2.cfg\" DESTINATION \"\${CMAKE_INSTALL_PREFIX}\")
     endif()")

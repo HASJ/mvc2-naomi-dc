@@ -9,8 +9,10 @@
  */
 
 #define _GNU_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -187,17 +189,33 @@ static void run_pending(void) {
     pthread_mutex_unlock(&lock);
 }
 
+#ifndef SCHED_RESET_ON_FORK
+#define SCHED_RESET_ON_FORK 0x40000000
+#endif
+
 static void* make_thread(void* arg) {
     /* MVC2_SNDCPU=N's CPU, MVC2_PIN's, else any: not the game thread's alone, which Pinedra's driver pins to one */
     const char* on = getenv("MVC2_SNDCPU");
+    const char* nice = getenv("MVC2_SNDNICE");
+    const char* fifo = getenv("MVC2_SNDFIFO");
     cpu_set_t set;
     long c, n = sysconf(_SC_NPROCESSORS_ONLN);
     (void)arg;
-    const char* nice = getenv("MVC2_SNDNICE");
     pthread_setname_np(pthread_self(), "SDLAudio");    /* the name Pinedra's PND_AUDIO_CORE places */
     /* ahead of MiSTer's main program on CPU1, as Pinedra's driver thread is (nice -10): behind it, a frame's 3 ms of
        sound took a whole frame or more while the driver was busy, and the game waited for it */
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), nice != NULL ? atoi(nice) : -10);
+    /* SCHED_FIFO 5 (MVC2_SNDFIFO=P, 0 for the nice alone): ahead of the driver's thread on CPU1 for the make, so the
+       game's sound calls wait for the make alone */
+    if (fifo == NULL || atoi(fifo) > 0) {
+        struct sched_param sp;
+        sp.sched_priority = fifo != NULL ? atoi(fifo) : 5;
+        if (sched_setscheduler(0, SCHED_FIFO | SCHED_RESET_ON_FORK, &sp) == 0) {
+            host_log("audio: its thread SCHED_FIFO %d", sp.sched_priority);
+        } else {
+            host_log("audio: its thread SCHED_FIFO %d: %s", sp.sched_priority, strerror(errno));
+        }
+    }
     CPU_ZERO(&set);
     if (on != NULL) {
         CPU_SET(atoi(on), &set);

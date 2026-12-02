@@ -1,7 +1,7 @@
 #!/bin/sh
 # usage: tools/linux/package.sh VERSION BUILD OUTDIR   (in Dockerfile's toolchain)
 # The Linux package: OUTDIR/mvc2-linux-VERSION.tar.gz, as the Windows zip with MvC2-VERSION-i686.AppImage in place of
-# the executables (mvc2, libSDL3.so.0 and libxkbcommon.so.0 in it, with mvc2.desktop and the icon), and its .sha256. The game keeps its
+# the executables (mvc2, libSDL3.so.0 and libxkbcommon.so.0 in it, with mvc2.desktop and the icon; mvc2-relay beside it), and its .sha256. The game keeps its
 # data, mvc2.cfg and saves beside the AppImage ($APPIMAGE, port/sdl/start.c).
 set -eu
 v=${1:?usage: package.sh VERSION BUILD OUTDIR} build=${2:?} out=${3:?}

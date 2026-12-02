@@ -17,6 +17,9 @@
 #endif
 
 #include "naomi_host.h"
+#ifdef MVC2_NETPLAY
+#include "net_play.h"
+#endif
 
 #define CONFIG "mvc2.cfg"
 
@@ -541,6 +544,9 @@ int start_game(void) {
         host_freeplay = getenv("MVC2_FRAMES") == NULL && config_get("freeplay") != NULL &&
                         strcmp(config_get("freeplay"), "on") == 0;
     }
+#ifdef MVC2_NETPLAY
+    net_settings(&host_unlock, &host_freeplay, &host_country);
+#endif
 #ifdef MVC2_ARCADE
     if (mode == ARCADE) {
         int started;
@@ -567,6 +573,60 @@ int start_game(void) {
         host_keep_program(&dc_program);
         HOST_CRUMB("dc_init");
         return dc_init(&dc_program, path[mode]);
+    }
+#endif
+    return 0;
+}
+
+int game_is_dc(void) {
+    return mode == DC;
+}
+
+/* the other side's version, when this one has its data */
+int game_take(int dc) {
+    int m = dc ? DC : ARCADE;
+    if (!built[m] || !found[m]) {
+        return 0;
+    }
+    if (m != mode) {
+        mode = m;
+        host_log("%s mode, from %s, as the other side plays", modes[mode].name, path[mode]);
+    }
+    return 1;
+}
+
+/* the running game's data, for netplay: 64 pieces of the arcade's ROM, or the Dreamcast's 1ST_READ.BIN */
+uint64_t game_data_id(void) {
+    static unsigned char buf[4096];
+    uint64_t h = 1469598103934665603ull;
+    uint32_t i, k;
+    if (mode == ARCADE) {
+        uint32_t size = naomi_rom_size();
+        for (i = 0; i < 64; i++) {
+            if (!naomi_rom_read(size / 64 * i, buf, sizeof buf)) {
+                return 0;
+            }
+            for (k = 0; k < sizeof buf; k++) {
+                h = (h ^ buf[k]) * 1099511628211ull;
+            }
+        }
+        return h ^ size;
+    }
+#ifdef MVC2_DC
+    if (mode == DC) {
+        long size = 0, at;
+        DC_FILE* f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        if (f == NULL) {
+            return 0;
+        }
+        for (at = 0; at < size; at += (long)sizeof buf) {
+            size_t n = dc_file_read(f, at, buf, sizeof buf);
+            for (k = 0; k < n; k++) {
+                h = (h ^ buf[k]) * 1099511628211ull;
+            }
+        }
+        dc_file_close(f);
+        return h ^ (uint64_t)size;
     }
 #endif
     return 0;

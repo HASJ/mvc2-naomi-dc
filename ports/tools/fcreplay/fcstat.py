@@ -7,6 +7,8 @@ or the clock differ, and prints what.
       [--session[=FRAMES]]   one run from the select on, synced once
       [--write=FILE]         the (first) script written to FILE, the executable's addresses in it, and not run:
                              a replay to watch (FCR_NM: the executable's nm, FCR_BUILD: its build with arc.o)
+      [--trace=FILE [--log=RUNLOG]]  no run: the (first) fight compared with a trace made elsewhere (a netplay
+                             pair's side, a MiSTer's), the run's log giving its executable's slide
 """
 import glob, json, os, re, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -47,7 +49,7 @@ def port_syms(exe):
         t = {}
         for line in subprocess.run([NM, path], capture_output=True, text=True).stdout.splitlines():
             p = line.split()
-            if len(p) == 3 and p[2].lstrip("_") in NAMES:
+            if len(p) == 3 and p[2].lstrip("_") in NAMES + ["hunt_init"]:
                 t.setdefault(p[2].lstrip("_"), []).append(int(p[0], 16))
         return t
     arc, ex = table(os.path.join(BUILD, "arc.o")), table(exe)
@@ -61,6 +63,7 @@ def port_syms(exe):
             if want in ex.get(n, []):
                 syms[n] = want
         if len(syms) == len(NAMES):
+            syms.update(hunt_init=ex["hunt_init"][0])     # its load address gives the others' (ASLR)
             return syms
     sys.exit("port: the arcade's symbols not found")
 
@@ -216,6 +219,11 @@ SIZES = {"pl_work": PLW * 6, "vs_sys_work": 0xC0, "sw_work": 0x50, "sys_work": 0
 SYMS = None     # syms.Symbols, made in main
 
 
+def exe_value(v):
+    """A translated pointer for the script: &ADDR when it is in the executable, which may load elsewhere."""
+    return "0x%x" % v if v >= syms.FILES else "&0x%x" % v
+
+
 def translate(ptr, ns, ps):
     """A pointer of the arcade's as the port's (syms.Symbols.translate)."""
     return SYMS.translate(ptr)
@@ -230,16 +238,17 @@ def pokes(name, base, flds, raw, ns, ps, skip=()):
         if fname == "tlocal":       # the character's own work: words, the arcade's pointers among them
             for at in range(0, size - 3, 4):
                 v = struct.unpack_from("<I", raw, off + at)[0]
-                if 0x0C000000 <= v < 0x0E000000:
+                pointer = 0x0C000000 <= v < 0x0E000000
+                if pointer:
                     v = translate(v, ns, ps)
                 if v is not None:
-                    out.append("poke %s+0x%x 4 0x%x" % (name, base + off + at, v))
+                    out.append("poke %s+0x%x 4 %s" % (name, base + off + at, exe_value(v) if pointer else "0x%x" % v))
             continue
         if kind == "p":
             for at in range(0, size - 3, 4):
                 p = translate(struct.unpack_from("<I", raw, off + at)[0], ns, ps)
                 if p is not None:
-                    out.append("poke %s+0x%x 4 0x%x" % (name, base + off + at, p))
+                    out.append("poke %s+0x%x 4 %s" % (name, base + off + at, exe_value(p)))
             continue
         b = raw[off:off + size]
         at = 0
@@ -270,13 +279,14 @@ def globals_copy(raw):
         while at < len(b):
             n = 4 if len(b) - at >= 4 else 2 if len(b) - at >= 2 else 1
             v = int.from_bytes(b[at:at + n], "little")
-            if n == 4 and 0x0C000000 <= v < 0x0E000000:
+            translated = n == 4 and 0x0C000000 <= v < 0x0E000000
+            if translated:
                 v = translate(v, None, None)
                 if v is None:
                     unknown += 1
                     at += n
                     continue
-            out.append("poke 0x%x %d 0x%x" % (port + at, n, v))
+            out.append("poke &0x%x %d %s" % (port + at, n, exe_value(v) if translated else "0x%x" % v))
             at += n
     if unknown:
         out.append("# %d pointers not known to the port" % unknown)
@@ -345,6 +355,17 @@ def script(fight, lag, ns, ps, session=False):
     return "\n".join(s) + "\n"
 
 
+def run_slide(log):
+    """How far the port's executable loaded from its link address (hunt.c's "hunt: slide" line)."""
+    try:
+        for line in open(log, errors="replace"):
+            if line.startswith("hunt: slide "):
+                return int(line.split()[2], 16)
+    except OSError:
+        pass
+    return 0
+
+
 def run_port(text, out, exe):
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, "script.txt")
@@ -391,9 +412,9 @@ def same(f, a, b):
     return False
 
 
-def compare(fight, port, ns, ps, session=False):
+def compare(fight, port, ns, ps, session=False, slide=0, window=None):
     """The first game frame where the fight differs: [(what, port, flycast)], or None. Pointers are compared
-    as the port's (translate)."""
+    as the port's (translate), moved by the slide of the run's executable."""
     checks = [("vs_sys_work", "", f) for f in VS_FIELDS if not f[2].startswith("unk_")]
     checks += [("sys_work", "", f) for f in SYS_FIELDS if f[2] in ("game_timer", "play_timer", "game_speed")]
     for p in range(6):
@@ -410,14 +431,14 @@ def compare(fight, port, ns, ps, session=False):
         pairs = [(g, a) for g, a in pairs if g not in near]
     else:           # the port's trace starts a game frame after the sync
         pairs = [(t + 1, port[t]) for t in range(min(len(port), len(fight.frames) - 1))]
-    for g, a in pairs:
+    def check(g, a):
         t, b = g - 1, fight.frames[g][1]
         if a["stage_no"][0] != b["stage_no"][0]:
-            return t + 1, [("stage_no", str(a["stage_no"][0]), str(b["stage_no"][0]))]
+            return [("stage_no", str(a["stage_no"][0]), str(b["stage_no"][0]))]
         if a["nl_random_next"] != b["nl_random_next"] and t >= settle:
-            return t + 1, [("nl_random_next", a["nl_random_next"].hex(), b["nl_random_next"].hex())]
+            return [("nl_random_next", a["nl_random_next"].hex(), b["nl_random_next"].hex())]
         if a["sw_work"][:2] != b["sw_work"][:2] or a["sw_work"][0x14:0x16] != b["sw_work"][0x14:0x16]:
-            return t + 1, [("sw_work.now", a["sw_work"][:2].hex() + " " + a["sw_work"][0x14:0x16].hex(),
+            return [("sw_work.now", a["sw_work"][:2].hex() + " " + a["sw_work"][0x14:0x16].hex(),
                         b["sw_work"][:2].hex() + " " + b["sw_work"][0x14:0x16].hex())]
         diffs = []
         for name, p, f in checks:
@@ -429,16 +450,34 @@ def compare(fight, port, ns, ps, session=False):
                 if f[1] != 4:
                     continue
                 t_y = translate(struct.unpack("<I", y)[0], ns, ps)
-                pool = [ps["work_buff"] <= v < ps["work_buff"] + SIZES["work_buff"] for v in (t_y or 0, struct.unpack("<I", x)[0])]
+                t_y = t_y + slide & 0xFFFFFFFF if t_y is not None and t_y < syms.FILES else t_y
+                pool = [ps["work_buff"] + slide <= v < ps["work_buff"] + slide + SIZES["work_buff"] for v in (t_y or 0, struct.unpack("<I", x)[0])]
                 if t_y is not None and t_y != struct.unpack("<I", x)[0] and not all(pool):     # effect slots: not synced
                     diffs.append(("%s%s.%s" % (name, "[%d]" % p if p != "" else "", f[2]), "%08x" % struct.unpack("<I", x)[0],
                                   "%08x (port %08x)" % (struct.unpack("<I", y)[0], t_y)))
                 continue
             if not same(f, x, y):
                 diffs.append(("%s%s.%s" % (name, "[%d]" % p if p != "" else "", f[2]), show(f, x), show(f, y)))
-        if diffs:
-            return t + 1, diffs
-    return None
+        return diffs or None
+    if window is None:
+        for g, a in pairs:
+            d = check(g, a)
+            if d:
+                return g, d
+        return None
+    # rollback: a frame shown from a guess at the other side's input may differ until the guess is put right
+    run, first, bad, most = 0, None, 0, 0
+    for g, a in pairs:
+        d = check(g, a)
+        if d:
+            bad += 1
+            run, first = run + 1, first if run else (g, d)
+            most = max(most, run)
+            if run > window:
+                return first[0], first[1], bad, most
+        else:
+            run = 0
+    return None, None, bad, most
 
 
 def main():
@@ -463,12 +502,32 @@ def main():
         open(opts["write"], "w", newline="\n").write("\n".join(head) + "\n" + text)
         return
 
+    if "trace" in opts:
+        fight = fights[0]
+        port = port_frames(opts["trace"])
+        window = int(opts["rollback"]) if "rollback" in opts else None
+        res = compare(fight, port, ns, ps, session, run_slide(opts.get("log", "")), window)
+        if window is not None:
+            print("fight %d: %d of %d game frames shown from a guess (most %d in a row); %s" % (
+                fight.n, res[2], len(port), res[3], "no lasting difference" if res[0] is None else
+                "lasting from game frame %d" % res[0]))
+            if res[0] is not None:
+                print("\n".join("  %s: port %s flycast %s" % d for d in res[1][:30]))
+            return
+        if res is None:
+            print("fight %d: %s for %d game frames" % (fight.n, "same" if len(port) >= len(fight.frames) - 1
+                                                         else "port stopped early", len(port)))
+        else:
+            print("fight %d: differs at game frame %d" % (fight.n, res[0]))
+            print("\n".join("  %s: port %s flycast %s" % d for d in res[1][:30]))
+        return
+
     def one(fight):
         fo = os.path.join(out, "session" if session else "fight_%d" % fight.n)
         rc = run_port(script(fight, lag, ns, ps, session), fo, exe)
         trace = os.path.join(fo, "trace.bin")
         port = port_frames(trace) if os.path.exists(trace) else []
-        res = compare(fight, port, ns, ps, session)
+        res = compare(fight, port, ns, ps, session, run_slide(os.path.join(fo, "run.log")))
         first = fight.frames[0][1]["head"]
         entry = {"fight": fight.n, "vblank": fight.start, "dojo_frame": first[0], "game_frames": len(fight.frames),
                  "port_frames": len(port), "exit": rc}

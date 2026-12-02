@@ -46,6 +46,21 @@ void mister_input_read(HOST_INPUT* in);
 int mister_input_quit(void);
 /* the first start's unpack of name, on the wrapper's OSD */
 void mister_unpacking(const char* name, uint32_t done_kb, uint32_t total_kb);
+/* a line for the player on the wrapper's OSD (a wrapper that has the room for it) */
+void mister_note(const char* text);
+/* netplay's state for the wrapper's Netplay page: MISTER_NET_*, the ping in ms (-1 unknown), this side's room code */
+enum { MISTER_NET_OFF, MISTER_NET_CONNECTING, MISTER_NET_PLAYING, MISTER_NET_OVER };
+void mister_net_status(unsigned state, int ping, const char* code);
+/* the exit status of a run that was netplay's: the wrapper starts the game again as it was */
+#define MISTER_NET_EXIT 20
+/* SIGTERM or SIGINT came: the run ends */
+int mister_stopping(void);
+/* netplay (mister_net.c): the other side found and the settings agreed, or 0 */
+int mister_net_start(void);
+/* MVC2_NET_CATCHUP=1: frames run late are made up unshown; otherwise netplay only holds frames */
+int mister_net_catches_up(void);
+/* once a frame in a session: the status for the wrapper, now and then */
+void mister_net_frame(void);
 
 /* MVC2_PROF=file: the program counter sampled (mister_prof.c) */
 void mister_prof_start(void);

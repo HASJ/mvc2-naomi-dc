@@ -8,11 +8,13 @@
 #ifdef AICA_DSP_JIT
 
 #include <stddef.h>
+#include <string.h>
 #include <sys/mman.h>
 
 /* in the code: r4 the accumulator, r5 the registers, r6 the inputs, r7 the ring, r8 mdec, r9 the ring's mask, r10
-   memval, r11 adrs; r1 the step's input, r2 its temp, r3 the shifted accumulator; r0, r12, lr scratch */
-enum { R_ACC = 4, R_D = 5, R_MIX = 6, R_RING = 7, R_MDEC = 8, R_RBL = 9, R_MEMVAL = 10, R_ADRS = 11, IP = 12, LR = 14 };
+   memval, r11 the window on temp; r1 the step's input, r2 its temp, r3 the shifted accumulator; r0, r12, lr scratch.
+   Temp and the inputs' registers hold 24 bits sign-extended, as they are written */
+enum { R_ACC = 4, R_D = 5, R_MIX = 6, R_RING = 7, R_MDEC = 8, R_RBL = 9, R_MEMVAL = 10, R_WIN = 11, IP = 12, LR = 14 };
 enum { AL = 0xE, NE = 0x1, LS = 0x9, HI = 0x8 };
 enum { AND = 0, EOR = 1, SUB = 2, RSB = 3, ADD = 4, TST = 8, CMP = 10, ORR = 12, MOV = 13, MVN = 15 };
 enum { LSL = 0, LSR = 1, ASR = 2 };
@@ -94,14 +96,6 @@ static void str(int rd, int rn, uint32_t off) {
     put(0xE5800000u | (uint32_t)rn << 16 | (uint32_t)rd << 12 | off);
 }
 
-static void ldr_x4(int rd, int rn, int rm) {    /* rd = [rn + rm * 4] */
-    put(0xE7900100u | (uint32_t)rn << 16 | (uint32_t)rd << 12 | (uint32_t)rm);
-}
-
-static void str_x4(int rd, int rn, int rm) {
-    put(0xE7800100u | (uint32_t)rn << 16 | (uint32_t)rd << 12 | (uint32_t)rm);
-}
-
 static void sbfx(int rd, int rn, int lsb, int width) {
     put(0xE7A00050u | (uint32_t)(width - 1) << 16 | (uint32_t)rd << 12 | (uint32_t)lsb << 7 | (uint32_t)rn);
 }
@@ -112,16 +106,6 @@ static void ubfx(int rd, int rn, int lsb, int width) {
 
 static void ssat24(int rd, int rn, int lsl) {   /* rd = rn << lsl, saturated to 24 bits */
     put(0xE6A00010u | 23u << 16 | (uint32_t)rd << 12 | (uint32_t)lsl << 7 | (uint32_t)rn);
-}
-
-/* the temp register at (n + mdec) & 127: its index in r0 */
-static void temp_index(int n) {
-    if (n) {
-        dpi(ADD, 0, R_MDEC, (uint32_t)n);
-        dpi(AND, 0, 0, 0x7F);
-    } else {
-        dpi(AND, 0, R_MDEC, 0x7F);
-    }
 }
 
 /* r12 = dsp_pack(r3), with lr and r2 */
@@ -164,7 +148,6 @@ static void step(const DSP_STEP* p, uint16_t* ef_seen) {
             dp(MOV, 1, 0, R_MEMVAL);
         } else if (p->ira <= 0x1F) {
             ldr(1, R_D, (uint32_t)(O_MEMS + p->ira * 4));
-            sbfx(1, 1, 0, 24);
         } else if (p->ira <= 0x2F) {
             ldr(1, R_MIX, (uint32_t)(p->ira - 0x20) * 4);
             dp(MOV, 1, 0, shifted(1, LSL, 12));
@@ -178,9 +161,7 @@ static void step(const DSP_STEP* p, uint16_t* ef_seen) {
     }
     /* the temp, r2 */
     if (use_t) {
-        temp_index(p->tra);
-        ldr_x4(2, R_D, 0);
-        sbfx(2, 2, 0, 24);
+        ldr(2, R_WIN, (uint32_t)p->tra * 4);
     }
     /* the accumulator shifted, r3, from the last step's */
     if (use_sh) {
@@ -226,8 +207,7 @@ static void step(const DSP_STEP* p, uint16_t* ef_seen) {
         }
     }
     if (f & DF_TWT) {
-        temp_index(p->twa);
-        str_x4(3, R_D, 0);
+        str(3, R_WIN, (uint32_t)p->twa * 4);
     }
     if (f & DF_FRCL) {
         if (p->shift == 3) {
@@ -248,7 +228,8 @@ static void step(const DSP_STEP* p, uint16_t* ef_seen) {
             dp(ADD, 0, 0, R_MDEC);
         }
         if (f & DF_ADREB) {
-            ubfx(IP, R_ADRS, 0, 12);
+            ldr(IP, R_D, O(adrs));
+            ubfx(IP, IP, 0, 12);
             dp(ADD, 0, 0, IP);
         }
         if (f & DF_TABLE) {
@@ -277,10 +258,11 @@ static void step(const DSP_STEP* p, uint16_t* ef_seen) {
     }
     if (f & DF_ADRL) {
         if (p->shift == 3) {
-            ubfx(R_ADRS, 3, 12, 12);
+            ubfx(IP, 3, 12, 12);
         } else {
-            dp(MOV, R_ADRS, 0, shifted(1, ASR, 16));
+            dp(MOV, IP, 0, shifted(1, ASR, 16));
         }
+        str(IP, R_D, O(adrs));
     }
     if (f & DF_EWT) {
         uint32_t o = (uint32_t)(O_EF + p->ewa * 4);
@@ -322,7 +304,7 @@ int aica_dsp_jit_make(const DSP_STEP* prog, int n, DSP_REGS* d) {
     ldr(R_MDEC, R_D, O(mdec));
     ldr(R_RBL, R_D, O(rbl_mask));
     ldr(R_MEMVAL, R_D, O(memval));
-    ldr(R_ADRS, R_D, O(adrs));
+    ldr(R_WIN, R_D, O(window));
     dpi(MOV, R_ACC, 0, 0);
     for (s = 0; s < n; s++) {
         step(&prog[s], &ef_seen);
@@ -330,7 +312,6 @@ int aica_dsp_jit_make(const DSP_STEP* prog, int n, DSP_REGS* d) {
     dpi(SUB, R_MDEC, R_MDEC, 1);
     str(R_MDEC, R_D, O(mdec));
     str(R_MEMVAL, R_D, O(memval));
-    str(R_ADRS, R_D, O(adrs));
     put(0xE8BD8FF8u);                   /* pop {r3-r11, pc} */
     if (end == NULL) {
         return 0;
@@ -340,8 +321,32 @@ int aica_dsp_jit_make(const DSP_STEP* prog, int n, DSP_REGS* d) {
     return (int)(at - code);
 }
 
+/* temp as a window sliding down a longer copy with mdec, a step a sample, the register it passes copied below it */
+#define WINDOW_ROOM 4096
+static int32_t window[WINDOW_ROOM + 128];
+
+void aica_dsp_jit_enter(DSP_REGS* d) {
+    int n;
+    d->window = window + WINDOW_ROOM;
+    for (n = 0; n < 128; n++) {
+        d->window[n] = d->temp[(n + d->mdec) & 127];
+    }
+}
+
 void aica_dsp_jit_run(DSP_REGS* d, const int32_t* mix) {
     run(d, mix);
+    d->window[-1] = d->window[127];
+    if (--d->window == window) {
+        memcpy(window + WINDOW_ROOM, window, 128 * sizeof window[0]);
+        d->window = window + WINDOW_ROOM;
+    }
+}
+
+void aica_dsp_jit_leave(DSP_REGS* d) {
+    int n;
+    for (n = 0; n < 128; n++) {
+        d->temp[(n + d->mdec) & 127] = d->window[n];
+    }
 }
 
 #endif

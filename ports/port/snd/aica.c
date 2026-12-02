@@ -1128,7 +1128,9 @@ static void dsp_check(const int32_t* mix) {
         ram[dsp_log[k].addr + 1] = (uint8_t)(dsp_log[k].old >> 8);
     }
     dsp = before;
+    aica_dsp_jit_enter(&dsp);
     aica_dsp_jit_run(&dsp, mix);
+    aica_dsp_jit_leave(&dsp);
     if (memcmp(&dsp, &c, offsetof(DSP_REGS, ring)) != 0) {
         bad = 1;
     }
@@ -1904,6 +1906,9 @@ static void reverb(int len) {
 }
 
 void aica_render(int16_t* out, int n) {
+#ifdef AICA_DSP_JIT
+    int windowed = 0;
+#endif
     while (n > 0) {
         int len = n < chunk ? n : chunk, i, c, mvol = reg16(0x2800) & 15;
         unsigned active = 0;
@@ -1949,6 +1954,13 @@ void aica_render(int16_t* out, int n) {
         }
 #ifdef AICA_DSP_JIT
         dsp_fast = dsp_on && dsp_last && dsp_chunk();
+        if (dsp_fast && dsp_jit != 2 && !windowed) {
+            aica_dsp_jit_enter(&dsp);
+            windowed = 1;
+        } else if (!dsp_fast && windowed) {
+            aica_dsp_jit_leave(&dsp);
+            windowed = 0;
+        }
 #endif
         for (i = 0; i < len; i++) {
             int32_t l = mix_l[i], r = mix_r[i], g;
@@ -1983,4 +1995,9 @@ void aica_render(int16_t* out, int n) {
         out += len * 2;
         n -= len;
     }
+#ifdef AICA_DSP_JIT
+    if (windowed) {
+        aica_dsp_jit_leave(&dsp);   /* temp as a save keeps it */
+    }
+#endif
 }

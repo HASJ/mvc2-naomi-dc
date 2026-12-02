@@ -1,5 +1,5 @@
 /*
- * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen, the sound's output and mode, and exit, over the paused game
+ * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen, the sound's output and mode, netplay (netmenu_sdl.c), and exit, over the paused game
  */
 
 #include <stdio.h>
@@ -12,6 +12,9 @@
 #include "input_sdl.h"
 #include "menu_sdl.h"
 #include "menu_font.h"
+#ifdef MVC2_NETPLAY
+#include "netmenu_sdl.h"
+#endif
 
 enum { SCALE = 2, CW = 6 * SCALE, CH = 17, LEFT = 32, TOP = 16 };     /* 26 lines */
 
@@ -36,8 +39,11 @@ static const char* const labels[ACTIONS] = {
 };
 
 enum {
-    ROW_RENDERER = ACTIONS, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_OUTPUT, ROW_MODE, ROW_DEFAULTS, ROW_DONE,
-    ROW_EXIT, ROWS
+    ROW_RENDERER = ACTIONS, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_OUTPUT, ROW_MODE, ROW_DEFAULTS,
+#ifdef MVC2_NETPLAY
+    ROW_NETPLAY,
+#endif
+    ROW_DONE, ROW_EXIT, ROWS
 };
 
 static int row_line(int a) {
@@ -234,6 +240,13 @@ int menu_active(void) {
     return open_;
 }
 
+#ifdef MVC2_NETPLAY
+void menu_open_join(const char* code) {
+    open_ = 1, player = 0, row = ROW_NETPLAY, waiting = 0;
+    netmenu_open_code(code);
+}
+#endif
+
 /* a controller's buttons by their usual letters */
 static const char* shown(const BINDING* b, char* buf, size_t size) {
     static const char* const buttons[SDL_GAMEPAD_BUTTON_COUNT] = {
@@ -261,6 +274,12 @@ void menu_draw(uint32_t* frame, int w, int h) {
     SDL_Gamepad* pad = input_pad(player);
     int i, a, n;
     dst = frame, dst_w = w, dst_h = h;
+#ifdef MVC2_NETPLAY
+    if (netmenu_active()) {
+        netmenu_draw(frame, w, h);
+        return;
+    }
+#endif
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
     }
@@ -273,6 +292,12 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "SET TO DEFAULT", color);
             continue;
         }
+#ifdef MVC2_NETPLAY
+        if (a == ROW_NETPLAY) {
+            draw_text(0, row_line(a), "NETPLAY", color);
+            continue;
+        }
+#endif
         if (a == ROW_DONE || a == ROW_EXIT) {
             draw_text(0, row_line(a), a == ROW_DONE ? "DONE" : "EXIT THE GAME", color);
             continue;
@@ -346,6 +371,10 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         SDL_Event quit = { SDL_EVENT_QUIT };
         close_menu();
         SDL_PushEvent(&quit);
+#ifdef MVC2_NETPLAY
+    } else if (enter && row == ROW_NETPLAY) {
+        netmenu_open();
+#endif
     } else if (enter && row == ROW_DEFAULTS) {
         for (a = 0; a < ACTIONS; a++) {
             input_defaults(player, a);
@@ -372,6 +401,11 @@ int menu_event(const SDL_Event* e) {
         }
         return 0;
     }
+#ifdef MVC2_NETPLAY
+    if (netmenu_active()) {
+        return netmenu_event(e);
+    }
+#endif
     if (waiting) {
         BINDING b = { BIND_NONE, 0, 0 };
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat) {

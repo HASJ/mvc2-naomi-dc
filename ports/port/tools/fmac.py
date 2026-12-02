@@ -8,9 +8,11 @@ routine, the sum's place among the routine's sums with a product (n/total) and t
 At build time `rewrite` gives a host copy of a module with those sites as FMAC( a, b, c ), and with
 the statements the EDITS.tsv files list changed (every host's calls whose arguments SHC's code takes
 in another order than gcc's, and the ARM hosts' float-to-unsigned conversions, through sh_u32). A routine whose sums or statements changed stops it: run `find` on that module again.
+An edit's routine `-` is the whole module (a declaration); SH4(name) in its new text is name's address in the
+program's map (--symbols=FILE), for a value the board leaves in a register.
 
 usage: fmac.py find DECOMP SITES.tsv [MODULE.c ...]     (SHC set in the environment)
-       fmac.py rewrite SITES.tsv SRC.c OUT.c [EDITS.tsv ...]
+       fmac.py rewrite SITES.tsv SRC.c OUT.c [--symbols=FILE] [EDITS.tsv ...]
 """
 import os
 import re
@@ -639,12 +641,24 @@ def find_sites(decomp, srcs, out):
     print("%d sites fused in %d modules" % (len(rows), len({r.split()[0] for r in rows})))
 
 
-def arm_edits(text, stem, edits):
+def sh4_address(symbols, name):
+    for l in Path(symbols).read_text().splitlines():
+        f = l.split()
+        if len(f) >= 2 and f[1] == name:
+            return "0x" + f[0]
+    sys.exit("%s: no %s" % (symbols, name))
+
+
+def arm_edits(text, stem, edits, symbols=None):
     """The text with each statement the edits files list (module, routine, the statement, what it becomes, how
     many times the routine has it) changed; an edit that no longer finds its statements stops."""
     rows = [l.split("\t") for e in edits for l in Path(e).read_text().splitlines()]
     for _, name, old, new, count in (r for r in rows if r[0] == stem):
-        spans = [(s, e) for n, s, e in routines(text) if n == name]   # one, or one in each program's arm
+        new = re.sub(r"\bSH4\( *(\w+) *\)", lambda m: sh4_address(symbols, m.group(1)), new)
+        if name == "-":
+            spans = [(0, len(text))]
+        else:
+            spans = [(s, e) for n, s, e in routines(text) if n == name]   # one, or one in each program's arm
         got = sum(text[s:e].count(old) for s, e in spans)
         if got != int(count):
             sys.exit("%s: %s has %r %d times, not %s" % (stem, name, old, got, count))
@@ -653,7 +667,7 @@ def arm_edits(text, stem, edits):
     return text
 
 
-def rewrite(sites, src, out, edits=()):
+def rewrite(sites, src, out, edits=(), symbols=None):
     """A host copy of src with its fused sums as FMAC( a, b, c ), and the statements edits lists changed
     (such as, on an ARM host, each float made unsigned through sh_u32)."""
     want = {}
@@ -663,7 +677,7 @@ def rewrite(sites, src, out, edits=()):
         want.setdefault(stem, set()).add((name, n, total, side))
     path = Path(src)
     mine = want.get(path.stem, set())
-    text = arm_edits(path.read_text(errors="replace"), path.stem, edits)
+    text = arm_edits(path.read_text(errors="replace"), path.stem, edits, symbols)
     if mine:
         root = next(d for d in path.resolve().parents if (d / "include").is_dir())
         inc = [p.read_text(errors="replace") for p in (root / "include").glob("*.h")]
@@ -691,4 +705,5 @@ if __name__ == "__main__":
             srcs = [p for p in srcs if p.name not in {d.name for d in dc}] + dc
         find_sites(decomp, sys.argv[4:] or srcs, sys.argv[3])
     elif sys.argv[1] == "rewrite":
-        rewrite(*sys.argv[2:5], sys.argv[5:])
+        opts = [a for a in sys.argv[5:] if a.startswith("--symbols=")]
+        rewrite(*sys.argv[2:5], [a for a in sys.argv[5:] if a not in opts], opts[-1][10:] if opts else None)

@@ -16,6 +16,7 @@
 #include "frame_log.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #include "ctr_front.h"
 #include "ctr_render.h"
@@ -36,10 +37,12 @@ uint32_t aica_ram_size(void);
 #define LINEAR_LARGE (16u << 20)
 #define HEAP_RESERVE (11u << 20)
 #define DC_RAM_SIZE (16u << 20)
+/* and the arcade's sound RAM, and 2.5 MB less 64 KB: hand play takes about 1.3 of it (a fight's least free heap
+   about 4 MB, the ROM's read-ahead included) */
 #ifdef MVC2_PROF
-#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (64u << 10))  /* a profile build's larger program left room */
+#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (128u << 10))  /* a profile build's larger program left room */
 #else
-#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19))  /* and the arcade's sound RAM, and 2.5 MB: hand play takes about 1.3 of it, at least 1.5 kept free */
+#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (64u << 10))
 #endif
 
 extern char* fake_heap_start;
@@ -1123,6 +1126,7 @@ int main(int argc, char** argv) {
     host_keep_start();
     host_restart_hook = restarting;
     rd_begin_frame();
+    state_test_on();
     if (!start_game() || ctr_rom_error != NULL) {
         return fail(ctr_rom_error != NULL ? ctr_rom_error : "The game could not start: see " HOME "/" CTR_LOG ".");
     }
@@ -1173,7 +1177,9 @@ int main(int argc, char** argv) {
             rd_begin_frame();
             ctr_options_show();
         }
+        state_test_before(&input, 0);
         naomi_run_frame();
+        state_test_after(&input);
         if (ctr_alloc_error != NULL) {
             ctr_log_flush();
             fail(ctr_alloc_error);                      /* not ctr_stop: the sound's thread may be the one waiting */
@@ -1214,6 +1220,7 @@ int main(int argc, char** argv) {
         ram_map("main RAM", (const uint8_t*)NAOMI_RAM_BASE, host_ram_size);
         ram_map("sound RAM", aica_sh4_ptr(0x00800000), aica_ram_size());
     }
+    state_test_report();
     host_log("exit after %u frames", presented);
     exit_step("the reports");
     fl_write();

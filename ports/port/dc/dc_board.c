@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 
 void gdFsFinish(void);
 
@@ -31,6 +32,8 @@ int dc_init(const HOST_PROGRAM* program, const char* disc_path) {
         return 0;
     }
     board_at_stop(gdFsFinish);
+    state_program = dc_state;
+    state_loaded = dc_state_loaded;
     board_start(program);
     return 1;
 }

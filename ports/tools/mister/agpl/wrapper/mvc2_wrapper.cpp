@@ -344,6 +344,217 @@ bool replay_name(const char *s)
 	return true;
 }
 
+// Netplay, from the OSD's core page (F12): the game started again from its boot as the host or joining one, its
+// settings in games/mvc2/netplay.txt; a session's end starts it again as it was
+enum { NET_NONE, NET_HOST, NET_LAN, NET_CODE };
+constexpr const char *kNetCfg = "/media/fat/games/mvc2/netplay.txt";
+constexpr const char *kCodeChars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+int g_net = NET_NONE;        // this run's
+int g_net_next = -1;         // asked for: the run ended and started again as it
+bool g_net_delay_based = true;
+int g_net_delay = 1;
+constexpr int kCodeLength = 18;      // a code's characters, without its two dashes
+char g_net_code[21] = "000000-000000-000000";
+bool g_net_editing;
+int g_net_cursor;
+char g_net_said[96];         // why the last session ended
+uint32_t g_net_shown_state, g_net_shown_ping;
+char g_net_shown_code[24];
+
+void net_load()
+{
+	FILE *f = fopen(kNetCfg, "r");
+	if (!f) return;
+	char line[64];
+	while (fgets(line, sizeof(line), f))
+	{
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strcmp(line, "mode=rollback")) g_net_delay_based = false;
+		else if (!strcmp(line, "mode=delay")) g_net_delay_based = true;
+		else if (!strncmp(line, "delay=", 6) && line[6] >= '0' && line[6] <= '4' && !line[7]) g_net_delay = line[6] - '0';
+		else if (!strncmp(line, "code=", 5) && strlen(line + 5) == 20 && line[11] == '-' && line[18] == '-')
+		{
+			bool ok = true;
+			for (int i = 0; i < 20; i++)
+				if (i != 6 && i != 13 && !strchr(kCodeChars, line[5 + i])) ok = false;
+			if (ok) strcpy(g_net_code, line + 5);
+		}
+	}
+	fclose(f);
+}
+
+void net_save()
+{
+	FILE *f = fopen(kNetCfg, "w");
+	if (!f) return;
+	fprintf(f, "mode=%s\ndelay=%d\ncode=%s\n", g_net_delay_based ? "delay" : "rollback", g_net_delay, g_net_code);
+	fclose(f);
+}
+
+// the run ends; the main loop starts the game again as kind
+void net_restart(int kind)
+{
+	g_net_next = kind;
+	g_net_said[0] = 0;
+	pid_t child = (pid_t)g_child_pid;
+	if (child > 0) kill(child, SIGTERM);
+	logf("netplay: %s", kind == NET_HOST ? "host" : kind == NET_LAN ? "join on the network" :
+		kind == NET_CODE ? "join with a code" : "leave");
+}
+
+void put_line(char *line, const char *left, const char *right)
+{
+	snprintf(line, 32, " %s", left);
+	int n = (int)strlen(line), r = (int)strlen(right);
+	if (n + r > 28) r = 28 - n > 0 ? 28 - n : 0;
+	while (n < 28 - r) line[n++] = ' ';
+	snprintf(line + n, 32 - n, "%.*s", r, right);
+}
+
+int net_rows(char (*line)[32], int max, uint32_t *pick, int *raw)
+{
+	int n = 0;
+	*pick = 0;
+	*raw = 0;
+	if (g_net_editing)
+	{
+		*raw = 1;
+		strcpy(line[n++], " The host's code:");
+		line[n++][0] = 0;
+		snprintf(line[n++], 32, "    %s", g_net_code);
+		memset(line[n], ' ', 31);
+		int at = 4 + g_net_cursor + g_net_cursor / 6;   // the dashes are places of their own on the line
+		line[n][at] = '^';
+		line[n++][at + 1] = 0;
+		line[n++][0] = 0;
+		strcpy(line[n++], " Up, down: letter");
+		strcpy(line[n++], " Left, right: move");
+		strcpy(line[n++], " A: join   B: back");
+		return n;
+	}
+	if (g_net == NET_NONE)
+	{
+		*pick = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 4 | 1 << 5;
+		strcpy(line[n++], " Host a game");
+		strcpy(line[n++], " Join on this network");
+		strcpy(line[n++], " Join with a code");
+		snprintf(line[n++], 32, "    %s", g_net_code);
+		put_line(line[n++], "Mode:", g_net_delay_based ? "Delay-based" : "Rollback");
+		char d[4];
+		snprintf(d, sizeof(d), "%d", g_net_delay);
+		put_line(line[n++], "Input delay:", d);
+		line[n++][0] = 0;
+		strcpy(line[n++], " Both players start a new");
+		strcpy(line[n++], " game, with the host's");
+		strcpy(line[n++], " settings and no saves.");
+		if (g_net_said[0] && n + 2 < max)
+		{
+			line[n++][0] = 0;
+			snprintf(line[n++], 32, " %.27s", g_net_said);
+			if (strlen(g_net_said) > 27) snprintf(line[n++], 32, " %.27s", g_net_said + 27);
+		}
+		return n;
+	}
+	uint32_t st = g_joy ? g_joy->net_state : 0, ping = g_joy ? g_joy->net_ping : ~0u;
+	const char *code = g_joy ? (const char *)g_joy->net_code : "";
+	char v[32];
+	if ((st & 0xFF) == MVC2_NET_PLAYING)
+	{
+		strcpy(line[n++], " Playing");
+		line[n++][0] = 0;
+		snprintf(v, sizeof(v), ping != ~0u ? "%u ms" : "-", (unsigned)ping);
+		put_line(line[n++], "Ping:", v);
+		put_line(line[n++], "Mode:", st & 0x100 ? "Delay-based" : "Rollback");
+		snprintf(v, sizeof(v), "%u", (unsigned)(st >> 16 & 0xFF));
+		put_line(line[n++], "Input delay:", v);
+	}
+	else if (g_net == NET_HOST)
+	{
+		strcpy(line[n++], " Waiting for the other");
+		strcpy(line[n++], " player (UDP port 7000)");
+		line[n++][0] = 0;
+		if (code[0])
+		{
+			strcpy(line[n++], " Your code:");
+			snprintf(line[n++], 32, "    %s", code);
+		}
+		else strcpy(line[n++], " On this network, they join");
+		if (!code[0]) strcpy(line[n++], " with \"Join on this network\"");
+	}
+	else if (g_net == NET_LAN)
+	{
+		strcpy(line[n++], " Looking for a game on");
+		strcpy(line[n++], " this network");
+	}
+	else
+	{
+		strcpy(line[n++], " Joining");
+		snprintf(line[n++], 32, "    %s", g_net_code);
+		if (code[0])
+		{
+			line[n++][0] = 0;
+			strcpy(line[n++], " If the host can't reach");
+			strcpy(line[n++], " you, your code:");
+			snprintf(line[n++], 32, "    %s", code);
+		}
+	}
+	line[n++][0] = 0;
+	*pick = 1u << n;
+	strcpy(line[n++], (st & 0xFF) == MVC2_NET_PLAYING ? " Leave the game" : " Cancel");
+	return n;
+}
+
+int net_act(int row, int key)
+{
+	if (g_net_editing)
+	{
+		int at = g_net_cursor + g_net_cursor / 6;
+		const char *c = strchr(kCodeChars, g_net_code[at]);
+		int k = c ? (int)(c - kCodeChars) : 0, len = (int)strlen(kCodeChars);
+		if (key == MENU_KEY_UP) g_net_code[at] = kCodeChars[(k + 1) % len];
+		else if (key == MENU_KEY_DOWN) g_net_code[at] = kCodeChars[(k + len - 1) % len];
+		else if (key == MENU_KEY_LEFT) g_net_cursor = (g_net_cursor + kCodeLength - 1) % kCodeLength;
+		else if (key == MENU_KEY_RIGHT) g_net_cursor = (g_net_cursor + 1) % kCodeLength;
+		else if (key == MENU_KEY_BACK) g_net_editing = false;
+		else if (key == MENU_KEY_SELECT)
+		{
+			g_net_editing = false;
+			net_save();
+			net_restart(NET_CODE);
+		}
+		return MENU_EXTRA_DRAW;
+	}
+	if (g_net != NET_NONE)
+	{
+		net_restart(NET_NONE);
+		return MENU_EXTRA_DRAW;
+	}
+	switch (row)
+	{
+	case 0: if (key == MENU_KEY_SELECT) net_restart(NET_HOST); break;
+	case 1: if (key == MENU_KEY_SELECT) net_restart(NET_LAN); break;
+	case 2: if (key == MENU_KEY_SELECT) { g_net_editing = true; g_net_cursor = 0; } break;
+	case 4: g_net_delay_based = !g_net_delay_based; net_save(); break;
+	case 5:
+		g_net_delay = key == MENU_KEY_LEFT ? (g_net_delay + 4) % 5 : (g_net_delay + 1) % 5;
+		net_save();
+		break;
+	}
+	return MENU_EXTRA_DRAW;
+}
+
+// the page drawn again when the game's state or the ping moves
+int net_poll()
+{
+	if (g_net == NET_NONE || !g_joy) return MENU_EXTRA_STAY;
+	uint32_t st = g_joy->net_state, ping = g_joy->net_ping;
+	if (st == g_net_shown_state && ping == g_net_shown_ping && !strcmp((const char *)g_joy->net_code, g_net_shown_code))
+		return MENU_EXTRA_STAY;
+	g_net_shown_state = st, g_net_shown_ping = ping;
+	snprintf(g_net_shown_code, sizeof(g_net_shown_code), "%s", (const char *)g_joy->net_code);
+	return MENU_EXTRA_DRAW;
+}
+
 pid_t game_start()
 {
 	if (g_joy) g_joy->unpack_kb_total = 0;
@@ -374,6 +585,13 @@ pid_t game_start()
 		setenv("MVC2_MISTER", "1", 1);
 		if (g_replay[0]) setenv("MVC2_HUNT", g_replay, 1);
 		if (g_gl) setenv("MVC2_VIDEO", "pinedra", 1);
+		if (g_net != NET_NONE)
+		{
+			setenv("MVC2_NET_MODE", g_net_delay_based ? "delay" : "rollback", 1);
+			char d[4];
+			snprintf(d, sizeof(d), "%d", g_net_delay);
+			setenv("MVC2_NET_DELAY", d, 1);
+		}
 		// a test binary can stand in for the game until the next boot
 		char alt[256] = {};
 		FILE *f = fopen(kTestRun, "r");
@@ -383,7 +601,13 @@ pid_t game_start()
 			fclose(f);
 		}
 		const char *exe = alt[0] ? alt : g_gl ? kGameGL : kGame;
-		execl(exe, exe, alt[0] ? nullptr : g_mode, nullptr);
+		const char *argv[6] = { exe };
+		int argc = 1;
+		if (g_mode) argv[argc++] = g_mode;
+		if (g_net == NET_HOST) argv[argc++] = "--host", argv[argc++] = "7000";
+		if (g_net == NET_LAN) argv[argc++] = "--join", argv[argc++] = "lan";
+		if (g_net == NET_CODE) argv[argc++] = "--join", argv[argc++] = g_net_code;
+		execv(exe, (char *const *)argv);
 		_exit(127);
 	}
 	if (log >= 0) close(log);
@@ -417,6 +641,19 @@ int game_wait(pid_t pid, bool *restart, bool *quit)
 			}
 		}
 		unpack_show();
+		if (g_net != NET_NONE && g_joy)
+		{
+			static uint32_t was;
+			uint32_t st = g_joy->net_state & 0xFF;
+			if (st == MVC2_NET_PLAYING && was != MVC2_NET_PLAYING)
+			{
+				char text[96];
+				snprintf(text, sizeof(text), "\n\n Connected\n\n Ping %u ms, %s", (unsigned)g_joy->net_ping,
+					g_joy->net_state & 0x100 ? "delay-based" : "rollback");
+				InfoMessage(text, 2500, "Netplay");
+			}
+			was = st;
+		}
 		HandleUI();
 		OsdUpdate();
 
@@ -508,6 +745,12 @@ int main(int argc, char *argv[])
 		pinedra_settings();
 		menu_core_entry = 1;  // the OSD's way out: Pinedra's core has no Exit
 	}
+	net_load();
+	menu_extra.label = " Netplay                   \x16";
+	menu_extra.title = "Netplay";
+	menu_extra.rows = net_rows;
+	menu_extra.act = net_act;
+	menu_extra.poll = net_poll;
 	console_graphics(true);
 	if (!g_gl) user_io_status_set("[9]", 1);
 	input_set_joy_passthrough(1);
@@ -547,6 +790,27 @@ int main(int argc, char *argv[])
 			fail(" The disc in games/mvc2/disc\n could not be read, or it\n is not the USA disc", 10);
 		if (WIFEXITED(status) && WEXITSTATUS(status) == 15)
 			fail(" Could not unpack mvsc2.zip:\n its drive or the SD card\n needs 136 MB free", 10);
-		if (!restart || quit) back_to_menu();
+		if (quit) back_to_menu();
+		if (g_net_next >= 0)
+		{
+			g_net = g_net_next;
+			g_net_next = -1;
+			if (g_joy) g_joy->net_state = 0, g_joy->net_code[0] = 0;
+			continue;
+		}
+		if (g_net != NET_NONE && WIFEXITED(status) && WEXITSTATUS(status) == MVC2_NET_EXIT)
+		{
+			// the session over, or never made: the game as it was, and why on the page and a note
+			snprintf(g_net_said, sizeof(g_net_said), "%s", g_joy ? (const char *)g_joy->note : "");
+			if (!g_net_said[0]) strcpy(g_net_said, "The other player left.");
+			logf("netplay over: %s", g_net_said);
+			g_net = NET_NONE;
+			if (g_joy) g_joy->net_state = 0, g_joy->net_code[0] = 0;
+			char text[160];
+			snprintf(text, sizeof(text), "\n\n %.27s\n %.27s", g_net_said, strlen(g_net_said) > 27 ? g_net_said + 27 : "");
+			InfoMessage(text, 4000, "Netplay");
+			continue;
+		}
+		if (!restart) back_to_menu();
 	}
 }

@@ -1,0 +1,1644 @@
+/*
+ * naomi_state.c  The game's state between frames: the program's data, main RAM, the host's data that the game's
+ * frames use, and the game's stack where it waits. Saved and loaded whole, for rollback; with checks:
+ *
+ *   MVC2_STATE_RAM=all|LO-HI,...   main RAM kept (SH-4 addresses; default all)
+ *   MVC2_STATE_TEST=N              each frame, the last 1..N frames (in turn) loaded and run again, and compared
+ *   MVC2_STATE_TEST_AHEAD=n        and before each load, n frames run on past the last save and thrown away, as
+ *                                  limited saving and predicted frames do
+ *   MVC2_STATE_LOG=file            each frame's state hash, and the checksum peers compare, to compare hosts with
+ *                                  MVC2_STATE_PEER=LO-HI (the other host's executable, as its log's first line
+ *                                  gives it)
+ *   MVC2_STATE_SUMCHECK=n          every nth frame's checksum made whole too, against the pieces kept
+ *   MVC2_STATE_MAP=file            each frame, which blocks of RAM (MVC2_STATE_MAP_BLOCK, 64 KB) and pieces of the
+ *                                  data (256 bytes) changed
+ *   MVC2_STATE_DIRTY=file          each frame, how many 256-byte, 1 KB and 4 KB pieces of the state changed (by
+ *                                  address) and how long finding and copying them took
+ *   MVC2_STATE_DUMP=N,...          the state after those frames, region by region, in state_N.bin and state_N.txt
+ *                                  (in MVC2_STATE_DIR, a path's start)
+ *   MVC2_STATE_XLOG=file           each frame, a hash of each of the program's names in MVC2_STATE_XSYMS (made by
+ *                                  port/tools/state_x.py syms) and of each 64 KB of main RAM (MVC2_STATE_XRAM=n: a
+ *                                  nth of them, in turn), its pointers made the same on every host, to compare hosts
+ *                                  (state_x.py cmp)
+ *   MVC2_STATE_SUMS=file           the pieces of the peers' first 4 checksums (main RAM's, the names' and the
+ *                                  regions') from frame MVC2_STATE_SUMS_AT on, to compare two hosts
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#elif defined(__3DS__)
+#include <3ds.h>
+#elif defined(__PSP__)
+#include <psprtc.h>
+#else
+#include <time.h>
+#endif
+
+#include "naomi_state.h"
+
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#endif
+
+#define MAX_REGIONS 160
+
+typedef struct {
+    char* p;
+    size_t n;
+    const char* name;
+    int live;               /* kept by the undo log, not copied */
+} REGION;
+
+struct STATE {
+    unsigned frame;
+    size_t stack;           /* bytes of the stack kept */
+    uint32_t mark;          /* the undo log's, for the live regions */
+    uint32_t live_hash;     /* their hash, when checking */
+    unsigned char data[];   /* the regions in order, then the stack */
+};
+
+void (*state_program)(STATE_ADD add);
+void (*state_loaded)(void);
+int state_barrier;
+int state_sums_only;
+static REGION region[MAX_REGIONS];
+static int nregions;
+static size_t fixed_bytes;
+static size_t stack_most;
+static int inited;
+static int ram_all;
+static int undo;            /* main RAM kept by the undo log (MVC2_STATE_UNDO) */
+static const STATE_WATCH* watch;
+static uint64_t mark_ticks, back_ticks;
+static uint64_t now_ticks(void);
+static double ticks_ms(uint64_t t);
+
+static size_t kept(int i) {
+    return region[i].live ? 0 : region[i].n;
+}
+
+static void add(void* p, size_t n, const char* name) {
+    if (nregions == MAX_REGIONS || n == 0) {
+        return;
+    }
+    region[nregions].p = p;
+    region[nregions].n = n;
+    region[nregions].name = name;
+    region[nregions].live = 0;
+    nregions++;
+    fixed_bytes += n;
+}
+
+/* a region kept by the undo log where live (MVC2_STATE_UNDO), less the ends of pages it shares, which are copied */
+static void add_kept(void* p, size_t n, const char* name, int live) {
+    uintptr_t lo = (uintptr_t)p, hi = lo + n, page = live ? watch->page : 1;
+    uintptr_t a = (lo + page - 1) & ~(page - 1), b = hi & ~(page - 1);
+    if (!live || b <= a) {
+        add(p, n, name);
+        return;
+    }
+    add(p, a - lo, name);
+    add((void*)a, b - a, name);
+    region[nregions - 1].live = 1;
+    fixed_bytes -= b - a;
+    add((void*)b, hi - b, name);
+}
+
+static void add_ram(int live) {
+    const char* e = getenv("MVC2_STATE_RAM");
+    if (e == NULL || strcmp(e, "all") == 0) {
+        add_kept(HOST_RAM(SH4_RAM_BASE), host_ram_size, "ram", live);
+        ram_all = 1;
+        return;
+    }
+    while (*e != 0) {
+        unsigned long lo, hi;
+        if (sscanf(e, "%lx-%lx", &lo, &hi) == 2 && lo >= SH4_RAM_BASE && hi > lo &&
+            hi <= SH4_RAM_BASE + host_ram_size) {
+            add(HOST_RAM(lo), hi - lo, "ram");
+        }
+        e = strchr(e, ',');
+        if (e == NULL) {
+            break;
+        }
+        e++;
+    }
+}
+
+/* the live regions handed to the undo log; if it can't take them, copied after all */
+static void undo_start(void) {
+    void* p[4];
+    size_t n[4];
+    int i, k = 0;
+    for (i = 0; i < nregions && k < 4; i++) {
+        if (region[i].live) {
+            p[k] = region[i].p;
+            n[k++] = region[i].n;
+        }
+    }
+    undo = k > 0 && state_undo_start(watch, p, n, k);
+    for (i = 0; i < nregions && !undo; i++) {
+        if (region[i].live) {
+            region[i].live = 0;
+            fixed_bytes += region[i].n;
+        }
+    }
+    if (undo) {
+        host_log("state: %s kept by the undo log%s", k > 1 ? "main RAM and the program's data" : "main RAM",
+                 watch->protect == NULL ? ", found by comparing" : "");
+    }
+}
+
+int state_init(void) {
+    const HOST_PROGRAM* p = board_program();
+    int level;
+    if (inited) {
+        return 1;
+    }
+    if (p == NULL) {
+        return 0;
+    }
+    /* MVC2_STATE_UNDO=0: all copied; 1: main RAM kept by the undo log; 2 (unless told): the program's data and bss
+       too */
+    level = getenv("MVC2_STATE_UNDO") != NULL ? atoi(getenv("MVC2_STATE_UNDO")) : 2;
+    level = state_sums_only ? 0 : level;
+    watch = level > 0 ? state_watch_host() : NULL;
+    level = watch != NULL ? level : 0;
+    add_kept(p->span.data, (size_t)(p->span.data_end - p->span.data), "program data", level >= 2);
+    add_kept(p->span.bss, (size_t)(p->span.bss_end - p->span.bss), "program bss", level >= 2);
+    add_ram(level >= 1);
+    board_state(add);
+    nla_state(add);
+    nl_state(add);
+    snd_state(add);
+    if (state_program != NULL) {
+        state_program(add);
+    }
+    if (level > 0) {
+        undo_start();
+    }
+    stack_most = 128u << 10;
+    inited = 1;
+    host_log("state: %d regions, %lu KB and the stack", nregions, (unsigned long)(fixed_bytes >> 10));
+    return 1;
+}
+
+STATE* state_new(void) {
+    STATE* s = host_try_malloc(sizeof(STATE) + fixed_bytes + stack_most);
+    if (s != NULL) {
+        s->frame = 0;
+        s->stack = 0;
+    }
+    return s;
+}
+
+static uint32_t hash_bytes(uint32_t h, const unsigned char* p, size_t n);
+
+void state_save(STATE* s) {
+    unsigned char* at = s->data;
+    int i;
+    s->live_hash = 0;
+    for (i = 0; i < nregions; i++) {
+        if (region[i].live) {
+            if (state_test_on()) {
+                s->live_hash = hash_bytes(s->live_hash, (const unsigned char*)region[i].p, region[i].n);
+            }
+            continue;
+        }
+        memcpy(at, region[i].p, region[i].n);
+        at += region[i].n;
+    }
+    if (undo) {
+        uint64_t t = now_ticks();
+        s->mark = state_undo_mark();
+        mark_ticks += now_ticks() - t;
+    }
+    if (board_stack_used() > stack_most) {
+        host_log("state: the game's stack (%lu bytes) is more than is kept", (unsigned long)board_stack_used());
+        abort();
+    }
+    s->stack = board_stack_save(at);
+    s->frame = host_frame();
+}
+
+void state_load(const STATE* s) {
+    const unsigned char* at = s->data;
+    int i;
+    if (undo) {
+        uint64_t t = now_ticks();
+        if (!state_undo_back(s->mark)) {
+            host_log("state: the undo log can't go back to frame %u", s->frame);
+            abort();
+        }
+        back_ticks += now_ticks() - t;
+    }
+    for (i = 0; i < nregions; i++) {
+        if (!region[i].live) {
+            memcpy(region[i].p, at, region[i].n);
+            at += region[i].n;
+        }
+    }
+    board_stack_load(at, s->stack);
+    if (state_loaded != NULL) {
+        state_loaded();
+    }
+}
+
+int state_stops(void) {
+    return (state_barrier & STATE_READ_ASYNC) != 0 || (state_barrier != 0 && !ram_all);
+}
+
+size_t state_size(const STATE* s) {
+    return fixed_bytes + s->stack;
+}
+
+size_t state_most(void) {
+    return sizeof(STATE) + fixed_bytes + stack_most;
+}
+
+static uint32_t hash_bytes(uint32_t h, const unsigned char* p, size_t n) {
+    uint32_t a = h ^ 0x9E3779B9u, b = h + 0x7F4A7C15u, c = h ^ 0x85EBCA6Bu, d = h + 0xC2B2AE35u;
+    size_t i = 0;
+    for (; i + 16 <= n; i += 16) {
+        uint32_t w[4];
+        memcpy(w, p + i, 16);
+        a = (a ^ w[0]) * 0x01000193u;
+        b = (b ^ w[1]) * 0x01000193u;
+        c = (c ^ w[2]) * 0x01000193u;
+        d = (d ^ w[3]) * 0x01000193u;
+    }
+    for (; i < n; i++) {
+        a = (a ^ p[i]) * 0x01000193u;
+    }
+    return (a ^ (b << 7 | b >> 25) ^ (c << 13 | c >> 19) ^ (d << 21 | d >> 11)) * 0x01000193u ^ (uint32_t)n;
+}
+
+/* the regions alone; the stack is compared apart, as the bytes its frames leave unused differ */
+uint32_t state_hash(const STATE* s) {
+    return hash_bytes(0, s->data, fixed_bytes) ^ s->live_hash;
+}
+
+/* the executable's place in memory, which ASLR moves from one run to the next */
+#if !defined(_WIN32) && !defined(__3DS__) && !defined(__PSP__)
+extern char __executable_start[], _end[];
+#endif
+#ifdef __3DS__
+extern char __start__[], __end__[];
+#endif
+
+static void image_span(uintptr_t* lo, uintptr_t* hi) {
+#ifdef _WIN32
+    uintptr_t base = (uintptr_t)GetModuleHandleA(NULL);
+    const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)base;
+    const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)(base + (uintptr_t)dos->e_lfanew);
+    *lo = base;
+    *hi = base + nt->OptionalHeader.SizeOfImage;
+#elif defined(__3DS__)
+    *lo = (uintptr_t)__start__;     /* 3dsx.ld's: the code at 0x00100000, then the data and bss */
+    *hi = (uintptr_t)__end__;
+#elif !defined(__PSP__)
+    *lo = (uintptr_t)__executable_start;
+    *hi = (uintptr_t)_end;
+#else
+    *lo = *hi = 0;
+#endif
+}
+
+/* ---- the checksum peers compare, the same on every host whatever loads it made: main RAM in 4 KB pieces by SH-4
+   address and the game's names by id, each piece's hash mixed with its number and summed, so that the order doesn't
+   matter and a piece changed changes the sum alone; a name without the zeros it ends with (the room to the next
+   name holds padding on one host and none on another); each word that points into main RAM made its SH-4 address,
+   and each in this host's executable or the peer's a mark alone, as a number there here may be a pointer there ---- */
+
+static const STATE_SYM* syms;
+static unsigned nsyms;
+static uintptr_t image_lo, image_hi, data_at, bss_at;
+static uint32_t peer_lo, peer_hi;
+static unsigned char* name_words;   /* a name's piece as compared */
+static FILE* sums_file;
+static int sums_left = 4;
+
+#define UNIT 4096u                  /* main RAM's pieces, by SH-4 address */
+#define NAME_PIECE 1024u            /* the names', from each name's start */
+
+void state_image(uint32_t* lo, uint32_t* hi) {
+    uintptr_t a, b;
+    image_span(&a, &b);
+    *lo = (uint32_t)a;
+    *hi = (uint32_t)b;
+}
+
+static int pieces_whole = 1;
+
+void state_peer_image(uint32_t lo, uint32_t hi) {
+    peer_lo = lo;
+    peer_hi = hi;
+    pieces_whole = 1;       /* the words in its span hash differently now */
+}
+
+static void syms_init(void) {
+    const HOST_PROGRAM* p = board_program();
+    uint32_t most = 0;
+    unsigned i;
+    image_span(&image_lo, &image_hi);
+    syms = state_syms(p, &nsyms);
+    data_at = (uintptr_t)p->span.data;
+    bss_at = (uintptr_t)p->span.bss;
+    for (i = 0; i < nsyms; i++) {
+        most = syms[i].size > most ? syms[i].size : most;
+    }
+    name_words = nsyms > 0 ? malloc((most < NAME_PIECE ? most : NAME_PIECE) + 4) : NULL;
+    if (name_words == NULL) {
+        nsyms = 0;
+    }
+}
+
+static uint32_t same_word(uint32_t w) {
+    if (w - NAOMI_RAM_BASE < host_ram_size) {
+        return w - NAOMI_RAM_BASE + SH4_RAM_BASE;
+    }
+    if ((w >= image_lo && w < image_hi) || (w >= peer_lo && w < peer_hi)) {
+        return 0xE0000000u;
+    }
+    return w;
+}
+
+/* the words in eight FNV-1 lanes, 32 bytes at a time, then one: apart so that they don't wait on each other, and four
+   at once on NEON; the same sums on every host */
+#define FNV 0x01000193u
+#define LANES 8
+
+static void lanes_start(uint32_t a[LANES], uint32_t h) {
+    int l;
+    for (l = 0; l < LANES; l++) {
+        a[l] = h ^ 0x9E3779B9u * (uint32_t)(l + 1);
+    }
+}
+
+static uint32_t lanes_end(const uint32_t a[LANES]) {
+    uint32_t h = 0;
+    int l;
+    for (l = 0; l < LANES; l++) {
+        h = (h ^ a[l]) * FNV;
+    }
+    return h;
+}
+
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+static uint32_t span_of(uintptr_t lo, uintptr_t hi) {
+    return hi > lo ? (uint32_t)(hi - lo) : 0;
+}
+
+static void lanes_blocks(uint32_t a[LANES], const unsigned char* d, size_t blocks) {
+    const uint32x4_t base = vdupq_n_u32(NAOMI_RAM_BASE), size = vdupq_n_u32(host_ram_size),
+                     sh4 = vdupq_n_u32(SH4_RAM_BASE), ilo = vdupq_n_u32((uint32_t)image_lo),
+                     ispan = vdupq_n_u32(span_of(image_lo, image_hi)), plo = vdupq_n_u32(peer_lo),
+                     pspan = vdupq_n_u32(span_of(peer_lo, peer_hi)), mark = vdupq_n_u32(0xE0000000u),
+                     fnv = vdupq_n_u32(FNV);
+    uint32x4_t x0 = vld1q_u32(a), x1 = vld1q_u32(a + 4);
+    size_t b;
+    for (b = 0; b < blocks; b++, d += 32) {
+        uint32x4_t w0 = vreinterpretq_u32_u8(vld1q_u8(d)), w1 = vreinterpretq_u32_u8(vld1q_u8(d + 16));
+        uint32x4_t r0 = vsubq_u32(w0, base), r1 = vsubq_u32(w1, base);
+        uint32x4_t i0 = vorrq_u32(vcltq_u32(vsubq_u32(w0, ilo), ispan), vcltq_u32(vsubq_u32(w0, plo), pspan));
+        uint32x4_t i1 = vorrq_u32(vcltq_u32(vsubq_u32(w1, ilo), ispan), vcltq_u32(vsubq_u32(w1, plo), pspan));
+        w0 = vbslq_u32(vcltq_u32(r0, size), vaddq_u32(r0, sh4), vbslq_u32(i0, mark, w0));
+        w1 = vbslq_u32(vcltq_u32(r1, size), vaddq_u32(r1, sh4), vbslq_u32(i1, mark, w1));
+        x0 = vmulq_u32(veorq_u32(x0, w0), fnv);
+        x1 = vmulq_u32(veorq_u32(x1, w1), fnv);
+    }
+    vst1q_u32(a, x0);
+    vst1q_u32(a + 4, x1);
+}
+#else
+static void lanes_blocks(uint32_t a[LANES], const unsigned char* d, size_t blocks) {
+    size_t b;
+    int l;
+    for (b = 0; b < blocks; b++, d += 32) {
+        for (l = 0; l < LANES; l++) {
+            uint32_t w;
+            memcpy(&w, d + l * 4, 4);
+            a[l] = (a[l] ^ same_word(w)) * FNV;
+        }
+    }
+}
+#endif
+
+static uint32_t hash_canon(uint32_t h, const unsigned char* d, size_t n) {
+    uint32_t a[LANES];
+    size_t i = n / 32 * 32;
+    lanes_start(a, h);
+    lanes_blocks(a, d, n / 32);
+    for (; i + 4 <= n; i += 4) {
+        uint32_t w;
+        memcpy(&w, d + i, 4);
+        a[0] = (a[0] ^ same_word(w)) * FNV;
+    }
+    for (; i < n; i++) {
+        a[0] = (a[0] ^ d[i]) * FNV;
+    }
+    return lanes_end(a) ^ (uint32_t)n;
+}
+
+/* MVC2_STATE_SUMS: a small region's words as compared, a big one's hash by 64 KB */
+static void sums_words(const unsigned char* d, size_t n) {
+    size_t i;
+    for (i = 0; i < n; i += n <= 256 ? 4 : 0x10000) {
+        uint32_t w = 0;
+        if (n > 256) {
+            fprintf(sums_file, "  %06lX %08X\n", (unsigned long)i,
+                    (unsigned)hash_canon(0, d + i, n - i < 0x10000 ? n - i : 0x10000));
+            continue;
+        }
+        memcpy(&w, d + i, n - i < 4 ? n - i : 4);
+        fprintf(sums_file, "  %03lX %08X %08X\n", (unsigned long)i, (unsigned)w, (unsigned)same_word(w));
+    }
+}
+
+/* a name's piece: its words made the same on every host, the last made whole with zeros, without the zero words it
+   ends with (the room to the next name holds padding on one host and none on another); 0 when there are none */
+static uint32_t hash_words(uint32_t h, const unsigned char* d, size_t n) {
+    size_t i, nw = (n + 3) / 4;
+    uint32_t a[LANES], last = 0;
+    if (n % 4 != 0) {
+        memcpy(&last, d + n / 4 * 4, n % 4);
+    }
+    while (nw > 0) {
+        uint32_t w = last;
+        if (nw * 4 <= n) {
+            memcpy(&w, d + (nw - 1) * 4, 4);
+        }
+        if (w != 0) {
+            break;
+        }
+        nw--, last = 0;
+    }
+    if (nw == 0) {
+        return 0;
+    }
+    lanes_start(a, h);
+    lanes_blocks(a, d, (nw - 1) / LANES);
+    for (i = (nw - 1) / LANES * LANES; i + 1 < nw; i++) {
+        uint32_t w;
+        memcpy(&w, d + i * 4, 4);
+        a[0] = (a[0] ^ same_word(w)) * FNV;
+    }
+    if (nw * 4 <= n) {
+        memcpy(&last, d + (nw - 1) * 4, 4);
+    }
+    a[0] = (a[0] ^ same_word(last)) * FNV;
+    return (lanes_end(a) ^ (uint32_t)nw) | 1;
+}
+
+/* a piece of a region kept at d, less the game's matrix stack where it lies in it */
+static uint32_t hash_less(uint32_t h, const unsigned char* d, const unsigned char* p, size_t n,
+                          const unsigned char* m, size_t mn) {
+    if (m < p + n && m + mn > p) {
+        size_t a = m > p ? (size_t)(m - p) : 0, b = m + mn < p + n ? (size_t)(m + mn - p) : n;
+        h = hash_canon(h, d, a);
+        return hash_canon(h, d + b, n - b);
+    }
+    return hash_canon(h, d, n);
+}
+
+/* ---- the pieces' hashes, kept: a checksum hashes again only the pieces the undo log saw change since the last
+   one, and those it doesn't keep ---- */
+
+
+enum { KEPT_NOT, KEPT_REDO, KEPT_ALWAYS, KEPT_NONE };   /* a piece's mark */
+
+typedef struct {
+    uint32_t* hash;
+    unsigned char* mark;
+    uint32_t *redo, nredo;          /* those marked KEPT_REDO */
+    uint32_t *always, nalways;      /* those marked KEPT_ALWAYS */
+    uint32_t n;
+    uint32_t *sym, *at;             /* a name's piece: its name and its place in it */
+    uint64_t sum;
+} PIECES;
+
+static PIECES units, names;
+static int ram_regions[4], nram_regions;
+static struct {
+    uintptr_t lo, hi;
+    uint32_t first;                 /* its first page in page_first */
+} live_prog[2];
+static int nlive_prog;
+static uint32_t *page_first, *page_names;   /* each kept page's names: page_first[p] to page_first[p + 1] */
+static int pieces_ok;
+static const void* pieces_m;
+static size_t pieces_mn;
+static unsigned check_every, checks_made, checks_bad;
+static unsigned long sums_made, sums_units, sums_names, sums_always;
+static uint64_t sums_bytes, sums_always_bytes;
+
+/* a piece's hash mixed with its number, to be summed; 0, a name's piece of zeros alone, adds nothing (a name's room
+   differs from host to host) */
+static uint64_t piece(uint64_t at, uint32_t h) {
+    uint64_t z = at * 0x9E3779B97F4A7C15ull ^ h;
+    if (h == 0) {
+        return 0;
+    }
+    z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ z >> 27) * 0x94D049BB133111EBull;
+    return z ^ z >> 31;
+}
+
+static uintptr_t ram_lo(void) {
+    return (uintptr_t)HOST_RAM(SH4_RAM_BASE);
+}
+
+static uint32_t unit_hash(uint32_t u, const void* m, size_t mn) {
+    uintptr_t lo = ram_lo() + (uintptr_t)u * UNIT, hi = lo + UNIT;
+    uint32_t h = u;
+    int i;
+    for (i = 0; i < nram_regions; i++) {
+        const REGION* r = &region[ram_regions[i]];
+        uintptr_t a = lo > (uintptr_t)r->p ? lo : (uintptr_t)r->p;
+        uintptr_t b = hi < (uintptr_t)r->p + r->n ? hi : (uintptr_t)r->p + r->n;
+        if (a < b) {
+            h = hash_less(h, (const unsigned char*)a, (const unsigned char*)a, b - a, m, mn);
+        }
+    }
+    return h;
+}
+
+static uintptr_t name_at(uint32_t k) {
+    return (syms[k].bss ? bss_at : data_at) + syms[k].off;
+}
+
+static size_t piece_size(uint32_t k) {
+    uint32_t at = names.at[k], size = syms[names.sym[k]].size;
+    return size - at < NAME_PIECE ? size - at : NAME_PIECE;
+}
+
+/* less the matrix stack where it lies in it */
+static uint32_t name_hash(uint32_t k, const void* m, size_t mn) {
+    uintptr_t at = name_at(names.sym[k]) + names.at[k];
+    size_t n = piece_size(k);
+    uint32_t seed = syms[names.sym[k]].id + names.at[k];
+    if ((uintptr_t)m < at + n && (uintptr_t)m + mn > at) {
+        size_t a = (uintptr_t)m > at ? (size_t)((uintptr_t)m - at) : 0;
+        size_t b = (uintptr_t)m + mn < at + n ? (size_t)((uintptr_t)m + mn - at) : n;
+        memcpy(name_words, (const void*)at, n);
+        memset(name_words + a, 0, b - a);
+        return hash_words(seed, name_words, n);
+    }
+    return hash_words(seed, (const unsigned char*)at, n);
+}
+
+static uint32_t hash_of(const PIECES* p, uint32_t k, const void* m, size_t mn) {
+    return p == &units ? unit_hash(k, m, mn) : name_hash(k, m, mn);
+}
+
+static uint64_t number_of(const PIECES* p, uint32_t k) {
+    return p == &units ? k : (uint64_t)syms[names.sym[k]].id << 32 | names.at[k];
+}
+
+static int pieces_alloc(PIECES* p, uint32_t n) {
+    p->n = n;
+    p->hash = calloc(n + 1, sizeof *p->hash);
+    p->mark = calloc(n + 1, 1);
+    p->redo = malloc((n + 1) * sizeof *p->redo);
+    p->always = malloc((n + 1) * sizeof *p->always);
+    return p->hash != NULL && p->mark != NULL && p->redo != NULL && p->always != NULL;
+}
+
+static void mark_always(PIECES* p, uint32_t k) {
+    p->mark[k] = KEPT_ALWAYS;
+    p->always[p->nalways++] = k;
+}
+
+static void redo(PIECES* p, uint32_t k) {
+    if (p->mark[k] == KEPT_NOT) {
+        p->mark[k] = KEPT_REDO;
+        p->redo[p->nredo++] = k;
+    }
+}
+
+/* a name's piece's place in the live program regions: each page it is in, counted (pass 0) or listed (pass 1); 0
+   when some of it is outside them */
+static int name_pages(uint32_t k, int pass, uint32_t* total) {
+    uintptr_t lo = name_at(names.sym[k]) + names.at[k], hi = lo + piece_size(k);
+    int j, inside = 0;
+    for (j = 0; j < nlive_prog; j++) {
+        uintptr_t a = lo > live_prog[j].lo ? lo : live_prog[j].lo;
+        uintptr_t b = hi < live_prog[j].hi ? hi : live_prog[j].hi;
+        uint32_t pg, last;
+        if (a >= b) {
+            continue;
+        }
+        inside = lo >= live_prog[j].lo && hi <= live_prog[j].hi;
+        last = live_prog[j].first + (uint32_t)((b - 1 - live_prog[j].lo) / watch->page);
+        for (pg = live_prog[j].first + (uint32_t)((a - live_prog[j].lo) / watch->page); pg <= last; pg++) {
+            if (pass == 0) {
+                page_first[pg + 1]++;
+            } else {
+                page_names[page_first[pg]++] = k;
+            }
+            (*total)++;
+        }
+    }
+    return inside;
+}
+
+/* which pieces the undo log keeps (the rest are hashed at every checksum), and each kept page's names */
+static int pieces_init(void) {
+    uintptr_t r0 = ram_lo();
+    uint32_t u, k, pages = 0, total = 0;
+    int i;
+    check_every = getenv("MVC2_STATE_SUMCHECK") != NULL ? (unsigned)atoi(getenv("MVC2_STATE_SUMCHECK")) : 0;
+    for (i = 0; i < nregions; i++) {
+        if (strcmp(region[i].name, "ram") == 0 && nram_regions < 4) {
+            ram_regions[nram_regions++] = i;
+        }
+        if (undo && region[i].live && strncmp(region[i].name, "program", 7) == 0 && nlive_prog < 2) {
+            live_prog[nlive_prog].lo = (uintptr_t)region[i].p;
+            live_prog[nlive_prog].hi = (uintptr_t)region[i].p + region[i].n;
+            live_prog[nlive_prog].first = pages;
+            pages += (uint32_t)(region[i].n / watch->page);
+            nlive_prog++;
+        }
+    }
+    for (k = 0; k < nsyms; k++) {
+        total += (syms[k].size + NAME_PIECE - 1) / NAME_PIECE;
+    }
+    if (!pieces_alloc(&units, (host_ram_size + UNIT - 1) / UNIT) || !pieces_alloc(&names, total) ||
+        (names.sym = malloc((total + 1) * sizeof *names.sym)) == NULL ||
+        (names.at = malloc((total + 1) * sizeof *names.at)) == NULL ||
+        (page_first = calloc(pages + 2, sizeof *page_first)) == NULL) {
+        return 0;
+    }
+    total = 0;
+    for (k = 0; k < nsyms; k++) {
+        uint32_t at;
+        for (at = 0; at < syms[k].size; at += NAME_PIECE) {
+            names.sym[total] = k;
+            names.at[total++] = at;
+        }
+    }
+    total = 0;
+    for (u = 0; u < units.n; u++) {
+        uintptr_t lo = r0 + (uintptr_t)u * UNIT, hi = lo + UNIT;
+        int any = 0, copied = !undo;
+        for (i = 0; i < nram_regions; i++) {
+            const REGION* r = &region[ram_regions[i]];
+            if (lo < (uintptr_t)r->p + r->n && hi > (uintptr_t)r->p) {
+                any = 1;
+                copied |= !r->live;
+            }
+        }
+        if (!any) {
+            units.mark[u] = KEPT_NONE;
+        } else if (copied) {
+            mark_always(&units, u);
+        }
+    }
+    for (k = 0; k < names.n; k++) {
+        if (!name_pages(k, 0, &total)) {
+            mark_always(&names, k);
+        }
+    }
+    for (u = 0; u < pages; u++) {
+        page_first[u + 1] += page_first[u];
+    }
+    if ((page_names = malloc((total + 1) * sizeof *page_names)) == NULL) {
+        return 0;
+    }
+    for (k = 0; k < names.n; k++) {
+        name_pages(k, 1, &total);
+    }
+    /* listing moved each page's start to the next one's */
+    for (u = pages; u > 0; u--) {
+        page_first[u] = page_first[u - 1];
+    }
+    page_first[0] = 0;
+    host_log("state: checksum pieces: %u of main RAM (%u hashed each time), %u of %u names (%u each time)",
+             (unsigned)units.n, (unsigned)units.nalways, (unsigned)names.n, nsyms, (unsigned)names.nalways);
+    return 1;
+}
+
+/* the undo log's report of a page changed */
+static void page_changed(const void* page) {
+    uintptr_t a = (uintptr_t)page, b = a + watch->page, r0 = ram_lo(), r1 = r0 + host_ram_size;
+    int j;
+    if (a < r1 && b > r0) {
+        uint32_t u = (uint32_t)((a > r0 ? a - r0 : 0) / UNIT), last = (uint32_t)(((b < r1 ? b : r1) - 1 - r0) / UNIT);
+        for (; u <= last; u++) {
+            redo(&units, u);
+        }
+        return;
+    }
+    for (j = 0; j < nlive_prog; j++) {
+        if (a >= live_prog[j].lo && a < live_prog[j].hi) {
+            uint32_t pg = live_prog[j].first + (uint32_t)((a - live_prog[j].lo) / watch->page), i;
+            for (i = page_first[pg]; i < page_first[pg + 1]; i++) {
+                redo(&names, page_names[i]);
+            }
+        }
+    }
+}
+
+static uint64_t pieces_sum(const PIECES* p, uint32_t* h, const void* m, size_t mn) {
+    uint64_t sum = 0;
+    uint32_t k;
+    for (k = 0; k < p->n; k++) {
+        if (p->mark[k] != KEPT_NONE) {
+            h[k] = hash_of(p, k, m, mn);
+            sum += piece(number_of(p, k), h[k]);
+        }
+    }
+    return sum;
+}
+
+static void pieces_update(PIECES* p, const uint32_t* list, uint32_t n, const void* m, size_t mn) {
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        uint32_t k = list[i], h = hash_of(p, k, m, mn);
+        sums_bytes += p == &units ? UNIT : piece_size(k);
+        if (h != p->hash[k]) {
+            p->sum += piece(number_of(p, k), h) - piece(number_of(p, k), p->hash[k]);
+            p->hash[k] = h;
+        }
+    }
+}
+
+static void pieces_redone(PIECES* p) {
+    uint32_t i;
+    for (i = 0; i < p->nredo; i++) {
+        p->mark[p->redo[i]] = KEPT_NOT;
+    }
+    p->nredo = 0;
+}
+
+/* MVC2_STATE_SUMCHECK=n: at every nth frame, the kept sums against sums made whole */
+static void pieces_check(unsigned frame, const void* m, size_t mn) {
+    PIECES* all[2] = { &units, &names };
+    int i;
+    for (i = 0; i < 2; i++) {
+        PIECES* p = all[i];
+        uint32_t* h = malloc((p->n + 1) * sizeof *h), k;
+        if (h == NULL) {
+            return;
+        }
+        if (pieces_sum(p, h, m, mn) != p->sum) {
+            for (k = 0; k < p->n; k++) {
+                if (p->mark[k] != KEPT_NONE && h[k] != p->hash[k] && checks_bad < 20) {
+                    host_log("state: frame %u, the kept checksum's %s %X+%X is %08X, made whole %08X", frame,
+                             p == &units ? "RAM piece" : "name",
+                             p == &units ? (unsigned)k : (unsigned)syms[p->sym[k]].id,
+                             p == &units ? 0u : (unsigned)p->at[k], (unsigned)p->hash[k], (unsigned)h[k]);
+                }
+            }
+            checks_bad++;
+        }
+        free(h);
+    }
+    checks_made++;
+}
+
+/* for comparing peers: main RAM and the game's names by their pieces, then the host's regions but the sound's and
+   the disc handles' (the host's own), the matrices (floats a host may round differently, which only the drawing
+   reads) and the stack. Made right after a save, from the live memory it saved */
+static void sums_init(void) {
+    static int done;
+    if (!done) {
+        syms_init();
+        pieces_ok = pieces_init();
+        done = 1;
+    }
+}
+
+/* the regions outside main RAM and the names: the host's few, hashed whole each time */
+static uint32_t sum_others(uint32_t h, const void* m, size_t mn) {
+    int i;
+    for (i = 0; i < nregions; i++) {
+        const char* name = region[i].name;
+        if ((nsyms == 0 || strncmp(name, "program", 7) != 0) && strcmp(name, "ram") != 0 &&
+            strncmp(name, "sound", 5) != 0 && strncmp(name, "gd ", 3) != 0 && strcmp(name, "xm") != 0 &&
+            strcmp(name, "view_stack") != 0 && strcmp(name, "proj_stack") != 0) {
+            const unsigned char* d = (const unsigned char*)region[i].p;
+            h = hash_less(h, d, d, region[i].n, m, mn);
+        }
+    }
+    return h;
+}
+
+/* the pieces whose number is part of parts, hashed again */
+static void pieces_part(PIECES* p, unsigned part, unsigned parts, const void* m, size_t mn) {
+    uint32_t k, i, n = 0;
+    for (k = part; k < p->n; k += parts) {
+        if (p->mark[k] != KEPT_NONE) {
+            p->redo[n++] = k;
+        }
+    }
+    pieces_update(p, p->redo, n, m, mn);
+    for (i = 0; i < n; i++) {
+        p->mark[p->redo[i]] = p->mark[p->redo[i]] == KEPT_REDO ? KEPT_NOT : p->mark[p->redo[i]];
+    }
+}
+
+/* Delay-based play's checksum, where no frame is ever run again: each frame hashes one part in parts of main RAM
+   and the names again (the first, all of them), so a checksum costs a part a frame rather than the whole state. Both
+   sides hash the same parts at the same frames, so their sums agree while their states do. */
+uint32_t state_sum_rolling(unsigned frame, unsigned parts) {
+    const void* m;
+    size_t mn;
+    sums_init();
+    if (!pieces_ok) {
+        return 0;
+    }
+    nl_matrices(&m, &mn);
+    if (pieces_whole || m != pieces_m || mn != pieces_mn) {
+        pieces_m = m;
+        pieces_mn = mn;
+        units.sum = pieces_sum(&units, units.hash, m, mn);
+        names.sum = pieces_sum(&names, names.hash, m, mn);
+        pieces_whole = 0;
+    } else {
+        pieces_part(&units, frame % parts, parts, m, mn);
+        pieces_part(&names, frame % parts, parts, m, mn);
+    }
+    return sum_others((uint32_t)(units.sum ^ units.sum >> 32) * 0x01000193u ^ (uint32_t)(names.sum ^ names.sum >> 32),
+                      m, mn);
+}
+
+uint32_t state_checksum(const STATE* s) {
+    const void* m;
+    size_t mn;
+    uint32_t h;
+    int i, seen;
+    sums_init();
+    if (sums_left > 0 && sums_file == NULL && getenv("MVC2_STATE_SUMS") != NULL &&
+        s->frame >= (getenv("MVC2_STATE_SUMS_AT") != NULL ? strtoul(getenv("MVC2_STATE_SUMS_AT"), NULL, 10) : 0)) {
+        sums_file = fopen(getenv("MVC2_STATE_SUMS"), "w");
+    }
+    nl_matrices(&m, &mn);
+    seen = undo && state_undo_changes(page_changed);
+    if (!pieces_ok) {
+        return 0;
+    }
+    if (!seen || m != pieces_m || mn != pieces_mn) {
+        pieces_whole = 1;
+        pieces_m = m;
+        pieces_mn = mn;
+    }
+    if (pieces_whole) {
+        units.sum = pieces_sum(&units, units.hash, m, mn);
+        names.sum = pieces_sum(&names, names.hash, m, mn);
+        pieces_whole = 0;
+    } else {
+        uint64_t b0 = sums_bytes;
+        sums_units += units.nredo;
+        sums_names += names.nredo;
+        sums_always += names.nalways;
+        pieces_update(&names, names.always, names.nalways, m, mn);
+        sums_always_bytes += sums_bytes - b0;
+        pieces_update(&units, units.redo, units.nredo, m, mn);
+        pieces_update(&units, units.always, units.nalways, m, mn);
+        pieces_update(&names, names.redo, names.nredo, m, mn);
+        sums_made++;
+    }
+    pieces_redone(&units);
+    pieces_redone(&names);
+    if (check_every > 0 && s->frame % check_every == 0) {
+        pieces_check(s->frame, m, mn);
+    }
+    h = (uint32_t)(units.sum ^ units.sum >> 32) * 0x01000193u ^ (uint32_t)(names.sum ^ names.sum >> 32);
+    if (sums_file != NULL) {
+        uint32_t k;
+        fprintf(sums_file, "checksum frame %u\n", s->frame);
+        for (k = 0; k < units.n; k++) {
+            if (units.mark[k] != KEPT_NONE) {
+                fprintf(sums_file, "ram %04X %08X\n", (unsigned)k, (unsigned)units.hash[k]);
+            }
+        }
+        for (k = 0; k < names.n; k++) {
+            fprintf(sums_file, "name %08X %X %08X\n", (unsigned)syms[names.sym[k]].id, (unsigned)names.at[k],
+                    (unsigned)names.hash[k]);
+        }
+    }
+    for (i = 0; i < nregions; i++) {
+        const char* name = region[i].name;
+        if ((nsyms == 0 || strncmp(name, "program", 7) != 0) && strcmp(name, "ram") != 0 &&
+            strncmp(name, "sound", 5) != 0 && strncmp(name, "gd ", 3) != 0 && strcmp(name, "xm") != 0 &&
+            strcmp(name, "view_stack") != 0 && strcmp(name, "proj_stack") != 0) {
+            const unsigned char* d = (const unsigned char*)region[i].p;
+            h = hash_less(h, d, d, region[i].n, m, mn);
+            if (sums_file != NULL) {
+                fprintf(sums_file, "region %s %lu %08X\n", name, (unsigned long)region[i].n,
+                        (unsigned)hash_less(0, d, d, region[i].n, m, mn));
+                sums_words(d, region[i].n);
+            }
+        }
+    }
+    if (sums_file != NULL && --sums_left == 0) {
+        fclose(sums_file);
+        sums_file = NULL;
+    }
+    return h;
+}
+
+/* the program's data and main RAM alone (the regions listed first), the game's own memory */
+static uint32_t game_hash(const STATE* s) {
+    size_t n = 0;
+    int i;
+    for (i = 0; i < nregions && (strncmp(region[i].name, "program", 7) == 0 || strcmp(region[i].name, "ram") == 0);
+         i++) {
+        n += kept(i);
+    }
+    return hash_bytes(0, s->data, n) ^ s->live_hash;
+}
+
+/* ---- the checks ---- */
+
+static uint64_t now_ticks(void) {
+#ifdef _WIN32
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return (uint64_t)t.QuadPart;
+#elif defined(__3DS__)
+    return svcGetSystemTick();
+#elif defined(__PSP__)
+    u64 t;
+    sceRtcGetCurrentTick(&t);
+    return t;
+#else
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+#endif
+}
+
+uint64_t state_ticks(void) {
+    return now_ticks();
+}
+
+double state_ticks_ms(uint64_t t) {
+    return ticks_ms(t);
+}
+
+static double ticks_ms(uint64_t t) {
+#ifdef _WIN32
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return (double)t * 1000.0 / (double)f.QuadPart;
+#elif defined(__3DS__)
+    return (double)t / (SYSCLOCK_ARM11 / 1000.0);
+#elif defined(__PSP__)
+    return (double)t / 1000.0;
+#else
+    return (double)t / 1e6;
+#endif
+}
+
+typedef struct {
+    uint64_t total, most;
+    unsigned n;
+} TIMES;
+
+static void timed(TIMES* t, uint64_t ticks) {
+    t->total += ticks;
+    t->most = ticks > t->most ? ticks : t->most;
+    t->n++;
+}
+
+#define RING_MOST 10
+
+static int test_n = -1;
+static int test_ahead;
+static STATE* ring[RING_MOST];
+static unsigned ring_n = RING_MOST;    /* the test's N + 2: as few states as it needs */
+static STATE* scratch;
+static HOST_INPUT ring_in[RING_MOST];
+static unsigned at;             /* the frames run, the front end's */
+static unsigned have;           /* states in the ring that a load may go back to */
+static FILE* log_file;
+static FILE* map_file;
+static FILE* x_file;
+static FILE* dirty_file;
+static unsigned long checks, fails, stack_fails, barriers;
+static TIMES t_save, t_load, t_resim;
+static size_t most_size, least_size = (size_t)-1;
+
+/* MVC2_STATE_LOG's first line, and MVC2_STATE_PEER */
+static void log_start(void) {
+    uint32_t lo, hi;
+    unsigned long a, b;
+    const char* e = getenv("MVC2_STATE_PEER");
+    state_image(&lo, &hi);
+    if (log_file != NULL) {
+        fprintf(log_file, "# this executable %08X-%08X\n", (unsigned)lo, (unsigned)hi);
+    }
+    if (e != NULL && sscanf(e, "%lx-%lx", &a, &b) == 2 && a < b) {
+        state_peer_image((uint32_t)a, (uint32_t)b);
+    }
+}
+
+static int dump_on;
+
+int state_test_on(void) {
+    if (test_n < 0) {
+        const char* e = getenv("MVC2_STATE_TEST");
+        test_n = e != NULL ? atoi(e) : 0;
+        test_ahead = getenv("MVC2_STATE_TEST_AHEAD") != NULL ? atoi(getenv("MVC2_STATE_TEST_AHEAD")) : 0;
+        test_n = test_n > RING_MOST - 2 ? RING_MOST - 2 : test_n;
+        ring_n = test_n > 0 ? (unsigned)test_n + 2 : RING_MOST;
+        if (getenv("MVC2_STATE_LOG") != NULL) {
+            log_file = fopen(getenv("MVC2_STATE_LOG"), "w");
+            log_start();
+        }
+        if (getenv("MVC2_STATE_MAP") != NULL) {
+            map_file = fopen(getenv("MVC2_STATE_MAP"), "wb");
+        }
+        if (getenv("MVC2_STATE_XLOG") != NULL) {
+            x_file = fopen(getenv("MVC2_STATE_XLOG"), "wb");
+        }
+        if (getenv("MVC2_STATE_DIRTY") != NULL) {
+            dirty_file = fopen(getenv("MVC2_STATE_DIRTY"), "w");
+        }
+        dump_on = getenv("MVC2_STATE_DUMP") != NULL;
+        if (test_n > 0 || log_file != NULL || map_file != NULL || x_file != NULL || dirty_file != NULL || dump_on) {
+            board_state_on();
+        } else {
+            test_n = 0;
+            return 0;
+        }
+    }
+    return test_n > 0 || log_file != NULL || map_file != NULL || x_file != NULL || dirty_file != NULL || dump_on;
+}
+
+static int ready(void) {
+    int i;
+    if (inited) {
+        return 1;
+    }
+    if (!state_init()) {
+        return 0;
+    }
+    for (i = 0; i < ring_n && test_n > 0; i++) {
+        ring[i] = state_new();
+    }
+    if (test_n > 0 || log_file != NULL || map_file != NULL) {
+        scratch = state_new();
+        if (scratch == NULL || (test_n > 0 && ring[ring_n - 1] == NULL)) {
+            host_log("state: no memory for the states");
+            test_n = 0;
+            return 0;
+        }
+    }
+    if (ring[0] == NULL) {
+        ring[0] = scratch;     /* the log needs one */
+    }
+    return 1;
+}
+
+static void save_timed(STATE* s) {
+    uint64_t t = now_ticks();
+    size_t n;
+    state_save(s);
+    timed(&t_save, now_ticks() - t);
+    n = state_size(s);
+    most_size = n > most_size ? n : most_size;
+    least_size = n < least_size ? n : least_size;
+}
+
+/* the first region and byte where two states differ */
+static void report_diff(const STATE* a, const STATE* b, unsigned frame, int back) {
+    size_t off = 0;
+    int i;
+    if (a->live_hash != b->live_hash) {
+        if (fails < 40) {
+            host_log("state: frame %u, %d back: main RAM differs (the undo log's)", frame, back);
+        }
+        fails++;
+        return;
+    }
+    for (i = 0; i < nregions; i++) {
+        if (region[i].live) {
+            continue;
+        }
+        if (memcmp(a->data + off, b->data + off, region[i].n) != 0) {
+            size_t k = 0;
+            while (a->data[off + k] == b->data[off + k]) {
+                k++;
+            }
+            if (fails < 40) {
+                host_log("state: frame %u, %d back: differs in %s at %p (+%lX): %02X, straight %02X", frame, back,
+                         region[i].name, (void*)(region[i].p + k), (unsigned long)k, a->data[off + k],
+                         b->data[off + k]);
+            }
+            fails++;
+            return;
+        }
+        off += region[i].n;
+    }
+}
+
+void state_test_before(HOST_INPUT* in, int poked) {
+    if (!state_test_on() || !board_waited() || !ready()) {
+        return;
+    }
+    if (test_n > 0) {
+        if (have == 0 || poked) {
+            save_timed(ring[at % ring_n]);
+            have = 1;
+        }
+        ring_in[at % ring_n] = *in;
+    }
+}
+
+static void map_frame(void);
+static void x_frame(void);
+
+/* the state's pieces that changed since the last frame, found and copied as a delta save would; the regions' sums
+   for ram, the program's data, and the host's (the sound's apart) */
+static void dirty_frame(void) {
+    static STATE* last;
+    unsigned n[4][3];
+    unsigned char* at;
+    uint64_t t;
+    int i, k;
+    if (last == NULL) {
+        last = state_new();
+        if (last == NULL) {
+            fclose(dirty_file);
+            dirty_file = NULL;
+            return;
+        }
+        state_save(last);
+        return;
+    }
+    memset(n, 0, sizeof n);
+    t = now_ticks();
+    at = last->data;
+    for (i = 0; i < nregions; i++) {
+        const char* name = region[i].name;
+        int kind = strcmp(name, "ram") == 0 ? 0 : strncmp(name, "program", 7) == 0 ? 1
+                   : strncmp(name, "sound", 5) == 0 ? 3 : 2;
+        uintptr_t p = (uintptr_t)region[i].p, end = p + region[i].n, last_unit[3] = { 0, 0, 0 };
+        while (p < end) {
+            uintptr_t next = (p | 255) + 1;
+            size_t len = (next < end ? next : end) - p;
+            if (memcmp((const void*)p, at, len) != 0) {
+                memcpy(at, (const void*)p, len);
+                for (k = 0; k < 3; k++) {
+                    uintptr_t u = (p >> (8 + 2 * k)) + 1;
+                    if (u != last_unit[k]) {
+                        last_unit[k] = u;
+                        n[kind][k]++;
+                    }
+                }
+            }
+            at += len;
+            p += len;
+        }
+    }
+    t = now_ticks() - t;
+    fprintf(dirty_file, "%u %u %u %u %u %u %u %u %u %u %u %u %u %.3f\n", host_frame(), n[0][0], n[0][1], n[0][2],
+            n[1][0], n[1][1], n[1][2], n[2][0], n[2][1], n[2][2], n[3][0], n[3][1], n[3][2], ticks_ms(t));
+}
+
+static void dump_frame(void) {
+    const char* e = getenv("MVC2_STATE_DUMP");
+    char name[256];
+    FILE* f;
+    FILE* t;
+    int i;
+    while (e != NULL && strtoul(e, NULL, 10) != at) {
+        e = strchr(e, ',');
+        e = e != NULL ? e + 1 : NULL;
+    }
+    if (e == NULL) {
+        return;
+    }
+    const char* dir = getenv("MVC2_STATE_DIR") != NULL ? getenv("MVC2_STATE_DIR") : "";
+    snprintf(name, sizeof name, "%sstate_%u.bin", dir, at);
+    f = fopen(name, "wb");
+    snprintf(name, sizeof name, "%sstate_%u.txt", dir, at);
+    t = fopen(name, "w");
+    for (i = 0; f != NULL && t != NULL && i < nregions; i++) {
+        fprintf(t, "%p %lu %s\n", (void*)region[i].p, (unsigned long)region[i].n, region[i].name);
+        fwrite(region[i].p, 1, region[i].n, f);
+    }
+    if (f != NULL) {
+        fclose(f);
+    }
+    if (t != NULL) {
+        fclose(t);
+    }
+}
+
+void state_test_after(HOST_INPUT* in) {
+    unsigned back, k, from;
+    uint64_t t;
+    if (!state_test_on() || !inited) {
+        return;
+    }
+    at++;
+    if (test_n > 0 && ring[0] != NULL) {
+        STATE* straight = ring[at % ring_n];
+        HOST_INPUT now = *in;
+        save_timed(straight);
+        have = have < ring_n - 1 ? have + 1 : ring_n - 1;
+        if (state_stops()) {
+            barriers++;
+            have = 1;
+        }
+        back = 1 + at % (unsigned)test_n;
+        if (back < have) {
+            from = at - back;
+            board_resim = 1;
+            for (k = 0; k < (unsigned)test_ahead; k++) {
+                naomi_run_frame();
+            }
+            t = now_ticks();
+            state_load(ring[from % ring_n]);
+            timed(&t_load, now_ticks() - t);
+            board_resim = 1;
+            for (k = from; k < at; k++) {
+                *in = ring_in[k % ring_n];
+                t = now_ticks();
+                naomi_run_frame();
+                timed(&t_resim, now_ticks() - t);
+                /* the undo log's marks after the load are gone: the frames run again are saved again */
+                if (undo && k + 1 < at) {
+                    state_save(ring[(k + 1) % ring_n]);
+                }
+            }
+            board_resim = 0;
+            *in = now;
+            state_save(scratch);
+            checks++;
+            if (memcmp(scratch->data, straight->data, fixed_bytes) != 0 || scratch->live_hash != straight->live_hash) {
+                report_diff(scratch, straight, at, (int)back);
+            } else if (scratch->stack != straight->stack ||
+                       memcmp(scratch->data + fixed_bytes, straight->data + fixed_bytes, scratch->stack) != 0) {
+                stack_fails++;
+            }
+            if (undo) {
+                /* the straight one's mark is gone with the load: the one just saved takes its place */
+                ring[at % ring_n] = scratch;
+                scratch = straight;
+            }
+        }
+    }
+    if (log_file != NULL) {
+        STATE* s = test_n > 0 ? ring[at % ring_n] : scratch;
+        if (test_n == 0) {
+            state_save(s);
+        }
+        fprintf(log_file, "%u %u %08X %lu %08X %08X %08X\n", at, host_frame(), (unsigned)state_hash(s),
+                (unsigned long)host_fills, (unsigned)hash_bytes(0, s->data + fixed_bytes, s->stack),
+                (unsigned)game_hash(s), (unsigned)state_checksum(s));
+    }
+    if (map_file != NULL) {
+        map_frame();
+    }
+    if (dump_on) {
+        dump_frame();
+    }
+    if (dirty_file != NULL) {
+        dirty_frame();
+    }
+    if (x_file != NULL) {
+        x_frame();
+    }
+    state_barrier = 0;
+}
+
+/* the undo log's counts: a mark's and a load's time in it, its faults and its hot pages */
+void state_undo_report(void) {
+    STATE_UNDO_STATS u;
+    if (!undo) {
+        return;
+    }
+    state_undo_stats(&u);
+    host_log("state: undo log: %lu marks, %.3f ms each; %.2f faults and %.2f hot pages copied a mark "
+             "(hot now %u, most %u; %lu made hot, %lu cold again); %lu protects; %lu loads, %.3f ms and %.1f pages "
+             "each; most pages a mark %lu",
+             u.marks, u.marks ? ticks_ms(mark_ticks) / u.marks : 0.0, u.marks ? (double)u.faults / u.marks : 0.0,
+             u.marks ? (double)u.hot_copies / u.marks : 0.0, u.hot, u.hot_most, u.promoted, u.demoted, u.protects,
+             u.loads, u.loads ? ticks_ms(back_ticks) / u.loads : 0.0, u.loads ? (double)u.load_pages / u.loads : 0.0,
+             (unsigned long)u.pages_most);
+    if (u.compares > 0) {
+        host_log("state: undo compare: %lu (marks and loads), %.3f ms each over %lu KB; %.2f pages changed each", u.compares,
+                 ticks_ms(u.compare_ticks) / u.compares, (unsigned long)(u.compare_bytes >> 10),
+                 (double)u.compare_pages / u.compares);
+    }
+}
+
+void state_test_report(void) {
+    if (!inited || test_n < 0) {
+        return;
+    }
+    if (log_file != NULL) {
+        fclose(log_file);
+    }
+    if (x_file != NULL) {
+        fclose(x_file);
+        x_file = NULL;
+    }
+    if (map_file != NULL) {
+        fclose(map_file);
+    }
+    if (dirty_file != NULL) {
+        fclose(dirty_file);
+        dirty_file = NULL;
+    }
+    if (test_n > 0) {
+        host_log("state: %lu round trips of 1 to %d frames (%d run on first), %lu differ, %lu differ in the stack alone; "
+                 "%lu frames with disc requests not gone back past", checks, test_n, test_ahead, fails, stack_fails,
+                 barriers);
+    }
+    if (t_save.n > 0) {
+        host_log("state: %lu to %lu KB; save %.3f ms (most %.3f), load %.3f ms (most %.3f), a frame run again %.3f ms "
+                 "(most %.3f, %u)",
+                 (unsigned long)(least_size >> 10), (unsigned long)(most_size >> 10),
+                 ticks_ms(t_save.total) / t_save.n, ticks_ms(t_save.most),
+                 t_load.n ? ticks_ms(t_load.total) / t_load.n : 0.0, ticks_ms(t_load.most),
+                 t_resim.n ? ticks_ms(t_resim.total) / t_resim.n : 0.0, ticks_ms(t_resim.most), t_resim.n);
+    }
+    if (check_every > 0) {
+        host_log("state: %u checksums made whole too, %u of them differ", checks_made, checks_bad);
+    }
+    if (sums_made > 0) {
+        host_log("state: a checksum hashed %.1f RAM pieces and %.1f names' again, %.1f KB, %.1f KB of it the %lu "
+                 "names' hashed each time", (double)sums_units / sums_made, (double)sums_names / sums_made,
+                 (double)sums_bytes / sums_made / 1024, (double)sums_always_bytes / sums_made / 1024,
+                 sums_always / sums_made);
+    }
+    state_undo_report();
+}
+
+/* ---- the map: each frame, a bit for each block of main RAM (64 KB) and each piece of the data (256 bytes) that
+   changed; the file starts with the places of the program's and the host's data ---- */
+
+extern char host_span_data_begin[], host_span_data_end[], host_span_bss_begin[], host_span_bss_end[];
+
+#define RAM_BLOCK 65536u
+#define DATA_PIECE 256u
+
+typedef struct {
+    char* p;
+    size_t n;
+    uint32_t* last;
+    unsigned char* bits;
+} MAPPED;
+
+static MAPPED mapped[5];
+
+static void map_area(MAPPED* m, char* p, size_t n, size_t piece) {
+    size_t i, pieces = (n + piece - 1) / piece;
+    memset(m->bits, 0, (pieces + 7) / 8);
+    for (i = 0; i < pieces; i++) {
+        size_t len = i + 1 < pieces ? piece : n - i * piece;
+        uint32_t h = hash_bytes(0, (const unsigned char*)p + i * piece, len);
+        if (h != m->last[i]) {
+            m->last[i] = h;
+            m->bits[i / 8] |= (unsigned char)(1u << (i % 8));
+        }
+    }
+    fwrite(m->bits, 1, (pieces + 7) / 8, map_file);
+}
+
+static void map_frame(void) {
+    static size_t piece[5] = { RAM_BLOCK, DATA_PIECE, DATA_PIECE, DATA_PIECE, DATA_PIECE };
+    static int started;
+    const HOST_PROGRAM* p = board_program();
+    uint32_t head[2];
+    int i;
+    if (!started) {
+        const char* e = getenv("MVC2_STATE_MAP_BLOCK");
+        char* where[5] = { HOST_RAM(SH4_RAM_BASE), p->span.data, p->span.bss, host_span_data_begin,
+                           host_span_bss_begin };
+        size_t n[5] = { host_ram_size, (size_t)(p->span.data_end - p->span.data),
+                        (size_t)(p->span.bss_end - p->span.bss), (size_t)(host_span_data_end - host_span_data_begin),
+                        (size_t)(host_span_bss_end - host_span_bss_begin) };
+        piece[0] = e != NULL && atoi(e) >= 256 ? (size_t)atoi(e) : RAM_BLOCK;
+        fwrite("SMAP", 4, 1, map_file);
+        for (i = 0; i < 5; i++) {
+            size_t pieces = (n[i] + piece[i] - 1) / piece[i];
+            uint32_t w[3] = { (uint32_t)(uintptr_t)where[i], (uint32_t)n[i], (uint32_t)piece[i] };
+            fwrite(w, 4, 3, map_file);
+            mapped[i].p = where[i];
+            mapped[i].n = n[i];
+            mapped[i].last = calloc(pieces, 4);
+            mapped[i].bits = calloc((pieces + 7) / 8, 1);
+        }
+        started = 1;
+    }
+    head[0] = at;
+    head[1] = host_fills;
+    fwrite(head, 4, 2, map_file);
+    for (i = 0; i < 5; i++) {
+        map_area(&mapped[i], mapped[i].p, mapped[i].n, piece[i]);
+    }
+}
+
+/* ---- the hosts compared: each of the program's names in .data and .bss and each 64 KB of main RAM (MVC2_STATE_XRAM=n:
+   a nth of them each frame, in turn), hashed with each word that points into main RAM made its SH-4 address and each
+   that points into a name or a string made its number and the offset in it. The table (MVC2_STATE_XSYMS, from
+   state_x.py syms) has the names hashed ("d|b OFFSET SIZE ID NAME", in the span), the rest pointed at ("t DELTA SIZE
+   ID", from the span's data) and the other host's ("o ADDRESS SIZE ID"): a number that is no pointer here but would
+   be one there is made that one's number, as the other host makes it, so that the two agree ---- */
+
+typedef struct {
+    uintptr_t at;
+    uint32_t size, id;
+    const unsigned char* text;  /* a string's: hashed from where the pointer points */
+} XSYM;
+
+typedef struct {
+    XSYM* t;
+    unsigned n, most;
+    uintptr_t lo, hi;
+} XSET;
+
+static XSYM* xsyms;         /* the names hashed, in the file's order */
+static unsigned nx, x_ram_every;
+static XSET x_own, x_other;
+
+static int by_at(const void* a, const void* b) {
+    const XSYM* x = a;
+    const XSYM* y = b;
+    return x->at < y->at ? -1 : x->at > y->at;
+}
+
+static void xset_add(XSET* s, uintptr_t at, uint32_t size, uint32_t id, const unsigned char* text) {
+    if (s->n == s->most) {
+        s->most = s->most ? s->most * 2 : 4096;
+        s->t = realloc(s->t, s->most * sizeof *s->t);
+    }
+    s->t[s->n].at = at;
+    s->t[s->n].size = size;
+    s->t[s->n].id = id;
+    s->t[s->n].text = text;
+    s->n++;
+}
+
+static void xset_sort(XSET* s) {
+    if (s->n == 0) {
+        return;
+    }
+    qsort(s->t, s->n, sizeof *s->t, by_at);
+    s->lo = s->t[0].at;
+    s->hi = s->t[s->n - 1].at + s->t[s->n - 1].size;
+}
+
+static int xset_find(const XSET* s, uint32_t w, uint32_t* out) {
+    unsigned lo = 0, hi = s->n;
+    if (w < s->lo || w >= s->hi) {
+        return 0;
+    }
+    while (hi - lo > 1) {
+        unsigned mid = (lo + hi) / 2;
+        if (s->t[mid].at <= w) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    if (w >= s->t[lo].at && w - s->t[lo].at < s->t[lo].size) {
+        const XSYM* t = &s->t[lo];
+        uint32_t off = (uint32_t)(w - t->at);
+        if (t->text != NULL) {
+            uint32_t h = 2166136261u;
+            for (; off < t->size && t->text[off] != 0; off++) {
+                h = (h ^ t->text[off]) * 16777619u;
+            }
+            *out = 0xC0000000u ^ h;
+        } else {
+            /* a routine's (2 bytes: ARM's Thumb ones are pointed at + 1) is its number alone */
+            *out = 0xE0000000u ^ (t->id * 2654435761u) ^ (t->size <= 2 ? 0 : off);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+static uint32_t canon(uint32_t w) {
+    uint32_t c;
+    if (w - NAOMI_RAM_BASE < host_ram_size) {
+        return w - NAOMI_RAM_BASE + SH4_RAM_BASE;
+    }
+    if (xset_find(&x_own, w, &c) || xset_find(&x_other, w, &c)) {
+        return c;
+    }
+    return w;
+}
+
+/* two hashes: with the pointers made the same, and with only main RAM's (a number that both hosts would take for
+   a pointer, each its own, is kept by the second) */
+static void canon_hash(const unsigned char* p, size_t n, uint32_t out[3]) {
+    uint32_t h = 2166136261u, r = 2166136261u, b = 2166136261u;
+    size_t i = 0;
+    for (; i + 4 <= n; i += 4) {
+        uint32_t w;
+        memcpy(&w, p + i, 4);
+        h = (h ^ canon(w)) * 16777619u;
+        r = (r ^ (w - NAOMI_RAM_BASE < host_ram_size ? w - NAOMI_RAM_BASE + SH4_RAM_BASE : w)) * 16777619u;
+        b = (b ^ w) * 16777619u;
+    }
+    for (; i < n; i++) {
+        h = (h ^ p[i]) * 16777619u;
+        r = (r ^ p[i]) * 16777619u;
+        b = (b ^ p[i]) * 16777619u;
+    }
+    out[0] = h;
+    out[1] = r;
+    out[2] = b;
+}
+
+static int x_load(void) {
+    const HOST_PROGRAM* p = board_program();
+    FILE* f = getenv("MVC2_STATE_XSYMS") != NULL ? fopen(getenv("MVC2_STATE_XSYMS"), "r") : NULL;
+    static char line[1024];
+    unsigned most = 0;
+    const char* e = getenv("MVC2_STATE_XRAM");
+    x_ram_every = e != NULL && atoi(e) > 0 ? (unsigned)atoi(e) : 1;
+    if (f == NULL || fgets(line, sizeof line, f) == NULL || strncmp(line, "xsyms 3", 7) != 0) {
+        host_log("state: no MVC2_STATE_XSYMS");
+        if (f != NULL) {
+            fclose(f);
+        }
+        return 0;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        char kind;
+        unsigned long place, size, id;
+        uintptr_t at;
+        if (line[0] == 'q') {
+            /* the other host's string, its bytes in hex */
+            unsigned char* text;
+            const char* h;
+            unsigned i;
+            if (sscanf(line, "q %lx %lx", &place, &size) != 2 || (h = strrchr(line, ' ')) == NULL ||
+                (text = calloc(size + 1, 1)) == NULL) {
+                continue;
+            }
+            for (i = 0, h++; i < size && h[0] > ' ' && h[1] > ' '; i++, h += 2) {
+                unsigned v;
+                sscanf(h, "%2x", &v);
+                text[i] = (unsigned char)v;
+            }
+            xset_add(&x_other, (uintptr_t)place, (uint32_t)size, 0, text);
+            continue;
+        }
+        if (sscanf(line, "%c %lx %lx %lx", &kind, &place, &size, &id) != 4) {
+            continue;
+        }
+        if (kind == 'o') {
+            xset_add(&x_other, (uintptr_t)place, (uint32_t)size, (uint32_t)id, NULL);
+            continue;
+        }
+        at = kind == 'b' ? (uintptr_t)p->span.bss + place : (uintptr_t)p->span.data + (uint32_t)place;
+        xset_add(&x_own, at, (uint32_t)size, (uint32_t)id, kind == 's' ? (const unsigned char*)at : NULL);
+        if (kind == 'd' || kind == 'b') {
+            if (nx == most) {
+                most = most ? most * 2 : 4096;
+                xsyms = realloc(xsyms, most * sizeof *xsyms);
+            }
+            xsyms[nx++] = x_own.t[x_own.n - 1];
+        }
+    }
+    fclose(f);
+    xset_sort(&x_own);
+    xset_sort(&x_other);
+    host_log("state: %u names compared each frame, %u places here and %u there pointed at, a %uth of main RAM a frame "
+             "(MVC2_STATE_XLOG)", nx, x_own.n, x_other.n, x_ram_every);
+    return nx > 0;
+}
+
+static void x_frame(void) {
+    uint32_t head[3];
+    unsigned i;
+    if (xsyms == NULL && !x_load()) {
+        fclose(x_file);
+        x_file = NULL;
+        return;
+    }
+    head[0] = at;
+    head[1] = nx;
+    head[2] = host_ram_size / RAM_BLOCK;
+    fwrite(head, 4, 3, x_file);
+    for (i = 0; i < nx; i++) {
+        uint32_t h[3];
+        canon_hash((const unsigned char*)xsyms[i].at, xsyms[i].size, h);
+        fwrite(h, 4, 3, x_file);
+    }
+    for (i = 0; i < head[2]; i++) {
+        uint32_t h[3] = { 0, 0, 0 };
+        if (i % x_ram_every == at % x_ram_every) {
+            canon_hash((const unsigned char*)HOST_RAM(SH4_RAM_BASE) + (size_t)i * RAM_BLOCK, RAM_BLOCK, h);
+        }
+        fwrite(h, 4, 3, x_file);
+    }
+    if (at % 64 == 0) {
+        fflush(x_file);
+    }
+}

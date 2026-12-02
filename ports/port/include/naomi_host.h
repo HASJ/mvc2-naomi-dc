@@ -105,6 +105,10 @@ extern void (*host_crumb)(const char* what);
 void host_divzero_install(void);    /* a division by zero gives 0, as SHC's code did */
 struct tm;
 void host_clock(struct tm* tm);
+/* netplay: the clock both sides read (seconds from 1970, UTC), and the saves they play with (the host's: NULL
+   for none, so the game's defaults), none written */
+extern long long host_shared_clock;
+extern int host_saves_off;     /* netplay: no save read or written; both sides start from the game's defaults */
 extern int host_unlock;             /* unlock = all */
 extern int host_freeplay;           /* freeplay = on */
 extern int host_country;            /* region: the arcade board's NLA_COUNTRY */
@@ -213,6 +217,9 @@ const char* host_save_path(const char* name);
 void config_set(const char* key, const char* value); /* and saves mvc2.cfg */
 int start_game(void);
 int switch_game(void);              /* to the other one, when its data was found */
+int game_is_dc(void);
+int game_take(int dc);              /* netplay: the other side's version, when its data was found */
+uint64_t game_data_id(void);        /* netplay: the running game's data, the same where the data is */
 const char* game_title(void);
 /* memory the caller can do without: NULL when there is none. On the 3DS any other allocation that fails stops
    the program with host_out_of_memory. */
