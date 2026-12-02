@@ -427,6 +427,12 @@ StrList measure_game_env(void)
        (push, nop, branch) runs as one step with the same 7 cycles (arm7_run.h), leaving the CPU's registers, flags and cycle
        count as the interpreter would, so the game sees the same sound state, only sooner. */
     proc_env_set(&env, "MVC2_ARMFAST", "1");
+    /* And the sound emulation is off (snd_nl.c snd_enabled, the setting the frame-capture runs use too): no sound CPU runs, the
+       requests the game makes are dropped and the pack bookkeeping stays. The game never reads what the sound side does: the
+       requests' results are ignored, ADXT_IsIbufSafety is always 1 and the music's state only ends its waits early
+       (dc_adx.c, src/dc/am_load.c adx_wait), so a pass sees the same game with or without it. As no sound CPU runs,
+       MVC2_ARMFAST above matters only for a measure run with the sound back on. */
+    proc_env_set(&env, "MVC2_SOUND", "0");
     return env;
 }
 
