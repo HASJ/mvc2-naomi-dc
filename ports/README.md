@@ -410,6 +410,18 @@ cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`
 `coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and
 `p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
 
+The game's own training pause menu has the same training options. On its first page (`TRAINING MENU`), Right opens
+a page (`training_menu_5` in `src/pl_sw.c`, port only) with four tabs: `TRAINING DISPLAYS` (the four displays and
+the movelist) and `DUMMY: SCRIPTED`, `DUMMY: RECORDINGS`, `DUMMY: CHARACTERS` (page 3's sub-pages). Row 0 picks the
+tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT, BACK)
+and HK goes back to the first page. REC and PLAY start only in a live fight (`training_dummy_rec_start`,
+`training_dummy_rec_play`), and the pause holds it: on this page they answer with a message, and `Ctrl+R` /
+`Ctrl+P` or F1 start them. The game keeps the tab and row and reads the pad; the host acts through the same
+row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` in
+`port/include/mvc2_training_api.h`, so the two menus show and set the same values. F1's Delete (put the default back)
+has no in-game key. The character states are read and set while the game is paused too (`tr_fight_or_held` in
+`src/dc/training_api.c`), on both menus.
+
 ## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)
 
 In a training fight Ctrl+5 or Ctrl+M opens the frame data of the P1 point character, in `port/training/training_movelist.c`. The tabs are

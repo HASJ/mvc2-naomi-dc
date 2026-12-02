@@ -254,6 +254,14 @@ Drawing:
 
 ## 4. F1 option to in-game entry
 
+Update of 2026-12-02 (task 5ew): on the PC port every page 2 and page 3 row below now has an in-game row. Right on
+the training menu's first page opens `training_menu_5` (`src/pl_sw.c`, `#ifdef HOST_PORT`, `menu_disp` 6), with four
+tabs (`TRAINING DISPLAYS`, `DUMMY: SCRIPTED`, `DUMMY: RECORDINGS`, `DUMMY: CHARACTERS`) that act through F1's own row
+code (`displays_row_act`, `dummy_row_act` in `ports/port/sdl/menu_sdl.c`) over ABI 7's `menu_page` /
+`menu_page_set` (`src/dc/training_api.c`). Two things are left to F1: its reset key (Delete, "SET TO DEFAULT") has no in-game key, and the REC and PLAY rows
+cannot start a recording or a playback from the in-game page, because they need a live fight and the pause holds it. Pages
+0 and 1 (graphics settings, bindings, extra buttons) stay F1 only. The lists below are the state before that change.
+
 Valued F1 options (23):
 - RENDERER, PICTURE, SPRITES, HUD, ASPECT, TEX FILTER, FILTER TARGET, FILTER SCALE, 3D ANISO
   (9, page 0): none. These are PC graphics settings with no in-game entry. Source: `menu_sdl.c:950-995`.
@@ -319,7 +327,8 @@ Each entry gives the path, a one-line summary, and any quoted line. Quotes are v
 - `docs/graphics-test-results.md`
   - Summary: F1 rows and their `mvc2.cfg` keys, lines 113-122 (earlier read, in part).
 - `docs/HOW_THE_GAME_WORKS.md`
-  - Summary: training is a fight with the pause menu over it.
+  - Summary: training is a fight with the pause menu over it; since task 5ew it also names the port's page of F1's
+    training options (`training_menu_5`) and the closing table's training row lists its files.
   - Line 1120: "Training runs an ordinary fight with a pause menu over it (`pause_*.c`) and the settings in".
 - `docs/Ultimate Marvel vs Super Capcom 2.md`
   - Summary: feature checklist. Line 220: "`F1 -> TRAINING DUMMY >`". Line 255: "`F1 -> TRAINING DISPLAYS >` -> `MOVELIST`".
@@ -331,8 +340,10 @@ Each entry gives the path, a one-line summary, and any quoted line. Quotes are v
   - Line 321: "| F1, or Back + right shoulder | the controls screen, over the paused game |".
   - Line 346: Escape closes the menu and switches the renderer and picture quality (earlier, not re-checked).
   - Line 364: "## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)".
+  - Since task 5ew a paragraph after the controls screen's describes the game's in-game page of the same options.
 - `ports/port/dist/PLAYING.md`
-  - Summary: player doc for F1.
+  - Summary: player doc for F1; since task 5ew it also says how to reach the same options from the game's pause
+    menu (Right on `TRAINING MENU`).
   - Line 35: "- F1: the controls screen (or Back with the right shoulder held)."
   - Line 42: hitbox hotkeys "also under F1 -> `TRAINING DISPLAYS >`".
   - Line 73: "F1 sets these too."

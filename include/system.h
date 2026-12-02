@@ -393,7 +393,7 @@ typedef struct TRAINING_WORK {
 	Uint8	unk_10[0x19 - 0x10];
 	Sint8	delay_hyper_free;	/* 019: a player in the chain of delayed hyper combos may join it again (to Sys's) */
 	Sint8	step[2];	/* 01a: the page's step (fade out, wait, the menu, leave), and the line chosen */
-	Sint8	menu_disp;	/* 01c: the menu's windows to show: 1 the backdrop, 2 the menu, 3 a sub-menu, 4 the settings, 5 the yes/no; 0 none */
+	Sint8	menu_disp;	/* 01c: the menu's windows to show: 1 the backdrop, 2 the menu, 3 a sub-menu, 4 the settings, 5 the yes/no, 6 the port's page of training options (none of the game's windows); 0 none */
 	Uint8	unk_1d[0x20 - 0x1d];
 } TRAINING_WORK;
 

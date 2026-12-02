@@ -1210,7 +1210,14 @@ the score attack go into the arcade's own game with their rules set, and come ba
 
 - **Training** runs an ordinary fight with a pause menu over it (`pause_*.c`) and the settings in
   `training_work`: how the dummy guards, whether it recovers in the air or changes partner, the speed, and gauges
-  that fill by themselves. They reach the fight through `Sys`, as `Sys->dummy_guard` and the rest.
+  that fill by themselves. They reach the fight through `Sys`, as `Sys->dummy_guard` and the rest. The menu's
+  pages are `training_menu_0..4` in `src/pl_sw.c`. On the PC port a sixth, `training_menu_5` (under `HOST_PORT`,
+  `menu_disp` 6), opens with Right on the first page and shows the controls screen's training options (its pages 2
+  and 3: the displays and the dummy's three sub-pages) as four tabs. The game keeps the tab and row in
+  `training_work.cursor2`/`cursor3` and reads the pad. The host reads them each frame through the training API's
+  `menu_page` (`src/dc/training_api.c`), acts through the same row code as F1 (`menu_game_poll` in
+  `ports/port/sdl/menu_sdl.c`), draws the page on the training HUD layer, and hands back the row counts and a
+  back request through `menu_page_set`. So both menus read and set the same values.
 - **The SECRET FACTOR** (`secret.c` to `secret_3.c`, drawn by `dm0f_`) is a shop. Playing earns points, and the
   shop offers three goods at a time: a hidden character, a second colour for one already opened, or the next of
   seven extras (the first costs 1,000 points, and each after it 500 more). What has been bought is kept in the
@@ -1257,5 +1264,5 @@ it, but its network menu is switched off: `src/dc/net_menu.c` is an empty routin
 | the test program | `src/test/main.c`, `src/test/test_mode.c` |
 | the Dreamcast's loading | `src/dc/am_load.c`, `src/tex_load.c`, `src/pl_sub.c` `pl_work_init` |
 | the home menus | `src/dc/home_menu.c`, `src/dc/secret.c`, `src/vms.c`, the `src/dc/dm*` files |
-| training | `src/pl_sw.c`, `src/dc/pause_*.c`, `include/system.h` `TRAINING_WORK` |
+| training | `src/pl_sw.c`, `src/dc/pause_*.c`, `include/system.h` `TRAINING_WORK`; the port's page of F1's training options: `src/dc/training_api.c` (`menu_page`), `ports/port/sdl/menu_sdl.c` (`menu_game_*`) |
 | the network | `src/dc/dm0d_*.c`, `src/dc/kbd.c`, `src/dc/font.c` |

@@ -170,6 +170,16 @@ typedef struct MVC2_TRAINING_API {
     /* ABI 6: the headless movelist measurement stops the speed-rate catch-up ticks (Turbo), so one displayed frame is
        one game tick. Cleared whenever the game is not in a training fight; no other code sets it. */
     void (*set_turbo_bypass)(int on);
+
+    /* ABI 7: the training menu's page of the port's training options (src/pl_sw.c training_menu_5, opened with right
+       on its first page). menu_page returns what was up since the last call (0 nothing, 1 the menu's first page, 2
+       the page), the page's tab and row, and the MVC2_TR_MENU_* keys pressed on the row, then clears them;
+       menu_page_set gives each tab's rows (row 0, the tab row, included; no tabs keeps the page shut) and, with
+       back, has the page close. Called each frame by ports/port/sdl/menu_sdl.c (menu_game_poll). */
+    int  (*menu_page)(int* tab, int* row, int* keys);
+    void (*menu_page_set)(const int* rows, int tabs, int back);
 } MVC2_TRAINING_API;
+
+enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };
 
 #endif

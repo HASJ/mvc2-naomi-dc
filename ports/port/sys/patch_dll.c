@@ -552,6 +552,14 @@ int patch_dll_activate(const char* patch_id) {
             abi5_prog = *prog;
             abi5_prog.training = &abi5_training;
             prog = &abi5_prog;
+        } else if (abi < 7 && prog->training != NULL) {
+            static HOST_PROGRAM abi6_prog;
+            static MVC2_TRAINING_API abi6_training;
+            memset(&abi6_training, 0, sizeof abi6_training);
+            memcpy(&abi6_training, prog->training, offsetof(MVC2_TRAINING_API, menu_page));
+            abi6_prog = *prog;
+            abi6_prog.training = &abi6_training;
+            prog = &abi6_prog;
         }
     }
     active_hmod = hm;
