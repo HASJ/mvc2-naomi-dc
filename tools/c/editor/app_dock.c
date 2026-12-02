@@ -17,6 +17,14 @@
  *   instead of accumulating until tkc_free, and cuts labels past 22 UTF-8 code points to 21 plus U+2026;
  * - the frame strip is drawn again when a <Configure> changes its width (the user's ruling of 2026-11-28 on start-up
  *   drawing): Python draws it while it is still 1x1, so 200 px wide, and a click misses the frame drawn there;
+ * - the frame strip gives every step block at least 14 px (app_timeline_layout: blocks keep their share of the width, a
+ *   narrow one takes 14 px and the others share the rest, and the strip is wider than the canvas only when the blocks
+ *   do not fit even so), scrolls sideways (scrollbar shown only then, wheel and Shift+wheel, the cursor's block is kept
+ *   in view by app_refresh_timeline) and takes Left / Right (previous / next frame, as the buttons) and Ctrl+Left /
+ *   Ctrl+Right (first step of the previous / next state) while it has the focus; the click maps canvasx through the
+ *   same layout;
+ * - the Move Timeline & Chained States panel is built here into the "Move Timeline" tab that app_build_inspector made
+ *   in the Move Property Summary notebook (app->move_timeline_parent); the player has the whole dock;
  * - app_dock_free cancels play_after_id and live_after_id (both no-ops once tkc_free has cleared the slots);
  * - app_advance_ticks treats a negative current_frame_idx as out of range, where Python's frs[idx] would wrap; no
  *   code path sets a negative index while frames exist. */
@@ -37,6 +45,12 @@
 #include "util.h"
 
 static const int64_t FRAME_TYPE_SPAWN = 0x80; /* app.py:181 */
+
+/* The frame strip: its height, and the narrowest a step block is drawn (the duration number fits from 16 px, the
+ * scroll unit is one such block). */
+#define TIMELINE_H 34
+#define TIMELINE_H_S "34"
+static const double TIMELINE_MIN_PX = 14.0;
 
 /* ---- small helpers ---- */
 
@@ -170,10 +184,56 @@ static bool cb_timeline_focus(void *ctx, const TkcEvent *ev)
     return false;
 }
 
+/* The click x is a window x: canvasx adds the scroll offset (and takes off the border). */
 static bool cb_timeline_click(void *ctx, const TkcEvent *ev)
 {
-    app_on_timeline_click(ctx, (double)ev->x);
+    App *app = ctx;
+    char xs[32];
+    snprintf(xs, sizeof xs, "%d", ev->x);
+    double cx = (double)ev->x;
+    if (TKC_TRY(app->tk, app->timeline, "canvasx", xs)) cx = atof(tkc_result(app->tk));
+    app_on_timeline_click(app, cx);
     return false;
+}
+
+/* The wheel over the strip scrolls it sideways, with or without Shift; one notch is 3 units (a unit is
+ * 14 px, -xscrollincrement). The strip is not scrolled when it fits: xview scroll does nothing then. */
+static bool cb_timeline_wheel(void *ctx, const TkcEvent *ev)
+{
+    App *app = ctx;
+    if (!ev->delta) return true;
+    char amount[16];
+    snprintf(amount, sizeof amount, "%d", ev->delta > 0 ? -3 : 3);
+    TKC(app->tk, app->timeline, "xview", "scroll", amount, "units");
+    return true;
+}
+
+static bool cb_timeline_key_left(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_timeline_key(ctx, 0);
+    return true;
+}
+
+static bool cb_timeline_key_right(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_timeline_key(ctx, 1);
+    return true;
+}
+
+static bool cb_timeline_key_state_prev(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_timeline_key(ctx, 2);
+    return true;
+}
+
+static bool cb_timeline_key_state_next(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    app_timeline_key(ctx, 3);
+    return true;
 }
 
 /* A new width alone: playback and frame edits already redraw the strip, and a <Configure> can come without one. */
@@ -290,11 +350,15 @@ void app_build_dock(App *app, const char *parent)
     const char *left = TKW(tk, "ttk::labelframe", parent, "labelframe", "-text", "Animation Player & Frame Data",
                            "-padding", "4");
     TKC(tk, "pack", left, "-side", "left", "-fill", "both", "-expand", "1");
-    const char *right = TKW(tk, "ttk::labelframe", parent, "labelframe", "-text", "Move Timeline & Chained States",
-                            "-padding", "4");
-    TKC(tk, "pack", right, "-side", "left", "-fill", "y", "-padx", "6 0");
+    /* The Move Timeline & Chained States panel is the "Move Timeline" tab of the Move Property Summary box
+     * (app_build_inspector made it); with no such tab it stays beside the player as before. */
+    const char *mv_frame = app->move_timeline_parent;
+    if (!mv_frame) {
+        mv_frame = TKW(tk, "ttk::labelframe", parent, "labelframe", "-text", "Move Timeline & Chained States",
+                       "-padding", "4");
+        TKC(tk, "pack", mv_frame, "-side", "left", "-fill", "y", "-padx", "6 0");
+    }
     const char *anim_frame = left;
-    const char *mv_frame = right;
 
     /* Transport row */
     const char *ctrl = tkc_widget(tk, "ttk::frame", anim_frame, "frame", (const char *)NULL);
@@ -344,13 +408,32 @@ void app_build_dock(App *app, const char *parent)
 
     /* Visual Timeline Strip */
     Theme *th = app->theme;
-    app->timeline = TKW(tk, "canvas", anim_frame, "canvas", "-height", "26", "-bg", theme_c(th, "tl_bg"),
+    const char *strip_box = tkc_widget(tk, "ttk::frame", anim_frame, "frame", (const char *)NULL);
+    TKC(tk, "pack", strip_box, "-fill", "x", "-pady", "0 3");
+    TKC(tk, "grid", "columnconfigure", strip_box, "0", "-weight", "1");
+    app->timeline = TKW(tk, "canvas", strip_box, "canvas", "-height", TIMELINE_H_S, "-bg", theme_c(th, "tl_bg"),
                         "-highlightthickness", "1", "-highlightbackground", theme_c(th, "tl_edge"), "-highlightcolor",
-                        theme_c(th, "focus"), "-takefocus", "1");
-    TKC(tk, "pack", app->timeline, "-fill", "x", "-pady", "0 3");
+                        theme_c(th, "focus"), "-takefocus", "1", "-xscrollincrement", "14");
+    TKC(tk, "grid", app->timeline, "-row", "0", "-column", "0", "-sticky", "ew");
+    const char *xview_items[] = {app->timeline, "xview"};
+    char *xview_cmd = tkc_list(xview_items, 2);
+    app->timeline_scroll = TKW(tk, "ttk::scrollbar", strip_box, "xscroll", "-orient", "horizontal", "-command", xview_cmd);
+    free(xview_cmd);
+    const char *xset_items[] = {app->timeline_scroll, "set"};
+    char *xset_cmd = tkc_list(xset_items, 2);
+    TKC(tk, app->timeline, "configure", "-xscrollcommand", xset_cmd);
+    free(xset_cmd);
+    TKC(tk, "grid", app->timeline_scroll, "-row", "1", "-column", "0", "-sticky", "ew");
+    TKC(tk, "grid", "remove", app->timeline_scroll); /* app_refresh_timeline shows it while the strip is wider than the canvas */
     tkc_bind(tk, app->timeline, "<Button-1>", false, cb_timeline_focus, app);
     tkc_bind(tk, app->timeline, "<Button-1>", true, cb_timeline_click, app);
     tkc_bind(tk, app->timeline, "<Configure>", false, cb_timeline_configure, app);
+    tkc_bind(tk, app->timeline, "<MouseWheel>", false, cb_timeline_wheel, app);
+    tkc_bind(tk, app->timeline, "<Shift-MouseWheel>", false, cb_timeline_wheel, app);
+    tkc_bind(tk, app->timeline, "<Left>", false, cb_timeline_key_left, app);
+    tkc_bind(tk, app->timeline, "<Right>", false, cb_timeline_key_right, app);
+    tkc_bind(tk, app->timeline, "<Control-Left>", false, cb_timeline_key_state_prev, app);
+    tkc_bind(tk, app->timeline, "<Control-Right>", false, cb_timeline_key_state_next, app);
     tooltip_attach(app->tips, app->timeline, tooltip_field("timeline"));
 
     /* CG_FRAME fields in folded groups */
@@ -405,7 +488,7 @@ void app_build_dock(App *app, const char *parent)
     TKC(tk, "pack", mv_top, "-fill", "x");
     TKC(tk, "pack",
         TKW(tk, "ttk::label", mv_top, "label", "-textvariable", app->var_move_timing, "-font", "Consolas 8 bold",
-            "-style", "InfoDark.TLabel", "-wraplength", "440", "-justify", "left"),
+            "-style", "InfoDark.TLabel", "-wraplength", "450", "-justify", "left"),
         "-side", "left");
 
     const char *preview_bar = tkc_widget(tk, "ttk::frame", mv_frame, "frame", (const char *)NULL);
@@ -484,17 +567,18 @@ void app_build_dock(App *app, const char *parent)
     free(app->live_default_bg);
     app->live_default_bg = util_xstrdup(field_bg);
 
+    /* under the grid, not beside it: the panel is a tab of the 480 px summary box */
     TKC(tk, "grid",
         TKW(tk, "ttk::label", live, "label", "-textvariable", app->var_live_props, "-font", "Consolas 9",
-            "-wraplength", "260", "-justify", "left"),
-        "-row", "1", "-column", "6", "-sticky", "w", "-padx", "8");
+            "-wraplength", "450", "-justify", "left"),
+        "-row", "3", "-column", "0", "-columnspan", "6", "-sticky", "w", "-pady", "2 0");
     TKC(tk, "grid",
         TKW(tk, "ttk::label", live, "label", "-textvariable", app->var_live_measured, "-font", "Consolas 9",
-            "-wraplength", "260", "-justify", "left"),
-        "-row", "2", "-column", "6", "-sticky", "w", "-padx", "8");
+            "-wraplength", "450", "-justify", "left"),
+        "-row", "4", "-column", "0", "-columnspan", "6", "-sticky", "w");
     TKC(tk, "pack",
         TKW(tk, "ttk::label", mv_frame, "label", "-textvariable", app->var_live_recipe, "-style", "Muted.TLabel",
-            "-font", "Consolas 8", "-wraplength", "440", "-justify", "left"),
+            "-font", "Consolas 8", "-wraplength", "450", "-justify", "left"),
         "-anchor", "w");
     tooltip_attach(app->tips, live, tooltip_field("live_cm"));
 
@@ -502,7 +586,7 @@ void app_build_dock(App *app, const char *parent)
     TKC(tk, "pack", app->move_states_bar, "-fill", "x", "-pady", "2 0");
     TKC(tk, "pack",
         TKW(tk, "ttk::label", mv_frame, "label", "-textvariable", app->var_move_notes, "-style", "Muted.TLabel",
-            "-font", "{Segoe UI} 8", "-wraplength", "440", "-justify", "left"),
+            "-font", "{Segoe UI} 8", "-wraplength", "450", "-justify", "left"),
         "-anchor", "w", "-pady", "1 0");
 }
 
@@ -1649,6 +1733,87 @@ void app_delete_current_frame(App *app)
 
 /* ---- Timeline strip drawing & click (app.py:3170-3233) ---- */
 
+/* The widths: a block keeps its share of view_w; one narrower than min_px gets min_px and the others share the rest of
+ * the view (until none is narrower); all blocks are min_px when they do not fit in view_w at all. */
+void app_timeline_layout(const int64_t *durs, size_t n, double view_w, double min_px, double *edges, double *total_w)
+{
+    size_t nz = 0;
+    for (size_t i = 0; i < n; i++)
+        if (durs[i] > 0) nz++;
+    bool *fixed = util_xcalloc(n ? n : 1, sizeof *fixed);
+    double *wd = util_xcalloc(n ? n : 1, sizeof *wd);
+    if ((double)nz * min_px >= view_w) {
+        for (size_t i = 0; i < n; i++) wd[i] = durs[i] > 0 ? min_px : 0.0;
+    } else {
+        for (;;) {
+            double free_dur = 0.0, free_w = view_w;
+            for (size_t i = 0; i < n; i++) {
+                if (durs[i] <= 0) continue;
+                if (fixed[i]) free_w -= min_px;
+                else free_dur += (double)durs[i];
+            }
+            bool changed = false;
+            for (size_t i = 0; i < n; i++) {
+                if (durs[i] <= 0) continue;
+                wd[i] = fixed[i] ? min_px : (free_dur > 0.0 ? (double)durs[i] / free_dur * free_w : 0.0);
+                if (!fixed[i] && wd[i] < min_px) {
+                    fixed[i] = true;
+                    changed = true;
+                }
+            }
+            if (!changed) break;
+        }
+    }
+    double x = 0.0;
+    for (size_t i = 0; i < n; i++) {
+        edges[i] = x;
+        x += wd[i];
+    }
+    edges[n] = x;
+    if (total_w) *total_w = x;
+    free(fixed);
+    free(wd);
+}
+
+size_t app_timeline_block_at(const double *edges, const int64_t *durs, size_t n, double x)
+{
+    for (size_t idx = 0; idx < n; idx++) {
+        if (durs[idx] <= 0) continue;
+        bool any_after = false;
+        for (size_t j = idx + 1; j < n && !any_after; j++)
+            if (durs[j] > 0) any_after = true;
+        if (x < edges[idx + 1] || !any_after) return idx;
+    }
+    return n;
+}
+
+/* The width the blocks are laid out for: the canvas's, 200 at least (Tk reports 1 before it has sized the canvas). */
+static double strip_view_w(App *app)
+{
+    int64_t rw = 0;
+    if (app->timeline && TKC_TRY(app->tk, "winfo", "width", app->timeline)) tkc_result_int(app->tk, &rw);
+    return (double)(rw > 200 ? rw : 200);
+}
+
+/* Scrolls the strip so the span [left, right] shows, with a few px around it. scroll_w is the scroll range's width. */
+static void strip_reveal(App *app, double left, double right, double scroll_w)
+{
+    Tkc *tk = app->tk;
+    if (scroll_w <= 0.0 || !TKC_TRY(tk, app->timeline, "xview")) return;
+    StrList f = tkc_result_list(tk);
+    double f0 = f.n == 2 ? atof(f.v[0]) : 0.0, f1 = f.n == 2 ? atof(f.v[1]) : 1.0;
+    strlist_free(&f);
+    double vl = f0 * scroll_w, vw = (f1 - f0) * scroll_w, vr = vl + vw;
+    double want;
+    if (left - 4.0 < vl) want = left - 4.0;
+    else if (right + 4.0 > vr) want = right + 4.0 - vw;
+    else return;
+    if (want < 0.0) want = 0.0;
+    char frac[64];
+    fmt_pyfloat(frac, want / scroll_w);
+    TKC(tk, app->timeline, "xview", "moveto", frac);
+}
+
 void app_refresh_timeline(App *app)
 {
     if (!app->timeline) return;
@@ -1658,6 +1823,8 @@ void app_refresh_timeline(App *app)
     CGFrame **frs = app_current_frames(app, &n);
     if (!n) {
         free(frs);
+        TKC(tk, app->timeline, "configure", "-scrollregion", "0 0 0 0");
+        if (app->timeline_scroll) TKC(tk, "grid", "remove", app->timeline_scroll);
         return;
     }
 
@@ -1667,23 +1834,19 @@ void app_refresh_timeline(App *app)
     TKC(tk, "winfo", "height", app->timeline);
     tkc_result_int(tk, &rh);
     app->timeline_drawn_w = rw;
-    int64_t w_i = rw ? rw : 600;
-    int64_t h_i = rh ? rh : 26;
-    double w = (double)(w_i > 200 ? w_i : 200);
+    int64_t h_i = rh ? rh : TIMELINE_H;
+    double w = strip_view_w(app);
     if (h_i < 18) h_i = 18;
     double h = (double)h_i;
 
     int64_t *durs = util_xmalloc(n * sizeof *durs);
-    int64_t total = 0;
-    for (size_t i = 0; i < n; i++) {
-        durs[i] = app_frame_dur(app, frs[i]);
-        total += durs[i];
-    }
-    if (total < 1) total = 1;
+    double *edges = util_xmalloc((n + 1) * sizeof *edges);
+    for (size_t i = 0; i < n; i++) durs[i] = app_frame_dur(app, frs[i]);
+    double total_w = 0.0;
+    app_timeline_layout(durs, n, w, TIMELINE_MIN_PX, edges, &total_w);
 
     bool show_invuln = !current_state_is_effect(app);
     Theme *th = app->theme;
-    double x = 0.0;
     char x0[64], y0[64], x1[64], y1[64];
     char p0[64], p1[64], p2[64], p3[64], p4[64], p5[64], p6[64], p7[64];
 
@@ -1691,7 +1854,8 @@ void app_refresh_timeline(App *app)
         int64_t dur = durs[idx];
         if (!dur) continue;
         CGFrame *fr = frs[idx];
-        double bw = ((double)dur / (double)total) * w;
+        double x = edges[idx];
+        double bw = edges[idx + 1] - edges[idx];
         const FrameBox *fb = app_get_frame_box(app, fr->box);
 
         const char *col;
@@ -1746,7 +1910,6 @@ void app_refresh_timeline(App *app)
             TKC(tk, app->timeline, "create", "polygon", p0, p1, p2, p3, p4, p5, p6, p7, "-fill",
                 theme_c(th, "tl_spawn"), "-outline", theme_c(th, "tl_marker_edge"), "-tags", "spawn_marker");
         }
-        x += bw;
     }
     /* a line where one state of the strip ends and the next one starts */
     {
@@ -1756,16 +1919,29 @@ void app_refresh_timeline(App *app)
         strip_seqs(app, &sq, &nsq, &parts, &np);
         free(sq);
         for (size_t p = 1; p < np; p++) {
-            if (!parts[p].nframes || !parts[p - 1].nframes) continue;
-            int64_t before = 0;
-            for (size_t f = 0; f < parts[p].first && f < n; f++) before += durs[f];
-            fmt_pyfloat(x0, (double)before / (double)total * w);
+            if (!parts[p].nframes || !parts[p - 1].nframes || parts[p].first >= n) continue;
+            fmt_pyfloat(x0, edges[parts[p].first]);
             snprintf(y1, sizeof y1, "%lld", (long long)h_i);
             TKC(tk, app->timeline, "create", "line", x0, "0", x0, y1, "-fill", theme_c(th, "tl_marker_edge"), "-width", "2",
                 "-tags", "strip_divider");
         }
         free(parts);
     }
+
+    /* the scroll range: the strip when it is wider than the canvas, else the canvas, so that nothing scrolls */
+    bool fits = total_w <= (double)rw + 0.5;
+    char region[128], sw[64];
+    fmt_pyfloat(sw, fits ? (double)(rw > 2 ? rw - 2 : rw) : total_w);
+    snprintf(region, sizeof region, "0 0 %s %lld", sw, (long long)h_i);
+    TKC(tk, app->timeline, "configure", "-scrollregion", region);
+    if (app->timeline_scroll) {
+        if (fits) TKC(tk, "grid", "remove", app->timeline_scroll);
+        else TKC(tk, "grid", app->timeline_scroll);
+    }
+    int64_t cur = app->current_frame_idx;
+    if (fits) TKC(tk, app->timeline, "xview", "moveto", "0");
+    else if (cur >= 0 && (size_t)cur < n) strip_reveal(app, edges[cur], edges[cur + 1], total_w);
+    free(edges);
     free(durs);
     free(frs);
 }
@@ -1778,39 +1954,70 @@ void app_on_timeline_click(App *app, double x)
         free(frs);
         return;
     }
-    int64_t rw = 1;
-    if (app->timeline && TKC_TRY(app->tk, "winfo", "width", app->timeline)) tkc_result_int(app->tk, &rw);
-    double w = (double)(rw > 1 ? rw : 1);
-
     int64_t *durs = util_xmalloc(n * sizeof *durs);
-    int64_t total = 0;
-    for (size_t i = 0; i < n; i++) {
-        durs[i] = app_frame_dur(app, frs[i]);
-        total += durs[i];
-    }
-    double target_tick = (x / w) * (double)total;
-    int64_t acc = 0;
-    for (size_t idx = 0; idx < n; idx++) {
+    double *edges = util_xmalloc((n + 1) * sizeof *edges);
+    for (size_t i = 0; i < n; i++) durs[i] = app_frame_dur(app, frs[i]);
+    app_timeline_layout(durs, n, strip_view_w(app), TIMELINE_MIN_PX, edges, NULL);
+    size_t idx = app_timeline_block_at(edges, durs, n, x);
+    if (idx < n) {
         int64_t dur = durs[idx];
-        bool any_after = false;
-        for (size_t j = idx + 1; j < n && !any_after; j++)
-            if (durs[j]) any_after = true;
-        if (dur && (target_tick < (double)(acc + dur) || !any_after)) {
-            app->current_frame_idx = (int64_t)idx;
-            double diff = target_tick - (double)acc;
-            int64_t tick = diff < 0.0 ? 0 : diff >= (double)dur ? dur - 1 : (int64_t)diff;
-            app->current_tick_in_frame = tick;
-            free(durs);
-            free(frs);
-            app_sync_frame_to_ui(app);
-            app_refresh_timeline(app);
-            app_redraw_canvas(app);
-            return;
-        }
-        acc += dur;
+        double bw = edges[idx + 1] - edges[idx];
+        double diff = bw > 0.0 ? (x - edges[idx]) / bw * (double)dur : 0.0;
+        app->current_frame_idx = (int64_t)idx;
+        app->current_tick_in_frame = diff < 0.0 ? 0 : diff >= (double)dur ? dur - 1 : (int64_t)(diff + 1e-6);
     }
+    free(edges);
     free(durs);
     free(frs);
+    if (idx >= n) return;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
+}
+
+/* The keys of the focused strip: Left / Right are the Frame < / Frame > buttons (the cursor wraps); Ctrl+Left / Ctrl+Right
+ * go to the first step of the previous / next state of the strip (none past the ends). The fields, the preview and the
+ * status follow as for the buttons, and app_refresh_timeline scrolls the strip to the cursor. */
+void app_timeline_key(App *app, int kind)
+{
+    if (kind == 0) {
+        app_prev_frame(app);
+        return;
+    }
+    if (kind == 1) {
+        app_next_frame(app);
+        return;
+    }
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t at = strip_part_at(parts, np, app->current_frame_idx);
+    int64_t target = -1;
+    if (at < np) {
+        if (kind == 2) {
+            for (size_t i = at; i-- > 0;)
+                if (parts[i].nframes) {
+                    target = (int64_t)parts[i].first;
+                    break;
+                }
+        } else {
+            for (size_t i = at + 1; i < np; i++)
+                if (parts[i].nframes) {
+                    target = (int64_t)parts[i].first;
+                    break;
+                }
+        }
+    }
+    free(parts);
+    if (target < 0) return;
+    app_stop_play(app);
+    app->current_frame_idx = target;
+    app->current_tick_in_frame = 0;
+    app_sync_frame_to_ui(app);
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
 }
 
 /* ---- Frame stepping & playback (app.py:3235-3382) ---- */

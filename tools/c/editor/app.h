@@ -445,6 +445,14 @@ void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also job
 void app_refresh_live_readout(App *app); /* _refresh_live_readout (2738); also on_theme (928) */
 void app_set_folded_groups(App *app, const StrList *names); /* set_folded_groups (5680); also restore_state (5661) */
 void app_on_timeline_click(App *app, double x);             /* _on_timeline_click (3216) */
+/* The x layout of the strip: edges[i] is where block i starts and edges[n] where the last one ends (a frame of 0 ticks
+ * has no width). Blocks keep their share of view_w when each share is at least min_px; a narrower one gets min_px and
+ * the others share what is left; when n blocks of min_px do not fit in view_w every block is min_px wide and the strip
+ * is wider than the view. *total_w is the right end. Used by the drawing and by the click. */
+void app_timeline_layout(const int64_t *durs, size_t n, double view_w, double min_px, double *edges, double *total_w);
+/* The block under canvas x (the last one past the end, the first one before the start); n when no frame has ticks. */
+size_t app_timeline_block_at(const double *edges, const int64_t *durs, size_t n, double x);
+void app_timeline_key(App *app, int kind);                  /* strip keys: 0 Left, 1 Right, 2 Ctrl+Left, 3 Ctrl+Right */
 int64_t app_frame_dur(const App *app, const CGFrame *fr);   /* _frame_dur (2940) */
 int64_t *app_current_invuln_spans(App *app, size_t *n);     /* _current_invuln_spans (2971): n (start, end) pairs, malloc'ed */
 void app_advance_ticks(App *app, int64_t ticks);            /* _advance_ticks (3297) */

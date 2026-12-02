@@ -945,7 +945,7 @@ static void test_a_timeline_click_picks_the_frame_and_the_tick(App *app)
     int64_t w = 1;
     TKC(app->tk, "winfo", "width", app->timeline);
     tkc_result_int(app->tk, &w);
-    if (w < 1) w = 1;
+    if (w < 200) w = 200; /* the strip is laid out for 200 px at least; here every block is wider than the minimum */
 
     /* Target tick 5.0 (0.25 of 20) -> frame 2 (after skipping 0-dur frame 1), tick 1 */
     app_on_timeline_click(app, (5.0 / 20.0) * (double)w);
@@ -1253,11 +1253,9 @@ static void test_scaling_a_state_with_nothing_to_scale_still_pushes_undo(App *ap
     app->dirty_data = false;
     size_t undo_before = app->undo_stack.n;
 
-    /* Find the "+25%" button in pane_dock's right column and invoke it */
-    TKC(app->tk, "winfo", "children", app->pane_dock);
-    StrList lf = tkc_result_list(app->tk);
-    CHECK(lf.n >= 2);
-    TKC(app->tk, "winfo", "children", lf.v[1]);
+    /* Find the "+25%" button in the Move Timeline panel (a tab of the summary box) and invoke it */
+    StrList lf = {0};
+    TKC(app->tk, "winfo", "children", app->move_timeline_parent);
     StrList mv_rows = tkc_result_list(app->tk);
     const char *btn_plus = NULL;
     for (size_t r = 0; r < mv_rows.n && !btn_plus; r++) {
@@ -1891,6 +1889,7 @@ static void invoke_dock_button(App *app, const char *text)
 {
     TKC(app->tk, "winfo", "children", app->pane_dock);
     StrList lf = tkc_result_list(app->tk);
+    strlist_push(&lf, app->move_timeline_parent); /* the move timeline panel is a tab of the summary box now */
     bool done = false;
     for (size_t c = 0; c < lf.n && !done; c++) {
         TKC(app->tk, "winfo", "children", lf.v[c]);
@@ -1986,6 +1985,228 @@ static void test_a_move_of_two_states_is_one_strip(App *app)
     CHECK(app_jump_to_state(app, idle->group, idle->anim_idx, false));
     app_refresh_timeline(app);
     if (app->strip_states.n < 2) CHECK_INT_EQ(timeline_tag_count(app, "strip_divider"), 0);
+}
+
+/* ---- The strip's block width, scrolling and keys; where the move timeline panel lives ---- */
+
+static void test_the_strip_layout_gives_each_block_a_minimum_width(void)
+{
+    double edges[32], total = 0.0;
+
+    /* every share is wide enough: proportional to the durations, the strip as wide as the view */
+    static const int64_t fit[4] = {4, 0, 6, 10};
+    app_timeline_layout(fit, 4, 200.0, 14.0, edges, &total);
+    CHECK(edges[0] == 0.0 && edges[1] == 40.0 && edges[2] == 40.0 && edges[3] == 100.0 && edges[4] == 200.0);
+    CHECK(total == 200.0);
+
+    /* narrow blocks get the minimum and the others share what is left: still the width of the view */
+    static const int64_t mixed[5] = {1, 1, 1, 1, 100};
+    app_timeline_layout(mixed, 5, 200.0, 14.0, edges, &total);
+    for (int i = 0; i < 4; i++) CHECK(edges[i + 1] - edges[i] == 14.0);
+    CHECK(edges[5] - edges[4] > 143.9 && edges[5] - edges[4] < 144.1);
+    CHECK(total > 199.9 && total < 200.1);
+
+    /* too many blocks for the view: all of them the minimum, the strip wider than the view */
+    int64_t many[20];
+    for (int i = 0; i < 20; i++) many[i] = i % 3 == 2 ? 0 : 1 + i % 5;
+    app_timeline_layout(many, 20, 150.0, 14.0, edges, &total);
+    size_t nz = 0;
+    for (int i = 0; i < 20; i++) {
+        if (many[i] > 0) {
+            nz++;
+            CHECK(edges[i + 1] - edges[i] == 14.0);
+        } else {
+            CHECK(edges[i + 1] == edges[i]);
+        }
+    }
+    CHECK(total == 14.0 * (double)nz);
+    CHECK(total > 150.0);
+
+    /* the click finds the block under x: before the start the first, past the end the last one with ticks */
+    CHECK_INT_EQ(app_timeline_block_at(edges, many, 20, -3.0), 0);
+    CHECK_INT_EQ(app_timeline_block_at(edges, many, 20, 14.0 * 3 + 1.0), 4);
+    CHECK_INT_EQ(app_timeline_block_at(edges, many, 20, total + 50.0), 19);
+    static const int64_t none[2] = {0, 0};
+    app_timeline_layout(none, 2, 200.0, 14.0, edges, &total);
+    CHECK_INT_EQ(app_timeline_block_at(edges, none, 2, 5.0), 2);
+}
+
+/* A key or wheel turn on the strip as Tk runs the widget's binding (a generated key event goes to the focus, which a
+ * withdrawn window does not have); the return code of the binding: 3 is break. */
+static int fire_on_strip(App *app, const char *sequence, const char *delta)
+{
+    Tkc *tk = app->tk;
+    TKC(tk, "bind", app->timeline, sequence);
+    StrList w = tkc_result_list(tk);
+    int code = -1;
+    if (w.n) {
+        const char *argv[13] = {w.v[0], app->timeline, "5", "5", "0", "0", "0", "0", "", "", delta, "0", "0"};
+        char *script = tkc_list(argv, 13);
+        TKC(tk, "catch", script);
+        free(script);
+        code = atoi(tkc_result(tk));
+    }
+    strlist_free(&w);
+    return code;
+}
+
+static char *strip_xview(App *app)
+{
+    TKC(app->tk, app->timeline, "xview");
+    return util_xstrdup(tkc_result(app->tk));
+}
+
+static void test_a_long_strip_scrolls_and_follows_the_cursor(App *app)
+{
+    Tkc *tk = app->tk;
+    CharSequence seq = {0};
+    enum { N = 200 };
+    for (int i = 0; i < N; i++) {
+        SeqItem it = {0};
+        it.kind = SEQ_ITEM_FRAME;
+        it.frame.ctr = 4;
+        VEC_PUSH(&seq.items, it);
+    }
+    CharSequence *saved_seq = app->current_seq;
+    app->current_seq = &seq;
+    tkc_update(tk);
+    app->current_frame_idx = 0;
+    app->current_tick_in_frame = 0;
+    app_refresh_timeline(app);
+
+    TKC(tk, app->timeline, "cget", "-scrollregion");
+    StrList reg = tkc_result_list(tk);
+    CHECK_INT_EQ(reg.n, 4);
+    if (reg.n == 4) CHECK(atof(reg.v[2]) == 2800.0);
+    strlist_free(&reg);
+    TKC(tk, "winfo", "manager", app->timeline_scroll);
+    CHECK_STR_EQ(tkc_result(tk), "grid");
+    TKC(tk, app->timeline, "cget", "-height");
+    CHECK_STR_EQ(tkc_result(tk), "34");
+
+    /* a click on the third block, 3 px in: that block, a tick of it */
+    app_on_timeline_click(app, 2 * 14.0 + 3.0);
+    CHECK_INT_EQ(app->current_frame_idx, 2);
+
+    /* the cursor at the end scrolls the strip there, and back at the start scrolls it back (the first block shows) */
+    app_last_frame(app);
+    char *xv = strip_xview(app);
+    CHECK(atof(strrchr(xv, ' ') + 1) > 0.999);
+    free(xv);
+    app_first_frame(app);
+    xv = strip_xview(app);
+    CHECK(atof(xv) == 0.0);
+    free(xv);
+    for (int i = 0; i < 60; i++) app_next_frame(app);
+    CHECK_INT_EQ(app->current_frame_idx, 60);
+    xv = strip_xview(app);
+    double f0 = atof(xv), f1 = atof(strrchr(xv, ' ') + 1);
+    free(xv);
+    CHECK(f0 * 2800.0 <= 60 * 14.0 && f1 * 2800.0 >= 61 * 14.0); /* block 60 is inside the view */
+
+    /* the wheel over the strip scrolls it sideways */
+    app_first_frame(app);
+    CHECK_INT_EQ(fire_on_strip(app, "<MouseWheel>", "-120"), 3);
+    xv = strip_xview(app);
+    CHECK(atof(xv) > 0.0);
+    free(xv);
+
+    /* a strip that fits has no scrollbar and does not scroll */
+    app->current_seq = saved_seq;
+    CharSequence few = {0};
+    for (int i = 0; i < 3; i++) {
+        SeqItem it = {0};
+        it.kind = SEQ_ITEM_FRAME;
+        it.frame.ctr = 10;
+        VEC_PUSH(&few.items, it);
+    }
+    app->current_seq = &few;
+    app->current_frame_idx = 0;
+    app_refresh_timeline(app);
+    TKC(tk, "winfo", "manager", app->timeline_scroll);
+    CHECK_STR_EQ(tkc_result(tk), "");
+    xv = strip_xview(app);
+    CHECK(atof(xv) == 0.0);
+    free(xv);
+
+    app->current_seq = saved_seq;
+    app->current_frame_idx = 0;
+    c_data_seq_items_free(&seq.items);
+    c_data_seq_items_free(&few.items);
+}
+
+/* Left / Right step the strip's blocks and Ctrl+Left / Ctrl+Right its states, while it has the focus. Strider's Slide
+ * (3+HK): pl05_crouch_k_03 and its loop, then pl05_crouch_k_04. */
+static void test_the_strip_keys_step_blocks_and_states(App *app)
+{
+    Tkc *tk = app->tk;
+    const EdMove *em = em_with_state(app, 10, 3, NULL, NULL);
+    CHECK(em != NULL);
+    CharSequence *s3 = seq_named(app, "pl05_crouch_k_03"), *s3loop = seq_named(app, "pl05_crouch_k_03_loop");
+    CHECK(s3 && s3loop);
+    if (!em || !s3 || !s3loop) return;
+    app_pick_editor_move(app, em);
+    CHECK_INT_EQ(app->strip_states.n, 2);
+    size_t n3 = seq_frame_count(s3) + seq_frame_count(s3loop);
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+
+    CHECK_INT_EQ(fire_on_strip(app, "<Right>", "0"), 3);
+    CHECK_INT_EQ(app->current_frame_idx, 1);
+    CHECK_INT_EQ(fire_on_strip(app, "<Left>", "0"), 3);
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+    CHECK(strstr(tkc_var_get(tk, app->var_frame_status), "Step 1/") != NULL); /* the status follows as for the buttons */
+
+    CHECK_INT_EQ(fire_on_strip(app, "<Control-Right>", "0"), 3);
+    CHECK_INT_EQ(app->current_frame_idx, (int64_t)n3);
+    check_state_is(app, 10, 4);
+    CHECK_INT_EQ(fire_on_strip(app, "<Control-Right>", "0"), 3); /* no state after the last */
+    CHECK_INT_EQ(app->current_frame_idx, (int64_t)n3);
+    CHECK_INT_EQ(fire_on_strip(app, "<Right>", "0"), 3);
+    CHECK_INT_EQ(app->current_frame_idx, (int64_t)n3 + 1);
+    CHECK_INT_EQ(fire_on_strip(app, "<Control-Left>", "0"), 3); /* the first step of the previous state, not of this one */
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+    check_state_is(app, 10, 3);
+    CHECK_INT_EQ(fire_on_strip(app, "<Control-Left>", "0"), 3);
+    CHECK_INT_EQ(app->current_frame_idx, 0);
+
+    app_first_frame(app);
+}
+
+/* The move timeline panel is the second tab of the Move Property Summary box. */
+static void test_the_move_timeline_panel_is_a_tab_of_the_summary_box(App *app)
+{
+    Tkc *tk = app->tk;
+    CHECK(app->summary_nb && app->move_timeline_parent);
+    TKC(tk, "winfo", "parent", app->move_timeline_parent);
+    CHECK_STR_EQ(tkc_result(tk), app->summary_nb);
+    TKC(tk, "winfo", "class", app->summary_nb);
+    CHECK_STR_EQ(tkc_result(tk), "TNotebook");
+    TKC(tk, app->summary_nb, "tabs");
+    StrList tabs = tkc_result_list(tk);
+    CHECK_INT_EQ(tabs.n, 2);
+    if (tabs.n == 2) {
+        TKC(tk, app->summary_nb, "tab", tabs.v[0], "-text");
+        CHECK_STR_EQ(tkc_result(tk), "Summary");
+        TKC(tk, app->summary_nb, "tab", tabs.v[1], "-text");
+        CHECK_STR_EQ(tkc_result(tk), "Move Timeline");
+        CHECK_STR_EQ(tabs.v[1], app->move_timeline_parent);
+    }
+    strlist_free(&tabs);
+    size_t plen = strlen(app->move_timeline_parent);
+    CHECK(strncmp(app->btn_preview_move, app->move_timeline_parent, plen) == 0);
+    CHECK(strncmp(app->preview_duration_label, app->move_timeline_parent, plen) == 0);
+    CHECK(strncmp(app->move_states_bar, app->move_timeline_parent, plen) == 0);
+
+    /* the box that holds the notebook is the labelframe of the summary; the dock keeps only the player */
+    TKC(tk, "winfo", "parent", app->summary_nb);
+    char *box = util_xstrdup(tkc_result(tk));
+    TKC(tk, "winfo", "class", box);
+    CHECK_STR_EQ(tkc_result(tk), "TLabelframe");
+    free(box);
+    TKC(tk, "winfo", "children", app->pane_dock);
+    StrList kids = tkc_result_list(tk);
+    CHECK_INT_EQ(kids.n, 1);
+    strlist_free(&kids);
 }
 
 /* Ame no Murakumo: 21:00 start-up then 21:01 dash and slash, for LP and for HP. */
@@ -2204,6 +2425,9 @@ void suite_app_dock(void)
     run_on(0x00, test_folding_groups_lets_more_fit_on_a_row);
     run_on(0x00, test_undo_and_redo_keep_the_selected_box_and_frame);
     run_on(0x00, test_a_timeline_click_picks_the_frame_and_the_tick);
+    test_the_strip_layout_gives_each_block_a_minimum_width();
+    run_on(0x00, test_the_move_timeline_panel_is_a_tab_of_the_summary_box);
+    run_on(0x00, test_a_long_strip_scrolls_and_follows_the_cursor);
     run_on(0x00, test_the_strip_fills_its_bar_once_it_has_a_size);
     run_on(0x00, test_a_click_picks_the_frame_drawn_under_the_pointer);
     run_on(0x00, test_the_flag1_button_jumps_to_its_attack);
@@ -2223,6 +2447,7 @@ void suite_app_dock(void)
     run_on(0x05, test_12_throw_prox_box_is_labelled_and_not_active);
     run_on(0x05, test_a_split_animation_shows_its_later_declaration);
     run_on(0x05, test_a_move_of_two_states_is_one_strip);
+    run_on(0x05, test_the_strip_keys_step_blocks_and_states);
     run_on(0x05, test_ame_no_murakumo_is_one_strip_per_version);
     run_on(0x05, test_the_cursor_crossing_states_keeps_the_hit_row);
     run_on(0x05, test_undo_after_an_edit_in_the_second_state_keeps_the_frame);
