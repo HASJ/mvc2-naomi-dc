@@ -448,7 +448,7 @@ static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
     return b;
 }
 
-static int g_chain_tight; /* the chain retry: both fighters pressed together (tm_close_in) and the second press held from the first frame */
+static int g_chain_tight; /* the chain retry: a ground job's fighters pressed together (tm_close_in) and the second press made in hitstop */
 static int g_air_close;   /* an air chain's contact pass starts from the pushed-together stand (tm_run_chain_contact_pass); g_air_close_used: it was the one that touched */
 static int g_air_close_used;
 static int g_air_low;     /* a contact pass of this job touched P2 only from the late, low jumps of tm_run_contact_pass (note token air_low) */
@@ -503,7 +503,8 @@ static int tm_chain_out(void) {
 }
 
 /* The second press of a MP / MK chain: press again until the chained normal is out (tm_chain_out), starting once the light
-   normal's attack box is live (or 6 frames into it). g_chain_tight presses from the first frame instead.
+   normal's attack box is live (or 6 frames into it). g_chain_tight instead lets go at once, waits until the light normal touches
+   P2 (at most 40 ticks), then presses once inside its hitstop, or every other tick outside it.
    The presses come every 3 ticks. For a character with a mash special on the button kind (tm_mash), the press that would be the
    special's last in a count waits until the count has lapsed instead: com_renda_count clears the count on the tick its timer runs
    out, TM_MASH_WINDOW ticks after the last press, and a press on that tick is not counted, so a press one tick later starts a new
@@ -514,13 +515,84 @@ static void tm_chain_press(int digit, uint32_t btn) {
        ticks before this call, from a released button */
     int mash = tm_mash(btn), tick = 2, last_edge = 0, run = 1, down = 1;
     if (g_chain_tight) {
-        /* hold the button from the first frame: the game takes the chain (pl_act.c pl_nml_atck_ck) on the first tick it can, the
-           frame the light normal's hitstop ends, with the button still down (pl_now_lvbt) or buffered (pl_stop_now). The button
-           never comes up, so the mash count sees one press */
-        for (i = 0; i < 60; i++) {
-            tm_hold(digit, btn, 1);
-            if (tm_chain_out()) {
+        /* the game takes the chain (pl_act.c pl_nml_atck_ck) only on a new press: pl_now_lvbt is the press's first tick
+           (pl_sub.c:767), and pl_stop_now keeps one made during hitstop (pl_main.c:262). So release the button for a tick, wait for
+           the hitstop, and press once inside it: the chain starts on the first tick after the hitstop, and one press costs the mash
+           count only one edge */
+        int buffered = 0;
+        tm_tick(tm_dir_bits(digit));
+        tick++;
+        down = 0;
+        if (tm_chain_out()) {
+            return;
+        }
+        for (i = 0; i < 40; i++) {
+            const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+            if (!g_have_snap || (g_tr.p1_attacked && !p1->is_attacking)) {
+                return;
+            }
+            if (p1->in_hitstop || g_tr.light_contact) {
                 break;
+            }
+            tm_tick(tm_dir_bits(digit));
+            tick++;
+        }
+        for (i = 0; i < 60; i++) {
+            const MVC2_TR_FIGHTER* p1 = &g_snap.fighters[g_p1_wn];
+            if (!g_have_snap || (g_tr.p1_attacked && !p1->is_attacking)) {
+                return;
+            }
+            if (p1->in_hitstop) {
+                if (!buffered) {
+                    if (mash && run >= TM_MASH_PRESSES - 1 && tick - last_edge < TM_MASH_WINDOW) {
+                        g_mash_waits++;
+                        while (tick - last_edge <= TM_MASH_WINDOW) {
+                            tm_tick(tm_dir_bits(digit));
+                            tick++;
+                            if (tm_chain_out()) {
+                                return;
+                            }
+                        }
+                    }
+                    run = tick - last_edge < TM_MASH_WINDOW ? run + 1 : 1;
+                    last_edge = tick;
+                    tm_tick(tm_dir_bits(digit) | btn);
+                    tick++;
+                    buffered = 1;
+                    if (tm_chain_out()) {
+                        return;
+                    }
+                } else {
+                    tm_tick(tm_dir_bits(digit));
+                    tick++;
+                    if (tm_chain_out()) {
+                        return;
+                    }
+                }
+            } else {
+                buffered = 0;
+                if (mash && run >= TM_MASH_PRESSES - 1 && tick - last_edge < TM_MASH_WINDOW) {
+                    g_mash_waits++;
+                    while (tick - last_edge <= TM_MASH_WINDOW) {
+                        tm_tick(tm_dir_bits(digit));
+                        tick++;
+                        if (tm_chain_out()) {
+                            return;
+                        }
+                    }
+                }
+                run = tick - last_edge < TM_MASH_WINDOW ? run + 1 : 1;
+                last_edge = tick;
+                tm_tick(tm_dir_bits(digit) | btn);
+                tick++;
+                if (tm_chain_out()) {
+                    return;
+                }
+                tm_tick(tm_dir_bits(digit));
+                tick++;
+                if (tm_chain_out()) {
+                    return;
+                }
             }
         }
         return;
@@ -936,10 +1008,10 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
     if (far == TM_FAR_APART) {
         tm_walk_apart(TM_APART_GAP);
     }
-    if (g_air_close && tm_job_is_air(job)) {
+    if (g_air_close && tm_job_is_air(job) && range != TM_RANGE_FAR) {
         /* the last retry of an air chain stands the fighters together before the jump: a chained normal can draw P1 back as it
            comes out (Chun-Li's j.MK moves her 15 units away in its first frames) and its box ends short of P2's body from the
-           training reset's 120 gap, which a jump from the pushed-together stand reaches */
+           training reset's 120 gap, which a jump from the pushed-together stand reaches. A range:far row keeps its distance */
         tm_close_in();
     }
     n = tm_setup_int(setup, "charge_back:", 0);
@@ -1272,11 +1344,13 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
        are on the way down, where a near normal can reach P2 from below the vertical limit) */
     static const int up_delays[] = { 12, 8, 16, 40, 44, 48, 52 };
     /* a chain job needs the light normal to touch P2 in the air and the second press to follow it in the air and touch as well, which
-       takes a narrower window of the jump than a single normal: more forward jumps are tried before the row is given up */
+       takes a narrower window of the jump than a single normal: more forward and neutral jumps are tried before the row is given up */
     static const int chain_delays[] = { 20, 28, 32, 16, 12, 8, 40 };
+    static const int chain_up_delays[] = { 24, 28, 32, 36, 20, 4 };
     int tagged = tm_range_tag(job->setup) != TM_RANGE_NONE;
     int chain = tm_job_is_chain(job);
     size_t nf = sizeof delays / sizeof delays[0] + (chain ? sizeof chain_delays / sizeof chain_delays[0] : 0);
+    size_t nu = (tagged || chain ? sizeof up_delays / sizeof up_delays[0] : 0) + (chain ? sizeof chain_up_delays / sizeof chain_up_delays[0] : 0);
     size_t i;
     TM_PASS ok;
     int have_ok = 0;
@@ -1296,10 +1370,12 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
         }
         return;
     }
-    for (i = 0; i < nf + (tagged || chain ? sizeof up_delays / sizeof up_delays[0] : 0); i++) {
+    for (i = 0; i < nf + nu; i++) {
         TM_JOB aj;
         int fwd = i < nf;
-        int delay = !fwd ? up_delays[i - nf] : i < sizeof delays / sizeof delays[0] ? delays[i] : chain_delays[i - sizeof delays / sizeof delays[0]];
+        size_t ui = i - nf;
+        int delay = fwd ? (i < sizeof delays / sizeof delays[0] ? delays[i] : chain_delays[i - sizeof delays / sizeof delays[0]])
+                        : (ui < sizeof up_delays / sizeof up_delays[0] ? up_delays[ui] : chain_up_delays[ui - sizeof up_delays / sizeof up_delays[0]]);
         tm_air_job(job, delay, fwd, &aj);
         tm_run_pass(&aj, guard, 0, out);
         if (!out->range_bad) {
@@ -1341,8 +1417,9 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
 }
 
 /* A chain job's contact pass: the chained MP / MK has to touch P2 (chain_contact), otherwise its advantage is the whiffed move's
-   and means nothing. Retry with the fighters pressed together and the second press held from the first frame, on both timer
-   parities (g_lead_ticks). Returns whether the chained attack touched P2. */
+   and means nothing. Retry with the second press made in the light normal's hitstop (g_chain_tight): a ground chain with the
+   fighters pressed together, on both timer parities (g_lead_ticks); an air chain on the first parity with every jump of the contact
+   pass, then (except a range:far row) with the same jumps from the pushed-together stand. Returns whether the chained attack touched P2. */
 static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
     int lead;
 
@@ -1351,12 +1428,12 @@ static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out)
         return 1;
     }
     g_chain_tight = 1;
-    for (lead = 0; lead < 2; lead++) {
+    for (lead = 0; lead < (tm_job_is_air(job) ? 1 : 2); lead++) {
         TM_PASS again;
         g_lead_ticks = lead;
         if (tm_job_is_air(job)) {
-            /* an air chain: the held press takes the chain on the first tick the game allows, which leaves the chained normal the most
-               air, so every jump of the contact pass is tried with it, not only the job's own */
+            /* an air chain: the press in hitstop takes the chain on the first tick the game allows, which leaves the chained normal
+               the most air, so every jump of the contact pass is tried with it, not only the job's own */
             tm_run_contact_pass(job, guard, &again);
         } else {
             tm_run_pass(job, guard, 0, &again);
@@ -1368,11 +1445,13 @@ static int tm_run_chain_contact_pass(const TM_JOB* job, int guard, TM_PASS* out)
     }
     g_lead_ticks = 0;
     g_chain_tight = 0;
-    if (!out->chain_contact && tm_job_is_air(job)) {
-        /* nothing above had the chained press touch P2: the same jumps and the ordinary press timing, from the pushed-together stand */
+    if (!out->chain_contact && tm_job_is_air(job) && tm_range_tag(job->setup) != TM_RANGE_FAR) {
+        /* nothing above had the chained press touch P2: the same jumps from the pushed-together stand with tight timing */
         TM_PASS again;
         g_air_close = 1;
+        g_chain_tight = 1;
         tm_run_contact_pass(job, guard, &again);
+        g_chain_tight = 0;
         g_air_close = 0;
         if (again.chain_contact && !again.range_bad) {
             *out = again;
