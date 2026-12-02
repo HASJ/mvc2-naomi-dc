@@ -178,7 +178,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   A measurement draws no frames, so `MVC2_SHOT` alone saves nothing in one: `MVC2_MEASURE_SHOT=n[,limit]` draws every
   nth tick of the first special P1 performs in each job (at most `limit` frames in the run, 40 by default), and
   `MVC2_SHOT=1,2,3,...` then saves them in order as `shot_1.bmp`, `shot_2.bmp` and so on. `MVC2_MEASURE_REFIRE=1` has P1
-  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started;
+  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal

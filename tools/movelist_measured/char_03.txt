@@ -33,3 +33,7 @@ RES	03	sp_dsoul:LP	OK	16	1	1	35	+2	-	unblocked
 RES	03	sp_dsoul:HP	OK	16	1	1	35	-	-	whiffed,unblocked
 RES	03	sp_jhsoul:LP	OK	11	1	1	44	-	-	whiffed,unblocked,not_air
 RES	03	sp_jhsoul:HP	OK	11	1	1	44	-	-	whiffed,unblocked
+RES	03	sp_drain:LK	OK	26	1	1	35	+0	-7	st_from_hit
+RES	03	sp_drain:HK	OK	26	1	1	35	-	-	whiffed,unblocked
+RES	03	sp_jdrain:LK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air
+RES	03	sp_jdrain:HK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air

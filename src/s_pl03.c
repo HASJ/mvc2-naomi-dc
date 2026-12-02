@@ -65,6 +65,9 @@ static Uint16 com_shower[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_s
 static Uint16 com_silhouette[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl03_sp_silhouette, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Silhouette Blade (hyper) */
 static Uint16 com_illusion[] = { 3, COM_HYPER | COM_ALL_SW, pl03_sp_illusion, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Darkness Illusion (hyper) */
 static Uint16 com_shell[] = { 3, COM_AIR, pl03_sp_shell, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Shell Kick (in the air) */
+/* Soul Drain, on the ground and in the air: one slot (com_w12) for both, since each check reads it only in its own stance */
+static Uint16 com_drain[] = { 3, COM_GROUND, pl03_sp_drain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Soul Drain (on the ground only) */
+static Uint16 com_jdrain[] = { 3, COM_AIR, pl03_sp_jdrain, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Aerial Soul Drain (in the air only) */
 
 static void ( *pl03_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl03_main,
@@ -97,6 +100,8 @@ static Uint8 soul_ck( PLAYER_WORK *pl_w );
 static Uint8 jsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 dsoul_ck( PLAYER_WORK *pl_w );
 static Uint8 jhsoul_ck( PLAYER_WORK *pl_w );
+static Uint8 drain_ck( PLAYER_WORK *pl_w );
+static Uint8 jdrain_ck( PLAYER_WORK *pl_w );
 static void jhsoul_turn_clr( PLAYER_WORK *pl_w );
 static Uint8 blade_ck( PLAYER_WORK *pl_w );
 static Uint8 jblade_ck( PLAYER_WORK *pl_w );
@@ -139,6 +144,8 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( vector_ck( pl_w ) ) return ;
 	if( dsoul_ck( pl_w ) ) return ;		/* after Vector Drain: 63214 + P holds 214 + P */
 	if( jhsoul_ck( pl_w ) ) return ;		/* air 214 + P; the ground 214 + P is dsoul_ck's */
+	if( drain_ck( pl_w ) ) return ;		/* 236 + K: after Darkness Illusion (236 + KK), which a single K must not steal */
+	if( jdrain_ck( pl_w ) ) return ;		/* air 236 + K; the ground one is drain_ck's */
 	if( shell_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
@@ -215,6 +222,45 @@ static Uint8 jhsoul_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_jhsoul ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Soul Drain: the Soul Fist's motion with a kick, on	*/
+/*			the ground only; a shot in flight stops another		*/
+/*==============================================================*/
+static Uint8 drain_ck( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	if( !com_nml_ck( pl_w, com_drain, &pl_w->com_w12 ) ) return 0 ;
+	if( lw->shot_flag ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_drain ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Aerial Soul Drain: in the air only, on the air		*/
+/*			Soul Fist's rules (once a jump unless super			*/
+/*			jumping, and not too low)							*/
+/*==============================================================*/
+static Uint8 jdrain_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_stance != STANCE_AIR ) return 0 ;
+	if( !com_nml_ck( pl_w, com_jdrain, &pl_w->com_w12 ) ) return 0 ;
+	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
+	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	pl_w->jump_com_cnt = 1 ;
+	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_jdrain ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -382,7 +428,7 @@ void pl03_main( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
-	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && pl_w->pl_sp_type == pl03_sp_jhsoul ) )
+	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && ( pl_w->pl_sp_type == pl03_sp_jhsoul || pl_w->pl_sp_type == pl03_sp_jdrain ) ) )
 		jhsoul_turn_clr( pl_w ) ;
 	if( !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL )
 	 && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SUPER ) ){
@@ -1425,6 +1471,8 @@ static void sp_soul( PLAYER_WORK *pl_w );
 static void sp_blade( PLAYER_WORK *pl_w );
 static void sp_dsoul( PLAYER_WORK *pl_w );
 static void sp_jhsoul( PLAYER_WORK *pl_w );
+static void sp_drain( PLAYER_WORK *pl_w );
+static void sp_jdrain( PLAYER_WORK *pl_w );
 static void sp_vector( PLAYER_WORK *pl_w );
 static void sp_illusion( PLAYER_WORK *pl_w );
 static void sp_shower( PLAYER_WORK *pl_w );
@@ -1447,8 +1495,8 @@ void pl03_sp_atck( PLAYER_WORK *pl_w )
 		sp_shower,					/* 07 Finishing Shower (hyper) */
 		sp_chouhatsu,					/* 08 the taunt */
 		sp_silhouette,					/* 09 Silhouette Blade (hyper) */
-		sp_soul,				/* 0a */
-		sp_soul,				/* 0b */
+		sp_drain,				/* 0a Soul Drain */
+		sp_jdrain,				/* 0b Aerial Soul Drain */
 		sp_soul,				/* 0c */
 		sp_soul,				/* 0d */
 		sp_snapback,					/* 0e the snapback */
@@ -1725,6 +1773,131 @@ static void jhsoul_move( PLAYER_WORK *pl_w )
 		pl_w->routine_3 ++ ;
 		lw->bat_mode = 0 ;
 		jhsoul_turn_clr( pl_w ) ;
+		pl_w->spd.x = pl_w->pl_dir ? -1.6666666f : 1.6666666f ;
+		pl_w->acc.x = pl_w->pl_dir ? 0.026041666f : -0.026041666f ;
+		pl_w->spd.y = 7.5f ;
+		pl_w->acc.y = -0.4017857f ;
+		pl_char_set( pl_w, Char_Special, 4 ) ;
+	}
+}
+
+
+/*--------------------------------------------------------------*/
+/*			Soul Drain: the Soul Fist's body animation with ten	*/
+/*			more ticks before the fist goes out (Char_Special	*/
+/*			20 at LK; 21 at HK, with the upper body turned 45	*/
+/*			degrees); the shot is type 4 (LK, level) or 5 (HK,	*/
+/*			up at 45 degrees) of shl03_00 and takes gauge		*/
+/*			from the opponent when it hits						*/
+/*--------------------------------------------------------------*/
+static void drain_init( PLAYER_WORK *pl_w );
+static void drain_move( PLAYER_WORK *pl_w );
+
+static void sp_drain( PLAYER_WORK *pl_w )
+{
+	static void ( *drain_jmp[])( PLAYER_WORK *pl_w ) = {
+		drain_init, drain_move,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 10 ;
+	drain_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void drain_init( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_soul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	sp_stand_set( pl_w ) ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_w->char_no.b.no = 20 + pl_w->atck_level ;
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+}
+
+static void drain_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		if( shl03_00_set( pl_w, 4 + pl_w->atck_level, 0 ) ){
+			lw->shot_flag = 1 ;
+			pl_voice_req( pl_w, 30 ) ;
+		}
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		lw->bat_mode = 0 ;
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+/*			Aerial Soul Drain: the air Soul Fist's body			*/
+/*			animation, damage, fall and landing with ten more	*/
+/*			ticks before the fist goes out (Char_Special 22).	*/
+/*			At LK the shot is the air Soul Fist's (type 6), at	*/
+/*			HK the Horizontal Aerial Soul Fist's (type 7) with	*/
+/*			her body turned the same way; both take gauge from	*/
+/*			the opponent when they hit							*/
+/*--------------------------------------------------------------*/
+static void jdrain_init( PLAYER_WORK *pl_w );
+static void jdrain_move( PLAYER_WORK *pl_w );
+
+static void sp_jdrain( PLAYER_WORK *pl_w )
+{
+	static void ( *jdrain_jmp[])( PLAYER_WORK *pl_w ) = {
+		jdrain_init, jdrain_move, jsoul_land,
+	} ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	lw->bat_mode = 11 ;
+	jdrain_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+static void jdrain_init( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	pl_w->routine_3 ++ ;
+	pl_w->atck_no = pl03_at_jsoul ;
+	HIT_RESET( pl_w ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	pl_dir_set( pl_w ) ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->spd.x /= 8.0f ;
+	pl_w->acc.x /= 8.0f ;
+	pl_w->spd.y /= 8.0f ;
+	pl_w->acc.y /= 8.0f ;
+	pl_w->char_no.b.no = 22 ;
+	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
+	if( pl_w->atck_level ){		/* HK: her body turned as the Horizontal Aerial Soul Fist's is */
+		lw->turn_flag = 1 ;
+		pl_w->rot[2] = -PL03_JHSOUL_TURN & 0xffff ;
+		pl_w->rot_ofs_x = 0 ;
+		pl_w->rot_ofs_y = -PL03_JHSOUL_PIVOT_Y ;
+	}
+}
+
+static void jdrain_move( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		shl03_00_set( pl_w, 6 + pl_w->atck_level, 0 ) ;
+		pl_voice_req( pl_w, 30 ) ;
+	}
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->pos.y < pl_w->ground_y ) pl_w->pos.y = pl_w->ground_y ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->routine_3 ++ ;
+		lw->bat_mode = 0 ;
+		if( lw->turn_flag ) jhsoul_turn_clr( pl_w ) ;
 		pl_w->spd.x = pl_w->pl_dir ? -1.6666666f : 1.6666666f ;
 		pl_w->acc.x = pl_w->pl_dir ? 0.026041666f : -0.026041666f ;
 		pl_w->spd.y = 7.5f ;

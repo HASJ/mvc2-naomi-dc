@@ -209,8 +209,8 @@
       "shl03_03_illusion_appear:109 timer0 {'LK': 1, 'HK': 1}",
       "shl03_03_illusion_land:192 timer0 {'LK': 30, 'HK': 30}",
       "shl03_03_jillusion_appear:230 timer0 {'LK': 1, 'HK': 1}",
-      "illusion_wait:2370 timer0 {'LK': 40, 'HK': 40}",
-      "jillusion_wait:2770 timer0 {'LK': 30, 'HK': 30}"
+      "illusion_wait:2543 timer0 {'LK': 40, 'HK': 40}",
+      "jillusion_wait:2943 timer0 {'LK': 30, 'HK': 30}"
     ]
   },
   {
@@ -248,9 +248,9 @@
       "pls03_00_a_fly:202 timer0 {'LP': 4, 'HP': 4}",
       "pls03_00_a_fly:204 timer0 {'LP': 1, 'HP': 1}",
       "pls03_00_a_fly:206 timer0 {'LP': 1, 'HP': 1}",
-      "shower_init:2029 timer0 {'LP': 114, 'HP': 114}",
-      "shower_wait:2052 timer0 {'LP': 44, 'HP': 44}",
-      "shower_pose:2079 timer0 {'LP': 70, 'HP': 70}"
+      "shower_init:2202 timer0 {'LP': 114, 'HP': 114}",
+      "shower_wait:2225 timer0 {'LP': 44, 'HP': 44}",
+      "shower_pose:2252 timer0 {'LP': 70, 'HP': 70}"
     ]
   },
   {
@@ -283,7 +283,7 @@
     },
     "note": "st_from_hit",
     "code_timers": [
-      "silhouette_wait:2286 timer0 {'LP': 300, 'HP': 300}"
+      "silhouette_wait:2459 timer0 {'LP': 300, 'HP': 300}"
     ]
   },
   {
@@ -401,6 +401,122 @@
       "act": null
     },
     "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_drain:LK",
+    "move": "Soul Drain (LK)",
+    "input": "236+LK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "st_from_hit",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_drain:HK",
+    "move": "Soul Drain (HK)",
+    "input": "236+HK",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "26",
+      "act": "-",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "measured": {
+      "st": "26",
+      "act": "1",
+      "rec": "35",
+      "hit": "+0",
+      "blk": "-7"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_jdrain:LK",
+    "move": "Aerial Soul Drain (LK)",
+    "input": "air 236+LK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "-",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked,not_air",
+    "code_timers": []
+  },
+  {
+    "char": "03",
+    "name": "Morrigan",
+    "move_id": "sp_jdrain:HK",
+    "move": "Aerial Soul Drain (HK)",
+    "input": "air 236+HK",
+    "kind": "SPEC",
+    "air": true,
+    "status": "OK",
+    "computed": {
+      "st": "21",
+      "act": "-",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "21",
+      "act": "1",
+      "rec": "44",
+      "hit": "-",
+      "blk": "-"
+    },
+    "deltas": {
+      "act": null
+    },
+    "note": "whiffed,unblocked,not_air",
     "code_timers": []
   }
 ]

@@ -68,7 +68,7 @@ extern const Sint32 pl03_stand_04[], pl03_stand_00[], pl03_stand_02[], pl03_stan
 	pl03_special_02[], pl03_special_04[], pl03_special_05[], pl03_special_06[], pl03_special_07[],
 	pl03_special_08[], pl03_special_09[], pl03_special_10[], pl03_special_11[], pl03_special_12[],
 	pl03_special_13[], pl03_special_14[], pl03_special_15[], pl03_special_16[], pl03_special_17[],
-	pl03_special_18[], pl03_special_19[],
+	pl03_special_18[], pl03_special_19[], pl03_special_20[], pl03_special_21[], pl03_special_22[],
 	pl03_super_00[], pl03_super_01[], pl03_super_02[], pl03_super_03[], pl03_super_03_loop[],
 	pl03_super_04[], pl03_super_05[], pl03_super_06[], pl03_super_06_loop[], pl03_super_07[],
 	pl03_super_07_loop[], pl03_super_08[], pl03_super_09[], pl03_catch_10[], pl03_catch_10_loop[],
@@ -245,7 +245,7 @@ const Sint32 *const pl03_special_tbl[] = {
 	pl03_special_00, pl03_special_00, pl03_special_02, pl03_special_02, pl03_special_04, pl03_special_05,
 	pl03_special_06, pl03_special_07, pl03_special_08, pl03_special_09, pl03_special_10, pl03_special_11,
 	pl03_special_12, pl03_special_13, pl03_special_14, pl03_special_15, pl03_special_16, pl03_special_17,
-	pl03_special_18, pl03_special_19,
+	pl03_special_18, pl03_special_19, pl03_special_20, pl03_special_21, pl03_special_22,
 	0,
 };
 
@@ -1742,6 +1742,49 @@ const Sint32 pl03_special_19[] = {
 	CG_FRAME(    0,    0,    4,           0,   323, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
 	CG_FRAME(    0,    0,    4, END_OF_DATA,   324, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
 	CG_NEXT( pl03_special_19 ),
+};
+
+/* Char_Special 20: Soul Drain (236LK) body: Char_Special 0 with ten more ticks held on the pose before the fist goes out (row 2, sprite 577: 4 to 14 ticks) */
+const Sint32 pl03_special_20[] = {
+	CG_FRAME(    0,    0,    4,           0,   575, 0x90,   0x15,              ATK,  0x00,    0,    0,   0,     0,      0,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   576, 0x90,   0x59,       ATK | 0x11,  0x00, 0x14,    0,   0,     0, 0x0100,  49 ),
+	CG_FRAME(    0,    0,   14,           0,   577, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0200,  49 ),
+	CG_FRAME(    0,    1,    3,           0,   578, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0300,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   578, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0400,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   578, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0500,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   579, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0600,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   580, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0700,  49 ),
+	CG_FRAME(    0,    0,    8,           0,   581, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   323, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4, END_OF_DATA,   324, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_NEXT( pl03_special_20 ),
+};
+
+/* Char_Special 21: Soul Drain (236HK) body aimed 45 degrees (Char_Special 20 with sprites 953-957, the upper body turned 45 degrees) */
+const Sint32 pl03_special_21[] = {
+	CG_FRAME(    0,    0,    4,           0,   575, 0x90,   0x15,              ATK,  0x00,    0,    0,   0,     0,      0,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   576, 0x90,   0x59,       ATK | 0x11,  0x00, 0x14,    0,   0,     0, 0x0100,  49 ),
+	CG_FRAME(    0,    0,   14,           0,   953, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0200,  49 ),
+	CG_FRAME(    0,    1,    3,           0,   954, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0300,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   954, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0400,  49 ),
+	CG_FRAME(    0,    0,    3,           0,   954, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0500,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   955, 0x90,   0x59,              ATK,  0x00,    0,    0,   0,     0, 0x0600,  49 ),
+	CG_FRAME(    0,    0,    6,           0,   956, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0700,  49 ),
+	CG_FRAME(    0,    0,    8,           0,   957, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4,           0,   323, 0x90,   0x59,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_FRAME(    0,    0,    4, END_OF_DATA,   324, 0x90,   0x00,              ATE,  0x00,    0,    0,   0,     0, 0x0800,  49 ),
+	CG_NEXT( pl03_special_21 ),
+};
+
+/* Char_Special 22: Aerial Soul Drain body (j236K, both strengths): Char_Special 2 with ten more ticks held before the fist goes out (row 4, sprite 585: 2 to 12 ticks) */
+const Sint32 pl03_special_22[] = {
+	CG_FRAME(    0,    0,    1,           0,   128, 0x90,   0x20,              ATK,  0x00,    0,    0,   0,     0,      0,  50 ),
+	CG_FRAME(    0,    0,    2,           0,   582, 0x90,   0x20,       ATK | 0x11,  0x00, 0x14,    0,   0,     0,      0,  50 ),
+	CG_FRAME(    0,    0,    2,           0,   583, 0x90,   0x20,              ATK,  0x00,    0,    0,   0,     0,      0,  50 ),
+	CG_FRAME(    0,    0,    2,           0,   584, 0x90,   0x20,              ATK,  0x00,    0,    0,   0,     0, 0x0100,  50 ),
+	CG_FRAME(    0,    0,   12,           0,   585, 0x90,   0x20,              ATK,  0x00,    0,    0,   0,     0, 0x0200,  50 ),
+	CG_FRAME(    0,    1,    6, END_OF_DATA,   586, 0x90,   0x20,              ATK,  0x00,    0,    0,   0,     0, 0x0300,  50 ),
+	CG_NEXT( pl03_special_22 ),
 };
 
 /* Char_Super 0 */

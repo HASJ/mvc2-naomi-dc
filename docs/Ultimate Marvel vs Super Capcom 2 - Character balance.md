@@ -251,15 +251,20 @@
     - [x] Rotate her aerial Soul Fist sprite to match the aim
       - Her whole sprite is turned 30 degrees while the move plays, about a point 40 dots above her feet: the arm of the aerial pose points about 30 degrees down, so this makes it level. She is upright again when the move ends, however it ends
     - Same damage, hit data, animation and timing as the aerial Soul Fist (startup 11, active 1, recovery 44)
-  - [] `236K` Soul Drain
+  - [x] `236K` Soul Drain
     - Fires a Soul Fist with a slow startup that drains 25% meter from the opponent on hit
+      - Startup 26 (the Soul Fist's 16 plus 10), active 1, recovery 35; same damage, hit data and shot speed as the Soul Fist of that strength
+      - On a hit that is not blocked, the opponent's side loses 36 gauge points (a quarter of a level of 144), or what it has if that is less, and Morrigan's side gains what was taken, up to a full gauge. A blocked shot takes nothing
     - LK is horizontal
     - HK is diagonal, at 45 degrees
-  - [] `j236K` Aerial Soul Drain
+      - Her upper body is turned 45 degrees in the same five frames as `214P` (sprites 953 to 957 of the recipe), and the shot's sprite is turned to its flight
+    - Ground only. `236KK` (Darkness Illusion) is checked before it; a Soul Fist or Soul Drain shot in flight stops another
+  - [x] `j236K` Aerial Soul Drain
     - Not `j214K`: that command is Shell Kick, which stays
-    - Same idea as the grounded one
-    - LK is diagonal
-    - HK is horizontal
+    - Same idea as the grounded one: startup 21 (the aerial Soul Fist's 11 plus 10), active 1, recovery 44, and the same drain
+    - LK is diagonal: the aerial Soul Fist's shot and pose
+    - HK is horizontal: the Horizontal Aerial Soul Fist's shot and body turn
+    - On the aerial Soul Fist's rules: once a jump unless super jumping, and not close to the floor
   - [] `22PP` Mirror Image (hyper)
     - [] Costs 1 level
     - [] The startup uses Morrigan's intro animation, except that Lilith moves to the opposite side of the opponent instead of merging with Morrigan

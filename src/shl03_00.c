@@ -8,6 +8,72 @@
 
 static void shl03_00_main( PLAYER_WORK *ew );
 
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+#endif
+
+/*==============================================================*/
+/*			The Soul Drain's shots (types 4 to 7) take gauge	*/
+/*			from the opponent when they hit a player who is		*/
+/*			not guarding: PL03_DRAIN_POINTS, or what the		*/
+/*			opponent has if that is less; she gets what was		*/
+/*			taken, up to a full gauge. A guarded hit,			*/
+/*			a hit on armour or on another work takes nothing.	*/
+/*			The gauge of a side is its level (0 to 5) times 144	*/
+/*			and its points; at level 5 the points stay 0.		*/
+/*			Called on the frame the shot sees it touched		*/
+/*			something, before it turns into its hit animation.	*/
+/*			MVC2_DRAIN_TRACE=1 logs every touch of such a shot	*/
+/*==============================================================*/
+static void shl03_00_drain( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = ew->em_w ;
+	Sint32 opp = -1, mine = 0, take = 0, opp_before = -1, mine_before = -1 ;
+	int on = 0 ;
+	const char *ev = "none" ;
+
+	if( ew->type < 4 ) return ;
+	if( em && em->gauge_level && em->gauge ) opp_before = *em->gauge_level * 144 + *em->gauge ;
+	if( pl_w->gauge_level && pl_w->gauge ) mine_before = *pl_w->gauge_level * 144 + *pl_w->gauge ;
+#ifdef HOST_PORT
+	{
+		static int trace = -1 ;
+		if( trace < 0 ) trace = host_env_on( "MVC2_DRAIN_TRACE" ) ;
+		on = trace ;
+	}
+#endif
+	if( !( ew->hit_flag & HR_HIT ) || !em ) ev = "nohit" ;
+	else if( ew->hit_flag & ( HR_GUARD | HR_ARMOR | HR_KIND_MASK ) ) ev = "guard" ;
+	else if( !em->gauge_level || !em->gauge || !pl_w->gauge_level || !pl_w->gauge ) ev = "nogauge" ;
+	else {
+		opp = *em->gauge_level * 144 + *em->gauge ;
+		mine = *pl_w->gauge_level * 144 + *pl_w->gauge ;
+		take = PL03_DRAIN_POINTS ;
+		if( take > opp ) take = opp ;
+		ev = "hit" ;
+		if( take > 0 ){
+			opp -= take ;
+			mine += take ;
+			if( mine > 5 * 144 ) mine = 5 * 144 ;	/* a full gauge gains nothing; the opponent loses the points all the same */
+			*em->gauge_level = ( Sint8 )( opp / 144 ) ;
+			*em->gauge = ( Sint16 )( opp % 144 ) ;
+			*pl_w->gauge_level = ( Sint8 )( mine / 144 ) ;
+			*pl_w->gauge = ( Sint16 )( mine % 144 ) ;
+		}
+	}
+#ifdef HOST_PORT
+	if( on ){
+		host_log( "DRAIN f=%u pl=%d type=%d ev=%s hit_flag=%02x take=%d opp=%d->%d mine=%d->%d",
+			host_frame(), pl_w->pl_no, ew->type, ev, ew->hit_flag & 0xff, ( int )take, ( int )opp_before,
+			em && em->gauge_level && em->gauge ? *em->gauge_level * 144 + *em->gauge : -1,
+			( int )mine_before,
+			pl_w->gauge_level && pl_w->gauge ? *pl_w->gauge_level * 144 + *pl_w->gauge : -1 ) ;
+	}
+#endif
+}
+
 /****************************************************************/
 /*			It returns nothing: its callers test r0, which		*/
 /*			is left 0 only when no work was free				*/
@@ -115,30 +181,31 @@ static void shl03_00_jsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl03_00_dsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static Sint32 shl03_00_spd[] = { 0x50000, 0x60000 } ;	/* by strength, in 16.16: the straight shot's */
-	static Float shl03_00_cos[] = { 0.8660254f, 0.5f } ;	/* 30 and 60 degrees */
-	static Float shl03_00_sin[] = { 0.5f, 0.8660254f } ;
-	static Sint32 shl03_00_rot[] = { -0x1555, -0x2aab } ;	/* the turn of the flight sprite */
+	static Float shl03_00_cos[] = { 0.8660254f, 0.5f, 0.70710678f } ;	/* 30, 60 and 45 degrees (the Soul Drain's, type 5) */
+	static Float shl03_00_sin[] = { 0.5f, 0.8660254f, 0.70710678f } ;
+	static Sint32 shl03_00_rot[] = { -0x1555, -0x2aab, -0x2000 } ;	/* the turn of the flight sprite */
 	/* where the shot starts, in dots forward and up from her feet: the straight shot's (32, 48) turned about her
 	   hip (44 dots behind her and 41 up, the pivot the turned body sprites were made with) by the angle */
-	static Float shl03_00_start[][2] = { { 18.0f, 85.0f }, { -12.0f, 110.0f } } ;
+	static Float shl03_00_start[][2] = { { 18.0f, 85.0f }, { -12.0f, 110.0f }, { 5.0f, 100.0f } } ;
 	int lv = ew->atck_level ;
+	int ang = ew->type == 5 ? 2 : lv ;	/* the angle by strength (30, 60), or 45 for the Soul Drain's shot */
 
 	BODY_SIZE_SET( ew, 0x20202424 ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = pl03_at_soul ;
 	HIT_RESET( ew ) ;
-	ew->pos.x = DOT_X( shl03_00_start[lv][0] ) ;
-	ew->spd.x = shl03_00_spd[lv] * shl03_00_cos[lv] * 1.6666666f / 65536.0f ;
-	ew->spd.y = shl03_00_spd[lv] * shl03_00_sin[lv] * 2.142857f / 65536.0f ;
+	ew->pos.x = DOT_X( shl03_00_start[ang][0] ) ;
+	ew->spd.x = shl03_00_spd[lv] * shl03_00_cos[ang] * 1.6666666f / 65536.0f ;
+	ew->spd.y = shl03_00_spd[lv] * shl03_00_sin[ang] * 2.142857f / 65536.0f ;
 	if( ew->disp_dir ) ew->pos.x = ew->pos.x + pl_w->pos.x ;
 	else {
 		ew->pos.x = -ew->pos.x + pl_w->pos.x ;
 		ew->spd.x = -ew->spd.x ;
 	}
-	ew->pos.y = pl_w->pos.y + DOT_Y( shl03_00_start[lv][1] ) ;
+	ew->pos.y = pl_w->pos.y + DOT_Y( shl03_00_start[ang][1] ) ;
 	ew->acc.x = ew->acc.y = 0.0f ;
-	ew->rot[2] = shl03_00_rot[lv] & 0xffff ;
+	ew->rot[2] = shl03_00_rot[ang] & 0xffff ;
 	ew->char_no.b.grp = 21 ;
 	ew->char_no.b.no = 11 ;
 	pl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no ) ;
@@ -184,6 +251,7 @@ static void shl03_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static void ( *shl03_00_init_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
 		shl03_00_soul_init, shl03_00_jsoul_init, shl03_00_dsoul_init, shl03_00_hsoul_init,
+		shl03_00_soul_init, shl03_00_dsoul_init, shl03_00_jsoul_init, shl03_00_hsoul_init,	/* the Soul Drain's shots, types 4 to 7: the same four, which take gauge when they hit */
 	} ;
 
 	ew->routine_0 ++ ;
@@ -207,6 +275,7 @@ static void shl03_00_soul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	if( ew->hit_flag || ew->hit_box_no ){
+		shl03_00_drain( ew, pl_w ) ;
 		lw->shot_flag = 0 ;
 		ew->routine_1 ++ ;
 		ew->char_no.b.grp = 21 ;
@@ -255,6 +324,7 @@ static void shl03_00_jsoul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	if( ew->hit_flag || ew->hit_box_no || ew->pos.y < pl_w->ground_y ){
+		shl03_00_drain( ew, pl_w ) ;
 		lw->shot_flag = 0 ;
 		ew->routine_1 ++ ;
 		ew->char_no.b.grp = 21 ;
@@ -306,6 +376,7 @@ static void shl03_00_dsoul_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
 	if( ew->hit_flag || ew->hit_box_no ){
+		shl03_00_drain( ew, pl_w ) ;
 		lw->shot_flag = 0 ;
 		ew->routine_1 ++ ;
 		ew->rot[2] = 0 ;
@@ -345,6 +416,7 @@ static void shl03_00_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	static void ( *shl03_00_move_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
 		shl03_00_soul_move, shl03_00_jsoul_move, shl03_00_dsoul_move, shl03_00_soul_move,
+		shl03_00_soul_move, shl03_00_dsoul_move, shl03_00_jsoul_move, shl03_00_soul_move,
 	} ;
 
 	shl03_00_move_jmp[ew->type]( ew, pl_w ) ;

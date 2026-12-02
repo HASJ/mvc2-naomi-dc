@@ -12,6 +12,8 @@
 #define	pl03_sp_shower			7	/* Finishing Shower (hyper) */
 #define	pl03_sp_chouhatsu		8	/* The taunt */
 #define	pl03_sp_silhouette		9	/* Silhouette Blade (hyper) */
+#define	pl03_sp_drain			10	/* Soul Drain (236K on the ground): a Soul Fist, slower to start, whose shot steals gauge when it hits */
+#define	pl03_sp_jdrain			11	/* Aerial Soul Drain (j236K): the air Soul Fist (LK) or the Horizontal Aerial Soul Fist (HK), slower to start, that steals gauge when it hits */
 #define	pl03_sp_snapback		14	/* The snapback */
 #define	pl03_sp_shell			15	/* Shell Kick (in the air) */
 
@@ -44,6 +46,10 @@
    negative). 30 degrees lifts the forearm and glove of the firing pose (sprite 0x24a, Char_Special 2 and 3) level. */
 #define	PL03_JHSOUL_TURN		0x1555
 #define	PL03_JHSOUL_PIVOT_Y		40
+
+/* Soul Drain and Aerial Soul Drain: their shot, when it hits a player who is not guarding, takes this many gauge points
+   (a quarter of a level; a level is 144 points, five levels the most) from the opponent's side and gives them to hers. */
+#define	PL03_DRAIN_POINTS		36
 
 /* the character's own work, in tlocal */
 typedef struct PL03_LOCAL_W {

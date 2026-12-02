@@ -8,7 +8,7 @@ computed from `PLXX_DAT.BIN`.
 | 00 | [Ryu](char_00_ryu.txt) | full | 36 | 35 | 0 |
 | 01 | [Zangief](char_01_zangief.txt) | full | 46 | 31 | 3 |
 | 02 | [Guile](char_02_guile.txt) | full | 37 | 35 | 1 |
-| 03 | [Morrigan](char_03_morrigan.txt) | full | 34 | 34 | 0 |
+| 03 | [Morrigan](char_03_morrigan.txt) | full | 38 | 38 | 0 |
 | 04 | [Anakaris](char_04_anakaris.txt) | full | 37 | 34 | 0 |
 | 05 | [Strider Hiryu](char_05_strider_hiryu.txt) | full | 59 | 55 | 3 |
 | 06 | [Cyclops](char_06_cyclops.txt) | full | 36 | 31 | 0 |

@@ -59,6 +59,8 @@ static const SEL_MOVE_NAME sel_move_name_03[] = {
 	{ 7, "Finishing Shower" },	/* pl03_sp_shower */
 	{ 8, "Taunt" },	/* pl03_sp_chouhatsu */
 	{ 9, "Silhouette Blade" },	/* pl03_sp_silhouette */
+	{ 10, "Soul Drain" },	/* pl03_sp_drain */
+	{ 11, "Aerial Soul Drain" },	/* pl03_sp_jdrain */
 	{ 14, "Snapback" },	/* pl03_sp_snapback */
 	{ 15, "Shell Kick" },	/* pl03_sp_shell */
 	{ -1, 0 }
