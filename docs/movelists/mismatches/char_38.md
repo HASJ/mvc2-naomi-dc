@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Captain Commando (38)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Captain Commando (38): Stand HK `norm_5hk`
 
@@ -13,34 +13,6 @@ Input `5HK`, status OK.
 | rec | 91 | 39 | -52 |
 | hit | Launch | Launch |  |
 | blk | -75 | -25 | +50 |
-
-## Captain Commando (38): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 11 | - |  |
-| rec | 8 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Captain Commando (38): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | - |  |
-| act | 9 | - |  |
-| rec | 10 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Captain Commando (38): Captain Fire (LP) `sp_fire:LP`
 

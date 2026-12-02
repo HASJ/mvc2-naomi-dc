@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	4	6	10	+2	+1	M	Overhead
 MOVE	NORM	Jump MP	j.MP	8	4	14	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	13	2	27	+12	+7	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	5	9	5	+10	+9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	8	7	12	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	8	7	12	-	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	6	18	+17	+12	M	Overhead,AirFin
 MOVE	CMD	Jump HK, stick down	j.2HK	10	5	18	-4	-9	M	Overhead,AirFin
 MOVE	CMD	Jump HK, stick up	j.8HK	11	16	11	+16	+11	M	Overhead,AirFin,Calc:Rec

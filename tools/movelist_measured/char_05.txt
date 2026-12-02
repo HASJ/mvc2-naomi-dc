@@ -12,7 +12,7 @@ RES	05	norm_2lk	OK	4	3	3	9	+0	-1
 RES	05	norm_2mk	OK	6	1	1	0	+3	-2	st_from_hit,keep_act,keep_rec,chain
 RES	05	norm_2hk	OK	9	4	4	25	KD	-5	
 RES	05	norm_jlp	OK	3	8	8	10	+9	+8	air_low
-RES	05	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	05	norm_jmp	OK	6	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	05	norm_jhp	OK	9	5	5	25	+12	+7	keep_rec
 RES	05	norm_jlk	OK	4	8	8	12	+0	-1	
 RES	05	norm_jmk	OK	6	2	2	1	+16	+11	st_from_hit,keep_act,keep_rec,chain

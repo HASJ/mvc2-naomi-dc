@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Cammy (24)
 
-11 move(s) where the in-game measurement differs from the computed frame data.
-
-## Cammy (24): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 6 | - |  |
-| rec | 16 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Cammy (24): Axle Spin Knuckle (LP) `sp_knuckle:LP`
 

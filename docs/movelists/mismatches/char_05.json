@@ -2,27 +2,6 @@
   {
     "char": "05",
     "name": "Strider Hiryu",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "6",
-      "act": "5",
-      "rec": "20",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "05",
-    "name": "Strider Hiryu",
     "move_id": "cmd_3_hk",
     "move": "Slide",
     "input": "3+HK",

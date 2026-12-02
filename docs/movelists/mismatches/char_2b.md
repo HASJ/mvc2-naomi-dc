@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Sabretooth (2b)
 
-7 move(s) where the in-game measurement differs from the computed frame data.
+5 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Sabretooth (2b): Stand LP `norm_5lp`
 
@@ -13,34 +13,6 @@ Input `5LP`, status OK.
 | rec | 8 | 8 |  |
 | hit | +4 | +4 |  |
 | blk | +3 | -6 | -9 |
-
-## Sabretooth (2b): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 4 | - |  |
-| rec | 13 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Sabretooth (2b): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 4 | - |  |
-| rec | 17 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Sabretooth (2b): Wild Fang `sp_fang:*`
 

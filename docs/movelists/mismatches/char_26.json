@@ -2,48 +2,6 @@
   {
     "char": "26",
     "name": "M. Bison",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "2",
-      "rec": "12",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "26",
-    "name": "M. Bison",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "6",
-      "rec": "12",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "26",
-    "name": "M. Bison",
     "move_id": "sp_shot:LP",
     "move": "Psycho Shot (LP)",
     "input": "41236+LP",

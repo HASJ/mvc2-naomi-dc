@@ -12,10 +12,10 @@ RES	2b	norm_2lk	OK	5	2	2	12	+4	+3
 RES	2b	norm_2mk	OK	8	0	0	0	+0	-5	st_from_hit,keep_act,keep_rec,chain
 RES	2b	norm_2hk	OK	11	7	7	30	KD	-16	
 RES	2b	norm_jlp	OK	5	6	6	9	+11	+10	air_low
-RES	2b	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	2b	norm_jmp	OK	8	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	2b	norm_jhp	OK	12	4	4	15	+18	+13	
 RES	2b	norm_jlk	OK	5	8	8	12	+11	+10	air_low
-RES	2b	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	2b	norm_jmk	OK	9	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	2b	norm_jhk	OK	11	4	4	17	+17	+10	
 RES	2b	sp_berserk:LP	OK	11	10	10	32	KD	-15	far_whiff
 RES	2b	sp_berserk:HP	OK	19	4	4	40	KD	-15	st_from_hit,contact_cut,keep_act,keep_rec

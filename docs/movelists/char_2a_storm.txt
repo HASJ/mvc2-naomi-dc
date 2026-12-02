@@ -37,7 +37,7 @@ Normals
   Jump MP   | j.MP  | 7  | 4   | 37  | +18    | -   | [M] | Overhead,Calc:Act/Rec
   Jump HP   | j.HP  | 11 | 6   | 18  | +22    | +15 | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 4  | 7   | 8   | -3     | -4  | [M] | Overhead
-  Jump MK   | j.MK  | 9  | 2   | 15  | -      | -   | [C] | Overhead
+  Jump MK   | j.MK  | 9  | 2   | 15  | -      | -   | [M] | Overhead,Calc:Act/Rec
   Jump HK   | j.HK  | 9  | 4   | 22  | +21    | +14 | [M] | Overhead,Air Finisher
 
 Command Normals
@@ -45,7 +45,7 @@ Command Normals
   Move                 | Input | St | Act | Rec | Hit    | Blk | Src | Properties
   ---------------------+-------+----+-----+-----+--------+-----+-----+----------------------
   Jump MP (stick up)   | j.8MP | 11 | 4   | 33  | +18    | -   | [M] | Overhead,Calc:Act/Rec
-  Jump MP (stick down) | j.2MP | 11 | 4   | 39  | -      | -   | [C] | Overhead
+  Jump MP (stick down) | j.2MP | 11 | 4   | 39  | -      | -   | [M] | Overhead,Calc:Act/Rec
   Lightning Attack     | HP+LK | 11 | 32  | -   | Launch | -15 | [M] |
 
 Specials

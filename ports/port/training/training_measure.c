@@ -35,6 +35,8 @@ extern void sdl_audio_step_silent(void);
 #define TM_ACCEPT_FRAMES 45
 #define TM_CHARGE_FRAMES 50
 #define TM_AIR_DY 4.0f      /* P1 is in the air when it is this far above P2, who stands on the floor (stage units) */
+static int g_air_dummy; /* tm_air_dummy_chain is running (2: its second try, where the chained normal need not touch P2): P2 is held up in the air, so "P1 is in the air" is its own height above the floor, not its height above P2 */
+#define TM_P1_DY(p1, p2) (g_air_dummy ? (p1)->y : (p1)->y - (p2)->y)
 #define TM_ACT_SUPER 29     /* N_SUPER (include/pl_def.h): every hyper's routine is entered through act_st_set(pl_w, N_SUPER) (src/pl_main.c:1739) */
 #define TM_EARLY_DELAY 8    /* the proof pass of a box that was still on when P1 landed: the air attack pressed this many frames after the jump */
 
@@ -232,14 +234,14 @@ static void tm_observe(void) {
         }
         if (!g_tr.p1_attacked || p1->anim_no != g_tr.anim_prev) {
             /* an animation begins (the move, or a chained normal): the landing is the one that ends it, and it must have begun in the air */
-            g_tr.anim_air = p1->y - p2->y > TM_AIR_DY;
+            g_tr.anim_air = TM_P1_DY(p1, p2) > TM_AIR_DY;
             g_tr.land_seen = g_tr.land_air = g_tr.land_prev_atk = g_tr.land_prev_box = 0;
         }
         if (!g_tr.p1_attacked) {
             g_tr.atck_first = p1->atck_no;
             g_tr.anim_first = p1->anim_no;
             g_tr.gap_first = p1->x > p2->x ? p1->x - p2->x : p2->x - p1->x;
-            g_tr.dy_first = p1->y - p2->y;
+            g_tr.dy_first = TM_P1_DY(p1, p2);
             g_tr.act_first = p1->act_st;
         }
         g_tr.p1_attacked = 1;
@@ -299,7 +301,7 @@ static void tm_observe(void) {
                 g_tr.chain_contact = 0;
             }
         }
-        if (p1->in_hitstop && g_tr.box_seg == g_tr.seg_no && g_tr.seg_no > 0 && g_tr.anim_seg > 0 && (!g_tr.air_job || g_tr.anim_air)) {
+        if ((p1->in_hitstop || (g_air_dummy == 2 && p1->has_atck_box)) && g_tr.box_seg == g_tr.seg_no && g_tr.seg_no > 0 && g_tr.anim_seg > 0 && (!g_tr.air_job || g_tr.anim_air)) {
             /* an air job's chained press that came out on the ground (the light normal whiffed, P1 landed, the second press is a
                standing normal) is not a contact of the measured move. Nor is a later hit of the light normal itself: an attack
                number that changes inside the first press's animation (anim_seg == 0) is still the light normal, as in
@@ -1296,7 +1298,7 @@ static int tm_whiff_stunned_by_shot(const TM_PASS* w) {
    and that animation had a box and touched P2 too. Without that the pass proves nothing about the chained move, and the frame
    meter's startup belongs to whichever normal it last saw (the light one). */
 static int tm_chain_startup(const TM_TRACK* t) {
-    if (t->light_box && t->light_contact && t->anim_seg > 0 && t->chain_box > 0 && t->chain_anim_contact && (!t->air_job || t->chain_air)) {
+    if (t->light_box && t->light_contact && t->anim_seg > 0 && t->chain_box > 0 && (t->chain_anim_contact || g_air_dummy == 2) && (!t->air_job || t->chain_air)) {
         return t->chain_box;
     }
     return 0;
@@ -1841,6 +1843,51 @@ static void tm_run_probe(const TM_JOB* job, TM_RESULT* res) {
     snprintf(res->note, sizeof res->note, "probe");
 }
 
+/* The fallback of an air chain row whose every pass against a standing P2 failed (chain_not_air): the light air normal reaches a standing
+   Ryu only on the last frame of the fall, with its box still on at the landing (Zangief's j.LP touches his torso at y = -2, clk 9 of a
+   box that lasts clk 7..10), so P1 has landed before the second press and the chained normal comes out on the floor. The same jumps are
+   tried against an airborne P2 (the setup token p2:8 holds him up on the pad: his hurtboxes are then in the light normal's reach
+   while P1 is still high). P2's contact in the air says nothing about hit or block advantage (a juggle, no block), so those stay "-"
+   and the active frames and recovery stay the generator's; what the pass proves is the chained animation's own startup
+   (tm_chain_startup: the light normal, a new air animation, and its box all touched P2). Returns 1 and fills `res` when it did. */
+static int tm_air_dummy_chain(const TM_JOB* job, TM_RESULT* res) {
+    TM_JOB aj = *job;
+    TM_PASS up;
+    size_t n = strlen(aj.setup);
+    int try;
+
+    if (tm_setup_has(job->setup, "p2:") || tm_range_tag(job->setup) != TM_RANGE_NONE) {
+        return 0;
+    }
+    snprintf(aj.setup + n, sizeof aj.setup - n, "%sp2:8", n ? "," : "");
+    /* Try 1 needs the chained normal to touch the airborne P2 too. Try 2 (g_air_dummy == 2), for a row whose chained box finds nothing
+       (the light normal's hit has knocked P2 out of its reach), takes the chained animation's first box without a contact: it began in
+       the air after a light normal that touched, so it is the chain's own animation, and its startup does not depend on a hit. */
+    for (try = 1; try <= 2; try++) {
+        g_air_dummy = try;
+        tm_run_chain_contact_pass(&aj, TDUMMY_GUARD_OFF, &up);
+        g_air_dummy = 0;
+        g_p2_bits = 0u;
+        if (g_api->set_dummy_bypass != NULL) {
+            g_api->set_dummy_bypass(0); /* the p2: token took P2's pad (tm_reset_and_setup): give it back, as the probe does, or the next job's P2 stays on the host pad */
+        }
+        g_not_air = 0; /* contacts put aside on the way (a press from the floor that touched the airborne P2) say nothing about the row, whose note says air_dummy */
+        if (up.chain_contact && !up.range_bad && !up.chain_special && up.chain_st > 0) {
+            break;
+        }
+    }
+    if (try > 2) {
+        return 0;
+    }
+    memset(res, 0, sizeof *res);
+    res->status = "OK";
+    res->st = up.chain_st;
+    strcpy(res->hit, "-");
+    strcpy(res->blk, "-");
+    snprintf(res->note, sizeof res->note, "st_from_hit,keep_act,keep_rec,chain,air_dummy%s", try == 2 ? ",chain_whiffed" : "");
+    return 1;
+}
+
 static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
@@ -2189,9 +2236,14 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     }
     if (chain && tm_job_is_air(job) && !hit.chain_contact && !(do_block && blk.chain_contact)) {
         /* no pass had the chained press come out in the air and touch P2: a press that came out on the ground after the light normal
-           whiffed is a standing normal, so nothing in this row belongs to the air move */
+           whiffed is a standing normal, so nothing in this row belongs to the air move. Last resort: the same jumps against an
+           airborne P2 (tm_air_dummy_chain), which only a row that failed every standing attempt reaches */
+        unsigned first = (unsigned)(whiff.p1_attacked ? whiff.anim_first : hit.anim_first);
+        if (tm_air_dummy_chain(job, res)) {
+            return;
+        }
         res->status = "RANGE_UNPROVEN";
-        snprintf(res->note, sizeof res->note, "chain_not_air,first=%04x", (unsigned)(whiff.p1_attacked ? whiff.anim_first : hit.anim_first));
+        snprintf(res->note, sizeof res->note, "chain_not_air,first=%04x", first);
         res->st = res->act = res->hits = res->rec = 0;
         strcpy(res->hit, "-");
         strcpy(res->blk, "-");

@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Charlie (21)
 
-6 move(s) where the in-game measurement differs from the computed frame data.
-
-## Charlie (21): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 2 | - |  |
-| rec | 12 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c03
+5 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Charlie (21): Sonic Boom `sp_sonic:*`
 

@@ -33,27 +33,6 @@
   {
     "char": "02",
     "name": "Guile",
-    "move_id": "cmd_j_8mk",
-    "move": "Jump MK, stick up",
-    "input": "j.8MK",
-    "kind": "CMD",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "6",
-      "act": "2",
-      "rec": "14",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "02",
-    "name": "Guile",
     "move_id": "sp_sonic:LP",
     "move": "Sonic Boom (LP)",
     "input": "[4]6+LP",

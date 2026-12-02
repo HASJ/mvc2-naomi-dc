@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Thanos (36)
 
-7 move(s) where the in-game measurement differs from the computed frame data.
-
-## Thanos (36): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 8 | - |  |
-| rec | 8 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+6 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Thanos (36): Death Sphere (LK) `sp_sphere:LK`
 

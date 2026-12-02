@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Juggernaut (29)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Juggernaut (29): Stand MK `norm_5mk`
 
@@ -15,20 +15,6 @@ Input `5MK`, status OK.
 | blk | -32 | -24 | +8 |
 
 Harness note: st_from_hit,keep_act,chain
-
-## Juggernaut (29): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 5 | - |  |
-| rec | 24 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
 
 ## Juggernaut (29): Earthquake Punch (LP) `sp_quake:LP`
 

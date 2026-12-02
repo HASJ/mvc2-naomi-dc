@@ -20,7 +20,7 @@ Assists
 Normals
 -------
   Move      | Input | St | Act | Rec | Hit    | Blk | Src | Properties
-  ----------+-------+----+-----+-----+--------+-----+-----+----------------------
+  ----------+-------+----+-----+-----+--------+-----+-----+-----------------------------------
   Stand LP  | 5LP   | 8  | 5   | 31  | -17    | -18 | [M] |
   Stand MP  | 5MP   | 12 | 7   | 31  | Launch | -20 | [M] | Calc:Act
   Stand HP  | 5HP   | 14 | 2   | 50  | Launch | -32 | [M] |
@@ -34,7 +34,7 @@ Normals
   Crouch MK | 2MK   | 11 | 6   | 32  | -13    | -20 | [M] | Calc:Act
   Crouch HK | 2HK   | 10 | 4   | 41  | Launch | -23 | [M] |
   Jump LP   | j.LP  | 7  | 12  | 4   | +11    | +17 | [M] | Overhead
-  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [C] | Overhead,Air Finisher
+  Jump MP   | j.MP  | 11 | 6   | 14  | -      | -   | [M] | Overhead,Air Finisher,Calc:Act/Rec
   Jump HP   | j.HP  | 15 | 9   | 20  | -3     | -4  | [M] | Overhead,Air Finisher
   Jump LK   | j.LK  | 6  | 10  | 9   | -7     | -1  | [M] | Overhead
   Jump MK   | j.MK  | 9  | 10  | 10  | +16    | +15 | [M] | Overhead,Calc:Act/Rec

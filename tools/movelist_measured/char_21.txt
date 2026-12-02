@@ -15,7 +15,7 @@ RES	21	norm_jlp	OK	5	10	10	5	-3	-4
 RES	21	norm_jmp	OK	7	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	21	norm_jhp	OK	8	4	4	16	+16	+11	air_low
 RES	21	norm_jlk	OK	5	8	8	6	+11	+10	air_low
-RES	21	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c03
+RES	21	norm_jmk	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy,chain_whiffed
 RES	21	norm_jhk	OK	9	11	11	11	+16	+11	
 RES	21	cmd_6_hp	OK	13	4	4	20	+1	-	unblocked
 RES	21	cmd_6_hk	OK	10	8	8	11	+6	-1	

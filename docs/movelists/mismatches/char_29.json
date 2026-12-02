@@ -32,27 +32,6 @@
   {
     "char": "29",
     "name": "Juggernaut",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "10",
-      "act": "5",
-      "rec": "24",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "29",
-    "name": "Juggernaut",
     "move_id": "sp_quake:LP",
     "move": "Earthquake Punch (LP)",
     "input": "632+LP",

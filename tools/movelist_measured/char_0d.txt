@@ -12,7 +12,7 @@ RES	0d	norm_2lk	OK	7	4	4	28	-20	-14
 RES	0d	norm_2mk	OK	11	6	6	32	-13	-20	st_from_hit,keep_act,chain
 RES	0d	norm_2hk	OK	10	4	4	41	Launch	-23	
 RES	0d	norm_jlp	OK	7	12	12	4	+11	+17	
-RES	0d	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	0d	norm_jmp	OK	11	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	0d	norm_jhp	OK	15	9	9	20	-3	-4	
 RES	0d	norm_jlk	OK	6	10	10	9	-7	-1	
 RES	0d	norm_jmk	OK	9	5	5	0	+16	+15	st_from_hit,keep_act,keep_rec,chain

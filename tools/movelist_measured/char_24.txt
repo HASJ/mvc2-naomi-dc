@@ -15,7 +15,7 @@ RES	24	norm_jlp	OK	4	10	10	10	-8	-9
 RES	24	norm_jmp	OK	6	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	24	norm_jhp	OK	9	6	6	17	+16	+11	
 RES	24	norm_jlk	OK	4	10	10	8	-6	-7	
-RES	24	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	24	norm_jmk	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	24	norm_jhk	OK	9	6	6	18	+15	+10	
 RES	24	cmd_4_hk	OK	10	7	7	24	-5	-12	
 RES	24	throw_j_4_6_hp_hk	SKIP	-	-	-	-	-	-	

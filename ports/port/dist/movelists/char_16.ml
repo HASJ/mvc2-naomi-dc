@@ -20,10 +20,10 @@ MOVE	NORM	Crouch LK	2LK	4	2	10	+2	+1	M	Low
 MOVE	NORM	Crouch MK	2MK	6	2	18	Launch	+0	M	Calc:Act/Rec
 MOVE	NORM	Crouch HK	2HK	8	3	24	KD	-7	M	Low
 MOVE	NORM	Jump LP	j.LP	4	3	14	+11	+10	M	Overhead
-MOVE	NORM	Jump MP	j.MP	7	2	9	-	-	C	Overhead
+MOVE	NORM	Jump MP	j.MP	7	2	9	-	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	9	6	16	+17	+12	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	8	10	+9	+8	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	2	15	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	7	2	15	-	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	13	4	17	+10	+9	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Bone-merang (LP)	236+LP	37	1	13	+0	-7	M	Projectile,Calc:Hit/Blk

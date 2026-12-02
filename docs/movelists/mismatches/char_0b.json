@@ -2,27 +2,6 @@
   {
     "char": "0b",
     "name": "Captain America",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "7",
-      "rec": "12",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "0b",
-    "name": "Captain America",
     "move_id": "sp_slash:HP",
     "move": "Shield Slash (HP)",
     "input": "236+HP",
