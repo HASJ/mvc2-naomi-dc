@@ -4,6 +4,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl03_def.h"
+#include "pl03_mirror.h"
 
 void pl03_main( PLAYER_WORK *pl_w );
 void pl03_com_ck( PLAYER_WORK *pl_w );
@@ -137,6 +138,7 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( pl03_mirror_ck( pl_w ) ) return ;
 	if( silhouette_ck( pl_w ) ) return ;
 	if( illusion_ck( pl_w ) ) return ;
 	if( shower_ck( pl_w ) ) return ;
@@ -166,6 +168,7 @@ static Uint8 soul_ck( PLAYER_WORK *pl_w )
 
 	if( !com_nml_ck( pl_w, com_soul, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -185,6 +188,7 @@ static Uint8 dsoul_ck( PLAYER_WORK *pl_w )
 
 	if( !com_nml_ck( pl_w, com_dsoul, &pl_w->com_w10 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -202,6 +206,7 @@ static Uint8 jsoul_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_jsoul, &pl_w->com_w1 ) ) return 0 ;
 	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -222,6 +227,7 @@ static Uint8 jhsoul_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_jhsoul, &pl_w->com_w11 ) ) return 0 ;
 	if( pl_w->ground_y + DOT_Y( 64.0f ) > pl_w->pos.y ) return 0 ;
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
+	if( !pl03_mirror_shot_pay( pl_w ) ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
 	com_sw_set( pl_w, &pl_w->com_w11 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -486,6 +492,7 @@ void pl03_main( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 
+	pl03_mirror_main( pl_w ) ;
 	if( lw->dash_up && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_AIR_DASH ) ) lw->dash_up = 0 ;	/* the cancelled dash never started */
 	if( lw->turn_flag && !( pl_w->routine_1 == PL_NORM && pl_w->act_st == N_SPECIAL && ( pl_w->pl_sp_type == pl03_sp_jhsoul || pl_w->pl_sp_type == pl03_sp_jdrain ) ) )
 		jhsoul_turn_clr( pl_w ) ;
@@ -1576,7 +1583,7 @@ void pl03_sp_atck( PLAYER_WORK *pl_w )
 		sp_silhouette,					/* 09 Silhouette Blade (hyper) */
 		sp_drain,				/* 0a Soul Drain */
 		sp_jdrain,				/* 0b Aerial Soul Drain */
-		sp_soul,				/* 0c */
+		pl03_sp_mirror_move,	/* 0c Mirror Image (hyper, pls03_mirror.c) */
 		sp_soul,				/* 0d */
 		sp_snapback,					/* 0e the snapback */
 		sp_shell,					/* 0f Shell Kick (in the air) */
@@ -4127,15 +4134,19 @@ void pl03_sp_zero( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
-/*			Clear the work, all but bat_mode					*/
+/*			Clear the work, all but bat_mode and Mirror Image's	*/
+/*			state												*/
 /****************************************************************/
 void pl03_tlocal_init( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
 	Uint8 keep = lw->bat_mode ;
+	PL03_MIRROR_W mirror ;
 
+	pl03_mirror_tlocal_keep( pl_w, &mirror, 0 ) ;
 	memset( pl_w->tlocal, 0, sizeof( pl_w->tlocal ) ) ;
 	lw->bat_mode = keep ;
+	pl03_mirror_tlocal_keep( pl_w, &mirror, 1 ) ;
 }
 
 /*==============================================================*/

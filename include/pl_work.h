@@ -62,7 +62,8 @@ typedef struct PLAYER_WORK {
 	Uint8	unk_2c[0x30 - 0x2c];
 	Sint8	col_cnt;	/* 030: the palette lines the character uses */
 	Sint8	sub_prio;	/* 031: the order among works of the same prio, lowest drawn first */
-	Uint8	unk_32[2];
+	Uint8	mirror_mark;	/* 032: a shot's: Morrigan's Mirror Image has seen it (pls03_mirror.c), so it gets no second double */
+	Uint8	unk_33;
 	VEC3	pos;			/* 034 */
 	Sint32	rot[3];	/* 040: the turns about x, y and z, 16-bit angles; rot[2] is in the screen's plane */
 	Sint16	rot_ofs_x;	/* 04c: the centre the work turns about, across (rot_ofs_y is the height) */
@@ -553,6 +554,7 @@ typedef struct PLAYER_WORK {
 #define HIT_SHOT	0x02	/* a shot: a player's attack passes through it, shots meet it */
 #define HIT_OBJ		0x04	/* a solid thing: a player's attack strikes it too */
 #define HIT_PL_ONLY	0x06	/* meets players only (grabs) */
+#define HIT_OWN_DIR	0x08	/* atck_flag: pl_hit_ck knocks back along the work's own facing (disp_dir), not its player's (Morrigan's Mirror Image double) */
 #define HIT_TOUCH	0x20	/* atck_flag: a touch: pl_hit_ck marks hit_box_no 0x40 and does no damage */
 #define HIT_ON		0x40	/* set in an effect's flags; nothing reads it */
 #define HIT_PL		0x80	/* a player's: pl_hit_ck does its hit, not hit_data_set */

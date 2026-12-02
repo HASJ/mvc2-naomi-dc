@@ -7,6 +7,7 @@
 #include "pl31_def.h"
 #include "pl32_def.h"
 #include "pl34_def.h"
+#include "pl03_mirror.h"
 #include "mvc2_training_api.h"
 
 int tr_dummy_bypass_host = 0 ;
@@ -1287,6 +1288,8 @@ static int dc_training_set_char_state( int side, int kind, int a, int b )
 		}
 		return 1 ;
 	}
+	case MVC2_CS_MORRIGAN_MIRROR :
+		return pl03_mirror_train_set( w, a ) > 0 ;
 	default :
 		return 0 ;
 	}
@@ -1393,6 +1396,9 @@ static int dc_training_get_char_state( int side, int kind, int *out_a, int *out_
 		}
 		break ;
 	}
+	case MVC2_CS_MORRIGAN_MIRROR :
+		if( ( a = pl03_mirror_train_get( w ) ) < 0 ) return 0 ;
+		break ;
 	default :
 		return 0 ;
 	}

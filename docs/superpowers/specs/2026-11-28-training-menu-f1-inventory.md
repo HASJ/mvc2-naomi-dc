@@ -161,8 +161,9 @@ Sub-page A (`DUMMY_A_*` enum at `menu_sdl.c:415-419`, grep): 9 options, then DEF
 
 Sub-page B (`DUMMY_B_*` enum at `menu_sdl.c:422-436`, grep): SLOT, REC, PLAY, CLEAR, MODE, TIMING, TRIGGER,
 WEIGHT, EXPORT, IMPORT (10 action rows), then BACK (`DUMMY_B_BACK`, `menu_sdl.c:434`).
-Sub-page C (`DUMMY_C_*` enum at `menu_sdl.c:438-444`, grep): SIDE, then 10 character slots CS0 to CS9,
-then BACK (`DUMMY_C_BACK = DUMMY_C_CS0 + 10`, `menu_sdl.c:442`). That is 11 non-BACK rows.
+Sub-page C (`DUMMY_C_*` enum at `menu_sdl.c:438-444`, grep): SIDE, then 11 character slots CS0 to CS10
+(the 11th, Morrigan's Mirror Image, added after this inventory), then BACK (`DUMMY_C_BACK = DUMMY_C_CS0 + 11`,
+`menu_sdl.c:442`). That is 12 non-BACK rows.
 - BACK on B: `menu_sdl.c:1154`. BACK on C: `menu_sdl.c:1203`. Character slot range check: `menu_sdl.c:1166` (grep).
 - Values, labels and save paths for B and C were not read (`draw_dummy_page` at `menu_sdl.c:726`).
 

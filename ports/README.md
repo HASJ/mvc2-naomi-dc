@@ -178,7 +178,10 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   A measurement draws no frames, so `MVC2_SHOT` alone saves nothing in one: `MVC2_MEASURE_SHOT=n[,limit]` draws every
   nth tick of the first special P1 performs in each job (at most `limit` frames in the run, 40 by default), and
   `MVC2_SHOT=1,2,3,...` then saves them in order as `shot_1.bmp`, `shot_2.bmp` and so on. `MVC2_MEASURE_REFIRE=1` has P1
-  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
+  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_MEASURE_P2=03,05,27`
+  sets P2's team (three hex ids; Ryu, Strider and Ken by default), for a mirror match. The setup token `cs:<kind>:<a>[:<b>]` sets P1's
+  `MVC2_CS_*` character state at the job's start (`cs:11:1` turns Morrigan's Mirror Image on), and the trace reads it back as a
+  `FORM cs=` line. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
   The **throw probe** is a measurement job whose setup has the token `probe` (`tm_run_probe` in `port/training/training_measure.c`): it
   runs one pass with P2 unguarded, prints `PROBE <id> start/end` lines (positions, P2's vitality, P1's throw boxes and P2's catch boxes as
   `PROBE box` lines) and, with `MVC2_MEASURE_TRACE`, a `P2 k=.. r1=.. r2=.. dm=.. st=.. vit=.. x=.. y=.. gb=.. wb=.. hs=.. at=.. gt=.. g1=..` line each tick (`r1` 2 is
@@ -389,9 +392,10 @@ and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs
 guard/pushblock/air & ground tech/incoming/variable counter/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
 for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS RECORDED`/`INSTANT` timing,
 `MANUAL`/`ON BLOCK`/`ON HIT`/`ON WAKEUP`/`ON TECH` reversal triggers, per-slot weights `0..10` as `td_rec_*`, and
-`.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 10
+`.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 11
 character-specific states `MVC2_CS_*` — Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine
-charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install — logged as
+charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install, Morrigan's Mirror
+Image (on at no gauge cost, the drain still running; `src/pls03_mirror.c`) — logged as
 `TRSESS_EV_CHAR_STATE` via ABI 5 `port/include/mvc2_training_api.h` / `src/dc/training_api.c`, with native dummy
 bypass `tr_dummy_bypass_host` in `src/pl_sw.c`, `src/pl_dmg.c`, and `src/pl_com.c`, tested by
 `port/training/training_dummy_check.c` and `port/training/training_dummy_rec_check.c`), and opens `EXTRA BUTTONS` (where Left/Right

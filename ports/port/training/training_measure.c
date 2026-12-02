@@ -488,14 +488,21 @@ static void tm_hold(int digit, uint32_t btn, int frames) {
 
 /* ----------------------------------------------------------------- inputs */
 
-/* Parses "LP", "PP", "LP+HP", "any", "MP" ... into bits. *chain is set to 1 (MP) or 2 (MK): MvC2 has four attack buttons,
-   so a medium normal is the light button pressed again during the light normal. */
+/* Parses "LP", "PP", "LP+HP", "any", "MP", "A1" ... into bits. *chain is set to 1 (MP) or 2 (MK): MvC2 has four attack buttons,
+   so a medium normal is the light button pressed again during the light normal. A1 and A2 are the assist buttons: 236+A1 is
+   the snapback (LP+LK and HP+HK tag, pl_change_ck). */
 static uint32_t tm_buttons(const char* s, int hyper, int* chain) {
     uint32_t b = 0u;
     *chain = 0;
     while (*s) {
         if (*s == '+') {
             s++;
+        } else if (strncmp(s, "A1", 2) == 0) {
+            b |= JVS_B3;
+            s += 2;
+        } else if (strncmp(s, "A2", 2) == 0) {
+            b |= JVS_B6;
+            s += 2;
         } else if (strncmp(s, "LP", 2) == 0) {
             b |= JVS_B1;
             s += 2;
@@ -1156,6 +1163,9 @@ static int tm_reset_and_setup(const TM_JOB* job, int far) {
             g_api->set_char_state(0, kind, a, b);
             tm_tick(0u);
             tm_tick(0u);
+            if (g_trace && g_api->get_char_state != NULL && g_api->get_char_state(0, kind, &a, &b)) {
+                fprintf(tm_trace_out(), "FORM cs=%d a=%d b=%d\n", kind, a, b); /* the state, read back */
+            }
         }
     }
     if (range == TM_RANGE_FAR && !far) {
@@ -2549,6 +2559,15 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
         int cid = jobs[i].char_id, j = i, r, c;
         int p1_team[3], p2_team[3] = { 0x00, 0x05, 0x27 };
         int on_grid = tm_find_grid(cid, &r, &c);
+        const char* p2v = getenv("MVC2_MEASURE_P2"); /* P2's team as three hex ids, "03,05,27": a mirror match */
+        if (p2v != NULL) {
+            unsigned a, b, d;
+            if (sscanf(p2v, "%x,%x,%x", &a, &b, &d) == 3) {
+                p2_team[0] = (int)a;
+                p2_team[1] = (int)b;
+                p2_team[2] = (int)d;
+            }
+        }
         while (j < n && jobs[j].char_id == cid) {
             j++;
         }

@@ -394,6 +394,7 @@ static void pl_hit_ck( void )
 					pl_w->dm_atck_no = at_w->atck_no ;
 					pl_w->dm_at_w = em = &pl_work[at_w->work_no] ;
 					pl_w->dm_at_dir = em->pl_dir ;
+					if( at_w->atck_flag & HIT_OWN_DIR ) pl_w->dm_at_dir = at_w->disp_dir ;
 					pl_w->dm_pl_dir = pl_w->pl_dir ;
 					pl_damage( pl_w, at_w ) ;
 				}

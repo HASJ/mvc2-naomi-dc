@@ -140,7 +140,8 @@ typedef enum MVC2_TR_CHAR_STATE {
     MVC2_CS_SILVER_SAMURAI_INSTALL = 7,/* a = 0 off / 1 fire / 2 ice / 3 thunder */
     MVC2_CS_ZANGIEF_MECH = 8,          /* a = 0 off / 1 on */
     MVC2_CS_COLOSSUS_ARMOR = 9,        /* a = 0 off / 1 on */
-    MVC2_CS_SPIRAL_INSTALL = 10        /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_SPIRAL_INSTALL = 10,       /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_MORRIGAN_MIRROR = 11       /* a = 0 off / 1 on (Mirror Image, at no gauge cost) */
 } MVC2_TR_CHAR_STATE;
 
 typedef struct MVC2_TRAINING_API {

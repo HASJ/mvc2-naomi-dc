@@ -279,11 +279,11 @@
     - LK is diagonal: the aerial Soul Fist's shot and pose
     - HK is horizontal: the Horizontal Aerial Soul Fist's shot and body turn
     - On the aerial Soul Fist's rules: once a jump unless super jumping, and not close to the floor
-  - [] `22PP` Mirror Image (hyper)
-    - [] Costs 1 level
-    - [] The startup uses Morrigan's intro animation, except that Lilith moves to the opposite side of the opponent instead of merging with Morrigan
-    - [] When the hyper is manually cancelled or the meter reaches 0, Lilith merges with Morrigan, regardless of the state she is in (being hit, knocked down, guarding, etc.)
-    - [] Does NOT end if Morrigan is being hit; the meter drain continues as normal
+  - [x] `22PP` Mirror Image (hyper)
+    - [x] Costs 1 level
+    - [x] The startup uses Morrigan's intro animation, except that Lilith moves to the opposite side of the opponent instead of merging with Morrigan
+    - [x] When the hyper is manually cancelled or the meter reaches 0, Lilith merges with Morrigan, regardless of the state she is in (being hit, knocked down, guarding, etc.)
+    - [x] Does NOT end if Morrigan is being hit; the meter drain continues as normal
     - Same idea as UMvC3 Morrigan's Astral Vision:
       - Morrigan gets a mirrored copy of herself, always on the opposite side of the opponent's character and at the same distance from it as she is
       - The copy is invulnerable
@@ -291,17 +291,27 @@
       - The copy's attacks build meter as Morrigan's do, Soul Drain's meter steal included
       - In UMvC3 it ends when Morrigan tags out or uses another hyper, or after 590 frames
     - UMvSC2 differences
-      - [] Does NOT end when Morrigan is tagged out: the meter drain stops, and continues when she tags back in
-      - [] No timer: it has to be cancelled manually with `22PP` on the ground
-      - [] The meter drains at a rate of 1 level every 10 seconds, until it reaches 0, which ends the install
-      - [] Using another hyper ends it as well
-      - [] Each Soul Fist costs 15% gauge units while the install is active
-      - [] The Mirror Image doesn't mirror the angle of a Soul Fist: it fires at the other one
+      - [x] Does NOT end when Morrigan is tagged out: the meter drain stops, and continues when she tags back in
+      - [x] No timer: it has to be cancelled manually with `22PP` on the ground
+      - [x] The meter drains at a rate of 1 level every 10 seconds, until it reaches 0, which ends the install
+      - [x] Using another hyper ends it as well
+      - [x] Each Soul Fist costs 15% gauge units while the install is active
+      - [x] The Mirror Image doesn't mirror the angle of a Soul Fist: it fires at the other one
         - `236LP`: the Mirror Image fires a Soul Fist at the 30 degree angle
         - `236HP`: the Mirror Image fires a Soul Fist at the 60 degree angle
         - `214LP`: the Mirror Image fires horizontally, at `236LP`'s speed
         - `214HP`: the Mirror Image fires horizontally, at `236HP`'s speed
         - Aerial Soul Fists, Soul Drains and Aerial Soul Drains follow the same inverted direction logic
+    - As built (`src/pls03_mirror.c`, `include/pl03_mirror.h`)
+      - The copy is held at the edge of the screen or of the stage when the same distance would put it beyond: it is then nearer the opponent than she is
+      - While it follows her the copy uses Morrigan's sprites and colours; Lilith's own sprites show only when she arrives and when she leaves
+      - The copy also copies her pose and place while she is hit or thrown about. It does not throw, and it does not strike during her hypers or her snapback
+      - The snapback is not counted as a hyper: it does not end the install
+      - The gauge does not drain during a hyper's freeze; outside it the drain is exact, 144 points in 600 frames
+      - The 15% (22 points) is charged on the four Soul Fists (`236P`, `j236P`, `214P`, `j214P`), not on the Soul Drains; without the points she cannot fire
+      - The copy's shot comes from its side with the swapped direction; the copy's body keeps her pose
+      - Training mode has a character state for it (`MVC2_CS_MORRIGAN_MIRROR`, "MORRIGAN MIRROR" on the CHARACTERS page): on at no gauge cost, or off
+      - Not in the move list yet: the list's generator does not see a command kept outside `src/s_pl03.c`
 
 # Marvel
 

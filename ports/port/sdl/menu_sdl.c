@@ -439,7 +439,7 @@ enum {
     DUMMY_C_SUBPAGE = 0,
     DUMMY_C_SIDE,
     DUMMY_C_CS0,
-    DUMMY_C_BACK = DUMMY_C_CS0 + 10,
+    DUMMY_C_BACK = DUMMY_C_CS0 + 11,
     DUMMY_C_ROWS
 };
 
@@ -655,7 +655,7 @@ static const char* const dummy_sub_labels[DUMMY_SUBPAGES] = {
     "SCRIPTED (1/3)", "RECORDINGS (2/3)", "CHARACTERS (3/3)"
 };
 
-static const char* const dummy_cs_labels[10] = {
+static const char* const dummy_cs_labels[DUMMY_C_BACK - DUMMY_C_CS0] = {
     "RUBY BUFF",
     "SENTINEL UNFLY",
     "ROGUE BUFF",
@@ -665,7 +665,8 @@ static const char* const dummy_cs_labels[10] = {
     "S.SAMURAI INSTALL",
     "ZANGIEF MECH",
     "COLOSSUS ARMOR",
-    "SPIRAL INSTALL"
+    "SPIRAL INSTALL",
+    "MORRIGAN MIRROR"
 };
 
 static const int rogue_presets[8] = { 0, 1, 2, 3, 4, 7, 8, 9 };
@@ -825,7 +826,7 @@ static void draw_dummy_page(void) {
         draw_text(0, row_line(DUMMY_C_SIDE), "TARGET SIDE", row == DUMMY_C_SIDE ? YELLOW : WHITE);
         draw_text(23, row_line(DUMMY_C_SIDE), dummy_char_side == 0 ? "< P1 >" : "< P2 >",
                   row == DUMMY_C_SIDE ? YELLOW : WHITE);
-        for (i = 0; i < 10; i++) {
+        for (i = 0; i < DUMMY_C_BACK - DUMMY_C_CS0; i++) {
             int kind = i + 1;
             int r = DUMMY_C_CS0 + i;
             int a = 0, b = 0;
