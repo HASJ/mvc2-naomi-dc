@@ -237,7 +237,7 @@
     - LP aims at 30 degrees
     - HP aims at 60 degrees
     - Her sprite aims before firing: in the swing, firing and recovery frames (sprites 577 to 581) her upper body is turned to the angle at the hip; the two wind-up frames and the two return frames stay as they are
-      - [/] Pictures made for 30 degrees with `sprite_export` (`tools/c/cmd/sprite_export.c`); not in the game yet
+      - [/] Pictures made for 30 and 60 degrees with `sprite_export` (`tools/c/cmd/sprite_export.c`); not in the game yet
   - [] `j214P` Horizontal Aerial Soul Fist
     - Same speeds as the grounded versions
     - Rotate her aerial Soul Fist sprite to match the aim
