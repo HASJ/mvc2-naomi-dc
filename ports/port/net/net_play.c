@@ -982,7 +982,7 @@ static int setting_on(const char* env, const char* key, const char* on) {
     return !test && config_get(key) != NULL && strcmp(config_get(key), on) == 0;
 }
 
-static void tell(const char* text) {
+static void tell_front(const char* text) {
     host_log("netplay: %s", text);
     if (!test && front->tell != NULL) {
         front->tell(text);
@@ -1055,7 +1055,7 @@ int net_start(const NET_FRONT* f) {
     if (!net_udp_random(key, sizeof key) || !net_udp_random(nonce, sizeof nonce) ||
         !net_udp_random((unsigned char*)&time_base, sizeof time_base) ||
         !net_udp_random((unsigned char*)&room_key, sizeof room_key) || !net_udp_random(own_secret, 32)) {
-        tell("Netplay: this system gives no random numbers.");
+        tell_front("Netplay: this system gives no random numbers.");
         return 0;
     }
     crypto_x25519_public_key(own_public, own_secret);
@@ -1064,7 +1064,7 @@ int net_start(const NET_FRONT* f) {
     sock = net_udp_open(role == HOST ? port : own_port);
     if (sock == NULL) {
         snprintf(title, sizeof title, "Netplay: UDP port %u could not be opened.", role == HOST ? port : own_port);
-        tell(title);
+        tell_front(title);
         return 0;
     }
     e = getenv("MVC2_NET_RELAY") != NULL ? getenv("MVC2_NET_RELAY") : config_get("net_relay");
@@ -1073,7 +1073,7 @@ int net_start(const NET_FRONT* f) {
         GekkoNetAdapter* w = net_udp_resolve(e, at, sizeof at) ? relay_wrap(sock, at) : NULL;
         if (w == NULL) {
             snprintf(title, sizeof title, "Netplay: the relay %s is not an address (IP:PORT or NAME:PORT).", e);
-            tell(title);
+            tell_front(title);
             return 0;
         }
         sock = w;
@@ -1084,7 +1084,7 @@ int net_start(const NET_FRONT* f) {
         lan_port = (unsigned short)(peer[3] == ':' ? number(peer + 4, 1, 65535, LAN_PORT) : LAN_PORT);
         finding = net_udp_broadcast();
         if (!finding) {
-            tell("Netplay: this network can't be searched for a game (no broadcast).");
+            tell_front("Netplay: this network can't be searched for a game (no broadcast).");
             return 0;
         }
     } else if (role == JOIN && code_read(peer, &code_ip, &code_port, &join_key)) {
@@ -1092,7 +1092,7 @@ int net_start(const NET_FRONT* f) {
         stun_start();       /* this side's code too, for a host whose router needs it */
     } else if (role == JOIN && !net_udp_resolve(peer, peer, sizeof peer)) {
         snprintf(title, sizeof title, "Netplay: %s is not a code or an address to join (IP:PORT).", peer);
-        tell(title);
+        tell_front(title);
         return 0;
     }
     if (role == HOST) {
@@ -1136,21 +1136,21 @@ int net_start(const NET_FRONT* f) {
         }
         if (refused[0] != 0) {
             snprintf(title, sizeof title, "Netplay: %s", refused);
-            tell(title);
+            tell_front(title);
             return 0;
         }
         if (front->waiting != NULL && !front->waiting()) {
             return 0;
         }
         if (test && t - start > 60000) {
-            tell("no answer in a minute");
+            tell_front("no answer in a minute");
             return 0;
         }
         stun_ask(t);
         if (relayed) {
             int r = relay_tick(t);
             if (r < 0) {
-                tell("Netplay: the relay didn't answer.");
+                tell_front("Netplay: the relay didn't answer.");
                 return 0;
             }
             if (r > 0 && code_text[0] == 0) {

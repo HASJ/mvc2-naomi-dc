@@ -119,7 +119,7 @@ int net_quit_asked(void) {
 
 static int back_to_game;
 
-static void tell(const char* text) {
+static void front_tell(const char* text) {
     net_said(text, back_to_game);
 }
 
@@ -153,7 +153,7 @@ static void again(unsigned f) {
     }
 }
 
-static NET_FRONT front = { now, wait_ms, waiting, title, tell, keep, again, 1, 0, 0, net_set_rate };
+static NET_FRONT front = { now, wait_ms, waiting, title, front_tell, keep, again, 1, 0, 0, net_set_rate };
 
 int net_connect(SDL_Window* window, int back) {
     win = window;
