@@ -606,6 +606,8 @@ int32_t nlSysMetricsCpuPowerGet(void) {
 /* the board's own part of the game's state */
 void board_state(STATE_ADD add) {
     add(&frames, sizeof frames, "frames");
+    add(&frames_us, sizeof frames_us, "frames_us");
+    add(&this_frame_us, sizeof this_frame_us, "this_frame_us");
     add(&tmr_base, sizeof tmr_base, "tmr_base");
     add(&frame_polls, sizeof frame_polls, "frame_polls");
     add(&polls_frame, sizeof polls_frame, "polls_frame");

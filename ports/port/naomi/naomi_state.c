@@ -372,20 +372,26 @@ static uint32_t same_word(uint32_t w) {
 #define FNV 0x01000193u
 #define LANES 8
 
+/* the seed in the first lane only: in all eight, its low bits would cancel at the end */
 static void lanes_start(uint32_t a[LANES], uint32_t h) {
     int l;
-    for (l = 0; l < LANES; l++) {
-        a[l] = h ^ 0x9E3779B9u * (uint32_t)(l + 1);
+    a[0] = h ^ 0x9E3779B9u;
+    for (l = 1; l < LANES; l++) {
+        a[l] = 0x9E3779B9u * (uint32_t)(l + 1);
     }
 }
 
+/* the lanes together, then mixed down as well as up (FNV's multiply moves bits only up), so that a hash chained
+   through many regions still depends on the first */
 static uint32_t lanes_end(const uint32_t a[LANES]) {
     uint32_t h = 0;
     int l;
     for (l = 0; l < LANES; l++) {
         h = (h ^ a[l]) * FNV;
     }
-    return h;
+    h ^= h >> 16, h *= 0x85EBCA6Bu;
+    h ^= h >> 13, h *= 0xC2B2AE35u;
+    return h ^ h >> 16;
 }
 
 #if defined(__ARM_NEON) || defined(__ARM_NEON__)

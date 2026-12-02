@@ -352,6 +352,13 @@ uint32_t state_undo_mark(void) {
             k++;
         }
     }
+    /* pages written while the log was full are in no part: read-only again, so that their next write is logged */
+    for (k = 0; overflow && k < npages; k++) {
+        if (written[k] && !hot[k] && zone[zone_of(k)].faults) {
+            written[k] = 0;
+            protect_page(k, 1);
+        }
+    }
     t->lost = overflow;
     overflow = 0;
     st.marks++;
