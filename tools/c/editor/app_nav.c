@@ -609,8 +609,9 @@ void app_sync_action_choice(App *app)
 
 /* A move or version was picked: its strip is rebuilt for it and the cursor opens on the strip's first frame. The state
  * the pick chose for the hit row keeps that row: only what shows the state follows the cursor. */
-static void strip_home(App *app, char *prefer)
+static void strip_home(App *app, char *prefer, unsigned branch)
 {
+    app->strip_branch = branch; /* the branch of a split entry a branch pick names; 0: the branch that plays the state */
     free(app->tree_prefer); /* the entry the pick named: select_action consumed it, the strip needs it */
     app->tree_prefer = prefer;
     app_open_strip(app);
@@ -623,11 +624,18 @@ static void strip_home(App *app, char *prefer)
 
 bool app_open_tree_entry(App *app, const SgEntry *entry, bool sync_hit)
 {
-    const SgItem *first = NULL;
-    for (size_t i = 0; entry && i < entry->items.n && !first; i++)
-        if (state_groups_item_in_strip(entry, entry->items.v[i])) first = entry->items.v[i];
+    return app_open_tree_branch(app, entry, 0, sync_hit);
+}
+
+bool app_open_tree_branch(App *app, const SgEntry *entry, unsigned branch, bool sync_hit)
+{
+    if (!entry) return false;
+    if (branch && !state_groups_entry_branch(entry, branch)) return false;
+    SgItemPtrs items = state_groups_strip_items(entry, branch);
+    const SgItem *first = items.n ? items.v[0] : NULL;
+    VEC_FREE(&items);
     if (!first || !app_jump_to_state(app, first->ref[0], first->ref[1], sync_hit)) return false;
-    strip_home(app, util_xstrdup(entry->key));
+    strip_home(app, util_xstrdup(entry->key), branch);
     return true;
 }
 
@@ -829,7 +837,7 @@ void app_select_catalog_move(App *app, const McMove *mv)
         GenState prim = pick_mc(app, v.n ? &v : &mv->states);
         VEC_FREE(&v);
         app_jump_to_state(app, prim.group, prim.anim, var_sync(app));
-        strip_home(app, prefer ? prefer : app_catalog_move_key(mv));
+        strip_home(app, prefer ? prefer : app_catalog_move_key(mv), 0);
     } else {
         free(prefer);
         app_refresh_move_timeline(app);
@@ -864,7 +872,7 @@ void app_pick_editor_move(App *app, const EdMove *em)
             app_refresh_move_dropdown(app);
             app_refresh_override_panel(app);
         }
-        strip_home(app, prefer ? prefer : app_editor_move_key(em));
+        strip_home(app, prefer ? prefer : app_editor_move_key(em), 0);
     } else {
         /* a move with no state of its own in the movelist (an air throw): its tree entry may still hold the states */
         char *key = prefer ? prefer : app_editor_move_key(em);
@@ -985,7 +993,7 @@ void app_set_version(App *app, const char *vkey)
             GenState prim = pick_mc(app, &v);
             VEC_FREE(&v);
             if (app_jump_to_state(app, prim.group, prim.anim, var_sync(app))) {
-                strip_home(app, prefer);
+                strip_home(app, prefer, 0);
                 return;
             }
         } else {
@@ -998,7 +1006,7 @@ void app_set_version(App *app, const char *vkey)
     }
     app_refresh_move_timeline(app);
     app_sync_cancel_to_ui(app);
-    strip_home(app, prefer);
+    strip_home(app, prefer, 0);
 }
 
 /* ---- the hit row ---- */

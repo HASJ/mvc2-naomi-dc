@@ -251,8 +251,9 @@ static char *cat_key(const McMove *m)
     return sb_take(&sb);
 }
 
-/* The throws, throw kinds and chains of build_move_tree (state_groups.py:825-837) */
-static void tree_inputs(const App *app, ThrowSpecVec *specs, SgThrowKinds *kinds, SgChains *chains)
+/* The throws, throw kinds and chains of build_move_tree (state_groups.py:825-837), and the source's functions (for the
+ * ground and air branches) into *funcs_out, which the caller frees with csrc_funcs_free. */
+static void tree_inputs(const App *app, ThrowSpecVec *specs, SgThrowKinds *kinds, SgChains *chains, StrMap *funcs_out)
 {
     const char *root = app->repo_root;
     int cid = app->char_id;
@@ -325,7 +326,7 @@ static void tree_inputs(const App *app, ThrowSpecVec *specs, SgThrowKinds *kinds
     }
     frame_data_command_normals_free(&cns);
     move_catalog_src_defs_free(defs);
-    csrc_funcs_free(&funcs);
+    *funcs_out = funcs;
     free(text);
 }
 
@@ -357,9 +358,13 @@ void app_populate_move_tree(App *app)
         ThrowSpecVec specs = {0};
         SgThrowKinds kinds = {0};
         SgChains chains = {0};
-        tree_inputs(app, &specs, &kinds, &chains);
+        StrMap funcs;
+        smap_init(&funcs);
+        tree_inputs(app, &specs, &kinds, &chains, &funcs);
         tree = state_groups_build_move_tree(app->char_id, app->char_data, app->char_catalog, moves, n,
                                             &app->state_links, specs.v, specs.n, &kinds, &chains);
+        state_groups_split_branches(tree, app->char_catalog, &funcs);
+        csrc_funcs_free(&funcs);
         state_groups_chains_free(&chains);
         state_groups_throw_kinds_free(&kinds);
         throw_states_specs_free(&specs);
@@ -475,6 +480,8 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     char *ikey = util_xstrdup(item->key ? item->key : "");
     adopt_entry(app, key);
     if (!strcmp(kind, "anim")) app_jump_to_state(app, ref0, ref1, sync);
+    else if (!strcmp(kind, "branch")) /* a Ground or Air branch of the move: its strip, from its first state */
+        app_open_tree_branch(app, app_tree_entry_by_key(app, key), (unsigned)ref0, sync);
     else if (!strcmp(kind, "ver")) app_set_version(app, ikey); /* a version of the move: what the Version box did */
     else app_select_atck_no(app, ref0, false);
     if (!strcmp(kind, "anim")) pick_ground_throw_preview(app, key, input);
@@ -556,8 +563,10 @@ void app_sync_tree_highlight(App *app)
     const SgEntry *entry = prefer ? tree_entry_by_key(app->sg_tree, prefer) : NULL;
     const char *iid = NULL;
     if (entry && entry_strip_has_state(entry, ref[0], ref[1])) {
-        /* A move shows its strip as one row: the version row that is open, else the entry's. */
+        /* A move shows its strip as one row: the version row that is open, else the row of the branch the strip shows
+         * (a split entry), else the entry's. */
         if (app->current_version_key) iid = move_tree_view_find_version(app->move_tree, entry, app->current_version_key);
+        if (!iid && app->strip_branch) iid = move_tree_view_find_branch(app->move_tree, entry, app->strip_branch);
         if (!iid) iid = move_tree_view_find(app->move_tree, entry->key, NULL, NULL, NULL);
     } else {
         SgEntry want = {0};

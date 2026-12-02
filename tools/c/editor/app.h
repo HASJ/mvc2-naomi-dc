@@ -402,7 +402,9 @@ int64_t app_current_state_first_frame(const App *app);
 /* The first frame of the strip state current_action names (0 when it is not in the strip). */
 int64_t app_action_first_frame(const App *app);
 /* Rebuilds app->strip_states for the current state, move and version (the tree entry's non-effect animation states that
- * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. */
+ * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. On an entry
+ * split into a Ground and an Air branch the strip is one branch's (state_groups_strip_items): app->strip_branch when it
+ * plays the current state, else the branch that plays it, Ground first; app->strip_branch is set to the branch shown. */
 void app_rebuild_strip(App *app);
 /* A move or version was picked: the strip for it is built whatever state is current (the current one when it is part of it,
  * else the strip's first), and the cursor goes to the strip's first frame, current_action following it. The hit row, the
@@ -418,6 +420,10 @@ const SgEntry *app_tree_entry_by_key(const App *app, const char *key);
  * that only the tree has): when it has an animation state its strip holds, that state is opened, the strip is the
  * entry's, and the cursor is on the strip's first frame. False (nothing changed) when it has none. */
 bool app_open_tree_entry(App *app, const SgEntry *entry, bool sync_hit);
+/* A branch of a split move entry was picked (`branch` SG_BRANCH_GROUND or SG_BRANCH_AIR; 0 is app_open_tree_entry, which
+ * opens the Ground branch of a split entry): its first state is opened, the strip is that branch's and the cursor is on its
+ * first frame. False (nothing changed) when the entry has no such branch or the branch no state. */
+bool app_open_tree_branch(App *app, const SgEntry *entry, unsigned branch, bool sync_hit);
 /* The tree key of an editor move and of a catalog move; malloc'ed. */
 char *app_editor_move_key(const EdMove *em);
 char *app_catalog_move_key(const McMove *mv);

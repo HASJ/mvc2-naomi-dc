@@ -144,8 +144,15 @@ char *state_groups_hit_raw_name(int64_t row, const char *atck_name);
 
 /* ---- the move tree ---- */
 
-/* Item. `kind` is a string literal: "anim", "hit" or "ver". */
-typedef struct {
+/* The branches of a move entry whose catalog move has a ground and an air version (state_groups_split_branches). */
+#define SG_BRANCH_GROUND 1u
+#define SG_BRANCH_AIR 2u
+
+/* Item. `kind` is a string literal: "anim", "hit", "ver" or "branch".
+ * `branch`: on an "anim" or "hit" item of a split move entry, the branches it belongs to (SG_BRANCH_GROUND, SG_BRANCH_AIR or
+ * both); 0 is the whole move. A "branch" item (ref[0] its SG_BRANCH_ bit, key "ground" or "air") is one branch of the entry:
+ * `members` are the "anim" items of its strip in play order (pointers into the entry, not owned). */
+typedef struct SgItem {
     const char *kind;
     int64_t ref[2];
     char *name;
@@ -157,6 +164,9 @@ typedef struct {
     bool shared;
     StrList shared_with;
     char *key;
+    unsigned branch;
+    struct SgItem **members;
+    size_t n_members;
 } SgItem;
 typedef VEC(SgItem *) SgItemPtrs;
 /* Item(kind, ref, name, raw, via, funcs, effect, note) with shared False, shared_with () and key "". `funcs` may be NULL. */
@@ -178,6 +188,13 @@ SgItemPtrs state_groups_entry_hits(const SgEntry *e);
 /* True when `it` belongs to the animation strip of the move entry `e`: e is a "move" entry, it is an "anim" item and no effect
  * object plays it. The editor strip and the tree view share this rule. */
 bool state_groups_item_in_strip(const SgEntry *e, const SgItem *it);
+/* The "branch" item of `e` for SG_BRANCH_GROUND or SG_BRANCH_AIR, or NULL (an entry that is not split has none). */
+const SgItem *state_groups_entry_branch(const SgEntry *e, unsigned branch);
+/* True when `e` is split into a Ground and an Air branch. */
+bool state_groups_entry_split(const SgEntry *e);
+/* The items one strip of `e` plays, in order (pointers into the entry; free the vector with VEC_FREE): on a split entry the
+ * members of the branch `branch` (0 is the Ground branch), else every item state_groups_item_in_strip holds. */
+SgItemPtrs state_groups_strip_items(const SgEntry *e, unsigned branch);
 
 typedef struct {
     char *name;
@@ -201,6 +218,34 @@ McIntVec state_groups_tree_hit_rows(const SgTree *t);
 /* MoveTree.folder(name) and entry(folder, name_part): NULL for None. */
 SgFolder *state_groups_tree_folder(const SgTree *t, const char *name);
 SgEntry *state_groups_tree_entry(const SgTree *t, const char *folder, const char *name_part);
+
+/* ---- the ground and air branches (state_groups_branch.c) ----
+ * A special or hyper whose code has a ground and an air version (Darkness Illusion: illusion and jillusion) is one catalog
+ * move, so one entry; the split gives each version its own strip under the entry. The version of a state comes from the
+ * game's code:
+ *   1. the stance the catalog's stance walks gave it (McState.stance "air", "ground" or "crouch"), else
+ *   2. the routines that play it (SgItem.funcs): the move's code dispatches its two versions through a jump table of two
+ *      routines `{ X, jX }` (sp_illusion_jmp = { illusion, jillusion }, indexed by the `type` or `routine_2` its command
+ *      check sets from pl_stance); a routine only X reaches is ground, one only jX reaches is air, one both reach is both. */
+typedef struct {
+    StrList ground, air; /* the move's routines each version reaches, depth-first from X and from jX */
+    StrList roots;       /* the pairs found: "X" and "jX" in turn */
+} SgArms;
+/* The arms of `m` in `funcs` (csrc_parse_functions of the character's source); empty when its code has no such pair. */
+SgArms state_groups_move_arms(const McMove *m, const StrMap *funcs);
+void state_groups_arms_free(SgArms *a);
+/* The branches of the "anim" item `it` of `m`'s entry: SG_BRANCH_GROUND, SG_BRANCH_AIR, both, or 0 when the code does not
+ * say. `arms` may be NULL. */
+unsigned state_groups_item_stance(const SgItem *it, const McMove *m, const SgArms *arms);
+/* The states `pl_char_set( pl_w, Char_X, n )` in the routines `fns` play, with a literal number, in order. */
+SgRefVec state_groups_routine_states(const StrList *fns, const StrMap *funcs);
+/* Splits every "move" entry of the tree whose catalog move plays ground-only strip states and air-only strip states of
+ * its own groups (Char_Special, 21, and up; an air-only common state such as the jump fall 01:09 does not count): the
+ * entry gets a Ground and an Air "branch" item (after its "ver" items), its "anim" items their `branch` bits (a state the code does not
+ * place is in both), and its "hit" items the stance of the catalog's hit (McHit.stance; 0 without one). A Ground branch
+ * holds the ground and both states, an Air branch the air and both states, each in the order its routines play them.
+ * `funcs` may be NULL: then only the catalog's stances count. */
+void state_groups_split_branches(SgTree *t, const McCatalog *cat, const StrMap *funcs);
 
 /* ---- the movelist rows and the helpers above _Builder ---- */
 

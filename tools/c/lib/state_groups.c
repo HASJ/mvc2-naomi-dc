@@ -732,6 +732,7 @@ void state_groups_item_free(SgItem *it)
     free(it->note);
     strlist_free(&it->shared_with);
     free(it->key);
+    free(it->members);
     free(it);
 }
 
@@ -780,6 +781,31 @@ SgItemPtrs state_groups_entry_hits(const SgEntry *e)
 bool state_groups_item_in_strip(const SgEntry *e, const SgItem *it)
 {
     return e && it && e->kind && it->kind && !strcmp(e->kind, "move") && !strcmp(it->kind, "anim") && !it->effect;
+}
+
+const SgItem *state_groups_entry_branch(const SgEntry *e, unsigned branch)
+{
+    for (size_t i = 0; e && i < e->items.n; i++)
+        if (!strcmp(e->items.v[i]->kind, "branch") && (unsigned)e->items.v[i]->ref[0] == branch) return e->items.v[i];
+    return NULL;
+}
+
+bool state_groups_entry_split(const SgEntry *e)
+{
+    return state_groups_entry_branch(e, SG_BRANCH_GROUND) && state_groups_entry_branch(e, SG_BRANCH_AIR);
+}
+
+SgItemPtrs state_groups_strip_items(const SgEntry *e, unsigned branch)
+{
+    SgItemPtrs out = {0};
+    const SgItem *b = state_groups_entry_split(e) ? state_groups_entry_branch(e, branch ? branch : SG_BRANCH_GROUND) : NULL;
+    if (b) {
+        for (size_t i = 0; i < b->n_members; i++) VEC_PUSH(&out, b->members[i]);
+        return out;
+    }
+    for (size_t i = 0; e && i < e->items.n; i++)
+        if (state_groups_item_in_strip(e, e->items.v[i])) VEC_PUSH(&out, e->items.v[i]);
+    return out;
 }
 
 SgFolder *state_groups_folder_new(const char *name)

@@ -75,7 +75,8 @@ static const ActionEntry *wc_action(const App *app, int64_t group, int64_t anim)
     return NULL;
 }
 
-/* The states the strip of `e` should hold for the current move and version, worked out here from the entry's items. */
+/* The states the strip of `e` should hold for the current move and version, worked out here from the entry's items (on an
+ * entry split into a Ground and an Air branch, the items of the branch the strip shows). */
 static size_t wc_expected(App *app, const SgEntry *e, ExpState *out, size_t cap)
 {
     const McMove *mv = app->current_move;
@@ -84,9 +85,10 @@ static size_t wc_expected(App *app, const SgEntry *e, ExpState *out, size_t cap)
         filtered = move_catalog_move_states_for(mv, app->current_version_key ? app->current_version_key : "*",
                                                 editor_data_move_air(mv, app->current_editor_move, NULL), false);
     size_t n = 0;
-    for (size_t i = 0; i < e->items.n && n < cap; i++) {
-        const SgItem *it = e->items.v[i];
-        if (strcmp(e->kind, "move") || strcmp(it->kind, "anim") || it->effect) continue;
+    SgItemPtrs strip = {0};
+    if (!strcmp(e->kind, "move")) strip = state_groups_strip_items(e, app->strip_branch);
+    for (size_t i = 0; i < strip.n && n < cap; i++) {
+        const SgItem *it = strip.v[i];
         if (mv && filtered.n) {
             bool of_move = false, in_version = false;
             for (size_t k = 0; k < mv->states.n; k++)
@@ -104,6 +106,7 @@ static size_t wc_expected(App *app, const SgEntry *e, ExpState *out, size_t cap)
         out[n++] = (ExpState){it->ref[0], it->ref[1], a, s};
     }
     VEC_FREE(&filtered);
+    VEC_FREE(&strip);
     return n;
 }
 
@@ -142,6 +145,17 @@ static void wc_check(App *app, const SgEntry *e, const char *what)
                 app->current_action ? (long long)app->current_action->anim_idx : -1, (long long)app->current_frame_idx,
                 (long long)exp[0].group, (long long)exp[0].anim);
     if (ok) ok = app->current_action == exp[0].act && app->current_frame_idx == 0;
+    /* a split entry: the strip is one branch's, and no state of it is of the other branch only */
+    if (ok && state_groups_entry_split(e)) {
+        ok = app->strip_branch == SG_BRANCH_GROUND || app->strip_branch == SG_BRANCH_AIR;
+        for (size_t i = 0; i < e->items.n && ok; i++) {
+            const SgItem *it = e->items.v[i];
+            if (!state_groups_item_in_strip(e, it) || (it->branch & app->strip_branch)) continue;
+            for (size_t k = 0; k < app->strip_states.n && ok; k++)
+                ok = app->strip_states.v[k].group != it->ref[0] || app->strip_states.v[k].anim != it->ref[1];
+        }
+        if (!ok) fprintf(stderr, "branch mix: char %02X %s (branch %u)\n", app->char_id, what, app->strip_branch);
+    }
     if (!ok) {
         fprintf(stderr, "strip mismatch: char %02X %s (%zu states expected, %zu in the strip)\n", app->char_id, what, ne,
                 app->strip_states.n);
@@ -149,7 +163,8 @@ static void wc_check(App *app, const SgEntry *e, const char *what)
     CHECK(ok);
 }
 
-/* Every move entry of the tree, each version of it, picked as the tree does (its rows go through the tree's own pick). */
+/* Every move entry of the tree, each version and each Ground or Air branch of it, picked as the tree does (its rows go
+ * through the tree's own pick). */
 static void test_every_move_entry_shows_its_states_as_one_strip(App *app)
 {
     MoveTreeView *mt = app->move_tree;
@@ -166,10 +181,16 @@ static void test_every_move_entry_shows_its_states_as_one_strip(App *app)
         for (size_t k = 0; k < items.n; k++) {
             const SgEntry *ie = NULL;
             const SgItem *it = NULL;
-            if (!move_tree_view_row(mt, items.v[k], &ie, &it) || ie != e || !it || strcmp(it->kind, "ver") || !it->key) continue;
+            if (!move_tree_view_row(mt, items.v[k], &ie, &it) || ie != e || !it || !it->key) continue;
+            bool branch = !strcmp(it->kind, "branch");
+            if (!branch && strcmp(it->kind, "ver")) continue;
             move_tree_view_pick(mt, items.v[k]);
             char what[200];
             snprintf(what, sizeof what, "%s [%s]", e->name, it->key);
+            if (branch && app->strip_branch != (unsigned)it->ref[0]) {
+                fprintf(stderr, "branch pick: char %02X %s shows branch %u\n", app->char_id, what, app->strip_branch);
+                CHECK(false);
+            }
             wc_check(app, e, what);
         }
     }

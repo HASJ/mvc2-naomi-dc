@@ -87,6 +87,8 @@ const char *move_tree_view_find(const MoveTreeView *v, const char *key, const ch
                                 const SgEntry *prefer_entry);
 /* The "ver" row of `entry` whose item key is `version_key`, or NULL. */
 const char *move_tree_view_find_version(const MoveTreeView *v, const SgEntry *entry, const char *version_key);
+/* The "branch" row of a split `entry` for SG_BRANCH_GROUND or SG_BRANCH_AIR, or NULL. */
+const char *move_tree_view_find_branch(const MoveTreeView *v, const SgEntry *entry, unsigned branch);
 void move_tree_view_highlight(MoveTreeView *v, const char *iid);   /* NULL is nothing */
 StrList move_tree_view_iids(const MoveTreeView *v, const char *kind); /* "entry" or "item" */
 /* _rows[iid]: false for a folder or an unknown iid; *item is NULL for an entry row. */

@@ -85,6 +85,9 @@ StrList mtv_item_terms(const SgItem *item)
         strlist_push(&terms, "version");
         push_fmt_lower(&terms, "version %s", item->name ? item->name : "");
         push_lower(&terms, item->key);
+    } else if (!strcmp(item->kind, "branch")) {
+        strlist_push(&terms, "branch");
+        push_lower(&terms, item->key);
     } else {
         push_fmt_lower(&terms, "hit row %lld", (long long)g);
         push_fmt_lower(&terms, "row %lld", (long long)g);
@@ -197,10 +200,20 @@ static char *entry_label(const SgEntry *entry)
     return sb_take(&sb);
 }
 
-/* The items of a move entry that its one animation strip holds are drawn by no row; the entry row stands for them. */
+/* The items of a move entry that its one animation strip holds are drawn by no row; the entry row stands for them (on an
+ * entry split into a Ground and an Air branch, the row of the branch whose strip holds the item). */
 static bool item_hidden(const SgEntry *entry, const SgItem *item)
 {
     return state_groups_item_in_strip(entry, item);
+}
+
+/* The branch item of a split entry that stands for `item`: an item of one branch only (an animation state of its strip, a
+ * hit of its version). NULL for an item of both branches, of none, or of an entry that is not split. */
+static const SgItem *item_branch(const SgEntry *entry, const SgItem *item)
+{
+    if (!item || (item->branch != SG_BRANCH_GROUND && item->branch != SG_BRANCH_AIR) || !state_groups_entry_split(entry))
+        return NULL;
+    return state_groups_entry_branch(entry, item->branch);
 }
 
 /* An entry row is "shared" when a hidden item of it is. `names` (may be NULL) gets the other entries those items are listed in,
@@ -253,9 +266,10 @@ MtvMatches mtv_match_list(const SgTree *tree, const char *query, size_t limit)
                     strlist_free(&it_terms);
                     if (!ok) continue;
                 }
-                const char *kind = !strcmp(it->kind, "hit")   ? "hit row"
-                                   : !strcmp(it->kind, "ver") ? "version"
-                                                              : "animation";
+                const char *kind = !strcmp(it->kind, "hit")      ? "hit row"
+                                   : !strcmp(it->kind, "ver")    ? "version"
+                                   : !strcmp(it->kind, "branch") ? "branch"
+                                                                 : "animation";
                 sb_init(&sb);
                 sb_printf(&sb, "%s  /  %s  /  %s: %s  (%s)", mf->folder->name ? mf->folder->name : "", elabel, kind,
                           it->name ? it->name : "", it->raw ? it->raw : "");
@@ -593,12 +607,21 @@ void move_tree_view_render(MoveTreeView *v)
             free(elabel);
             add_row(v, eid, "entry", r->entry, NULL);
 
+            /* the rows of a split entry's Ground and Air branches, which the hits of one version go under */
+            char branch_iid[2][64] = {"", ""};
             for (size_t ii = 0; ii < r->n_items; ii++) {
                 if (item_hidden(r->entry, r->items[ii])) continue;
                 n_items++;
                 const SgItem *it = r->items[ii];
                 char iid[64];
                 snprintf(iid, sizeof iid, "f%zu" "e%zu" "i%zu", fi, ei, ii);
+                bool is_branch = !strcmp(it->kind, "branch");
+                if (is_branch && (it->ref[0] == SG_BRANCH_GROUND || it->ref[0] == SG_BRANCH_AIR))
+                    snprintf(branch_iid[it->ref[0] == SG_BRANCH_AIR], sizeof branch_iid[0], "%s", iid);
+                const SgItem *under = is_branch ? NULL : item_branch(r->entry, it);
+                const char *parent = under && branch_iid[under->ref[0] == SG_BRANCH_AIR][0]
+                                         ? branch_iid[under->ref[0] == SG_BRANCH_AIR]
+                                         : eid;
                 const char *pfx = !strcmp(it->kind, "hit")  ? "hit  "
                                   : !strcmp(it->kind, "ver") ? "version  "
                                   : it->effect               ? "fx  "
@@ -614,10 +637,13 @@ void move_tree_view_render(MoveTreeView *v)
                 char *ival = one_value_list(sb.s);
 
                 if (it->shared) {
-                    TKC(tk, v->view, "insert", eid, "end", "-id", iid, "-text", itext, "-values", ival, "-tags",
+                    TKC(tk, v->view, "insert", parent, "end", "-id", iid, "-text", itext, "-values", ival, "-tags",
                         "shared");
+                } else if (is_branch) {
+                    TKC(tk, v->view, "insert", parent, "end", "-id", iid, "-text", itext, "-values", ival, "-open",
+                        q[0] ? "1" : "0");
                 } else {
-                    TKC(tk, v->view, "insert", eid, "end", "-id", iid, "-text", itext, "-values", ival);
+                    TKC(tk, v->view, "insert", parent, "end", "-id", iid, "-text", itext, "-values", ival);
                 }
                 free(ival);
                 free(itext);
@@ -653,6 +679,9 @@ void move_tree_view_set_search(MoveTreeView *v, const char *text)
 
 static const char *locate_for_goto(const MoveTreeView *v, const SgEntry *entry, const SgItem *item)
 {
+    const SgItem *b = item && item_hidden(entry, item) ? item_branch(entry, item) : NULL;
+    const char *iid = b ? move_tree_view_find(v, NULL, "branch", b->ref, entry) : NULL;
+    if (iid) return iid; /* a state of one branch's strip only: that branch's row */
     if (!item || item_hidden(entry, item)) return move_tree_view_find(v, entry->key, NULL, NULL, NULL);
     return move_tree_view_find(v, NULL, item->kind, item->ref, entry);
 }
@@ -823,6 +852,17 @@ const char *move_tree_view_find_version(const MoveTreeView *v, const SgEntry *en
     for (size_t i = 0; i < v->rows.n && entry && version_key; i++) {
         const MtvRowEntry *r = &v->rows.v[i];
         if (r->item && !strcmp(r->item->kind, "ver") && r->item->key && !strcmp(r->item->key, version_key) &&
+            (r->entry == entry || (r->entry->key && entry->key && !strcmp(r->entry->key, entry->key))))
+            return r->iid;
+    }
+    return NULL;
+}
+
+const char *move_tree_view_find_branch(const MoveTreeView *v, const SgEntry *entry, unsigned branch)
+{
+    for (size_t i = 0; i < v->rows.n && entry && branch; i++) {
+        const MtvRowEntry *r = &v->rows.v[i];
+        if (r->item && !strcmp(r->item->kind, "branch") && (unsigned)r->item->ref[0] == branch &&
             (r->entry == entry || (r->entry->key && entry->key && !strcmp(r->entry->key, entry->key))))
             return r->iid;
     }

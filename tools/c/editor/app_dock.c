@@ -1049,12 +1049,38 @@ static bool seq_in(const SeqPtrs *v, const CharSequence *s)
     return false;
 }
 
+/* True when the branch of a split entry plays the state `a`. */
+static bool branch_plays(App *app, const SgEntry *e, unsigned branch, const ActionEntry *a)
+{
+    const SgItem *b = state_groups_entry_branch(e, branch);
+    for (size_t i = 0; b && i < b->n_members; i++)
+        if (dock_find_action(app, b->members[i]->ref[0], b->members[i]->ref[1]) == a) return true;
+    return false;
+}
+
+/* The branch of a split entry the strip shows: the chosen one (app->strip_branch) when it plays the current state, else
+ * the branch that plays it (Ground first), else the chosen one or Ground. 0 for an entry that is not split. */
+static unsigned strip_branch_for(App *app, const SgEntry *e)
+{
+    if (!state_groups_entry_split(e)) return 0;
+    unsigned pref = app->strip_branch == SG_BRANCH_AIR ? SG_BRANCH_AIR : app->strip_branch == SG_BRANCH_GROUND ? SG_BRANCH_GROUND : 0;
+    if (pref && branch_plays(app, e, pref, app->current_action)) return pref;
+    if (branch_plays(app, e, SG_BRANCH_GROUND, app->current_action)) return SG_BRANCH_GROUND;
+    if (branch_plays(app, e, SG_BRANCH_AIR, app->current_action)) return SG_BRANCH_AIR;
+    return pref ? pref : SG_BRANCH_GROUND;
+}
+
 static void build_strip(App *app, bool need_current)
 {
     VEC_FREE(&app->strip_states);
     const ActionEntry *cur = app->current_action;
     const SgEntry *e = app_current_tree_entry(app);
-    if (!cur || !e || !app->char_data) return;
+    if (!cur || !e || !app->char_data) {
+        app->strip_branch = 0;
+        return;
+    }
+    app->strip_branch = strip_branch_for(app, e);
+    SgItemPtrs items = state_groups_strip_items(e, app->strip_branch);
 
     const McMove *mv = app->current_move;
     McStatePtrs filtered = {0};
@@ -1064,9 +1090,8 @@ static void build_strip(App *app, bool need_current)
     }
     SeqPtrs used = {0};
     bool has_cur = false;
-    for (size_t i = 0; i < e->items.n; i++) {
-        const SgItem *it = e->items.v[i];
-        if (!state_groups_item_in_strip(e, it)) continue;
+    for (size_t i = 0; i < items.n; i++) {
+        const SgItem *it = items.v[i];
         if (mv && filtered.n) { /* a state of other versions only is left out; what is no state of the move is in every version */
             bool is_state = false, in_version = false;
             for (size_t k = 0; k < mv->states.n; k++)
@@ -1093,6 +1118,7 @@ static void build_strip(App *app, bool need_current)
     }
     VEC_FREE(&used);
     VEC_FREE(&filtered);
+    VEC_FREE(&items);
     if (need_current && !has_cur) VEC_FREE(&app->strip_states); /* the current state is not part of this entry's strip: it stands alone */
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);

@@ -25,6 +25,7 @@
     const ActionEntry *current_action; /* the state under the cursor: into char_data->actions; NULL: none */
     CharSequence *current_seq;         /* the state under the cursor: into char_data->sequences; NULL: none */
     SgRefVec strip_states;             /* the (group, anim) refs of the strip, in order (app_rebuild_strip); empty: the current state alone */
+    unsigned strip_branch;             /* the branch of a split tree entry the strip shows (SG_BRANCH_GROUND or SG_BRANCH_AIR); 0: none or not chosen */
     const McMove *current_move;        /* into char_catalog; NULL: none */
     EdMoves editor_moves;              /* the Move dropdown's moves (the movelist page's); owned */
     TkcTimer *live_after_id;           /* _live_after_id: the live readout's debounce timer; NULL: none */
