@@ -212,13 +212,20 @@ char *gen_outputs_stamp_path(const char *out_root, int64_t id)
     return path;
 }
 
-/* True when the stamp lists the file at path (a log of this build holds the files it read, so one made for another
- * repository root or disc folder lacks these two). */
-static bool stamp_lists(const InputLog *log, const char *path)
+/* True when the stamp text lists the file at path as an F entry (a stamp made for another repository root or disc folder lacks these
+ * two). A plain search of the lines: a malformed stamp is not current in gen_stamp_text_current, which the caller checks too. */
+static bool stamp_lists(const char *text, const char *path)
 {
-    char *norm = input_log_normalize(path);
+    char *norm = input_log_normalize(path), *want = util_xmalloc(strlen(norm) + 4);
     bool found = false;
-    for (size_t i = 0; i < input_log_file_count(log) && !found; i++) found = !strcmp(input_log_file_at(log, i), norm);
+    sprintf(want, "F\t%s\t", norm);
+    for (const char *line = text; *line && !found;) {
+        found = !strncmp(line, want, strlen(want));
+        line = strchr(line, '\n');
+        if (!line) break;
+        line++;
+    }
+    free(want);
     free(norm);
     return found;
 }
@@ -227,13 +234,8 @@ static bool stamp_ok(const char *stamp, const char *bounce, const char *dat, con
 {
     bool was = input_log_suspend(true), ok = false;
     char *text = util_read_text(stamp);
-    if (text) {
-        InputLog *log = input_log_new();
-        ok = gen_stamp_text_read(text, log) && stamp_lists(log, bounce) && stamp_lists(log, dat) &&
-             stamp_lists(log, exe) &&
-             gen_stamp_text_current(text);
-        input_log_free(log);
-    }
+    if (text)
+        ok = stamp_lists(text, bounce) && stamp_lists(text, dat) && stamp_lists(text, exe) && gen_stamp_text_current(text);
     free(text);
     input_log_suspend(was);
     return ok;
@@ -252,6 +254,8 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
         if (!input_log_exe_path(own, sizeof own)) util_die("gen_outputs_changed_chars: cannot get the path of this program");
         exe = own;
     }
+    /* nothing is written while the stamps are checked: a file, a folder listing or a value that several stamps hold is looked at once */
+    input_log_check_run_begin();
     for (int64_t id = 0; id < GEN_ALL_CHARS; id++) {
         bool take = all;
         for (size_t i = 0; i < (extra ? extra->n : 0) && !take; i++) take = extra->v[i] == id;
@@ -262,12 +266,14 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
         }
         if (take) VEC_PUSH(&out, id);
     }
+    input_log_check_run_end();
     /* an id beyond the 59 (not a character of the game) is built as asked */
     for (size_t i = 0; extra && i < extra->n; i++) {
         bool seen = false;
         for (size_t j = 0; j < out.n && !seen; j++) seen = out.v[j] == extra->v[i];
         if (!seen) VEC_PUSH(&out, extra->v[i]);
     }
+    gen_stamp_check_spans_note();
     free(dat);
     free(disc_dir);
     free(bounce);

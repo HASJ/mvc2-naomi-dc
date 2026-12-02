@@ -20,7 +20,7 @@
  * current when it ends with the closing line, has as many entry lines as that line says (and at least one), and every
  * entry still matches the disk; a missing, unreadable, empty or cut-off stamp, a malformed line, and a V entry of a
  * domain nobody can compute, are not current. A stamp is written to a temporary file beside it and renamed over the old
- * one, so a run killed in the middle leaves the old stamp, not a part of a new one. Each kind is computed on its own by input_log_file_state, input_log_hash_dir,
+ * one, so a run killed in the middle leaves the old stamp, not a part of a new one. Each kind is computed on its own by input_log_file_state (input_log_file_state_cached for the F check), input_log_hash_dir,
  * input_log_char_tag_scan and input_log_value_compute, so a snapshot can be made in memory (gen_stamp_to_text) with no
  * file. */
 #ifndef MVC2TOOLS_GEN_STAMP_H
@@ -60,5 +60,9 @@ bool gen_stamp_snapshot_current(const GenStamp *snap);
 typedef enum { GEN_STAMP_ALL, GEN_STAMP_FILES, GEN_STAMP_VALUES, GEN_STAMP_FILE_STATES } GenStampPart;
 bool gen_stamp_snapshot_current_part(const GenStamp *snap, GenStampPart part);
 void gen_stamp_snapshot_free(GenStamp *snap);
+
+/* Writes the time the checks of this thread spent (gen.changed.files, .dirs, .tags, .values, .validate: sums over every entry
+ * checked, in ms) as span notes at the depth of the open spans, and starts the sums again. Nothing when MVC2_TIMING is off. */
+void gen_stamp_check_spans_note(void);
 
 #endif

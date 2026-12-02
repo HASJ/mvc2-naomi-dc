@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "repo_values.h"
+#include "span.h"
 
 #include <windows.h> /* last: it defines names the project headers use */
 
@@ -125,11 +126,40 @@ static bool each_entry(const char *text, EntryFn fn, void *ctx, size_t *count)
     return ok;
 }
 
+/* Time spent in each kind of check, summed while MVC2_TIMING is on and written by gen_stamp_check_spans_note. */
+static _Thread_local double span_ms[5]; /* F, D, T, V, validate */
+static _Thread_local unsigned long span_n[5];
+
+static LONGLONG qpc_now(void)
+{
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
+static void span_add(int slot, LONGLONG start)
+{
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    span_ms[slot] += (double)(qpc_now() - start) * 1000.0 / (double)f.QuadPart;
+    span_n[slot]++;
+}
+
+void gen_stamp_check_spans_note(void)
+{
+    static const char *const names[] = {"gen.changed.files", "gen.changed.dirs", "gen.changed.tags", "gen.changed.values",
+                                        "gen.changed.validate"};
+    for (int i = 0; i < 5; i++) {
+        if (span_n[i]) span_note(names[i], span_ms[i]);
+        span_ms[i] = 0;
+        span_n[i] = 0;
+    }
+}
+
 static _Thread_local int check_part; /* a GenStampPart: which entries check_entry looks at, the others pass */
 
-static bool check_entry(char kind, const StrList *f, void *ctx)
+static bool check_entry_raw(char kind, const StrList *f)
 {
-    (void)ctx;
     if (check_part == GEN_STAMP_FILES && kind == 'V') return true;
     if (check_part == GEN_STAMP_VALUES && kind != 'V') return true;
     if (check_part == GEN_STAMP_FILE_STATES && kind != 'F') return true;
@@ -137,7 +167,7 @@ static bool check_entry(char kind, const StrList *f, void *ctx)
         long long size;
         unsigned long long time;
         char now[64];
-        input_log_file_state(f->v[1], &size, &time);
+        input_log_file_state_cached(f->v[1], &size, &time);
         snprintf(now, sizeof now, "%lld", size);
         if (strcmp(now, f->v[2])) return false;
         snprintf(now, sizeof now, "%llu", time);
@@ -150,7 +180,7 @@ static bool check_entry(char kind, const StrList *f, void *ctx)
         char hex[65];
         const char *tag = f->v[3];
         unsigned id;
-        if (strlen(tag) != 6 || sscanf(tag + 2, "%2x", &id) != 1) return false;
+        if (!input_log_tag_well_formed(tag) || sscanf(tag + 2, "%2x", &id) != 1) return false;
         input_log_char_tag_scan(f->v[1], f->v[2], (int)id, NULL, hex);
         return !strcmp(hex, f->v[4]);
     } else {
@@ -159,13 +189,28 @@ static bool check_entry(char kind, const StrList *f, void *ctx)
     }
 }
 
+static bool check_entry(char kind, const StrList *f, void *ctx)
+{
+    LONGLONG start;
+    bool ok;
+    int slot = kind == 'F' ? 0 : kind == 'D' ? 1 : kind == 'T' ? 2 : 3;
+    (void)ctx;
+    if (!span_enabled()) return check_entry_raw(kind, f);
+    start = qpc_now();
+    ok = check_entry_raw(kind, f);
+    span_add(slot, start);
+    return ok;
+}
+
 bool gen_stamp_text_current(const char *text)
 {
     int part = check_part;
+    LONGLONG start = span_enabled() ? qpc_now() : 0;
     check_part = 0; /* the check of the index the values are computed from (repo_values_validate) is a whole one */
     repo_values_register(); /* the evaluators of the V entries; and drop an index that no longer matches the disk */
     repo_values_validate();
     check_part = part;
+    if (start) span_add(4, start);
     size_t n = 0;
     /* a stamp with no entries says nothing about any input: it is never current */
     return text && each_entry(text, check_entry, NULL, &n) && n > 0;

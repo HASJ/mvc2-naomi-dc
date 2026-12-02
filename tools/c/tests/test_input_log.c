@@ -16,6 +16,7 @@
 #include "gen_stamp.h"
 #include "input_log.h"
 #include "pages_shared.h"
+#include "repo_values.h"
 #include "proc.h"
 #include "test.h"
 #include "util.h"
@@ -1173,6 +1174,319 @@ static void test_page_index_reads(void)
     free(root);
 }
 
+
+static int run_value_calls;
+
+static bool run_value_fn(const char *key, char *out, size_t cap)
+{
+    (void)key;
+    run_value_calls++;
+    snprintf(out, cap, "v1");
+    return true;
+}
+
+/* The stamps A and B hold the same file, the same folder listing and the same value, and C another file. In a check run each is looked
+ * at once for all of them; outside a run, once per stamp. A change is seen by the next run, and nothing a run knew outlives it. */
+static void test_check_run(void)
+{
+    char *dir = tmp_path("run_dir"), *x = util_path_join(dir, "x.c"), *y = util_path_join(dir, "y.c");
+    char *extra = util_path_join(dir, "new.c");
+    char *ta, *tb, *tc;
+    InputLog *la = input_log_new(), *lb = input_log_new(), *lc = input_log_new();
+    InputLog *logs[2];
+    unsigned long c0, c1, c2;
+    util_mkdirs(dir);
+    remove(extra);
+    write_file(x, "1");
+    write_file(y, "2");
+    input_log_value_register("test_run", run_value_fn);
+    logs[0] = la;
+    logs[1] = lb;
+    for (int i = 0; i < 2; i++) {
+        StrList names;
+        input_log_push(logs[i]);
+        input_log_note_file(x);
+        names = util_list_dir(dir, "*.c");
+        strlist_free(&names);
+        input_log_pop();
+        input_log_add_value(logs[i], "test_run", "k", "v1");
+    }
+    input_log_push(lc);
+    input_log_note_file(y);
+    input_log_pop();
+    ta = gen_stamp_to_text(la);
+    tb = gen_stamp_to_text(lb);
+    tc = gen_stamp_to_text(lc);
+    CHECK(ta && tb && tc);
+
+    /* outside a run: every stamp stats its file and computes its value */
+    run_value_calls = 0;
+    c0 = input_log_stat_count();
+    CHECK(gen_stamp_text_current(ta));
+    c1 = input_log_stat_count();
+    CHECK(gen_stamp_text_current(tb));
+    c2 = input_log_stat_count();
+    CHECK(c1 > c0 && c2 - c1 == c1 - c0);
+    CHECK_INT_EQ(run_value_calls, 2);
+
+    /* in a run: the second stamp that holds the file costs no stat, no listing and no value */
+    run_value_calls = 0;
+    CHECK_INT_EQ(input_log_check_run_serial(), 0);
+    input_log_check_run_begin();
+    CHECK(input_log_check_run_serial() != 0);
+    c0 = input_log_stat_count();
+    CHECK(gen_stamp_text_current(ta));
+    c1 = input_log_stat_count();
+    CHECK(gen_stamp_text_current(tb));
+    c2 = input_log_stat_count();
+    CHECK(c1 > c0);
+    CHECK_INT_EQ(c2, c1);
+    CHECK_INT_EQ(run_value_calls, 1);
+    CHECK(gen_stamp_text_current(tc)); /* another file is looked at */
+    CHECK(input_log_stat_count() > c2);
+    input_log_check_run_end();
+    CHECK_INT_EQ(input_log_check_run_serial(), 0);
+
+    /* a change of the file makes both stale in the next run */
+    write_file(x, "11");
+    input_log_check_run_begin();
+    CHECK(!gen_stamp_text_current(ta));
+    CHECK(!gen_stamp_text_current(tb));
+    CHECK(gen_stamp_text_current(tc));
+    input_log_check_run_end();
+    write_file(x, "1");
+    bump_time(x, 5); /* the size is back, the time is not: the stamp still says the first one */
+    CHECK(!gen_stamp_text_current(ta));
+
+    /* nothing a run knew outlives it: the stamps of a file put back are checked against the disk of the moment */
+    free(ta);
+    free(tb);
+    input_log_free(la);
+    input_log_free(lb);
+    la = input_log_new();
+    lb = input_log_new();
+    logs[0] = la;
+    logs[1] = lb;
+    for (int i = 0; i < 2; i++) {
+        StrList names;
+        input_log_push(logs[i]);
+        input_log_note_file(x);
+        names = util_list_dir(dir, "*.c");
+        strlist_free(&names);
+        input_log_pop();
+    }
+    ta = gen_stamp_to_text(la);
+    tb = gen_stamp_to_text(lb);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(ta));
+    CHECK(gen_stamp_text_current(tb));
+    input_log_check_run_end();
+    write_file(extra, "3"); /* a file added to the listed folder */
+    CHECK(!gen_stamp_text_current(ta)); /* outside a run, at once */
+    input_log_check_run_begin();
+    CHECK(!gen_stamp_text_current(ta));
+    CHECK(!gen_stamp_text_current(tb));
+    input_log_check_run_end();
+    remove(extra);
+    CHECK(gen_stamp_text_current(tb));
+
+    free(ta);
+    free(tb);
+    free(tc);
+    input_log_free(la);
+    input_log_free(lb);
+    input_log_free(lc);
+    free(extra);
+    free(y);
+    free(x);
+    free(dir);
+}
+
+/* A read made while no log is pushed still keeps the first state of the file (the early return of input_log_note_read must not skip
+ * that): a log that notes the file later gets the state of the first read, also after more reads with no log. */
+static void test_first_read_without_log(void)
+{
+    char *f = tmp_path("first_nolog.txt");
+    char *norm;
+    InputLog *log = input_log_new();
+    long long size = 0;
+    unsigned long long time = 0;
+    size_t n;
+    unsigned char *bytes;
+    write_file(f, "aaaa");
+    bytes = util_read_bytes(f, &n); /* no log: the state is kept, nothing is noted */
+    free(bytes);
+    write_file(f, "aaaaaaaa");
+    bump_time(f, 5);
+    bytes = util_read_bytes(f, &n); /* a second read with no log: the first state stays */
+    free(bytes);
+    input_log_push(log);
+    input_log_note_file(f);
+    bytes = util_read_bytes(f, &n);
+    free(bytes);
+    input_log_pop();
+    norm = input_log_normalize(f);
+    CHECK(input_log_file_recorded(log, norm, &size, &time));
+    CHECK_INT_EQ(size, 4);
+    free(norm);
+    input_log_free(log);
+    free(f);
+}
+
+
+/* T entries in a check run: a file that gains or loses the tag makes the stamp stale in the next run, a malformed tag is never
+ * current (PL0a_L and XX0A_L), and the tag of another character is another answer from the same listing. */
+static void test_check_run_tags(void)
+{
+    char *dir = tmp_path("run_tag"), *a = util_path_join(dir, "a.c"), *b = util_path_join(dir, "b.c");
+    char *norm = input_log_normalize(dir), *t5, *t6, *bad;
+    char hex5[65], hex6[65], hex10[65];
+    InputLog *l5 = input_log_new(), *l6 = input_log_new();
+    StrBuf sb;
+    unsigned long n0;
+    util_mkdirs(dir);
+    write_file(a, "/* PL05_L */\n");
+    write_file(b, "x\n");
+    input_log_char_tag_scan(dir, "*.c", 5, NULL, hex5);
+    input_log_char_tag_scan(dir, "*.c", 6, NULL, hex6);
+    input_log_char_tag_scan(dir, "*.c", 10, NULL, hex10);
+    CHECK(input_log_add_tag(l5, dir, "*.c", "PL05_L", hex5));
+    CHECK(input_log_add_tag(l6, dir, "*.c", "PL06_L", hex6));
+    t5 = gen_stamp_to_text(l5);
+    t6 = gen_stamp_to_text(l6);
+    CHECK(t5 && t6);
+    n0 = input_log_listing_count();
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(t5));
+    CHECK(gen_stamp_text_current(t6));
+    input_log_check_run_end();
+    CHECK_INT_EQ(input_log_listing_count() - n0, 1); /* one listing of the folder for both tags */
+
+    write_file(b, "/* PL05_L */\n"); /* b gains the tag of 05 */
+    input_log_check_run_begin();
+    CHECK(!gen_stamp_text_current(t5));
+    CHECK(gen_stamp_text_current(t6));
+    input_log_check_run_end();
+    write_file(b, "/* PL06_L */\n"); /* and swaps it for that of 06: 05 is as it was, 06 gains a file */
+    bump_time(b, 5);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(t5));
+    CHECK(!gen_stamp_text_current(t6));
+    input_log_check_run_end();
+    write_file(b, "x\n"); /* the tag lost: both as first */
+    bump_time(b, 10);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(t5));
+    CHECK(gen_stamp_text_current(t6));
+    input_log_check_run_end();
+
+    /* the tag text must be as a stamp writes it: PL, two upper-case hex digits, _L */
+    {
+        const char *tags[] = {"PL0a_L", "XX0A_L", "PL0A_X", "PL0_L"};
+        for (int i = 0; i < 4; i++) {
+            sb_init(&sb);
+            sb_printf(&sb, "T\t%s\t*.c\t%s\t%s\nE\t1\n", norm, tags[i], hex10);
+            bad = sb_take(&sb);
+            CHECK(!gen_stamp_text_current(bad));
+            input_log_check_run_begin();
+            CHECK(!gen_stamp_text_current(bad));
+            input_log_check_run_end();
+            free(bad);
+        }
+        sb_init(&sb);
+        sb_printf(&sb, "T\t%s\t*.c\tPL0A_L\t%s\nE\t1\n", norm, hex10);
+        bad = sb_take(&sb);
+        CHECK(gen_stamp_text_current(bad)); /* the well-formed tag of the same id is */
+        free(bad);
+    }
+    free(t5);
+    free(t6);
+    input_log_free(l5);
+    input_log_free(l6);
+    free(norm);
+    free(b);
+    free(a);
+    free(dir);
+}
+
+/* validated_run: the files the memo index scanned are checked again in the next run, in the same process. */
+static void test_check_run_index(void)
+{
+    char *root = tmp_path("run_index"), *src, *a, *norm, *key, *text;
+    char value[128];
+    InputLog *log = input_log_new();
+    StrBuf sb;
+    util_mkdirs(root);
+    src = util_path_join(root, "src");
+    util_mkdirs(src);
+    a = util_path_join(src, "a.c");
+    write_file(a, "void foo(void) { }\n");
+    norm = input_log_normalize(root);
+    sb_init(&sb);
+    sb_printf(&sb, "%s|foo", norm);
+    key = sb_take(&sb);
+    repo_values_register();
+    CHECK(input_log_value_compute("repo_reach", key, value, sizeof value));
+    input_log_add_value(log, "repo_reach", key, value);
+    text = gen_stamp_to_text(log);
+    CHECK(text != NULL);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(text)); /* builds the memo index of this root and finds it current */
+    CHECK(gen_stamp_text_current(text));
+    input_log_check_run_end();
+    write_file(a, "int x;\n"); /* a scanned file: foo is no longer defined */
+    bump_time(a, 5);
+    input_log_check_run_begin();
+    CHECK(!gen_stamp_text_current(text)); /* a new run looks at the scanned files again */
+    input_log_check_run_end();
+    write_file(a, "void foo(void) { }\n");
+    bump_time(a, 10);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(text));
+    input_log_check_run_end();
+    free(text);
+    free(key);
+    free(norm);
+    free(a);
+    free(src);
+    free(root);
+    input_log_free(log);
+}
+
+/* A state that outlives a run is the state at the moment of its read: a file checked in a run (the answer is kept) and changed
+ * afterwards gets the changed state in the first-read table, not the kept one. */
+static void test_check_run_stored_state(void)
+{
+    char *f = tmp_path("run_stored.txt"), *norm, *text;
+    InputLog *first = input_log_new(), *log = input_log_new();
+    long long size = 0;
+    unsigned long long time = 0;
+    size_t n;
+    unsigned char *bytes;
+    write_file(f, "aaaa");
+    input_log_forget_state(f);
+    input_log_file_state(f, &size, &time); /* a stat, with no first read: the table does not hold the file */
+    input_log_add_file_state(first, f, size, time);
+    text = gen_stamp_to_text(first);
+    input_log_check_run_begin();
+    CHECK(gen_stamp_text_current(text)); /* the F check keeps the state: 4 bytes */
+    write_file(f, "aaaaaaaaaaaa");
+    bump_time(f, 5);
+    input_log_push(log);
+    bytes = util_read_bytes(f, &n); /* the first read of the file: its state is the one now, 12 bytes */
+    free(bytes);
+    input_log_pop();
+    input_log_check_run_end();
+    norm = input_log_normalize(f);
+    CHECK(input_log_file_recorded(log, norm, &size, &time));
+    CHECK_INT_EQ(size, 12);
+    free(norm);
+    free(text);
+    input_log_free(first);
+    input_log_free(log);
+    free(f);
+}
+
 void suite_input_log(void)
 {
     const char *cold_spec = getenv(COLD_ENV);
@@ -1187,6 +1501,11 @@ void suite_input_log(void)
     test_stamp_first_state();
     test_stamp_cache_hit();
     test_stamp_dir();
+    test_check_run();
+    test_first_read_without_log();
+    test_check_run_tags();
+    test_check_run_index();
+    test_check_run_stored_state();
     test_stamp_whole();
     test_snapshot();
     test_note_file_state();

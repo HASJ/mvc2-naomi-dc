@@ -58,6 +58,7 @@ static _Thread_local struct {
     char *snapshot;
 } memo;
 static _Thread_local bool validating;
+static _Thread_local unsigned validated_run; /* the check run (input_log_check_run_serial) in which the memo was last found current */
 
 static void drop(void)
 {
@@ -70,11 +71,15 @@ static void drop(void)
 void repo_values_validate(void)
 {
     bool current;
+    unsigned run = input_log_check_run_serial();
     if (validating || !memo.idx) return;
+    /* inside a check run the disk does not change, so the files the index scanned are checked once, not at every stamp */
+    if (run && validated_run == run) return;
     validating = true;
     current = gen_stamp_text_current(memo.snapshot);
     validating = false;
     if (!current) drop();
+    else validated_run = run;
 }
 
 static CtRepoIndex *check_index(const char *root)

@@ -330,6 +330,16 @@ void input_log_note_read(const char *path)
     SmapVal v;
     StateSource src = {0};
     if (!path || !*path) return;
+    /* nothing records (no log is pushed, or notes are suspended): all this call can do is keep the state of a first read, so a path that
+     * is already kept needs no more than its lookup, with no copy of the path when it is already_full (a drive letter, a separator, no ".", ".." or empty part) */
+    if (!input_log_active() && fill_states_ready && strlen(path) < 512 && already_full(path)) {
+        char buf[512];
+        size_t n = 0;
+        for (; path[n]; n++) buf[n] = path[n] == '\\' ? '/' : path[n];
+        buf[n] = '\0';
+        if (buf[0] >= 'A' && buf[0] <= 'Z') buf[0] = (char)(buf[0] + 32);
+        if (smap_get(&fill_states, buf, &v)) return;
+    }
     norm = input_log_normalize(path);
     if (fill_states_ready && smap_get(&fill_states, norm, &v)) {
         src.first = *(const FileState *)v.p; /* the first read wins */
@@ -524,8 +534,17 @@ void input_log_add_dir_hash(InputLog *log, const char *dir, const char *pattern,
     free(norm);
 }
 
-void input_log_file_state(const char *path, long long *size, unsigned long long *time)
+static _Thread_local unsigned long stat_count;
+
+unsigned long input_log_stat_count(void)
 {
+    return stat_count;
+}
+
+/* One real stat of path (see input_log_file_state). */
+static void stat_state(const char *path, long long *size, unsigned long long *time)
+{
+    stat_count++;
     *size = -1;
     *time = 0;
 #ifdef _WIN32
@@ -547,6 +566,122 @@ void input_log_file_state(const char *path, long long *size, unsigned long long 
     *size = (long long)st.st_size;
     *time = (unsigned long long)st.st_mtime;
 #endif
+}
+
+/* ---- a check run: each answer computed once ----
+ * A caller that checks many stamps against a disk nothing changes meanwhile (gen_movelists --changed) brackets the checks with
+ * input_log_check_run_begin/end. While a run is open on this thread, the state of a path, the listing of a folder (and so its hash) and
+ * the value of a V entry are computed at the first ask and given again at every later one, so a file or a folder that 59 stamps hold is
+ * looked at once. The tables are dropped at the end of the run, so no answer outlives it. Outside a run nothing is kept. */
+typedef struct {
+    StrList names;
+    const uint8_t **masks; /* per name, the tag mask of the file (NULL for a name that is not a .c file); made by the first tag scan */
+    char hash[65];         /* of the names, once hashed */
+    bool hashed;
+} RunListing;
+
+static _Thread_local struct {
+    bool on;
+    unsigned serial;
+    StrMap states;   /* path -> FileState * */
+    StrMap listings; /* dir \n pattern -> RunListing * */
+    StrMap values;   /* domain \n key -> char *: '0' (no such domain) or '1' and the value */
+} run;
+static _Thread_local unsigned run_serial_next;
+static _Thread_local unsigned long listing_count;
+
+unsigned long input_log_listing_count(void)
+{
+    return listing_count;
+}
+
+static void run_free_map(StrMap *m)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(m, &it, &k, &v)) {
+        if (m == &run.listings) {
+            strlist_free(&((RunListing *)v.p)->names);
+            free(((RunListing *)v.p)->masks);
+        }
+        free(v.p);
+    }
+    smap_free(m);
+    smap_init(m);
+}
+
+void input_log_check_run_begin(void)
+{
+    if (run.on) return;
+    run.on = true;
+    run.serial = ++run_serial_next;
+    smap_init(&run.states);
+    smap_init(&run.listings);
+    smap_init(&run.values);
+}
+
+void input_log_check_run_end(void)
+{
+    if (!run.on) return;
+    run_free_map(&run.states);
+    run_free_map(&run.listings);
+    run_free_map(&run.values);
+    run.on = false;
+    run.serial = 0;
+}
+
+unsigned input_log_check_run_serial(void)
+{
+    return run.on ? run.serial : 0;
+}
+
+void input_log_file_state(const char *path, long long *size, unsigned long long *time)
+{
+    stat_state(path, size, time);
+}
+
+void input_log_file_state_cached(const char *path, long long *size, unsigned long long *time)
+{
+    SmapVal v;
+    FileState *st;
+    if (!run.on) {
+        stat_state(path, size, time);
+        return;
+    }
+    if (smap_get(&run.states, path, &v)) {
+        st = v.p;
+    } else {
+        st = util_xcalloc(1, sizeof *st);
+        stat_state(path, &st->size, &st->time);
+        smap_set(&run.states, path, smap_val_p(st));
+    }
+    *size = st->size;
+    *time = st->time;
+}
+
+/* The kept listing of dir for pattern; only inside a run. No note is made. */
+static RunListing *run_listing(const char *dir, const char *pattern)
+{
+    StrBuf sb;
+    char *key;
+    SmapVal v;
+    RunListing *rl;
+    bool was = input_log_suspend(true);
+    sb_init(&sb);
+    sb_printf(&sb, "%s\n%s", dir, pattern);
+    key = sb_take(&sb);
+    if (smap_get(&run.listings, key, &v)) {
+        rl = v.p;
+    } else {
+        rl = util_xcalloc(1, sizeof *rl);
+        listing_count++;
+        rl->names = util_list_dir(dir, pattern);
+        smap_set(&run.listings, key, smap_val_p(rl));
+    }
+    free(key);
+    input_log_suspend(was);
+    return rl;
 }
 
 /* ---- tag entries: the files of a folder that hold the tag PLxx_L of a character ---- */
@@ -582,7 +717,7 @@ static void add_tag(InputLog *log, const char *norm_dir, const char *pattern, co
     free(key);
 }
 
-static bool tag_well_formed(const char *tag)
+bool input_log_tag_well_formed(const char *tag)
 {
     return strlen(tag) == 6 && tag[0] == 'P' && tag[1] == 'L' && isxdigit((unsigned char)tag[2]) &&
            !islower((unsigned char)tag[2]) && isxdigit((unsigned char)tag[3]) && !islower((unsigned char)tag[3]) &&
@@ -592,7 +727,7 @@ static bool tag_well_formed(const char *tag)
 bool input_log_add_tag(InputLog *log, const char *dir, const char *pattern, const char *tag, const char *hash)
 {
     char *norm;
-    if (!tag_well_formed(tag) || strlen(hash) != 64) return false;
+    if (!input_log_tag_well_formed(tag) || strlen(hash) != 64) return false;
     norm = normalize_dir(dir);
     add_tag(log, norm, pattern, tag, hash);
     free(norm);
@@ -671,22 +806,49 @@ static bool name_ends_c(const char *s)
 void input_log_char_tag_scan(const char *dir, const char *pattern, int char_id, StrList *tagged, char hash[65])
 {
     bool was = input_log_suspend(true);
-    StrList names = util_list_dir(dir, pattern), mine = {0};
+    StrList own = {0}, mine = {0};
+    const StrList *names;
+    const uint8_t **masks = NULL;
     int id = char_id & 0xFF;
-    for (size_t i = 0; i < names.n; i++) {
-        char *path;
+    if (run.on) {
+        /* in a check run the masks of the folder's files are looked up once, for the 59 characters */
+        RunListing *rl = run_listing(dir, pattern);
+        if (!rl->masks) {
+            rl->masks = util_xcalloc(rl->names.n ? rl->names.n : 1, sizeof *rl->masks);
+            for (size_t i = 0; i < rl->names.n; i++) {
+                char *path;
+                if (!name_ends_c(rl->names.v[i])) continue;
+                path = util_path_join(dir, rl->names.v[i]);
+                rl->masks[i] = file_tag_mask(path);
+                free(path);
+            }
+        }
+        names = &rl->names;
+        masks = rl->masks;
+    } else {
+        listing_count++;
+        own = util_list_dir(dir, pattern);
+        names = &own;
+    }
+    for (size_t i = 0; i < names->n; i++) {
         const uint8_t *mask;
-        if (!name_ends_c(names.v[i])) continue;
-        path = util_path_join(dir, names.v[i]);
-        mask = file_tag_mask(path);
-        free(path);
-        if (mask[id / 8] & (1u << (id % 8))) strlist_push(&mine, names.v[i]);
+        if (masks) {
+            mask = masks[i];
+            if (!mask) continue;
+        } else {
+            char *path;
+            if (!name_ends_c(names->v[i])) continue;
+            path = util_path_join(dir, names->v[i]);
+            mask = file_tag_mask(path);
+            free(path);
+        }
+        if (mask[id / 8] & (1u << (id % 8))) strlist_push(&mine, names->v[i]);
     }
     input_log_suspend(was);
     input_log_names_hash(&mine, hash);
     if (tagged) *tagged = mine;
     else strlist_free(&mine);
-    strlist_free(&names);
+    strlist_free(&own);
 }
 
 /* ---- value entries ---- */
@@ -710,12 +872,39 @@ void input_log_value_register(const char *domain, InputLogValueFn fn)
     VEC_PUSH(&value_domains, d);
 }
 
-bool input_log_value_compute(const char *domain, const char *key, char *out, size_t cap)
+static bool compute_value(const char *domain, const char *key, char *out, size_t cap)
 {
     bool was = input_log_suspend(true), ok = false;
     for (size_t i = 0; i < value_domains.n && !ok; i++)
         if (!strcmp(value_domains.v[i].domain, domain)) ok = value_domains.v[i].fn(key, out, cap);
     input_log_suspend(was);
+    return ok;
+}
+
+bool input_log_value_compute(const char *domain, const char *key, char *out, size_t cap)
+{
+    StrBuf sb;
+    char *k, *kept;
+    SmapVal v;
+    bool ok;
+    if (!run.on) return compute_value(domain, key, out, cap);
+    sb_init(&sb);
+    sb_printf(&sb, "%s\n%s", domain, key);
+    k = sb_take(&sb);
+    if (smap_get(&run.values, k, &v)) {
+        kept = v.p;
+        ok = kept[0] == '1';
+        if (ok) snprintf(out, cap, "%s", kept + 1);
+    } else {
+        char tmp[256] = "";
+        ok = compute_value(domain, key, tmp, sizeof tmp);
+        kept = util_xmalloc(2 + strlen(tmp));
+        kept[0] = ok ? '1' : '0';
+        strcpy(kept + 1, ok ? tmp : "");
+        smap_set(&run.values, k, smap_val_p(kept));
+        if (ok) snprintf(out, cap, "%s", tmp);
+    }
+    free(k);
     return ok;
 }
 
@@ -807,11 +996,22 @@ void input_log_dir_at(const InputLog *log, size_t i, const char **dir, const cha
 
 void input_log_hash_dir(const char *dir, const char *pattern, char hex[65])
 {
-    bool was = input_log_suspend(true);
-    StrList names = util_list_dir(dir, pattern);
-    input_log_suspend(was);
-    input_log_names_hash(&names, hex);
-    strlist_free(&names);
+    if (run.on) {
+        RunListing *rl = run_listing(dir, pattern);
+        if (!rl->hashed) {
+            input_log_names_hash(&rl->names, rl->hash);
+            rl->hashed = true;
+        }
+        memcpy(hex, rl->hash, 65);
+    } else {
+        bool was = input_log_suspend(true);
+        StrList names;
+        listing_count++;
+        names = util_list_dir(dir, pattern);
+        input_log_suspend(was);
+        input_log_names_hash(&names, hex);
+        strlist_free(&names);
+    }
 }
 
 void input_log_note_log(const InputLog *from)
