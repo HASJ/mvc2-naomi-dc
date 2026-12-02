@@ -47,6 +47,31 @@
 #define	PL03_JHSOUL_TURN		0x1555
 #define	PL03_JHSOUL_PIVOT_Y		40
 
+/* The aimed Soul Fists from the ground (Diagonal Soul Fist, Soul Drain HK): the body sprites of Char_Special 18 (LP, 30
+   degrees), 19 (HP, 60 degrees) and 21 (Soul Drain HK, 45 degrees), rows with the code 2 and up, were turned about her
+   hip, this many dots behind her feet and up. The shot (shl03_00_dsoul_init) starts on the turned point and flies along
+   the angle; the wings' flash (pls03_02_soul_move) is turned about the same hip. The index is 0 for 30, 1 for 60 and
+   2 for 45 degrees. rot is the 16-bit angle the draw turns a work by (the art faces left, so a negative angle raises
+   it; the draw mirrors it with the facing, so it is the same for both facings). */
+#define	PL03_AIM_PIVOT_BACK		44
+#define	PL03_AIM_PIVOT_Y		41
+
+typedef struct PL03_AIM {
+	Float	cos;
+	Float	sin;
+	Sint32	rot;
+} PL03_AIM;
+
+static inline const PL03_AIM *pl03_aim( int ang )
+{
+	static const PL03_AIM tbl[3] = {
+		{ 0.8660254f, 0.5f, -0x1555 },
+		{ 0.5f, 0.8660254f, -0x2aab },
+		{ 0.70710678f, 0.70710678f, -0x2000 },
+	} ;
+	return &tbl[ang] ;
+}
+
 /* Soul Drain and Aerial Soul Drain: their shot, when it hits a player who is not guarding, takes this many gauge points
    (a quarter of a level; a level is 144 points, five levels the most) from the opponent's side and gives them to hers. */
 #define	PL03_DRAIN_POINTS		36
