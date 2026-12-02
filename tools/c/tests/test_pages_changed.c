@@ -35,14 +35,7 @@ void suite_pages_changed(void);
 
 static char *program_path(const char *name)
 {
-    char *dir = util_xstrdup(test_tmp());
-    size_t n = strlen(dir);
-    char *path;
-    while (n && (dir[n - 1] == '/' || dir[n - 1] == '\\')) dir[--n] = '\0';
-    while (n && dir[n - 1] != '/' && dir[n - 1] != '\\') dir[--n] = '\0';
-    path = util_path_join(dir, name);
-    free(dir);
-    return path;
+    return util_path_join(test_build_dir(), name);
 }
 
 static void make_parent(const char *path)

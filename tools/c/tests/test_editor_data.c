@@ -1120,6 +1120,46 @@ static void test_a_missing_program_is_reported(void)
     free(root);
 }
 
+/* The deadline of the two tests below must fall after the stub has printed "ready", and how long cmd.exe takes to start, start
+ * a background ping and print depends on the load (four runner children and other builds). So the deadline is measured, not
+ * assumed: a stub like theirs (a short background ping, then "ready") is timed twice up to the moment "ready" arrives (the
+ * call has no deadline but a cap of a minute), and the deadline is the given base plus five times the larger time. */
+static void warm_on_line(void *ctx, const char *line)
+{
+    if (!strcmp(line, "ready")) *(ULONGLONG *)ctx = GetTickCount64();
+}
+
+static unsigned long warm_ready_ms(const char *name)
+{
+    char *dir = fresh_dir(name);
+    write_file(dir, "warm.cmd", "@echo off\r\nstart \"\" /b ping -n 2 127.0.0.1 >nul 2>&1\r\necho ready\r\n");
+    char *stub = fmt("%s\\warm.cmd", dir);
+    StrList cmd = {0}, lines = {0};
+    strlist_push(&cmd, "cmd.exe");
+    strlist_push(&cmd, "/d");
+    strlist_push(&cmd, "/c");
+    strlist_push(&cmd, stub);
+    int code = 0;
+    char *err = NULL;
+    ULONGLONG ready_at = 0, t0 = GetTickCount64();
+    bool ok = editor_data_run_streaming(&cmd, dir, warm_on_line, &ready_at, 60000, &code, &lines, &err);
+    CHECK(ok);
+    CHECK(ready_at != 0);
+    free(err);
+    strlist_free(&cmd);
+    strlist_free(&lines);
+    free(stub);
+    free(dir);
+    return ready_at ? (unsigned long)(ready_at - t0) : 60000UL;
+}
+
+static unsigned long load_scaled_deadline(const char *name, unsigned long base_ms)
+{
+    unsigned long a = warm_ready_ms(name), b = warm_ready_ms(name);
+    unsigned long d = base_ms + 5UL * (a > b ? a : b);
+    return d > 20000UL ? 20000UL : d; /* below the stubs' 30 s pings, so a stopped tree still shows as stopped */
+}
+
 /* Ohm's finding: at the timeout the child is ended with every process it started. The stub starts a ping of 30 s that writes
  * to the pipe and outlives the stub's own end, then waits 30 s itself; with a deadline of 2 s the call returns -1 in a few
  * seconds, which it can only do once nothing holds the pipe, and the ping is gone. */
@@ -1179,10 +1219,11 @@ static void test_streaming_tree_cleanup(bool abort_callback)
     Grandchildren g = {0};
     int code = 0;
     char *err = NULL;
+    unsigned long deadline = abort_callback ? 30000 : load_scaled_deadline("timeout_warm", 2000);
     ULONGLONG t0 = GetTickCount64();
     void (*old_hook)(const char *) = util_die_hook;
     bool ok = editor_data_run_streaming(&cmd, dir, abort_callback ? abort_on_line : on_timeout_line, &g,
-                                        abort_callback ? 30000 : 2000, &code, &lines, &err);
+                                        deadline, &code, &lines, &err);
     CHECK(ok == !abort_callback);
     CHECK(util_die_hook == old_hook);
     if (abort_callback) CHECK(err && strstr(err, "injected progress callback failure"));
@@ -1190,8 +1231,11 @@ static void test_streaming_tree_cleanup(bool abort_callback)
     ULONGLONG took = GetTickCount64() - t0;
     free(err);
     CHECK_INT_EQ(code, -1);
-    if (took >= 10000) printf("  the call took %llu ms\n", (unsigned long long)took);
-    CHECK(took < 10000);
+    /* The 30 s pings outlive the call: a return before they end shows the whole tree was stopped. The bound does not follow
+     * the 30 s deadline of the abort variant, or a failure path that left the tree running would still pass. */
+    ULONGLONG bound = abort_callback ? 10000 : deadline + 8000;
+    if (took >= bound) printf("  the call took %llu ms\n", (unsigned long long)took);
+    CHECK(took < bound);
     CHECK(line_index(&lines, "ready") != (size_t)-1);
     CHECK(g.n >= 1); /* the started ping was found while it ran */
     for (size_t i = 0; i < g.n; i++) {
@@ -1210,6 +1254,7 @@ static void test_streaming_tree_cleanup(bool abort_callback)
  * evidence that the whole job has finished. */
 static void test_streaming_waits_for_quiet_descendant(void)
 {
+    unsigned long deadline = load_scaled_deadline("quiet_warm", 1500);
     char *dir = fresh_dir("quiet_descendant");
     write_file(dir, "stub.cmd",
                "@echo off\r\n"
@@ -1225,9 +1270,9 @@ static void test_streaming_waits_for_quiet_descendant(void)
     int code = 0;
     char *err = NULL;
     ULONGLONG t0 = GetTickCount64();
-    CHECK(editor_data_run_streaming(&cmd, dir, NULL, NULL, 600, &code, &lines, &err));
+    CHECK(editor_data_run_streaming(&cmd, dir, NULL, NULL, deadline, &code, &lines, &err));
     CHECK_INT_EQ(code, -1);
-    CHECK(GetTickCount64() - t0 < 10000);
+    CHECK(GetTickCount64() - t0 < deadline + 8000); /* the 30 s ping outlives the deadline */
     CHECK(line_index(&lines, "ready") != (size_t)-1);
     free(err);
     strlist_free(&cmd);

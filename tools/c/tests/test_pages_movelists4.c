@@ -19,16 +19,10 @@ void suite_pages_movelists4(void);
 
 #define N_OF(a) (sizeof(a) / sizeof((a)[0]))
 
-/* the folder of the test runner: test_tmp() is <build>/test_tmp */
+/* the build directory (the same in every parallel child, whose test_tmp() is <build>/test_tmp/job<k>) */
 static char *program_path(const char *name)
 {
-    char *dir = util_xstrdup(test_tmp());
-    size_t n = strlen(dir);
-    while (n && (dir[n - 1] == '/' || dir[n - 1] == '\\')) dir[--n] = '\0';
-    while (n && dir[n - 1] != '/' && dir[n - 1] != '\\') dir[--n] = '\0';
-    char *path = util_path_join(dir, name);
-    free(dir);
-    return path;
+    return util_path_join(test_build_dir(), name);
 }
 
 /* gm.main(args): the exit code of gen_movelists with these arguments; -1 when it could not start. */
