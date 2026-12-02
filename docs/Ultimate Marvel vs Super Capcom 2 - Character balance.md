@@ -61,7 +61,8 @@
     - 623LP: until Ken leaves the ground
     - j623LP: only in the first half of the rise
     - 623HP and j623HP: from the first hit's touch until the frame before the second hit starts; the LP limits don't apply
-      - Both have three hits. The start frames of both carry no attack box (atck_no 52 on the ground, 80 in the air). On the ground the first hit is atck_no 55, the second 56 and the third 57; in the air the first is 56 and the second and third are 57
+      - Both have three hits. Counted from the move's first frame, with no hit stop: 623HP hits from frames 3, 5 and 9 (the third stays out to frame 34), so its window is frames 3 to 4; j623HP hits from frames 5, 9 and 11 (the third stays out to frame 34, the end of the rise), so its window is frames 5 to 8. A hit stop in the window adds its frames to it
+      - The code names the hits by their attack rows (atck_no, rows of hit_dt_27), not frames: 55, 56 and 57 on the ground, 56, 57 and 57 in the air. The start frames carry no attack box (rows 52 on the ground, 80 in the air)
     - A first hit that missed leaves no window at all
   - [x] Cancelling a special into a dash costs 33% gauge units (a third of a level) on hit and three times that, 100%, when blocked
   - [x] Cancelling a hyper costs 100% gauge units, on hit or blocked
