@@ -229,7 +229,7 @@
 - Soul Fist
   - [] Dash cancellable
     - On the ground, during the Soul Fist animation, Morrigan can cancel it into Up+Dash, which uses her aerial Up+Dash movement arc
-  - [] Lower recovery
+  - Recovery stays at 35 frames on the ground: with the dash cancel it does not need to be lower (ruling of 2026-12-02, which withdrew the planned "lower recovery")
 - Shadow Blade
   - [] Both strengths cause a soft knockdown
   - [] Can be done in the air
