@@ -186,7 +186,8 @@ void state_groups_entry_free(SgEntry *e);
 SgItemPtrs state_groups_entry_anims(const SgEntry *e);
 SgItemPtrs state_groups_entry_hits(const SgEntry *e);
 /* True when `it` belongs to the animation strip of the move entry `e`: e is a "move" entry, it is an "anim" item and no effect
- * object plays it. The editor strip and the tree view share this rule. */
+ * object plays it. The editor strip and the tree view share this rule: the tree lists these items as rows under the entry, or
+ * under the row of each branch that plays them. */
 bool state_groups_item_in_strip(const SgEntry *e, const SgItem *it);
 /* The "branch" item of `e` for SG_BRANCH_GROUND or SG_BRANCH_AIR, or NULL (an entry that is not split has none). */
 const SgItem *state_groups_entry_branch(const SgEntry *e, unsigned branch);

@@ -141,21 +141,139 @@ static void test_darkness_illusion_splits_into_a_ground_and_an_air_strip(void)
         tkc_update(tk);
         CHECK_INT_EQ(app->strip_branch, SG_BRANCH_AIR);
         CHECK(app->current_action && app->current_action->group == 22 && app->current_action->anim_idx == 14);
+        char *sel = selected_iid(app);
+        CHECK(sel && !strcmp(sel, pick)); /* the picked branch row stays highlighted */
+        free(sel);
+        /* a sync of the highlight goes to the state under the cursor, in the Air branch */
         app_sync_tree_highlight(app);
+        const int64_t air_first[2] = {22, 14};
+        const char *afirst = move_tree_view_find_state(app->move_tree, e, SG_BRANCH_AIR, air_first);
+        sel = selected_iid(app);
+        CHECK(afirst != NULL && sel && !strcmp(sel, afirst));
+        free(sel);
+        free(pick);
+    }
+    app_test_shared_end();
+}
+
+/* The branch rows list their states: Ground 22:05 first, Air 22:14 first, each branch's members in its play order; a state of
+ * both (the finish 22:19) has a row under each. A pick of an Air state row opens the Air strip with the cursor on that state's
+ * first frame and keeps that row highlighted; a pick of a Ground state row, the Ground strip; the strip cursor into another
+ * state moves the highlight to that state's row; go to a state of one branch lands on its row under that branch. */
+static void test_the_branch_rows_list_their_states(void)
+{
+    OPEN(app, 0x03);
+    app_populate_move_tree(app);
+    const SgEntry *e = entry_named(app, "Darkness Illusion");
+    CHECK(e != NULL);
+    MoveTreeView *mt = app->move_tree;
+    const SgItem *g = e ? state_groups_entry_branch(e, SG_BRANCH_GROUND) : NULL;
+    const SgItem *a = e ? state_groups_entry_branch(e, SG_BRANCH_AIR) : NULL;
+    const char *gid = mt && g ? move_tree_view_find_branch(mt, e, SG_BRANCH_GROUND) : NULL;
+    const char *aid = mt && a ? move_tree_view_find_branch(mt, e, SG_BRANCH_AIR) : NULL;
+    CHECK(gid != NULL && aid != NULL);
+    if (!gid || !aid) {
+        app_test_shared_end();
+        return;
+    }
+    char *gcopy = util_xstrdup(gid), *acopy = util_xstrdup(aid);
+    const SgItem *branches[2] = {g, a};
+    const char *bids[2] = {gcopy, acopy};
+    for (int b = 0; b < 2; b++) {
+        TKC(tk, move_tree_view_view(mt), "children", bids[b]);
+        StrList kids = tkc_result_list(tk);
+        size_t states = 0;
+        for (size_t i = 0; i < kids.n; i++) {
+            const SgItem *it = NULL;
+            CHECK(move_tree_view_row(mt, kids.v[i], NULL, &it) && it != NULL);
+            if (!it || !state_groups_item_in_strip(e, it)) continue;
+            CHECK(states < branches[b]->n_members && it == branches[b]->members[states]); /* the branch's play order */
+            states++;
+        }
+        CHECK_INT_EQ(states, branches[b]->n_members);
+        /* the states come first under the branch row: Ground 22:05, Air 22:14 */
+        const SgItem *first = NULL;
+        CHECK(kids.n > 0 && move_tree_view_row(mt, kids.v[0], NULL, &first) && first == branches[b]->members[0]);
+        if (first) CHECK(first->ref[0] == 22 && first->ref[1] == (b ? 14 : 5));
+        strlist_free(&kids);
+    }
+    /* no state row is directly under the entry row, and the finish is under both branches */
+    const char *eid = move_tree_view_find(mt, e->key, NULL, NULL, NULL);
+    CHECK(eid != NULL);
+    if (eid) {
+        TKC(tk, move_tree_view_view(mt), "children", eid);
+        StrList kids = tkc_result_list(tk);
+        for (size_t i = 0; i < kids.n; i++) {
+            const SgItem *it = NULL;
+            CHECK(move_tree_view_row(mt, kids.v[i], NULL, &it));
+            CHECK(!it || !state_groups_item_in_strip(e, it));
+        }
+        strlist_free(&kids);
+    }
+    const int64_t finish[2] = {22, 19};
+    const char *fg = move_tree_view_find_state(mt, e, SG_BRANCH_GROUND, finish);
+    const char *fa = move_tree_view_find_state(mt, e, SG_BRANCH_AIR, finish);
+    CHECK(fg != NULL && fa != NULL && (!fg || !fa || strcmp(fg, fa) != 0));
+    if (fg) {
+        TKC(tk, move_tree_view_view(mt), "parent", fg);
+        CHECK_STR_EQ(tkc_result(tk), gcopy);
+    }
+    if (fa) {
+        TKC(tk, move_tree_view_view(mt), "parent", fa);
+        CHECK_STR_EQ(tkc_result(tk), acopy);
+    }
+
+    /* a pick of an Air state row (22:21, air only): the Air strip opens at that state's first frame, the row stays */
+    const int64_t air_state[2] = {22, 21};
+    const char *as = move_tree_view_find_state(mt, e, SG_BRANCH_AIR, air_state);
+    CHECK(as != NULL);
+    if (as) {
+        char *pick = util_xstrdup(as);
+        move_tree_view_pick(mt, pick);
+        tkc_update(tk);
+        CHECK_INT_EQ(app->strip_branch, SG_BRANCH_AIR);
+        CHECK(app->current_action && app->current_action->group == 22 && app->current_action->anim_idx == 21);
+        CHECK(strip_has(app, 22, 14) && !strip_has(app, 22, 5));
+        CHECK(app->current_frame_idx > 0);
+        CHECK_INT_EQ(app->current_frame_idx, app_current_state_first_frame(app));
+        CHECK_INT_EQ(app->current_frame_idx, app_action_first_frame(app));
         char *sel = selected_iid(app);
         CHECK(sel && !strcmp(sel, pick));
         free(sel);
-        /* goto of a state of the Ground branch only selects the Ground row */
-        const SgItem *ground_state = g->members[0];
-        CHECK(move_tree_view_goto(app->move_tree, e, ground_state));
-        tkc_update(tk);
+        /* the strip cursor into the strip's first state: the highlight goes to that state's row, under the Air branch */
+        app_first_frame(app);
+        const int64_t air_first[2] = {22, 14};
+        const char *af = move_tree_view_find_state(app->move_tree, e, SG_BRANCH_AIR, air_first);
         sel = selected_iid(app);
-        const char *gnow = move_tree_view_find_branch(app->move_tree, e, SG_BRANCH_GROUND);
-        CHECK(sel && gnow && !strcmp(sel, gnow));
+        CHECK(af != NULL && sel && !strcmp(sel, af));
         free(sel);
-        CHECK_INT_EQ(app->strip_branch, SG_BRANCH_GROUND);
         free(pick);
     }
+    /* the finish 22:19 under the Ground branch opens the Ground strip, though the Air strip was open */
+    fg = move_tree_view_find_state(app->move_tree, e, SG_BRANCH_GROUND, finish);
+    if (fg) {
+        char *pick = util_xstrdup(fg);
+        move_tree_view_pick(app->move_tree, pick);
+        tkc_update(tk);
+        CHECK_INT_EQ(app->strip_branch, SG_BRANCH_GROUND);
+        CHECK(app->current_action && app->current_action->group == 22 && app->current_action->anim_idx == 19);
+        CHECK(strip_has(app, 22, 5));
+        char *sel = selected_iid(app);
+        CHECK(sel && !strcmp(sel, pick));
+        free(sel);
+        free(pick);
+    }
+    /* go to a state of the Air branch only lands on its row under that branch, the Air strip opening at it */
+    CHECK(move_tree_view_goto(app->move_tree, e, a->members[0]));
+    tkc_update(tk);
+    const char *af = move_tree_view_find_state(app->move_tree, e, SG_BRANCH_AIR, a->members[0]->ref);
+    char *sel = selected_iid(app);
+    CHECK(af != NULL && sel && !strcmp(sel, af));
+    free(sel);
+    CHECK_INT_EQ(app->strip_branch, SG_BRANCH_AIR);
+    CHECK(app->current_action && app->current_action->anim_idx == 14);
+    free(gcopy);
+    free(acopy);
     app_test_shared_end();
 }
 
@@ -195,12 +313,33 @@ static void test_ken_keeps_his_air_versions_as_entries_of_their_own(void)
     for (size_t f = 0; t && f < t->folders.n; f++)
         for (size_t i = 0; i < t->folders.v[f]->entries.n; i++) split += state_groups_entry_split(t->folders.v[f]->entries.v[i]);
     CHECK_INT_EQ(split, 0);
+    /* a move that is not split lists its strip states under its entry row, in the strip's order */
+    if (ground && app->move_tree) {
+        const char *eid = move_tree_view_find(app->move_tree, ground->key, NULL, NULL, NULL);
+        SgItemPtrs strip = state_groups_strip_items(ground, 0);
+        CHECK(eid != NULL && strip.n > 0);
+        if (eid) {
+            TKC(tk, move_tree_view_view(app->move_tree), "children", eid);
+            StrList kids = tkc_result_list(tk);
+            size_t at = 0;
+            for (size_t i = 0; i < kids.n; i++) {
+                const SgItem *it = NULL;
+                if (!move_tree_view_row(app->move_tree, kids.v[i], NULL, &it) || !it || !state_groups_item_in_strip(ground, it)) continue;
+                CHECK(at < strip.n && it == strip.v[at]);
+                at++;
+            }
+            CHECK_INT_EQ(at, strip.n);
+            strlist_free(&kids);
+        }
+        VEC_FREE(&strip);
+    }
     app_test_shared_end();
 }
 
 void suite_move_branches(void)
 {
     test_darkness_illusion_splits_into_a_ground_and_an_air_strip();
+    test_the_branch_rows_list_their_states();
     test_shadow_blade_has_an_air_branch();
     test_ken_keeps_his_air_versions_as_entries_of_their_own();
     app_test_shared_close();

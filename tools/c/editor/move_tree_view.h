@@ -72,13 +72,19 @@ const SgTree *move_tree_view_tree(const MoveTreeView *v);
 void move_tree_view_apply_theme(MoveTreeView *v, const Theme *th); /* NULL: "#7a8699" */
 /* The caller keeps the tree alive until the next set_tree or the view's end; NULL allowed. */
 void move_tree_view_set_tree(MoveTreeView *v, const SgTree *tree);
-/* The rows of a "move" entry leave out the items its animation strip holds (state_groups_item_in_strip); the entry row stands for them
- * (the shared mark, the tooltip). The items stay in the model, and the filter and the match list still match them. */
+/* Every item of an entry has a row, the strip states of a "move" entry (state_groups_item_in_strip) among them: they are
+ * children of the entry's row, in the strip's play order, or on an entry split into a Ground and an Air branch (a "branch"
+ * item) children of the row of each branch that plays them, in that branch's order (a state both play is under both). Under
+ * a search a state that matches gets its branch row too. The hit and version rows are children of the entry (a hit of one
+ * branch only of that branch). The entry row still carries the shared mark and tooltip when one of its states is shared. */
 void move_tree_view_render(MoveTreeView *v);
 void move_tree_view_focus_search(MoveTreeView *v);
 void move_tree_view_set_search(MoveTreeView *v, const char *text);
-/* An item with no row (in the strip of its move entry) selects the entry row and calls on_pick(entry, item) with that item. */
+/* Selects the row of the item (the entry's row for NULL) and picks it, going to its row in the tree; a state of a split entry
+ * has a row under each branch that plays it: the one under `branch` (SG_BRANCH_GROUND, SG_BRANCH_AIR; 0 for the first, the
+ * Ground one) when the state is in it. */
 bool move_tree_view_goto(MoveTreeView *v, const SgEntry *entry, const SgItem *item);
+bool move_tree_view_goto_branch(MoveTreeView *v, const SgEntry *entry, const SgItem *item, unsigned branch);
 void move_tree_view_pick_focused(MoveTreeView *v);
 void move_tree_view_fold(MoveTreeView *v, bool opened);
 void move_tree_view_pick(MoveTreeView *v, const char *iid);
@@ -89,6 +95,13 @@ const char *move_tree_view_find(const MoveTreeView *v, const char *key, const ch
 const char *move_tree_view_find_version(const MoveTreeView *v, const SgEntry *entry, const char *version_key);
 /* The "branch" row of a split `entry` for SG_BRANCH_GROUND or SG_BRANCH_AIR, or NULL. */
 const char *move_tree_view_find_branch(const MoveTreeView *v, const SgEntry *entry, unsigned branch);
+/* The row of the strip state `ref` (group, anim) of the move entry `entry` (a stub with a key will do), or NULL. On a split
+ * entry the row under `branch` when the state is in it, else the first row of the state; 0 asks for the first. */
+const char *move_tree_view_find_state(const MoveTreeView *v, const SgEntry *entry, unsigned branch, const int64_t *ref);
+/* While on_pick runs for a state row under a Ground or Air branch row: that branch (SG_BRANCH_GROUND, SG_BRANCH_AIR); else 0. */
+unsigned move_tree_view_pick_branch(const MoveTreeView *v);
+/* The selected row's entry and item (*item NULL for an entry row); false when no row is selected. */
+bool move_tree_view_selected(const MoveTreeView *v, const SgEntry **entry, const SgItem **item);
 void move_tree_view_highlight(MoveTreeView *v, const char *iid);   /* NULL is nothing */
 StrList move_tree_view_iids(const MoveTreeView *v, const char *kind); /* "entry" or "item" */
 /* _rows[iid]: false for a folder or an unknown iid; *item is NULL for an entry row. */

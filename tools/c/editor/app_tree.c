@@ -479,7 +479,12 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     int64_t ref0 = item->ref[0], ref1 = item->ref[1];
     char *ikey = util_xstrdup(item->key ? item->key : "");
     adopt_entry(app, key);
-    if (!strcmp(kind, "anim")) app_jump_to_state(app, ref0, ref1, sync);
+    if (!strcmp(kind, "anim")) {
+        /* a state of a move's strip: the strip of its entry or of the branch it is listed under, the cursor on its first frame */
+        unsigned pb = move_tree_view_pick_branch(app->move_tree);
+        if (pb) app->strip_branch = pb;
+        app_jump_to_state(app, ref0, ref1, sync);
+    }
     else if (!strcmp(kind, "branch")) /* a Ground or Air branch of the move: its strip, from its first state */
         app_open_tree_branch(app, app_tree_entry_by_key(app, key), (unsigned)ref0, sync);
     else if (!strcmp(kind, "ver")) app_set_version(app, ikey); /* a version of the move: what the Version box did */
@@ -511,7 +516,7 @@ static bool entry_has_state(const SgEntry *e, int64_t group, int64_t anim)
     return false;
 }
 
-/* True when `e` is a move entry whose animation strip holds the state (an item the tree draws no row for). */
+/* True when `e` is a move entry whose animation strip holds the state (the tree lists it as a row of that entry or of a branch). */
 static bool entry_strip_has_state(const SgEntry *e, int64_t group, int64_t anim)
 {
     for (size_t i = 0; i < e->items.n; i++)
@@ -549,13 +554,27 @@ const SgEntry *app_current_tree_entry(const App *app)
     return found ? found : first;
 }
 
+/* The row to highlight for the state `ref` under the move entry `entry` (NULL: the entry the state is listed under). A
+ * state of a move's strip is its own row, under the branch the strip shows on a split entry; the version, branch and entry
+ * rows come after it. */
+static const char *highlight_row(App *app, const SgEntry *entry, const char *prefer, const int64_t *ref)
+{
+    if (entry && entry_strip_has_state(entry, ref[0], ref[1])) {
+        const char *iid = move_tree_view_find_state(app->move_tree, entry, app->strip_branch, ref);
+        if (!iid && app->current_version_key) iid = move_tree_view_find_version(app->move_tree, entry, app->current_version_key);
+        if (!iid && app->strip_branch) iid = move_tree_view_find_branch(app->move_tree, entry, app->strip_branch);
+        if (!iid) iid = move_tree_view_find(app->move_tree, entry->key, NULL, NULL, NULL);
+        return iid;
+    }
+    SgEntry want = {0};
+    want.key = (char *)prefer;
+    return move_tree_view_find(app->move_tree, NULL, "anim", ref, prefer ? &want : NULL);
+}
+
 /* _sync_tree_highlight */
 void app_sync_tree_highlight(App *app)
 {
     if (!app->move_tree || !app->current_action) return;
-    /* The entry the state is shown in, found before tree_prefer is taken: a Special's or Hyper's editor move has no entry
-     * of its own (its catalog move's entry shows it), so the editor move's key alone finds nothing. */
-    const SgEntry *entry = app_current_tree_entry(app);
     char *prefer = app->tree_prefer;
     app->tree_prefer = NULL;
     if (!prefer) {
@@ -563,20 +582,20 @@ void app_sync_tree_highlight(App *app)
         else if (app->current_move) prefer = cat_key(app->current_move);
     }
     int64_t ref[2] = {app->current_action->group, app->current_action->anim_idx};
-    const char *iid = NULL;
-    if (entry && entry_strip_has_state(entry, ref[0], ref[1])) {
-        /* A move shows its strip as one row: the version row that is open, else the row of the branch the strip shows
-         * (a split entry), else the entry's. */
-        if (app->current_version_key) iid = move_tree_view_find_version(app->move_tree, entry, app->current_version_key);
-        if (!iid && app->strip_branch) iid = move_tree_view_find_branch(app->move_tree, entry, app->strip_branch);
-        if (!iid) iid = move_tree_view_find(app->move_tree, entry->key, NULL, NULL, NULL);
-    } else {
-        SgEntry want = {0};
-        want.key = prefer;
-        iid = move_tree_view_find(app->move_tree, NULL, "anim", ref, prefer ? &want : NULL);
-    }
-    move_tree_view_highlight(app->move_tree, iid);
+    const SgEntry *entry = prefer ? tree_entry_by_key(app->sg_tree, prefer) : NULL;
+    move_tree_view_highlight(app->move_tree, highlight_row(app, entry, prefer, ref));
     free(prefer);
+}
+
+/* The strip cursor went into another state: the highlight goes to that state's row under the entry of the row that is
+ * highlighted, when that entry lists the state. */
+void app_follow_tree_highlight(App *app)
+{
+    const SgEntry *entry = NULL;
+    if (!app->move_tree || !app->current_action || !move_tree_view_selected(app->move_tree, &entry, NULL) || !entry) return;
+    int64_t ref[2] = {app->current_action->group, app->current_action->anim_idx};
+    if (!entry_has_state(entry, ref[0], ref[1])) return;
+    move_tree_view_highlight(app->move_tree, highlight_row(app, entry, entry->key, ref));
 }
 
 /* app_free can run after tkc_free, which suppresses the tree's destroy callback. A non-NULL move_tree can therefore

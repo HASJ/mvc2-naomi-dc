@@ -2,7 +2,7 @@
  * three (about three minutes). Abyss (0x18-0x1a) is out of scope (user ruling, 2026-11-24).
  *   - a regular sequence shows only its own frames;
  *   - every "move" entry of the tree opens one strip with all its non-effect animation states, per version;
- *   - the tree draws no row for a non-effect animation item of a "move" entry (its strip holds it).
+ *   - the tree lists every strip state of a "move" entry as a row of its own, under the entry or under its branch.
  * New tests, no Python case behind them. The single-character checks of a strip are in test_app_dock.c. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -199,34 +199,92 @@ static void test_every_move_entry_shows_its_states_as_one_strip(App *app)
     strlist_free(&items);
 }
 
-/* No row of the tree belongs to a move entry and one of its non-effect animation items: its strip holds those, and the entry's
- * own row stands for them. The rows that stay are the version, hit and effect rows. */
-static void test_no_row_shows_a_state_of_a_moves_strip(App *app)
+/* Every strip state of a move entry has its own row: under the entry's row, in the strip's order, or on a split entry under the
+ * row of each branch that plays it, in that branch's order; no state row of a split entry is directly under the entry's row.
+ * The last state of each strip is picked through its row: it becomes the current state, the cursor on its first frame. */
+static void test_every_strip_state_has_its_row(App *app)
 {
     MoveTreeView *mt = app->move_tree;
     CHECK(app->sg_tree != NULL && mt != NULL);
     if (!app->sg_tree || !mt) return;
-    StrList items = move_tree_view_iids(mt, "item");
-    size_t strip_less = 0;
-    for (size_t k = 0; k < items.n; k++) {
-        const SgEntry *e = NULL;
-        const SgItem *it = NULL;
-        if (!move_tree_view_row(mt, items.v[k], &e, &it) || !e || !it) continue;
-        if (state_groups_item_in_strip(e, it)) {
-            fprintf(stderr, "row of a strip state: char %02X %s / %s\n", app->char_id, e->name, it->name);
-            strip_less++;
+    size_t bad = 0, rows = 0;
+    for (size_t f = 0; f < app->sg_tree->folders.n; f++)
+        for (size_t i = 0; i < app->sg_tree->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = app->sg_tree->folders.v[f]->entries.v[i];
+            if (strcmp(e->kind, "move")) continue;
+            const char *eid = move_tree_view_find(mt, e->key, NULL, NULL, NULL);
+            if (!eid) {
+                bad++;
+                continue;
+            }
+            char *eid_copy = util_xstrdup(eid);
+            bool split = state_groups_entry_split(e);
+            for (unsigned b = 0; b < (split ? 2u : 1u); b++) {
+                unsigned bit = !split ? 0 : b ? SG_BRANCH_AIR : SG_BRANCH_GROUND;
+                SgItemPtrs strip = state_groups_strip_items(e, bit);
+                const char *parent = split ? move_tree_view_find_branch(mt, e, bit) : eid_copy;
+                if (!parent) {
+                    bad++;
+                    VEC_FREE(&strip);
+                    continue;
+                }
+                char *pcopy = util_xstrdup(parent);
+                TKC(app->tk, move_tree_view_view(mt), "children", pcopy);
+                StrList kids = tkc_result_list(app->tk);
+                size_t at = 0;
+                for (size_t k = 0; k < kids.n; k++) {
+                    const SgItem *it = NULL;
+                    if (!move_tree_view_row(mt, kids.v[k], NULL, &it) || !it || !state_groups_item_in_strip(e, it)) continue;
+                    if (at >= strip.n || it != strip.v[at]) bad++;
+                    at++;
+                    rows++;
+                }
+                if (at != strip.n) {
+                    fprintf(stderr, "state rows: char %02X %s lists %zu of %zu strip states%s\n", app->char_id, e->name, at, strip.n,
+                            split ? (b ? " (Air)" : " (Ground)") : "");
+                    bad++;
+                }
+                strlist_free(&kids);
+                free(pcopy);
+                if (split) {
+                    TKC(app->tk, move_tree_view_view(mt), "children", eid_copy);
+                    StrList top = tkc_result_list(app->tk);
+                    for (size_t k = 0; k < top.n; k++) {
+                        const SgItem *it = NULL;
+                        if (move_tree_view_row(mt, top.v[k], NULL, &it) && it && state_groups_item_in_strip(e, it)) bad++;
+                    }
+                    strlist_free(&top);
+                }
+                if (strip.n) {
+                    const SgItem *last = strip.v[strip.n - 1];
+                    const char *sid = move_tree_view_find_state(mt, e, bit, last->ref);
+                    char *pick = sid ? util_xstrdup(sid) : NULL;
+                    if (!pick) {
+                        bad++;
+                    } else {
+                        move_tree_view_pick(mt, pick);
+                        free(pick);
+                        if (!app->current_action || app->current_action->group != last->ref[0] ||
+                            app->current_action->anim_idx != last->ref[1]) {
+                            fprintf(stderr, "state pick: char %02X %s / %s did not open the state\n", app->char_id, e->name, last->name);
+                            bad++;
+                        }
+                    }
+                }
+                VEC_FREE(&strip);
+            }
+            free(eid_copy);
         }
-    }
-    CHECK_INT_EQ(strip_less, 0);
-    strlist_free(&items);
+    CHECK_INT_EQ(bad, 0);
+    CHECK(rows > 0);
 }
 
-/* One character of the whole-cast loop: the tree's rows, the regular sequences, then every move entry. */
+/* One character of the whole-cast loop: the regular sequences, every move entry, then the tree's state rows. */
 static void test_the_whole_cast_one_character(App *app)
 {
-    test_no_row_shows_a_state_of_a_moves_strip(app);
     test_a_regular_sequence_shows_only_its_own_frames(app);
     test_every_move_entry_shows_its_states_as_one_strip(app);
+    test_every_strip_state_has_its_row(app);
 }
 
 static bool abyss_id(int c)

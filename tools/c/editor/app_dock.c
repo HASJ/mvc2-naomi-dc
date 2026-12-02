@@ -1012,7 +1012,7 @@ int64_t app_action_first_frame(const App *app)
 
 
 /* current_action and current_seq become the state `act` (the one under the cursor, or the strip's first one when a move is
- * picked); what shows the state is refreshed (chips, the action box, the cancel panel, the canvas): not the hit row, the
+ * picked); what shows the state is refreshed (chips, the action box, the cancel panel, the canvas, the tree highlight): not the hit row, the
  * cursor, the move or the version. */
 static void strip_follow(App *app, const ActionEntry *act, CharSequence *seq)
 {
@@ -1023,6 +1023,7 @@ static void strip_follow(App *app, const ActionEntry *act, CharSequence *seq)
     app_sync_action_choice(app);
     app_sync_cancel_to_ui(app);
     app_redraw_canvas(app);
+    app_follow_tree_highlight(app);
 }
 
 /* current_action and current_seq follow the cursor: when it crosses into another state of the strip, that state is the
