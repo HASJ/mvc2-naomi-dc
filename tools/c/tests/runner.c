@@ -2,7 +2,8 @@
  *
  * Usage: runner [--jobs N] [--timeout S] [--no-times] [--exact NAME ...] [filter ...]. A suite runs when its name
  * contains a filter or is one of the --exact names; with neither, all of them run. --no-times leaves the suite_times
- * files alone (the children of a parallel run get it), as does MVC2_TEST_NO_TIMES=1 in the environment. The suite list
+ * files alone (the children of a parallel run get it; gen_movelists' load-balance cache in suite_times/gen_ms is
+ * written regardless), as does MVC2_TEST_NO_TIMES=1 in the environment. The suite list
  * comes from test_suites.inc, which CMake writes from the test_*.c files. Any other --option belongs to a helper
  * process a test starts (the test program run again); it selects nothing, so a lone unknown option runs no suite,
  * and it makes the run stay in this process.

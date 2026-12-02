@@ -86,6 +86,8 @@ target_include_directories(tools_c_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR} ${C
 target_compile_definitions(tools_c_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROOT_DIR}"
   MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
 target_link_libraries(tools_c_tests PRIVATE mvc2tools)
+# the pages store runs the built gen_movelists (tests/test_pages_generated.c), so a build of the tests builds it too
+add_dependencies(tools_c_tests gen_movelists)
 
 enable_testing()
 add_test(NAME tools_c_tests COMMAND tools_c_tests)

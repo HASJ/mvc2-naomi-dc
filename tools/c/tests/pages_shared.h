@@ -1,11 +1,15 @@
-/* The pages that the pages suites share: every character's page is built at most once per run of tools_c_tests, by
- * the first suite that asks for it, and kept until the run ends. test_pages_generated.c holds the store.
+/* The pages that the pages suites share: every character's page is made once per process of tools_c_tests, by the first
+ * suite that asks for any page, and kept until the run ends. test_pages_generated.c holds the store.
  *
- * Each page is built as gen_movelists builds it, with no measured file merged: the repository's default disc, the
- * damage durations of Ryu's binary data as ref_damage, the bounce rules, and the routine run on. The caches of the page
- * build and the readers are cleared before and after each build, so a page built after a suite set a test override
- * cannot keep a result of that override. Only the page is kept, not the character's data or catalog: the 32-bit runner
- * holds 59 pages. A suite that changes a page (a merge of measurements) takes a copy. */
+ * The store is filled by one run of the built gen_movelists (`--dump-pages <test_tmp>/store --no-measured`, its default
+ * parallel --jobs, hidden), loaded with the page reader: the pages are what gen_movelists builds with no measured file
+ * merged (the repository's default disc, the routine run on). Nothing is built in the runner's own process. A run that
+ * cannot start, times out (10 minutes) or ends with any code but 0 and 1 leaves no character a page; one that ends with 1
+ * (jobs failed) has the pages on disk loaded, and a character with no page file or a "generation failed" page has none.
+ * The failure is printed and every suite that asks for a page it lacks fails a check. The load-balance times of
+ * gen_movelists (char_XX.ms) are kept in <build>/suite_times/gen_ms/, also under --no-times. Only the page
+ * is kept, not the character's data or catalog: the 32-bit runner holds 59 pages. A suite that changes a page (a merge
+ * of measurements) takes a copy. */
 #ifndef MVC2TOOLS_TESTS_PAGES_SHARED_H
 #define MVC2TOOLS_TESTS_PAGES_SHARED_H
 
@@ -25,7 +29,7 @@ bool pages_shared_copy(int cid, GenCharPage *out);
 const GenRow *pages_shared_row(const GenCharPage *page, const char *move_id);
 /* Clears the caches of the page build and of the readers. */
 void pages_shared_clear_caches(void);
-/* A fresh build of the page of cid, built as the store builds its pages but not kept, for a case that has set a test
+/* A fresh build of the page of cid, made in process as gen_movelists builds a page but not kept, for a case that has set a test
  * override of a reader: checks that the row mid computes hit and blk. The caches are cleared before and after. */
 void pages_shared_check_fresh_row(int cid, const char *mid, const char *hit, const char *blk);
 

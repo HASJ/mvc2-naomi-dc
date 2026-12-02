@@ -1,6 +1,6 @@
 /* The suite pages_generated: the generator's pages equal the tracked files, and the checks that hold on every page.
  *
- * It also holds the store of pages_shared.h, which builds each character's page once per run of tools_c_tests.
+ * It also holds the store of pages_shared.h, which one run of gen_movelists --dump-pages fills once per process.
  *
  * test_generated_files_equal_the_tracked_ones takes a copy of the 59 shared pages, merges the tracked measured
  * results into it (tools/movelist_measured), and renders what gen_movelists writes on a full run: per character the .ml
@@ -32,7 +32,9 @@
 #include "gen_build_timing.h"
 #include "gen_page.h"
 #include "move_catalog.h"
+#include "netplay_test.h"
 #include "pages_shared.h"
+#include "proc.h"
 #include "pyjson.h"
 #include "pyre.h"
 #include "rearm.h"
@@ -51,7 +53,8 @@ static struct {
     BounceVec bounce;
     GenBuildOptions opts;
     GenCharPage pages[GEN_ALL_CHARS];
-    signed char state[GEN_ALL_CHARS]; /* 0 not built, 1 built, -1 the build failed */
+    bool filled;                      /* the dump run has been made (store_fill) */
+    signed char state[GEN_ALL_CHARS]; /* 1 loaded, -1 no page: the run failed or the build of the page failed */
 } store;
 
 void pages_shared_clear_caches(void)
@@ -89,33 +92,104 @@ const GenBuildOptions *pages_shared_options(void)
     return store.init == 1 ? &store.opts : NULL;
 }
 
+/* Copies every file of from that matches pattern and holds only 1 to 10 digits (and a line end) into to (made when needed): the
+ * char_XX.ms files only guide gen_movelists' split of the characters between its jobs, and gen_movelists dies on a number
+ * that does not fit, so a bad file is never copied in either direction. A file that cannot be read or written is skipped. */
+static void copy_ms_files(const char *from, const char *to)
+{
+    StrList names = util_list_dir(from, "char_*.ms");
+    if (names.n) util_mkdirs(to);
+    for (size_t i = 0; i < names.n; i++) {
+        char *a = util_path_join(from, names.v[i]), *b = util_path_join(to, names.v[i]);
+        size_t len = 0, digits;
+        unsigned char *data = util_read_bytes(a, &len);
+        if (data) {
+            size_t n = len;
+            while (n && (data[n - 1] == '\n' || data[n - 1] == '\r')) n--;
+            for (digits = 0; digits < n && data[digits] >= '0' && data[digits] <= '9'; digits++) {}
+            if (digits == n && n >= 1 && n <= 10) util_write_bytes(b, data, len);
+        }
+        free(data);
+        free(a);
+        free(b);
+    }
+    strlist_free(&names);
+}
+
+/* Fills the whole store with one parallel run of the built gen_movelists (next to the runner): `--jobs <default>
+ * --dump-pages <test_tmp>/store --no-measured --repo-root <root>`, then loads the pages that run wrote. The run cannot start,
+ * ends past the 10 minute timeout or ends with any code but 0 and 1: no character has a page (a run that died may have left
+ * a page cut off, which the page reader would die on). The run ends with 1, the code of "jobs failed" that comes after the
+ * pages were written: the pages of the jobs that worked are loaded. A character with no page file, or a page whose build
+ * failed ("generation failed" note), has state -1, so pages_shared_page reports it and fails a check; nothing is built in
+ * process instead. The folder is emptied before the run, so no page of an earlier run stands in, but the char_XX.ms times that
+ * balance the jobs live in <build>/suite_times/gen_ms/: copied into the folder before the run and, after an exit 0 or 1, back. */
+static void store_fill(void)
+{
+    char *exe = util_path_join(test_build_dir(), "gen_movelists.exe");
+    char *dir = util_path_join(test_tmp(), "store");
+    char *times = util_path_join(test_build_dir(), "suite_times/gen_ms");
+    const char *argv[8];
+    size_t argc = 0;
+    ProcOptions opt = {0};
+    ProcResult res;
+    char *err = NULL;
+    bool ran, loadable = false;
+    store.filled = true;
+    np_rmtree(dir); /* a page left by an earlier run must not stand in for one that this run failed to write */
+    util_mkdirs(dir);
+    copy_ms_files(times, dir);
+    argv[argc++] = exe;
+    argv[argc++] = "--dump-pages";
+    argv[argc++] = dir;
+    argv[argc++] = "--no-measured";
+    argv[argc++] = "--repo-root";
+    argv[argc++] = test_root();
+    opt.timeout_ms = 600000; /* 10 minutes: a hang shows its own message before the runner's share timeout */
+    opt.use_show_window = true;
+    opt.show_window = 7; /* SW_SHOWMINNOACTIVE; the run is also CREATE_NO_WINDOW */
+    opt.kill_tree_on_close = true;
+    ran = proc_run(argv, argc, &opt, &res, &err, NULL);
+    if (!ran) {
+        fprintf(stderr, "pages_shared: cannot run %s: %s\n", exe, err ? err : "");
+        free(err);
+    } else {
+        if (res.code || res.timed_out || (res.err && *res.err))
+            fprintf(stderr, "pages_shared: gen_movelists --dump-pages %s (exit %d%s), standard output:\n%s\n--- standard error:\n%s\n",
+                    res.code || res.timed_out ? "failed" : "warned", res.code, res.timed_out ? ", timed out" : "",
+                    res.out ? res.out : "", res.err ? res.err : "");
+        loadable = !res.timed_out && (res.code == 0 || res.code == 1);
+        proc_result_free(&res);
+    }
+    for (int cid = 0; cid < GEN_ALL_CHARS; cid++) {
+        char *path = gen_outputs_char_file(dir, cid, ".json");
+        store.state[cid] = -1;
+        if (loadable && util_file_exists(path)) {
+            store.pages[cid] = gen_page_read(path);
+            if (store.pages[cid].notes.n && !strncmp(store.pages[cid].notes.v[0], "generation failed: ", 19)) {
+                fprintf(stderr, "pages_shared: build_page %02x failed: %s\n", (unsigned)cid, store.pages[cid].notes.v[0] + 19);
+                gen_page_free(&store.pages[cid]);
+            } else {
+                store.state[cid] = 1;
+            }
+        }
+        free(path);
+    }
+    if (loadable) copy_ms_files(dir, times);
+    np_rmtree(dir);
+    free(times);
+    free(dir);
+    free(exe);
+}
+
 const GenCharPage *pages_shared_page(int cid)
 {
-    const GenBuildOptions *opts;
     if (cid < 0 || cid >= GEN_ALL_CHARS) {
         fprintf(stderr, "pages_shared: no character %d\n", cid);
         CHECK(false);
         return NULL;
     }
-    opts = pages_shared_options();
-    if (!opts) return NULL;
-    if (!store.state[cid]) {
-        bool run = gen_build_routine_run_enabled();
-        char *err = NULL;
-        calc_root_set(test_root());
-        gen_build_set_src_root(test_root());
-        gen_build_set_routine_run(true);
-        pages_shared_clear_caches();
-        if (gen_build_page(opts, cid, NULL, NULL, NULL, &store.pages[cid], &err)) {
-            store.state[cid] = 1;
-        } else {
-            fprintf(stderr, "pages_shared: build_page %02x failed: %s\n", (unsigned)cid, err ? err : "");
-            store.state[cid] = -1;
-        }
-        free(err);
-        pages_shared_clear_caches();
-        gen_build_set_routine_run(run);
-    }
+    if (!store.filled) store_fill();
     if (store.state[cid] < 0) {
         fprintf(stderr, "pages_shared: character %02x has no page\n", (unsigned)cid);
         CHECK(false);
