@@ -145,6 +145,7 @@ typedef struct TM_TRACK {
     unsigned short anim_first;
     float    gap_first;          /* |P1.x - P2.x| on that frame, stage units */
     float    dy_first;           /* P1.y - P2.y on that frame */
+    int      act_first;          /* P1's act_st on that frame (N_NML_ATCK for a normal, N_SPECIAL for a special: include/pl_def.h) */
     /* The chain's stop test (tm_chain_out) met a move that is not a normal attack: a special the second press started */
     int      chain_special;
     int      chain_special_act;  /* ...its act_st */
@@ -239,6 +240,7 @@ static void tm_observe(void) {
             g_tr.anim_first = p1->anim_no;
             g_tr.gap_first = p1->x > p2->x ? p1->x - p2->x : p2->x - p1->x;
             g_tr.dy_first = p1->y - p2->y;
+            g_tr.act_first = p1->act_st;
         }
         g_tr.p1_attacked = 1;
         g_tr.atk_frames++;
@@ -452,6 +454,8 @@ static int g_chain_tight; /* the chain retry: a ground job's fighters pressed to
 static int g_air_close;   /* an air chain's contact pass starts from the pushed-together stand (tm_run_chain_contact_pass); g_air_close_used: it was the one that touched */
 static int g_air_close_used;
 static int g_air_low;     /* a contact pass of this job touched P2 only from the late, low jumps of tm_run_contact_pass (note token air_low) */
+static int g_air_act;     /* an air job: the act_st its own jump attacked in (the whiff pass), which a contact pass must match; -1 = not known */
+static int g_not_air;     /* a contact pass of this job put aside a contact made by an attack that was not the air move (tm_air_attack): one it would have taken, or one its result would have shown (note token not_air) */
 static int g_mash_waits;  /* the presses of this job that tm_chain_press held back from a mash special (see tm_mash) */
 
 #define TM_N_NML_ATCK 20 /* act_st of a normal attack: N_NML_ATCK, include/pl_def.h:88, set by nml_atck_set (pl_act.c:1032) */
@@ -1075,6 +1079,7 @@ typedef struct TM_PASS {
        chained animation, which is the last one. anim_seen = -1: nothing to compare (P1 never attacked, or the chain never came out) */
     int range_exp, anim_seen, range_bad, anim_first;
     float gap_first, dy_first;
+    int act_first; /* see TM_TRACK */
     int chain_special, chain_special_act, chain_special_anim; /* see TM_TRACK */
     int saw_super; /* see TM_TRACK */
 } TM_PASS;
@@ -1234,6 +1239,7 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
     out->gap_first = g_tr.gap_first;
     out->anim_first = g_tr.anim_first;
     out->dy_first = g_tr.dy_first;
+    out->act_first = g_tr.act_first;
     out->chain_special = g_tr.chain_special;
     out->chain_special_act = g_tr.chain_special_act;
     out->chain_special_anim = g_tr.chain_special_anim;
@@ -1271,10 +1277,10 @@ static void tm_run_pass(const TM_JOB* job, int guard, int far, TM_PASS* out) {
         fprintf(tm_trace_out(), "METER %s guard=%d far=%d %s\n", job->move_id, guard, far, row);
     }
     if (g_trace) {
-        fprintf(tm_trace_out(), "PASSEND %s guard=%d far=%d started=%d st=%d act=%d hits=%d rec=%d p2stun=%d p2blk=%d box1=%d mv1=%d mvlast=%d mvf=%d boxf=%d land=%d/%d/%d dy=%.1f chc=%d\n",
+        fprintf(tm_trace_out(), "PASSEND %s guard=%d far=%d started=%d st=%d act=%d hits=%d rec=%d p2stun=%d p2blk=%d box1=%d mv1=%d mvlast=%d mvf=%d boxf=%d land=%d/%d/%d dy=%.1f ast=%d chc=%d\n",
                 job->move_id, guard, far, out->started, out->st, out->act, out->hits, out->rec, out->p2_stun, out->p2_block,
                 out->first_box_idx, out->move_first_box, out->move_last_box, out->move_frames, out->box_frames, out->land_seen,
-                out->land_prev_atk, out->land_prev_box, out->dy_first, out->chain_contact);
+                out->land_prev_atk, out->land_prev_box, out->dy_first, out->act_first, out->chain_contact);
     }
     out->has_adv = g_fm.has_advantage[0];
     out->adv = g_fm.last_advantage[0];
@@ -1336,6 +1342,24 @@ static int tm_early_pass(const TM_JOB* job, const TM_PASS* base, TM_PASS* out) {
     return 0;
 }
 
+/* An air job's contact pass played the air move only if P1 was still in the air when its attack began and attacked in the state the
+   job's own jump did (g_air_act). A press the jump's arc brings down to the floor comes out as a ground move: Storm's air 214+HP
+   pressed 46 frames into a forward jump lands first and is her standing HP (N_NML_ATCK at height 0, the 11/12/12/10 of her 5HP),
+   whose block advantage (-4) is not the sphere's. A motion the game did not read in the air gives the button's air normal, in
+   N_NML_ATCK instead of the special's N_SPECIAL. */
+static int tm_air_attack(const TM_PASS* p) {
+    return p->p1_attacked && p->dy_first > TM_AIR_DY && (g_air_act < 0 || p->act_first == g_air_act);
+}
+
+/* The contact an air job's contact pass looks for: P2 hit (guard off) or blocked, in the variant the range tag asked for. A chain job
+   needs the chained normal to come out in the air and touch P2 (chain_contact; for a tagged job it is also the expected variant,
+   anim_seen): a light normal that connected but was not followed (Dhalsim's far j.LP from high above P2), a chained normal that
+   whiffed, or one that came out on the ground after the light normal whiffed, proves nothing about the air move. */
+static int tm_air_contact(const TM_JOB* job, int guard, const TM_PASS* p) {
+    return (guard == TDUMMY_GUARD_OFF ? p->p2_stun : p->p2_block) && !p->range_bad &&
+           (!tm_job_is_chain(job) || (p->chain_contact && (tm_range_tag(job->setup) == TM_RANGE_NONE || p->anim_seen >= 0)));
+}
+
 static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
     static const int delays[] = { 30, 4, 36, 24 };
     /* a range-tagged job also tries straight-up jumps, which keep the gap the tag set: a forward jump crosses P2 and the normal
@@ -1352,8 +1376,8 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
     size_t nf = sizeof delays / sizeof delays[0] + (chain ? sizeof chain_delays / sizeof chain_delays[0] : 0);
     size_t nu = (tagged || chain ? sizeof up_delays / sizeof up_delays[0] : 0) + (chain ? sizeof chain_up_delays / sizeof chain_up_delays[0] : 0);
     size_t i;
-    TM_PASS ok;
-    int have_ok = 0;
+    TM_PASS ok, air;
+    int have_ok = 0, have_air = 0;
 
     if (!tm_setup_has(job->setup, "air:") && !tm_setup_has(job->setup, "air_fwd:")) {
         tm_run_pass(job, guard, 0, out);
@@ -1378,16 +1402,19 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
                         : (ui < sizeof up_delays / sizeof up_delays[0] ? up_delays[ui] : chain_up_delays[ui - sizeof up_delays / sizeof up_delays[0]]);
         tm_air_job(job, delay, fwd, &aj);
         tm_run_pass(&aj, guard, 0, out);
+        if (out->p1_attacked && !tm_air_attack(out)) {
+            g_not_air |= tm_air_contact(job, guard, out); /* the attack began on the floor or was another move: what it touched proves nothing */
+            continue;
+        }
+        if (out->p1_attacked) {
+            air = *out;
+            have_air = 1;
+        }
         if (!out->range_bad) {
             ok = *out; /* a pass that played the variant the range tag asked for */
             have_ok = 1;
         }
-        /* a chain job is done only when the chained normal came out in the air and touched P2 (chain_contact; for a tagged job it is
-           also the expected variant, anim_seen): a light normal that connected but was not followed (Dhalsim's far j.LP from high above
-           P2), a chained normal that whiffed, or one that came out on the ground after the light normal whiffed, proves nothing about
-           the air move, so the next jump is tried */
-        if ((guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) && !out->range_bad &&
-            (!tm_job_is_chain(job) || (out->chain_contact && (!tagged || out->anim_seen >= 0)))) {
+        if (tm_air_contact(job, guard, out)) {
             return;
         }
     }
@@ -1396,20 +1423,45 @@ static void tm_run_contact_pass(const TM_JOB* job, int guard, TM_PASS* out) {
            from the lowest of those jumps (the attack is pressed in the first frames of the rise, about 94 units up, or higher in
            the arc). A trace of Guile's Crossfire Assault from that jump (src/hit.c:226 hit_box_ck on the boxes of the frame) has the dash box
            above the torso box and beside the head box, never inside either. The attack can be pressed once more on the way down,
-           where P1 is still in the air but low enough for the box to meet the body. The pass counts only if it touches P2;
-           otherwise the last pass above stays the result. */
+           where P1 is still in the air but low enough for the box to meet the body. The pass counts only if it touches P2 with the
+           air move (tm_air_attack: the last of these jumps can land before the press); otherwise the result is the last pass above,
+           or the last air one when that pass was not the air move (below). */
         static const int low_delays[] = { 40, 42, 44, 46 };
         TM_PASS last = *out;
         for (i = 0; i < sizeof low_delays / sizeof low_delays[0]; i++) {
             TM_JOB aj;
             tm_air_job(job, low_delays[i], 1, &aj);
             tm_run_pass(&aj, guard, 0, out);
-            if ((guard == TDUMMY_GUARD_OFF ? out->p2_stun : out->p2_block) && !out->range_bad) {
+            if (out->p1_attacked && !tm_air_attack(out)) {
+                g_not_air |= tm_air_contact(job, guard, out);
+                continue;
+            }
+            if (out->p1_attacked) {
+                air = *out;
+                have_air = 1;
+            }
+            if (tm_air_contact(job, guard, out)) {
                 g_air_low = 1;
                 return;
             }
         }
         *out = last;
+    }
+    if (out->p1_attacked && !tm_air_attack(out)) {
+        /* the pass left as the result attacked with something other than the air move: the last pass that played the air move (it
+           touched nothing, or it would have been taken) stands in for it; with none, the result is a pass in which nothing was
+           played, so no number is read from another move. The row is marked only when the other move touched P2 in a way the
+           stand-in does not (a ground normal blocked, or hitting through the guard as "unblocked"); a chain job's air light
+           normal that touched P2 as the ground one did changes nothing the row shows. */
+        TM_PASS put = *out;
+        if (have_air) {
+            *out = air;
+        } else {
+            memset(out, 0, sizeof *out);
+            out->range_exp = tm_range_expect(job);
+            out->anim_seen = -1;
+        }
+        g_not_air |= (put.p2_stun && !out->p2_stun) || (put.p2_block && !out->p2_block);
     }
     if (out->range_bad && have_ok) {
         *out = ok; /* the jump arc left the range for the last tries: keep the last pass that was in range (no contact) */
@@ -1627,6 +1679,8 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
             contact_cut = 1;
         }
     }
+    /* the whiff pass is the job's own jump: the state it attacked in is the air move's, which every contact pass must play */
+    g_air_act = tm_job_is_air(job) && whiff.p1_attacked && whiff.dy_first > TM_AIR_DY ? whiff.act_first : -1;
     if (chain) {
         tm_run_chain_contact_pass(job, TDUMMY_GUARD_OFF, &hit);
     } else {
@@ -1923,8 +1977,11 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     }
     g_mash_waits = 0;
     g_air_low = 0;
+    g_air_act = -1;
+    g_not_air = 0;
     g_air_close_used = 0;
     tm_measure_job_passes(job, res);
+    g_air_act = -1;
     if (g_air_close_used && res->status != NULL && strcmp(res->status, "OK") == 0) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%sair_close", n ? "," : "");
@@ -1932,6 +1989,10 @@ static void tm_measure_job(const TM_JOB* job, TM_RESULT* res) {
     if (g_air_low && res->status != NULL && strcmp(res->status, "OK") == 0) {
         size_t n = strlen(res->note);
         snprintf(res->note + n, sizeof res->note - n, "%sair_low", n ? "," : "");
+    }
+    if (g_not_air && res->status != NULL && strcmp(res->status, "OK") == 0) {
+        size_t n = strlen(res->note);
+        snprintf(res->note + n, sizeof res->note - n, "%snot_air", n ? "," : "");
     }
     if (g_mash_waits > 0) {
         size_t n = strlen(res->note);
