@@ -144,10 +144,74 @@ static void test_destroy_update_and_free(Tkc *tk)
     tkc_free(NULL);
 }
 
+/* The process that owns the foreground window; 0 when there is none. */
+static DWORD foreground_pid(void)
+{
+    DWORD pid = 0;
+    HWND fg = GetForegroundWindow();
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    return pid;
+}
+
+/* The thread has no active window and no focus window, and the foreground window is neither this process's nor lost:
+ * when the user's window was in front before, some window is in front now and it is not ours (a NULL foreground is what
+ * Windows leaves when it takes the foreground from the user's window and the activation is refused afterwards). */
+static void check_no_foreground_taken(HWND before, DWORD me)
+{
+    GUITHREADINFO gi = {.cbSize = sizeof gi};
+    CHECK(GetGUIThreadInfo(GetCurrentThreadId(), &gi));
+    CHECK(gi.hwndActive == NULL);
+    CHECK(gi.hwndFocus == NULL);
+    CHECK(foreground_pid() != me);
+    if (before) CHECK(GetForegroundWindow() != NULL);
+}
+
+/* A process that creates the withdrawn root (every test, the bench, the editor started hidden) never takes the user's
+ * foreground window or keyboard focus. Tk makes the first wrapper window it creates the active window and gives it the
+ * focus; Windows then makes it the foreground window whenever the process may take it (it started from the foreground
+ * process, or the foreground lock timeout has run out). Whether Windows lets it is up to the user's desktop, so the
+ * check looks at what Tk asks for first: this thread has no active window and no focus window. A few tests show their
+ * window with "wm deiconify", whose forced focus Tk turns into SetForegroundWindow: the second part shows the root
+ * (off screen, 1x1) and the same must hold. */
+static void test_a_withdrawn_root_never_takes_the_foreground(void)
+{
+    char *err = NULL;
+    DWORD me = GetCurrentProcessId();
+    HWND before = GetForegroundWindow();
+    Tkc *tk = tkc_new(true, &err);
+    CHECK(tk != NULL);
+    if (!tk) {
+        free(err);
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        tkc_update(tk);
+        TKC(tk, "focus", ".");
+        Sleep(50);
+    }
+    check_no_foreground_taken(before, me);
+    TKC(tk, "wm", "state", ".");
+    CHECK_STR_EQ(tkc_result(tk), "withdrawn");
+
+    TKC(tk, "wm", "geometry", ".", "1x1+-32000+-32000");
+    TKC(tk, "wm", "deiconify", ".");
+    for (int i = 0; i < 4; i++) {
+        tkc_update(tk);
+        Sleep(50);
+    }
+    TKC(tk, "wm", "state", ".");
+    CHECK_STR_EQ(tkc_result(tk), "normal");
+    check_no_foreground_taken(before, me);
+    TKC(tk, "wm", "withdraw", ".");
+    tkc_update(tk);
+    tkc_free(tk);
+}
+
 void suite_tkc(void)
 {
     char *err = NULL;
     Tkc *tk;
+    test_a_withdrawn_root_never_takes_the_foreground();
     test_starts_from_its_own_folder();
 
     tk = tkc_new(true, &err);

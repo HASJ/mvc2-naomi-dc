@@ -77,6 +77,7 @@ struct Tkc {
     Tcl_TimerToken promote_token; /* 0ms timer promoting deferred idle calls */
     bool idle_pending;            /* flush_dead is scheduled with Tcl_DoWhenIdle */
     bool closing;                 /* in tkc_free: no C function runs any more */
+    bool quiet;                   /* withdrawn: this thread's windows are never activated (see quiet_start) */
 };
 
 static int depth; /* the entries from Tcl into C running now that have a recovery point, of every Tkc */
@@ -152,10 +153,107 @@ static bool set_library(Tcl_Interp *interp, const char *var, const char *sub)
     return ok;
 }
 
+/* ---- no foreground ----
+ * Tk makes the first wrapper window it creates the thread's active window and gives it the focus (UpdateWrapper, even
+ * for a withdrawn root), and "wm deiconify" ends in SetForegroundWindow; Windows then makes that window the foreground
+ * one whenever the process may take it (it started from the foreground process, or the foreground lock timeout has run
+ * out), which takes the user's keyboard focus from them. A CBT hook that refuses the activation comes too late: Windows
+ * has already deactivated the user's window and left no foreground window at all. So the calls themselves are
+ * refused: the import table of tk86.dll sends SetActiveWindow, SetFocus, SetForegroundWindow, ShowWindow and
+ * SetWindowPos to the stubs below, which do what the real call does without the activation, for a thread that holds
+ * a withdrawn Tkc (quiet_count) and call the real function for any other. */
+static __thread int quiet_count;
+static HWND(WINAPI *real_set_active)(HWND);
+static HWND(WINAPI *real_set_focus)(HWND);
+static BOOL(WINAPI *real_set_foreground)(HWND);
+static BOOL(WINAPI *real_show_window)(HWND, int);
+static BOOL(WINAPI *real_set_window_pos)(HWND, HWND, int, int, int, int, UINT);
+
+static HWND WINAPI quiet_set_active(HWND h)
+{
+    return quiet_count ? GetActiveWindow() : real_set_active(h);
+}
+
+static HWND WINAPI quiet_set_focus(HWND h)
+{
+    return quiet_count ? GetFocus() : real_set_focus(h);
+}
+
+static BOOL WINAPI quiet_set_foreground(HWND h)
+{
+    return quiet_count ? FALSE : real_set_foreground(h);
+}
+
+static BOOL WINAPI quiet_show_window(HWND h, int cmd)
+{
+    if (quiet_count) {
+        if (cmd == SW_SHOW) cmd = SW_SHOWNA;
+        else if (cmd == SW_SHOWNORMAL || cmd == SW_RESTORE) cmd = SW_SHOWNOACTIVATE;
+        else if (cmd == SW_SHOWMINIMIZED || cmd == SW_MINIMIZE || cmd == SW_FORCEMINIMIZE) cmd = SW_SHOWMINNOACTIVE;
+        else if (cmd == SW_SHOWMAXIMIZED) cmd = SW_SHOWNOACTIVATE;
+    }
+    return real_show_window(h, cmd);
+}
+
+static BOOL WINAPI quiet_set_window_pos(HWND h, HWND after, int x, int y, int cx, int cy, UINT flags)
+{
+    return real_set_window_pos(h, after, x, y, cx, cy, quiet_count ? flags | SWP_NOACTIVATE : flags);
+}
+
+/* Replaces the import-table entry of tk86.dll that points at user32's `name` with stub; *real gets the old target. */
+typedef void (*AnyFn)(void);
+static bool patch_import(HMODULE mod, const char *name, AnyFn stub, AnyFn *real)
+{
+    char *base = (char *)mod;
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + dos->e_lfanew);
+    IMAGE_DATA_DIRECTORY dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return false;
+    for (IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir.VirtualAddress); d->Name; d++) {
+        if (_stricmp(base + d->Name, "user32.dll") != 0) continue;
+        IMAGE_THUNK_DATA *names =
+            (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        IMAGE_THUNK_DATA *addrs = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData; names++, addrs++) {
+            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
+            IMAGE_IMPORT_BY_NAME *by_name = (IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData);
+            if (strcmp((const char *)by_name->Name, name) != 0) continue;
+            DWORD old;
+            if (!VirtualProtect(&addrs->u1.Function, sizeof addrs->u1.Function, PAGE_READWRITE, &old)) return false;
+            *real = (AnyFn)addrs->u1.Function;
+            addrs->u1.Function = (DWORD_PTR)stub;
+            VirtualProtect(&addrs->u1.Function, sizeof addrs->u1.Function, old, &old);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Once per process; false (and one warning on stderr) when Tk's import table is not what it expects, and then the
+ * process may take the foreground as before. */
+static bool quiet_install(void)
+{
+    static int state; /* 0 not tried, 1 installed, -1 failed */
+    if (state) return state > 0;
+    HMODULE tk = GetModuleHandleA("tk86.dll");
+    bool ok = tk != NULL;
+    ok = ok && patch_import(tk, "SetActiveWindow", (AnyFn)quiet_set_active, (AnyFn *)&real_set_active);
+    ok = ok && patch_import(tk, "SetFocus", (AnyFn)quiet_set_focus, (AnyFn *)&real_set_focus);
+    ok = ok && patch_import(tk, "SetForegroundWindow", (AnyFn)quiet_set_foreground, (AnyFn *)&real_set_foreground);
+    ok = ok && patch_import(tk, "ShowWindow", (AnyFn)quiet_show_window, (AnyFn *)&real_show_window);
+    ok = ok && patch_import(tk, "SetWindowPos", (AnyFn)quiet_set_window_pos, (AnyFn *)&real_set_window_pos);
+    if (!ok)
+        fprintf(stderr, "tkc: warning: Tk window activation could not be turned off; it may take the foreground\n");
+    state = ok ? 1 : -1;
+    return ok;
+}
+
 Tkc *tkc_new(bool withdrawn, char **err)
 {
     if (err) *err = NULL;
     tcl_start();
+    bool quiet = withdrawn && quiet_install();
+    if (quiet) quiet_count++;
     Tcl_Interp *interp = Tcl_CreateInterp();
     const char *stage = "Tcl";
     if (!set_library(interp, "tcl_library", "tcl8.6") || !set_library(interp, "tk_library", "tk8.6")) goto fail;
@@ -164,6 +262,7 @@ Tkc *tkc_new(bool withdrawn, char **err)
     if (Tk_Init(interp) != TCL_OK) goto fail;
     Tkc *tk = util_xcalloc(1, sizeof *tk);
     tk->interp = interp;
+    tk->quiet = quiet;
     smap_init(&tk->vars);
     TKC(tk, "namespace", "eval", "::mv", "");
     Tcl_CreateObjCommand(interp, "::mv::bgerror", bgerror_proc, tk, NULL);
@@ -178,6 +277,7 @@ fail:
         *err = sb_take(&sb);
     }
     Tcl_DeleteInterp(interp);
+    if (quiet) quiet_count--;
     return NULL;
 }
 
@@ -226,6 +326,7 @@ void tkc_free(Tkc *tk)
     VEC_FREE(&tk->names);
     free(tk->err);
     free(tk->var_value);
+    if (tk->quiet) quiet_count--;
     free(tk);
 }
 

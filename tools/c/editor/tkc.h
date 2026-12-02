@@ -17,7 +17,9 @@ typedef struct Tkc Tkc; /* one interpreter with Tk loaded */
 
 /* Sets tcl_library and tk_library to <folder of the program>/tcl/tcl8.6 and /tcl/tk8.6 before Tcl_Init and Tk_Init,
  * and the encoding folder to tcl/tcl8.6/encoding, so the system encoding is the Windows code page. With withdrawn the
- * root window is withdrawn before anything is drawn. NULL and *err (malloc'ed) when Tcl or Tk cannot start. */
+ * root window is withdrawn before anything is drawn, and Tk's window activation, focus and forced foreground calls
+ * are turned off for this thread until tkc_free (see quiet_install in tkc.c), so the process never takes the user's
+ * foreground window, a shown root (wm deiconify) included. NULL and *err (malloc'ed) when Tcl or Tk cannot start. */
 Tkc *tkc_new(bool withdrawn, char **err);
 void tkc_free(Tkc *tk); /* destroys the root window and the interpreter; NULL allowed */
 
