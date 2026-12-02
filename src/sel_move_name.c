@@ -54,6 +54,7 @@ static const SEL_MOVE_NAME sel_move_name_03[] = {
 	{ 2, "Shadow Blade" },	/* pl03_sp_blade */
 	{ 3, "Vector Drain" },	/* pl03_sp_vector */
 	{ 4, "Diagonal Soul Fist" },	/* pl03_sp_dsoul */
+	{ 5, "Horizontal Aerial Soul Fist" },	/* pl03_sp_jhsoul */
 	{ 6, "Darkness Illusion" },	/* pl03_sp_illusion */
 	{ 7, "Finishing Shower" },	/* pl03_sp_shower */
 	{ 8, "Taunt" },	/* pl03_sp_chouhatsu */

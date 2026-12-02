@@ -31,3 +31,5 @@ RES	03	sp_shower:*	OK	33	1	1	128	KD	-40	st_from_hit
 RES	03	sp_silhouette:*	OK	19	1	1	74	KD	-39	st_from_hit
 RES	03	sp_dsoul:LP	OK	16	1	1	35	+2	-	unblocked
 RES	03	sp_dsoul:HP	OK	16	1	1	35	-	-	whiffed,unblocked
+RES	03	sp_jhsoul:LP	OK	11	1	1	44	-	-	whiffed,unblocked,not_air
+RES	03	sp_jhsoul:HP	OK	11	1	1	44	-	-	whiffed,unblocked

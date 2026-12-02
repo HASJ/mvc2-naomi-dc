@@ -7,6 +7,7 @@
 #define	pl03_sp_blade			2	/* Shadow Blade */
 #define	pl03_sp_vector			3	/* Vector Drain */
 #define	pl03_sp_dsoul			4	/* Diagonal Soul Fist (up at 30 or 60 degrees) */
+#define	pl03_sp_jhsoul			5	/* Horizontal Aerial Soul Fist (the air Soul Fist thrown level with her body turned to match) */
 #define	pl03_sp_illusion		6	/* Darkness Illusion (hyper) */
 #define	pl03_sp_shower			7	/* Finishing Shower (hyper) */
 #define	pl03_sp_chouhatsu		8	/* The taunt */
@@ -38,6 +39,12 @@
 #define	pl03_at_shower_next		0x47	/* Finishing Shower shots put out by an effect (pls03_00): head, tail and burst */
 #define	pl03_at_silhouette		0x48	/* Silhouette Blade (hyper, sp_silhouette) */
 
+/* Horizontal Aerial Soul Fist: the whole body is drawn turned by this angle (a 16-bit angle, 0x1555 is 30 degrees;
+   the art faces left, so the turn is negative) about a point this many dots above her feet (rot_ofs_y is up when
+   negative). 30 degrees lifts the forearm and glove of the firing pose (sprite 0x24a, Char_Special 2 and 3) level. */
+#define	PL03_JHSOUL_TURN		0x1555
+#define	PL03_JHSOUL_PIVOT_Y		40
+
 /* the character's own work, in tlocal */
 typedef struct PL03_LOCAL_W {
 	PLAYER_WORK	*em_w;		/* the opponent caught */
@@ -49,7 +56,7 @@ typedef struct PL03_LOCAL_W {
 	Sint8	drop_flag;		/* tells the double to drop */
 	Sint8	kick_cnt;		/* extra kicks */
 	Sint8	release_flag;	/* set when the hyper throw's last hit lets the opponent go */
-	Uint8	unk_11;
+	Uint8	turn_flag;		/* her body is turned for the Horizontal Aerial Soul Fist (rot[2], rot_ofs_y): pl03_main puts it right if the move ends any other way */
 	Sint8	col_timer;		/* a colour change counting down */
 	Sint8	gacha_flag;		/* the stick is shaken this frame; the flashes (pls03_00) turn faster */
 	Uint8	renda_cnt;		/* presses left to make a hyper combo last longer */

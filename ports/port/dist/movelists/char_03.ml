@@ -36,6 +36,8 @@ MOVE	SPEC	Shadow Blade (HP)	623+HP	4	26	48	Launch	-54	M
 MOVE	SPEC	Vector Drain	63214+P	-	-	32	-	-	M	Throw
 MOVE	SPEC	Diagonal Soul Fist (LP)	214+LP	16	1	35	+2	-7	M	Projectile,Calc:Blk
 MOVE	SPEC	Diagonal Soul Fist (HP)	214+HP	16	1	35	+0	-7	M	Projectile,Calc:Hit/Blk
+MOVE	SPEC	Horizontal Aerial Soul Fist (LP)	air 214+LP	11	1	44	-	-	M	AirFin,Projectile
+MOVE	SPEC	Horizontal Aerial Soul Fist (HP)	air 214+HP	11	1	44	-	-	M	AirFin,Projectile
 MOVE	SPEC	Shell Kick (air)	air 214+K	13	-	-	+21	+14	M	Overhead
 MOVE	HYPER	Darkness Illusion	236+KK	30	8	-	KD	-39	M	Calc:Act
 MOVE	HYPER	Finishing Shower	236+PP	33	1	128	KD	-40	M	Projectile
