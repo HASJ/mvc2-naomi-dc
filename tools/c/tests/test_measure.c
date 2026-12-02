@@ -162,11 +162,49 @@ static void orchestration(void)
     StrList entries = util_list_dir(dist, "measure_*.tmp");
     CHECK_INT_EQ(entries.n, 0);
     strlist_free(&entries);
+    /* the characters the regeneration is limited to: 09 has no jobs file, so it is not passed to gen_movelists */
+    CHECK_INT_EQ(result.measured.n, 2);
+    if (result.measured.n == 2) {
+        CHECK_INT_EQ(result.measured.v[0], 0);
+        CHECK_INT_EQ(result.measured.v[1], 5);
+    }
+    StrList regen = measure_regen_args(false, false, &result.measured);
+    CHECK_INT_EQ(regen.n, 3);
+    if (regen.n == 3) CHECK_STR_EQ(regen.v[2], "00,05");
+    strlist_free(&regen);
     measure_run_free(&result);
     free(strider);
     free(ryu);
     free(jobdir);
     free(dist);
+}
+
+static void regen_args(void)
+{
+    int64_t one[] = {5}, two[] = {5, 0x0a};
+    GenCharIds ids = {one, 1, 1}, both = {two, 2, 2};
+    StrList a = measure_regen_args(false, false, &ids); /* --chars 05 */
+    CHECK_INT_EQ(a.n, 3);
+    if (a.n == 3) {
+        CHECK_STR_EQ(a.v[0], "--changed");
+        CHECK_STR_EQ(a.v[1], "--chars");
+        CHECK_STR_EQ(a.v[2], "05");
+    }
+    strlist_free(&a);
+    a = measure_regen_args(false, false, &both); /* --chars 05,0a */
+    CHECK_INT_EQ(a.n, 3);
+    if (a.n == 3) CHECK_STR_EQ(a.v[2], "05,0a");
+    strlist_free(&a);
+    a = measure_regen_args(true, false, &ids); /* --moves 05:x */
+    CHECK_INT_EQ(a.n, 2);
+    if (a.n == 2) {
+        CHECK_STR_EQ(a.v[0], "--chars");
+        CHECK_STR_EQ(a.v[1], "05");
+    }
+    strlist_free(&a);
+    a = measure_regen_args(false, true, &both); /* --all */
+    CHECK_INT_EQ(a.n, 0);
+    strlist_free(&a);
 }
 
 static void batch_note(void)
@@ -187,4 +225,5 @@ void suite_measure(void)
     summarize();
     orchestration();
     batch_note();
+    regen_args();
 }

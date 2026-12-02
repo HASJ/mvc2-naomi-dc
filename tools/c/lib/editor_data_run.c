@@ -350,6 +350,11 @@ bool editor_data_measure_and_sync_gated(const char *repo_root, int64_t char_id, 
     strlist_push(&gen, root);
     strlist_push(&gen, "--out-root");
     strlist_push(&gen, root);
+    char chars[24];
+    snprintf(chars, sizeof chars, "%02" PRIx64, char_id);
+    strlist_push(&gen, "--changed"); /* rebuild the characters whose inputs changed, and this one */
+    strlist_push(&gen, "--chars");
+    strlist_push(&gen, chars);
     int rc;
     char *err = NULL;
     span_begin("measure.gen_before");
@@ -364,8 +369,6 @@ bool editor_data_measure_and_sync_gated(const char *repo_root, int64_t char_id, 
         goto done;
     }
     strlist_free(&lines);
-    char chars[24];
-    snprintf(chars, sizeof chars, "%02" PRIx64, char_id);
     strlist_push(&measure, "--chars");
     strlist_push(&measure, chars);
     strlist_push(&measure, "--repo-root");

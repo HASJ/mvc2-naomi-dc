@@ -93,29 +93,18 @@ static bool select_characters(const Options *opt, const char *jobs, MeasureGroup
     return valid;
 }
 
-/* gen_movelists.main(["--repo-root", root, "--out-root", root] + subset) */
-static int regenerate(const char *root, const GenCharIds *subset)
+/* gen_movelists.main(["--repo-root", root, "--out-root", root] + extra), extra from measure_regen_args */
+static int regenerate(const char *root, const StrList *extra)
 {
-    const char *args[] = {"gen_movelists.exe", "--repo-root", root, "--out-root", root, "--chars", NULL};
+    const char *args[16] = {"gen_movelists.exe", "--repo-root", root, "--out-root", root};
     size_t argc = 5;
-    StrBuf chars;
-    sb_init(&chars);
-    if (subset) {
-        for (size_t i = 0; i < subset->n; i++) {
-            char id[24];
-            gen_page_format_id(subset->v[i], id);
-            sb_printf(&chars, "%s%s", i ? "," : "", id);
-        }
-        args[6] = chars.s;
-        argc = 7;
-    }
+    for (size_t i = 0; i < extra->n && argc < sizeof args / sizeof *args; i++) args[argc++] = extra->v[i];
     ProcResult child;
     char *error = NULL;
     fflush(stdout);
     span_begin("measure.gen_after");
     bool ran = proc_run(args, argc, NULL, &child, &error, NULL);
     span_end();
-    sb_free(&chars);
     if (!ran) {
         fprintf(stderr, "FAIL %s\n", error);
         free(error);
@@ -159,7 +148,9 @@ static int run_measurement(const Options *opt, const char *root, const char *dis
     for (size_t i = 0; i < run.problems.n; i++) printf("PROBLEM %s\n", run.problems.v[i]);
     status = run.problems.n ? 1 : 0;
     if (!opt->no_gen && run.rows.n) {
-        int generated = regenerate(root, opt->moves ? &chars : NULL);
+        StrList extra = measure_regen_args(opt->moves != NULL, opt->all, &run.measured);
+        int generated = regenerate(root, &extra);
+        strlist_free(&extra);
         if (generated) status = generated;
     }
     measure_results_free(&merged);

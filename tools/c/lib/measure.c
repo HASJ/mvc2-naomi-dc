@@ -605,13 +605,32 @@ MeasureRun measure_run(const GenCharIds *chars, const char *dist, const char *jo
     for (size_t i = 0; i < batches.n; i++)
         measure_group(&blocks, &batches.v[i], dist, i, timeout, runner, context, &run);
     measure_batches_free(&batches);
-    VEC_FREE(&todo);
+    run.measured = todo;
     measure_groups_free(&blocks);
     return run;
 }
 
 void measure_run_free(MeasureRun *run)
 {
+    VEC_FREE(&run->measured);
     measure_results_free(&run->rows);
     strlist_free(&run->problems);
+}
+
+StrList measure_regen_args(bool moves, bool all, const GenCharIds *measured)
+{
+    StrList args = {0};
+    if (all) return args;
+    if (!moves) strlist_push(&args, "--changed"); /* --chars: what changed, plus the measured characters */
+    StrBuf ids;
+    sb_init(&ids);
+    for (size_t i = 0; i < measured->n; i++) {
+        char id[24];
+        gen_page_format_id(measured->v[i], id);
+        sb_printf(&ids, "%s%s", i ? "," : "", id);
+    }
+    strlist_push(&args, "--chars");
+    strlist_push(&args, ids.s);
+    sb_free(&ids);
+    return args;
 }

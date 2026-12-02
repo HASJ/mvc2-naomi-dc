@@ -33,6 +33,7 @@ typedef MeasureBatchResult (*MeasureRunner)(const char *dist, const char *jobs_n
 typedef struct {
     MeasureResults rows;
     StrList problems;
+    GenCharIds measured; /* the requested characters that have a jobs file: the ones the run measured (or tried to) */
 } MeasureRun;
 
 const MeasureGroup *measure_find_group(const MeasureGroups *groups, int64_t id);
@@ -63,5 +64,11 @@ MeasureRun measure_run(const GenCharIds *chars, const char *dist, const char *jo
                        int64_t batch, int64_t timeout, MeasureRunner runner, void *context,
                        const MeasureGroups *moves);
 void measure_run_free(MeasureRun *run);
+
+/* The arguments after "--repo-root R --out-root R" of the gen_movelists run that follows a measure. --moves: --chars IDS (the
+ * measured characters); --chars: --changed --chars IDS (every character whose stamp is not current, for any changed input, plus those
+ * characters); --all: none (every character). MEASURED is MeasureRun.measured: only characters with a jobs file, never an
+ * id that was merely requested. StrList of the arguments, to be freed with strlist_free. */
+StrList measure_regen_args(bool moves, bool all, const GenCharIds *measured);
 
 #endif

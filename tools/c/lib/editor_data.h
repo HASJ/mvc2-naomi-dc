@@ -40,7 +40,9 @@
  *   - measure_and_sync: the Python lets an exception of Popen out (a program that exists but cannot start); the C returns
  *     false with "cannot start <program>: <reason>". The program is found by editor_data_tool_argv, which the tests replace
  *     (editor_data_set_tool_argv), as the Python tests replace _tool_argv. Where the Python lets an OSError of mkdir or
- *     copyfile out (the page's folder in the game folder, the copy), the C returns false with "OSError: ..." in *msg.
+ *     copyfile out (the page's folder in the game folder, the copy), the C returns false with "OSError: ..." in *msg. The
+ *     gen_movelists run before the measure is `--changed --chars XX` (the characters whose inputs changed, and XX), where the
+ *     Python runs the full generation; the pages are the same.
  *   - run_streaming at the timeout: the Python's timer kills the child alone, so a process the child started that holds the
  *     pipe (the game measure_movelists starts) keeps reading waiting and stays running. The C runs the child in a job object
  *     and ends the whole job at the timeout: the reading ends and no process of the tree is left. Without a timeout nothing

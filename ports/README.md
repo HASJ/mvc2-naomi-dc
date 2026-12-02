@@ -389,7 +389,7 @@ The pages are the 59 `movelists/char_XX.ml` files installed next to the executab
 the measurement jobs, one file per character (`tools/movelist_measure_jobs/char_XX.txt`), and a computed-versus-measured report, one file per character (`docs/movelists/mismatches/char_XX.json` and `char_XX.md`, with an `INDEX.md`). `tools/c/build/gen_movelists --check` verifies them.
 `tools/c/build/measure_movelists --all` (or `--chars 00,05`, or `--moves 14:sp_seiten:HP` for single moves by their `docs/movelists/mismatches/` key `<char>:<move id>`) measures the moves in the game, with `mvc2dc.exe --measure-movelist=<jobs> --measure-out=<out>`
 (`port/training/training_measure.c`), in batches with no window focus, and merges the results into one file per character, `tools/movelist_measured/char_XX.txt`, which the generator reads.
-With `--moves` only the rows asked are measured and replaced, and only their characters are regenerated.
+With `--moves` only the rows asked are measured and replaced, and only their characters are regenerated; with `--chars` the regeneration rebuilds the measured characters and every other character whose inputs changed (`gen_movelists --changed`), with `--all` all 59.
 A measured value wins over the computed one. A move the harness cannot measure keeps its computed value.
 All 56 playable characters have curated `[FULL]` pages (`full_page: true` in their override file) with in-game `[M]` measurement; the 3 unselectable Abyss forms (18..1a) keep the automatic `[C]` pages. `mvc2dc.exe --movelist-check` is the headless self-test.
 

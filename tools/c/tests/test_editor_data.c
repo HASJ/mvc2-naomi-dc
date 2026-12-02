@@ -957,7 +957,8 @@ static void character_range(int lo, int hi)
 
 /* ==== MeasureAndSyncTests: stub batch files stand in for the C programs ==== */
 
-static const char gen_stub[] = "@echo off\r\necho stub gen\r\n";
+/* the stub records its arguments next to itself: the test of what measure_and_sync passes the first gen run reads them */
+static const char gen_stub[] = "@echo off\r\necho stub gen\r\n> \"%~dp0gen_args.txt\" echo %*\r\n";
 
 static char *measure_stub(const char *extra, int code)
 {
@@ -1058,6 +1059,18 @@ static void test_streams_lines_copies_the_page_and_drops_the_cache(void)
     free(text);
     free(page);
     CHECK(!editor_data_measured_cached(root));
+    /* the gen run before the measure rebuilds only what changed, plus the character being measured */
+    char *full = editor_data_full_path(root);
+    char *gen_args_path = fmt("%s\\stubs\\gen_args.txt", full);
+    char *gen_args = util_read_text(gen_args_path);
+    char *gen_args_text = gen_args ? util_py_strip(gen_args) : NULL;
+    char *want_args = fmt("--repo-root %s --out-root %s --changed --chars 00", full, full);
+    CHECK_STR_EQ(gen_args_text ? gen_args_text : "(missing)", want_args);
+    free(want_args);
+    free(gen_args_text);
+    free(gen_args);
+    free(gen_args_path);
+    free(full);
     strlist_free(&r.lines);
     free(r.msg);
     free(root);
