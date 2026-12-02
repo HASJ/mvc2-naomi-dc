@@ -42,6 +42,7 @@ static const BOUNCE_RULE bounce_rules[] = {
 	{ PL_AKUMA          , 65            , 1, BOUNCE_PROP_GROUND      , 1, 8.00f },	/* Akuma j236p (Zankuu Hadouken level 1) */
 	{ PL_MAGNETO        , ATCK_STAND_HP , 1, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Magneto 5HP vs non-grounded opponents */
 	{ PL_KEN            , ATCK_STAND_HK , 0, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Ken 5HK: launches (launch_rules), bounces if it reaches the wall */
+	{ PL_MORRIGAN       , ATCK_STAND_HK , 0, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Morrigan 5HK: launches (launch_rules), bounces if it reaches the wall */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HP  , 1, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Juggernaut 0e: ATCK_JUMP_HP */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HK  , 0, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Juggernaut 11: ATCK_JUMP_HK */
 	{ PL_STRIDER        , 48            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 30 */
@@ -64,6 +65,7 @@ typedef struct LAUNCH_RULE {
 
 static const LAUNCH_RULE launch_rules[] = {
 	{ PL_KEN, ATCK_STAND_HK, 5.0f, 6.5f },	/* Ken 5HK */
+	{ PL_MORRIGAN, ATCK_STAND_HK, 5.0f, 6.5f },	/* Morrigan 5HK */
 } ;
 
 /* Hits that keep their data's launch (a reaction of BU_O: the same arc, the same KO throw) but end it
