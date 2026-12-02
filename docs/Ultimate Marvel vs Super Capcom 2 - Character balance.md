@@ -249,6 +249,7 @@
     - LK is diagonal
     - HK is horizontal
   - [] `22PP` Mirror Image (hyper)
+    - [] Costs 1 level
     - [] The startup uses Morrigan's intro animation, except that Lilith moves to the opposite side of the opponent instead of merging with Morrigan
     - [] When the hyper is manually cancelled or the meter reaches 0, Lilith merges with Morrigan, regardless of the state she is in (being hit, knocked down, guarding, etc.)
     - [] Does NOT end if Morrigan is being hit; the meter drain continues as normal
@@ -261,7 +262,8 @@
     - UMvSC2 differences
       - [] Does NOT end when Morrigan is tagged out: the meter drain stops, and continues when she tags back in
       - [] No timer: it has to be cancelled manually with `22PP` on the ground
-      - [] The meter drains until it reaches 0, which ends the install
+      - [] The meter drains at a rate of 1 level every 10 seconds, until it reaches 0, which ends the install
+      - [] Using another hyper ends it as well
       - [] Each Soul Fist costs 15% gauge units while the install is active
       - [] The Mirror Image doesn't mirror the angle of a Soul Fist: it fires at the other one
         - `236LP`: the Mirror Image fires a Soul Fist at the 30 degree angle
