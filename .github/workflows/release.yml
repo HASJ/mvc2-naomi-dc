@@ -331,6 +331,9 @@ jobs:
 
   relay:
     uses: ./.github/workflows/relay.yml
+    # relay.yml's own publish job asks for it, though it doesn't run here
+    permissions:
+      contents: write
     with:
       ref: ${{ github.event.release.tag_name || inputs.tag || github.sha }}
       version: ${{ github.event.release.tag_name || inputs.tag || inputs.version }}
