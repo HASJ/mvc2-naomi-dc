@@ -2,7 +2,11 @@
 
 #include <stdio.h>
 #include <string.h>
-#include <windows.h>
+
+#include "frame_data.h"
+#include "gen_stamp.h"
+
+#include <windows.h> /* last: it defines names the project headers use */
 
 GenOutputs gen_outputs_under(const char *root)
 {
@@ -73,9 +77,12 @@ void gen_outputs_write_text(const char *path, const char *text)
     if (!util_write_bytes(path, text, strlen(text))) util_die("cannot write %s", path);
 }
 
+/* Writes text at path and, with a log pushed, notes the file in it (a build depends on what it wrote: an output changed or
+ * removed by something else makes the build stale). */
 static void write_and_free(char *path, char *text)
 {
     gen_outputs_write_text(path, text);
+    input_log_note_written(path);
     free(text);
     free(path);
 }
@@ -86,10 +93,11 @@ static bool includes_page(const GenPages *pages, int64_t id)
     return false;
 }
 
-void gen_outputs_write_all(const GenPages *pages, const GenOutputs *outs, bool subset)
+void gen_outputs_write_all_logged(const GenPages *pages, const GenOutputs *outs, bool subset, InputLog *const *logs)
 {
     for (size_t i = 0; i < pages->n; i++) {
         const GenCharPage *page = &pages->v[i];
+        if (logs && logs[i]) input_log_push(logs[i]);
         write_and_free(gen_outputs_char_file(outs->ml_dir, page->char_id, ".ml"), gen_render_ml(page));
         char *slug = gen_page_slug(page);
         StrBuf suffix;
@@ -99,6 +107,7 @@ void gen_outputs_write_all(const GenPages *pages, const GenOutputs *outs, bool s
         sb_free(&suffix);
         free(slug);
         write_and_free(gen_outputs_char_file(outs->jobs, page->char_id, ".txt"), gen_render_jobs(page));
+        if (logs && logs[i]) input_log_pop();
     }
     char *index = util_path_join(outs->docs_dir, "INDEX.md");
     char *previous = NULL;
@@ -117,6 +126,11 @@ void gen_outputs_write_all(const GenPages *pages, const GenOutputs *outs, bool s
     }
     write_and_free(index, gen_render_index(pages, previous));
     free(previous);
+}
+
+void gen_outputs_write_all(const GenPages *pages, const GenOutputs *outs, bool subset)
+{
+    gen_outputs_write_all_logged(pages, outs, subset, NULL);
 }
 
 PyJson *gen_outputs_read_mismatches(const char *folder)
@@ -189,4 +203,74 @@ void gen_outputs_write_mismatches(const char *folder, const PyJson *entries, con
     }
     pyjson_free(files);
     pyjson_free(shown);
+}
+
+char *gen_outputs_stamp_path(const char *out_root, int64_t id)
+{
+    char *folder = util_path_join(out_root, "tools/movelist_stamps"), *path = gen_outputs_char_file(folder, id, ".txt");
+    free(folder);
+    return path;
+}
+
+/* True when the stamp lists the file at path (a log of this build holds the files it read, so one made for another
+ * repository root or disc folder lacks these two). */
+static bool stamp_lists(const InputLog *log, const char *path)
+{
+    char *norm = input_log_normalize(path);
+    bool found = false;
+    for (size_t i = 0; i < input_log_file_count(log) && !found; i++) found = !strcmp(input_log_file_at(log, i), norm);
+    free(norm);
+    return found;
+}
+
+static bool stamp_ok(const char *stamp, const char *bounce, const char *dat, const char *exe)
+{
+    bool was = input_log_suspend(true), ok = false;
+    char *text = util_read_text(stamp);
+    if (text) {
+        InputLog *log = input_log_new();
+        ok = gen_stamp_text_read(text, log) && stamp_lists(log, bounce) && stamp_lists(log, dat) &&
+             stamp_lists(log, exe) &&
+             gen_stamp_text_current(text);
+        input_log_free(log);
+    }
+    free(text);
+    input_log_suspend(was);
+    return ok;
+}
+
+GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root, const char *disc, const char *exe,
+                                     const GenCharIds *extra)
+{
+    char own[32768]; /* the longest path Windows gives */
+    GenCharIds out = {0};
+    char *index = util_path_join(out_root, "docs/movelists/INDEX.md"), *bounce = util_path_join(repo_root, "src/pl_bounce.c");
+    char *disc_dir = disc && *disc ? util_xstrdup(disc) : frame_data_default_disc_dir(repo_root);
+    char *dat = frame_data_pl_dat_path(0, disc_dir); /* the first read of every build: the reference damage */
+    bool all = !util_file_exists(index);
+    if (!exe) {
+        if (!input_log_exe_path(own, sizeof own)) util_die("gen_outputs_changed_chars: cannot get the path of this program");
+        exe = own;
+    }
+    for (int64_t id = 0; id < GEN_ALL_CHARS; id++) {
+        bool take = all;
+        for (size_t i = 0; i < (extra ? extra->n : 0) && !take; i++) take = extra->v[i] == id;
+        if (!take) {
+            char *stamp = gen_outputs_stamp_path(out_root, id);
+            take = !stamp_ok(stamp, bounce, dat, exe);
+            free(stamp);
+        }
+        if (take) VEC_PUSH(&out, id);
+    }
+    /* an id beyond the 59 (not a character of the game) is built as asked */
+    for (size_t i = 0; extra && i < extra->n; i++) {
+        bool seen = false;
+        for (size_t j = 0; j < out.n && !seen; j++) seen = out.v[j] == extra->v[i];
+        if (!seen) VEC_PUSH(&out, extra->v[i]);
+    }
+    free(dat);
+    free(disc_dir);
+    free(bounce);
+    free(index);
+    return out;
 }

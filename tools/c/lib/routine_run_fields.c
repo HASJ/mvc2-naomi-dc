@@ -4,8 +4,8 @@
  * a routine (`_IDENT_CALL_RE`, `_reach`, `reach_of`). The regexes are the Python's pattern texts through pyre.
  *
  * Every file read goes through calc_root() (the Python's REPO_ROOT). A file that cannot be read gives the Python's result
- * for an OSError. The caches are those of the Python, kept for the process. foreign_lw_writes also keeps the text of every
- * src C file it read, which only saves the reads of the next character id. */
+ * for an OSError. The caches are those of the Python, kept for the process. foreign_lw_writes reads only the src C files
+ * that hold the character's tag (routine_run_tagged_sources, found once per character), and notes them in the input log. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

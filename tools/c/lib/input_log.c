@@ -15,8 +15,6 @@
 #include <sys/stat.h>
 #endif
 
-#define LOG_STACK_MAX 8
-
 typedef struct {
     char *dir, *pattern, hash[65];
 } DirEntry;
@@ -29,8 +27,14 @@ typedef struct {
     char *domain, *key, *value;
 } ValueEntry;
 
+/* The state of a file as the log first saw it: size and last write time (see input_log_file_state). */
+typedef struct {
+    long long size;
+    unsigned long long time;
+} FileState;
+
 struct InputLog {
-    StrMap file_set; /* key: the normalised path */
+    StrMap file_set; /* key: the normalised path; value: a FileState * (owned) */
     StrList files;   /* the same paths, sorted once sorted_files is set */
     bool sorted_files;
     StrMap dir_set; /* key: dir \n pattern; only the keys count */
@@ -42,11 +46,30 @@ struct InputLog {
     StrMap value_set; /* key: domain and key */
     VEC(ValueEntry) values;
     bool sorted_values;
+    bool fresh; /* a private log (input_log_private_begin): its owner checks itself against it, so it takes the state of a file now */
 };
 
 static _Thread_local InputLog *stack[LOG_STACK_MAX];
 static _Thread_local int depth;
 static _Thread_local bool noting; /* set while a note lists a folder, so that the listing is not noted again */
+
+/* The paths noted lately, by absolute spelling, with the generation of the stack they were noted under (the logs pushed, which
+ * only ever gain entries): a note of a path that is in it, under the same stack, would add nothing. A build reads a few
+ * hundred files over and over, so this saves the work of the note for most of them. */
+#define NOTE_MEMO 256
+static _Thread_local struct {
+    char *path;
+    uint64_t gen;
+} note_memo[NOTE_MEMO];
+static _Thread_local uint64_t stack_gen = 1;
+
+/* The state each file had when this thread FIRST read it (input_log_note_read, whether a log is pushed or not), path -> FileState *.
+ * A later read does not change it. Every note of the file under a log (a read, or the note of a cache hit with input_log_note_file)
+ * takes the state from here: the state the oldest data in the process was read at, never the state of the file now. A file edited
+ * after that first read therefore stamps as it was, and the character is built again next time. input_log_reset_states forgets
+ * the table. */
+static _Thread_local StrMap fill_states;
+static _Thread_local bool fill_states_ready;
 
 InputLog *input_log_new(void)
 {
@@ -61,6 +84,12 @@ InputLog *input_log_new(void)
 void input_log_free(InputLog *log)
 {
     if (!log) return;
+    {
+        size_t it = 0;
+        const char *k;
+        SmapVal v;
+        while (smap_next(&log->file_set, &it, &k, &v)) free(v.p);
+    }
     smap_free(&log->file_set);
     strlist_free(&log->files);
     smap_free(&log->dir_set);
@@ -89,22 +118,26 @@ void input_log_push(InputLog *log)
 {
     if (depth >= LOG_STACK_MAX) util_die("input_log_push: more than %d logs pushed", LOG_STACK_MAX);
     stack[depth++] = log;
+    stack_gen++;
 }
 
 void input_log_pop(void)
 {
     if (depth > 0) depth--;
+    stack_gen++;
 }
 
 InputLog *input_log_private_begin(InputLogSaved *saved)
 {
     InputLog *log = input_log_new();
+    log->fresh = true;
     memcpy(saved->stack, stack, sizeof stack);
     saved->depth = depth;
     saved->noting = noting;
     depth = 0;
     noting = false;
     stack[depth++] = log;
+    stack_gen++;
     return log;
 }
 
@@ -113,6 +146,7 @@ void input_log_private_end(const InputLogSaved *saved)
     memcpy(stack, saved->stack, sizeof stack);
     depth = saved->depth;
     noting = saved->noting;
+    stack_gen++;
 }
 
 bool input_log_active(void)
@@ -127,12 +161,29 @@ bool input_log_suspend(bool on)
     return was;
 }
 
+/* True for a path GetFullPathName would give back as it is (up to the separators and the drive letter): `X:/` or `X:\`,
+ * then names with no empty, `.` or `..` part and no name ending in a dot or a space or holding a colon. It saves the system
+ * call for the paths the build reads, which are almost all of this kind. */
+static bool already_full(const char *p)
+{
+    if (!((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z')) || p[1] != ':' || (p[2] != '/' && p[2] != '\\'))
+        return false;
+    for (const char *name = p + 3; *name;) {
+        const char *end = name + strcspn(name, "/\\");
+        size_t len = (size_t)(end - name);
+        if (len == 0) return !*end; /* a trailing separator is as it is; an empty part (//) is not */
+        if (name[len - 1] == '.' || name[len - 1] == ' ' || memchr(name, ':', len)) return false;
+        name = *end ? end + 1 : end;
+    }
+    return true;
+}
+
 char *input_log_normalize(const char *path)
 {
     char *out;
 #ifdef _WIN32
     char full[MAX_PATH * 4];
-    DWORD n = GetFullPathNameA(path, sizeof full, full, NULL);
+    DWORD n = already_full(path) ? 0 : GetFullPathNameA(path, sizeof full, full, NULL);
     out = util_xstrdup(n > 0 && n < sizeof full ? full : path);
 #else
     out = util_xstrdup(path);
@@ -143,28 +194,201 @@ char *input_log_normalize(const char *path)
     return out;
 }
 
-static void add_file(InputLog *log, const char *norm)
+/* Adds the file at norm with the state st; a file the log has keeps its first state, unless replace is set. */
+static void add_file(InputLog *log, const char *norm, const FileState *st, bool replace)
 {
-    if (smap_get(&log->file_set, norm, NULL)) return;
-    smap_set(&log->file_set, norm, smap_val_i(1));
+    SmapVal v;
+    if (smap_get(&log->file_set, norm, &v)) {
+        if (replace) *(FileState *)v.p = *st;
+        return;
+    }
+    FileState *copy = util_xmalloc(sizeof *copy);
+    *copy = *st;
+    smap_set(&log->file_set, norm, smap_val_p(copy));
     strlist_push(&log->files, norm);
     log->sorted_files = false;
+}
+
+/* The state of the file at norm now: one stat, made only when a log lacks the file. */
+static void state_now(const char *norm, FileState *st)
+{
+    input_log_file_state(norm, &st->size, &st->time);
+}
+
+void input_log_add_file_state(InputLog *log, const char *path, long long size, unsigned long long time)
+{
+    char *norm = input_log_normalize(path);
+    FileState st = {size, time};
+    add_file(log, norm, &st, false);
+    free(norm);
 }
 
 void input_log_add_file(InputLog *log, const char *path)
 {
     char *norm = input_log_normalize(path);
-    add_file(log, norm);
+    FileState st;
+    state_now(norm, &st);
+    add_file(log, norm, &st, false);
+    free(norm);
+}
+
+bool input_log_file_recorded(const InputLog *log, const char *norm_path, long long *size, unsigned long long *time)
+{
+    SmapVal v;
+    if (!smap_get(&log->file_set, norm_path, &v)) return false;
+    *size = ((const FileState *)v.p)->size;
+    *time = ((const FileState *)v.p)->time;
+    return true;
+}
+
+static void remember_fill_state(const char *norm, const FileState *st)
+{
+    SmapVal v;
+    if (!fill_states_ready) {
+        smap_init(&fill_states);
+        fill_states_ready = true;
+    }
+    if (smap_get(&fill_states, norm, &v)) {
+        *(FileState *)v.p = *st;
+    } else {
+        FileState *copy = util_xmalloc(sizeof *copy);
+        *copy = *st;
+        smap_set(&fill_states, norm, smap_val_p(copy));
+    }
+}
+
+void input_log_reset_states(void)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    if (!fill_states_ready) return;
+    while (smap_next(&fill_states, &it, &k, &v)) free(v.p);
+    smap_free(&fill_states);
+    smap_init(&fill_states);
+}
+
+/* The state the logs of the stack take for norm: the first state of this thread's reads (from the table; when there is none, the
+ * state now), for a private log the state now. Lazy: the stat is made only when a log lacks the file and needs it. */
+typedef struct {
+    FileState first, now;
+    bool have_first, have_now;
+} StateSource;
+
+static const FileState *state_for(const InputLog *log, const char *norm, StateSource *src)
+{
+    if (log->fresh || !src->have_first) {
+        if (!src->have_now) {
+            state_now(norm, &src->now);
+            src->have_now = true;
+        }
+        if (log->fresh) return &src->now;
+    }
+    return &src->first;
+}
+
+void input_log_note_read(const char *path)
+{
+    char *norm;
+    SmapVal v;
+    StateSource src = {0};
+    if (!path || !*path) return;
+    norm = input_log_normalize(path);
+    if (fill_states_ready && smap_get(&fill_states, norm, &v)) {
+        src.first = *(const FileState *)v.p; /* the first read wins */
+        src.have_first = true;
+    } else {
+        state_now(norm, &src.now);
+        src.have_now = true;
+        src.first = src.now;
+        src.have_first = true;
+        remember_fill_state(norm, &src.first);
+    }
+    if (input_log_active())
+        for (int i = 0; i < depth; i++) add_file(stack[i], norm, state_for(stack[i], norm, &src), false);
     free(norm);
 }
 
 void input_log_note_file(const char *path)
 {
     char *norm;
+    size_t slot = 0;
+    bool memo;
     if (!input_log_active() || !path || !*path) return;
+    /* only an absolute spelling means the same file whatever the working folder */
+    memo = (path[0] == '/' || path[0] == '\\' || (path[0] && path[1] == ':'));
+    if (memo) {
+        unsigned h = 2166136261u;
+        for (const char *p = path; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
+        slot = h % NOTE_MEMO;
+        if (note_memo[slot].path && note_memo[slot].gen == stack_gen && !strcmp(note_memo[slot].path, path)) return;
+    }
     norm = input_log_normalize(path);
-    for (int i = 0; i < depth; i++) add_file(stack[i], norm);
+    {
+        /* each log that lacks the file takes the thread's first-read state of it (a stat only for a path no read touched, or for a private log) */
+        StateSource src = {0};
+        SmapVal v;
+        bool looked = false;
+        for (int i = 0; i < depth; i++) {
+            if (smap_get(&stack[i]->file_set, norm, NULL)) continue;
+            if (!looked) {
+                /* a file this thread read earlier keeps the state of its first read (a cache hit reads nothing now) */
+                if (fill_states_ready && smap_get(&fill_states, norm, &v)) {
+                    src.first = *(const FileState *)v.p;
+                    src.have_first = true;
+                }
+                looked = true;
+            }
+            if (!src.have_first && !src.have_now) {
+                state_now(norm, &src.now);
+                src.have_now = true;
+                src.first = src.now;
+                src.have_first = true;
+            }
+            add_file(stack[i], norm, state_for(stack[i], norm, &src), false);
+        }
+    }
     free(norm);
+    if (memo) {
+        free(note_memo[slot].path);
+        note_memo[slot].path = util_xstrdup(path);
+        note_memo[slot].gen = stack_gen;
+    }
+}
+
+void input_log_note_written(const char *path)
+{
+    char *norm;
+    FileState st;
+    if (!path || !*path) return;
+    norm = input_log_normalize(path);
+    state_now(norm, &st);
+    remember_fill_state(norm, &st); /* what this build wrote is the state of the file from now on */
+    if (input_log_active())
+        for (int i = 0; i < depth; i++) add_file(stack[i], norm, &st, true);
+    free(norm);
+}
+
+bool input_log_exe_path(char *out, size_t cap)
+{
+#ifdef _WIN32
+    DWORD n = GetModuleFileNameA(NULL, out, (DWORD)cap);
+    return n > 0 && n < cap; /* n == cap: the path was cut */
+#else
+    (void)out;
+    (void)cap;
+    return false;
+#endif
+}
+
+void input_log_note_exe(void)
+{
+#ifdef _WIN32
+    char exe[32768]; /* the longest path Windows gives */
+    if (!input_log_active()) return;
+    if (!input_log_exe_path(exe, sizeof exe)) util_die("input_log_note_exe: cannot get the path of this program");
+    input_log_note_file(exe);
+#endif
 }
 
 void input_log_note_join(const char *root, const char *rel)
@@ -468,7 +692,10 @@ void input_log_note_value(const char *domain, const char *key, const char *value
 
 void input_log_merge(InputLog *into, const InputLog *from)
 {
-    for (size_t i = 0; i < from->files.n; i++) add_file(into, from->files.v[i]);
+    for (size_t i = 0; i < from->files.n; i++) {
+        SmapVal v;
+        if (smap_get(&from->file_set, from->files.v[i], &v)) add_file(into, from->files.v[i], v.p, false);
+    }
     for (size_t i = 0; i < from->dirs.n; i++) add_dir(into, from->dirs.v[i].dir, from->dirs.v[i].pattern, from->dirs.v[i].hash);
     for (size_t i = 0; i < from->tags.n; i++) add_tag(into, from->tags.v[i].dir, from->tags.v[i].pattern, from->tags.v[i].tag, from->tags.v[i].hash);
     for (size_t i = 0; i < from->values.n; i++) input_log_add_value(into, from->values.v[i].domain, from->values.v[i].key, from->values.v[i].value);

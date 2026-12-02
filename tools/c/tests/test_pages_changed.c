@@ -1,0 +1,761 @@
+/* The suite pages_changed: `gen_movelists --changed` builds only the characters whose inputs changed.
+ *
+ * Everything runs on a copy of the repository's inputs under test_tmp() (the sources and headers the pages read, the
+ * 59 PLxx_DAT.BIN, the overrides, fmac_dc.tsv; hard links where the filesystem allows, so that nothing is copied and an edit
+ * replaces the file instead of writing through to the original) and on two out-roots holding a copy of
+ * tools/movelist_measured. The built gen_movelists.exe (next to the runner) is run twice for the whole set (the starting run
+ * and the reference tree) and, for single characters, a few times more; the two selections that name all 59 characters
+ * (pl_bounce.c touched, the executable's entry changed) call gen_outputs_changed_chars, the function --changed calls, and
+ * build nothing. Cases run in this order and share the trees, so run the suite as a whole. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gen_page.h"
+#include "gen_stamp.h"
+#include "input_log.h"
+#include "netplay_test.h"
+#include "proc.h"
+#include "test.h"
+#include "util.h"
+
+#include <windows.h> /* last: it defines names the project headers use */
+
+void suite_pages_changed(void);
+
+#define N_CHARS GEN_ALL_CHARS
+
+/* ---- files ---- */
+
+static char *program_path(const char *name)
+{
+    char *dir = util_xstrdup(test_tmp());
+    size_t n = strlen(dir);
+    char *path;
+    while (n && (dir[n - 1] == '/' || dir[n - 1] == '\\')) dir[--n] = '\0';
+    while (n && dir[n - 1] != '/' && dir[n - 1] != '\\') dir[--n] = '\0';
+    path = util_path_join(dir, name);
+    free(dir);
+    return path;
+}
+
+static void make_parent(const char *path)
+{
+    char *dir = util_xstrdup(path), *cut = strrchr(dir, '/'), *back = strrchr(dir, '\\');
+    if (back && (!cut || back > cut)) cut = back;
+    if (cut) {
+        *cut = 0;
+        util_mkdirs(dir);
+    }
+    free(dir);
+}
+
+/* to_root/rel becomes a hard link of from_root/rel (a copy when the filesystem has no links). */
+static void link_one(const char *from_root, const char *to_root, const char *rel, bool copy)
+{
+    char *a = util_path_join(from_root, rel), *b = util_path_join(to_root, rel);
+    make_parent(b);
+    if (copy || !CreateHardLinkA(b, a, NULL)) CHECK(CopyFileA(a, b, FALSE) != 0);
+    free(a);
+    free(b);
+}
+
+static void link_glob(const char *from_root, const char *to_root, const char *dir, const char *pattern, bool copy)
+{
+    char *from = util_path_join(from_root, dir);
+    StrList names = util_list_dir(from, pattern);
+    for (size_t i = 0; i < names.n; i++) {
+        char *rel = util_path_join(dir, names.v[i]);
+        link_one(from_root, to_root, rel, copy);
+        free(rel);
+    }
+    strlist_free(&names);
+    free(from);
+}
+
+static bool get_mtime(const char *path, FILETIME *ft)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    bool ok;
+    if (h == INVALID_HANDLE_VALUE) return false;
+    ok = GetFileTime(h, NULL, NULL, ft) != 0;
+    CloseHandle(h);
+    return ok;
+}
+
+static void set_mtime(const char *path, const FILETIME *ft)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    if (h == INVALID_HANDLE_VALUE) return;
+    SetFileTime(h, NULL, NULL, ft);
+    CloseHandle(h);
+}
+
+/* Replaces the file at path by new text: the old name is deleted first, so that a hard link of an original is never
+ * written through. With restore_time, the file gets that last write time (the state it had). */
+static void replace_file(const char *path, const char *text, const FILETIME *restore_time)
+{
+    DeleteFileA(path);
+    CHECK(util_write_bytes(path, text, strlen(text)));
+    if (restore_time) set_mtime(path, restore_time);
+}
+
+/* One edit of a file of the copy; undo puts the old text and time back. */
+typedef struct {
+    char *path, *old_text;
+    FILETIME old_time;
+} Edit;
+
+static Edit edit_start(const char *root, const char *rel, const char *from, const char *to_or_append)
+{
+    Edit e = {0};
+    e.path = util_path_join(root, rel);
+    e.old_text = util_read_text(e.path);
+    CHECK(e.old_text != NULL);
+    CHECK(get_mtime(e.path, &e.old_time));
+    if (e.old_text) {
+        StrBuf sb;
+        sb_init(&sb);
+        if (from) {
+            char *at = strstr(e.old_text, from);
+            CHECK(at != NULL);
+            if (at) sb_printf(&sb, "%.*s%s%s", (int)(at - e.old_text), e.old_text, to_or_append, at + strlen(from));
+            else sb_printf(&sb, "%s", e.old_text);
+        } else {
+            sb_printf(&sb, "%s%s", e.old_text, to_or_append);
+        }
+        replace_file(e.path, sb.s, NULL);
+        sb_free(&sb);
+    }
+    return e;
+}
+
+static void edit_undo(Edit *e)
+{
+    if (e->old_text) replace_file(e->path, e->old_text, &e->old_time);
+    free(e->old_text);
+    free(e->path);
+    memset(e, 0, sizeof *e);
+}
+
+/* ---- trees ---- */
+
+/* Every file under dir, as a path relative to base with / (without the stamps folder), in the order found. */
+static void walk(const char *base, const char *dir, StrList *out)
+{
+    char *pattern = util_path_join(dir, "*");
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(pattern, &fd);
+    free(pattern);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        char *path;
+        if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
+        path = util_path_join(dir, fd.cFileName);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            walk(base, path, out);
+        } else {
+            const char *rel = path + strlen(base);
+            while (*rel == '/' || *rel == '\\') rel++;
+            strlist_push(out, rel);
+        }
+        free(path);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+static int cmp_str(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+static StrList tree_files(const char *root)
+{
+    StrList files = {0}, kept = {0};
+    walk(root, root, &files);
+    for (size_t i = 0; i < files.n; i++) {
+        for (char *p = files.v[i]; *p; p++)
+            if (*p == '\\') *p = '/';
+        if (strncmp(files.v[i], "tools/movelist_stamps/", 22)) strlist_push(&kept, files.v[i]);
+    }
+    strlist_free(&files);
+    qsort(kept.v, kept.n, sizeof *kept.v, cmp_str);
+    return kept;
+}
+
+/* The stamp files with their sizes and times. */
+static StrList stamp_states(const char *root)
+{
+    StrList lines = {0};
+    char *dir = util_path_join(root, "tools/movelist_stamps");
+    StrList names = util_list_dir(dir, "char_*.txt");
+    for (size_t i = 0; i < names.n; i++) {
+        char *path = util_path_join(dir, names.v[i]);
+        long long size;
+        unsigned long long time;
+        StrBuf sb;
+        input_log_file_state(path, &size, &time);
+        sb_init(&sb);
+        sb_printf(&sb, "%s\t%lld\t%llu", names.v[i], size, time);
+        strlist_push(&lines, sb.s);
+        sb_free(&sb);
+        free(path);
+    }
+    strlist_free(&names);
+    free(dir);
+    return lines;
+}
+
+/* One line per file of the tree: its path, size and last write time. */
+static StrList tree_states(const char *root)
+{
+    StrList files = tree_files(root), lines = {0};
+    for (size_t i = 0; i < files.n; i++) {
+        char *path = util_path_join(root, files.v[i]);
+        long long size;
+        unsigned long long time;
+        StrBuf sb;
+        input_log_file_state(path, &size, &time);
+        sb_init(&sb);
+        sb_printf(&sb, "%s\t%lld\t%llu", files.v[i], size, time);
+        strlist_push(&lines, sb.s);
+        sb_free(&sb);
+        free(path);
+    }
+    strlist_free(&files);
+    return lines;
+}
+
+static bool same_lines(const StrList *a, const StrList *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++)
+        if (strcmp(a->v[i], b->v[i])) return false;
+    return true;
+}
+
+/* The files of the trees (without the stamps) equal byte for byte; the first difference is printed. */
+static bool trees_equal(const char *a, const char *b)
+{
+    StrList fa = tree_files(a), fb = tree_files(b);
+    bool ok = fa.n == fb.n;
+    printf("pages_changed: comparing %zu files of %s with %zu of %s\n", fa.n, a, fb.n, b);
+    for (size_t i = 0; ok && i < fa.n; i++) {
+        if (strcmp(fa.v[i], fb.v[i])) {
+            printf("pages_changed: the lists differ at %s and %s\n", fa.v[i], fb.v[i]);
+            ok = false;
+            break;
+        }
+        char *pa = util_path_join(a, fa.v[i]), *pb = util_path_join(b, fb.v[i]);
+        size_t na = 0, nb = 0;
+        unsigned char *da = util_read_bytes(pa, &na), *db = util_read_bytes(pb, &nb);
+        if (!da || !db || na != nb || memcmp(da, db, na)) {
+            printf("pages_changed: %s differs\n", fa.v[i]);
+            ok = false;
+        }
+        free(da);
+        free(db);
+        free(pa);
+        free(pb);
+    }
+    strlist_free(&fa);
+    strlist_free(&fb);
+    return ok;
+}
+
+/* ---- runs of gen_movelists ---- */
+
+/* Runs the built gen_movelists with the arguments after --repo-root and --out-root; the standard output goes to *out. */
+static int run_gen(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out)
+{
+    char *exe = program_path("gen_movelists.exe");
+    const char *argv[12];
+    size_t argc = 0;
+    ProcResult res;
+    ProcOptions opt = {0};
+    char *err = NULL;
+    int code = -1;
+    argv[argc++] = exe;
+    argv[argc++] = "--repo-root";
+    argv[argc++] = repo;
+    argv[argc++] = "--out-root";
+    argv[argc++] = out_root;
+    for (size_t i = 0; i < n_extra && argc < sizeof argv / sizeof *argv; i++) argv[argc++] = extra[i];
+    opt.timeout_ms = 900000;
+    if (out) *out = util_xstrdup("");
+    if (proc_run(argv, argc, &opt, &res, &err, NULL)) {
+        code = res.code;
+        if (code) fprintf(stderr, "pages_changed: gen_movelists exit %d: %s%s\n", code, res.out ? res.out : "", res.err ? res.err : "");
+        if (out) {
+            free(*out);
+            *out = util_xstrdup(res.out ? res.out : "");
+        }
+        proc_result_free(&res);
+    } else {
+        fprintf(stderr, "pages_changed: cannot run %s: %s\n", exe, err ? err : "");
+        free(err);
+    }
+    free(exe);
+    return code;
+}
+
+/* The line of the output that starts with prefix, without it and the line end; "" when there is none. */
+static char *line_after(const char *text, const char *prefix)
+{
+    const char *at = text;
+    size_t n = strlen(prefix);
+    while ((at = strstr(at, prefix)) != NULL) {
+        if (at == text || at[-1] == '\n') {
+            size_t len = strcspn(at + n, "\r\n");
+            return util_xstrndup(at + n, len);
+        }
+        at += n;
+    }
+    return util_xstrdup("");
+}
+
+static char *id_list(const GenCharIds *ids)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < ids->n; i++) sb_printf(&sb, "%s%02llx", i ? "," : "", (unsigned long long)ids->v[i]);
+    return sb_take(&sb);
+}
+
+/* ---- the trees of the suite ---- */
+
+typedef struct {
+    char *repo, *out1, *out2;
+    char *exe;    /* the built gen_movelists.exe, as the stamps list it */
+    char *keys05; /* what the stamp of 05 from the full run lists (stamp_keys) */
+} Trees;
+
+static void copy_inputs(const char *to)
+{
+    link_glob(test_root(), to, "src", "*.c", false);
+    link_glob(test_root(), to, "src/dc", "*.c", false);
+    link_glob(test_root(), to, "include", "*.h", false);
+    link_glob(test_root(), to, "ports/build-dist/disc", "PL*_DAT.BIN", false);
+    link_glob(test_root(), to, "tools/move_editor/move_overrides", "char_*.json", true);
+    link_one(test_root(), to, "ports/port/data/fmac_dc.tsv", true);
+    link_one(test_root(), to, "data/char_05.c", true); /* no page reads it: a stamp does not list it */
+}
+
+static char *fresh_dir(const char *name)
+{
+    char *base = util_path_join(test_tmp(), "pages_changed"), *dir;
+    util_mkdirs(base);
+    dir = util_path_join(base, name);
+    np_rmtree(dir);
+    CHECK(!util_file_exists(dir));
+    CHECK(util_mkdirs(dir));
+    free(base);
+    return dir;
+}
+
+static void put_measured(const char *out_root)
+{
+    char *to = util_path_join(out_root, "tools/movelist_measured");
+    CHECK(util_mkdirs(to));
+    link_glob(test_root(), out_root, "tools/movelist_measured", "char_*.txt", true);
+    free(to);
+}
+
+/* The stamp of id as text (malloc'ed; NULL when missing). */
+static char *stamp_text(const char *out_root, int64_t id)
+{
+    char *path = gen_outputs_stamp_path(out_root, id), *text = util_read_text(path);
+    free(path);
+    return text;
+}
+
+static bool stamp_has_file(const char *out_root, int64_t id, const char *tail)
+{
+    char *path = gen_outputs_stamp_path(out_root, id);
+    InputLog *log = input_log_new();
+    bool found = false;
+    CHECK(gen_stamp_read(path, log));
+    for (size_t i = 0; i < input_log_file_count(log) && !found; i++) {
+        const char *p = input_log_file_at(log, i);
+        size_t n = strlen(p), t = strlen(tail);
+        found = n >= t && !_stricmp(p + n - t, tail);
+    }
+    input_log_free(log);
+    free(path);
+    return found;
+}
+
+/* What a stamp lists, by what each entry is about and not by the state it holds, one line per entry in the order of the text:
+ * `F path`, `D dir pattern`, `T dir pattern tag`, `V domain key`. */
+static char *stamp_keys(const char *text)
+{
+    StrList lines = util_py_splitlines(text, false);
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < lines.n; i++) {
+        StrList f = util_py_split(lines.v[i], "\t");
+        size_t keep = f.n && !strcmp(f.v[0], "T") ? 4 : f.n && (!strcmp(f.v[0], "D") || !strcmp(f.v[0], "V")) ? 3 : f.n && !strcmp(f.v[0], "F") ? 2 : 0;
+        for (size_t j = 0; j < keep && j < f.n; j++) sb_printf(&sb, "%s%s", j ? "\t" : "", f.v[j]);
+        if (keep) sb_putc(&sb, '\n');
+        strlist_free(&f);
+    }
+    strlist_free(&lines);
+    return sb_take(&sb);
+}
+
+static GenCharIds changed_set(const Trees *t, const GenCharIds *extra)
+{
+    return gen_outputs_changed_chars(t->out1, t->repo, NULL, t->exe, extra);
+}
+
+static void check_set(const Trees *t, const GenCharIds *extra, const char *want, const char *what)
+{
+    GenCharIds got = changed_set(t, extra);
+    char *text = id_list(&got);
+    if (strcmp(text, want)) printf("pages_changed: %s: the selection is [%s], expected [%s]\n", what, text, want);
+    CHECK_STR_EQ(text, want);
+    free(text);
+    VEC_FREE(&got);
+}
+
+static char *all_ids(void)
+{
+    GenCharIds all = gen_page_parse_chars(NULL);
+    char *text = id_list(&all);
+    VEC_FREE(&all);
+    return text;
+}
+
+/* ---- the cases ---- */
+
+static void case_full_run(Trees *t)
+{
+    char *out = NULL;
+    int code = run_gen(t->repo, t->out1, NULL, 0, &out);
+    CHECK_INT_EQ(code, 0);
+    free(out);
+    for (int64_t id = 0; id < N_CHARS; id++) {
+        char *text = stamp_text(t->out1, id);
+        CHECK(text != NULL);
+        if (text) {
+            CHECK(gen_stamp_text_current(text));
+            CHECK(strstr(text, "gen_movelists.exe") != NULL); /* the generator's own executable */
+        }
+        if (text && id == 0x05) t->keys05 = stamp_keys(text);
+        free(text);
+        CHECK(stamp_has_file(t->out1, id, "/src/pl_bounce.c"));
+        CHECK(stamp_has_file(t->out1, id, "/ports/build-dist/disc/PL00_DAT.BIN")); /* the reads before the loop */
+    }
+    check_set(t, NULL, "", "after the full run");
+}
+
+/* A character's stamp lists its own outputs, and not another's. */
+static void case_stamp_content(const Trees *t)
+{
+    CHECK(stamp_has_file(t->out1, 0x05, "/ports/port/dist/movelists/char_05.ml"));
+    CHECK(stamp_has_file(t->out1, 0x05, "/tools/movelist_measure_jobs/char_05.txt"));
+    CHECK(stamp_has_file(t->out1, 0x05, "/tools/movelist_measured/char_05.txt"));
+    CHECK(stamp_has_file(t->out1, 0x05, "/docs/movelists/mismatches/char_05.json"));
+    CHECK(!stamp_has_file(t->out1, 0x05, "/ports/port/dist/movelists/char_00.ml"));
+    CHECK(!stamp_has_file(t->out1, 0x00, "/tools/movelist_measured/char_05.txt"));
+}
+
+/* R7: the files a stamp lists decide; a shared file listed by every stamp stales every character. */
+static void case_selection_shared(const Trees *t)
+{
+    GenCharIds listed = {0};
+    char *want_list, *all = all_ids();
+    Edit e;
+    for (int64_t id = 0; id < N_CHARS; id++)
+        if (stamp_has_file(t->out1, id, "/src/pl_bounce.c")) VEC_PUSH(&listed, id);
+    printf("pages_changed: src/pl_bounce.c is listed by %zu of %d stamps\n", listed.n, N_CHARS);
+    want_list = id_list(&listed);
+    CHECK_INT_EQ(listed.n, N_CHARS);
+
+    e = edit_start(t->repo, "src/pl_bounce.c", NULL, "\n/* touched by the test */\n");
+    check_set(t, NULL, want_list, "pl_bounce.c touched: the characters whose stamps list it");
+    check_set(t, NULL, all, "pl_bounce.c touched: all 59");
+    edit_undo(&e);
+    check_set(t, NULL, "", "pl_bounce.c back as it was");
+
+    /* the program at another path (another worktree, a copied exe): its code may differ, so every stamp is out of date */
+    {
+        char *other = program_path("gen_movelists_copy.exe");
+        GenCharIds got = gen_outputs_changed_chars(t->out1, t->repo, NULL, other, NULL);
+        char *text = id_list(&got);
+        CHECK_STR_EQ(text, all);
+        free(text);
+        VEC_FREE(&got);
+        free(other);
+    }
+
+    /* the executable's entry with another size, in every stamp: another build of the generator is not the same build */
+    {
+        char *texts[N_CHARS];
+        for (int64_t id = 0; id < N_CHARS; id++) {
+            char *path = gen_outputs_stamp_path(t->out1, id), *at, *line_end, *size_end;
+            StrBuf sb;
+            texts[id] = stamp_text(t->out1, id);
+            CHECK(texts[id] != NULL);
+            if (!texts[id]) texts[id] = util_xstrdup("");
+            at = strstr(texts[id], "gen_movelists.exe\t");
+            CHECK(at != NULL);
+            sb_init(&sb);
+            if (at) {
+                at += strlen("gen_movelists.exe\t"); /* the size field */
+                size_end = strchr(at, '\t');
+                line_end = size_end;
+                sb_printf(&sb, "%.*s%s%s", (int)(at - texts[id]), texts[id], "1", line_end ? line_end : "");
+            } else {
+                sb_printf(&sb, "%s", texts[id]);
+            }
+            replace_file(path, sb.s, NULL);
+            sb_free(&sb);
+            free(path);
+        }
+        check_set(t, NULL, all, "the exe entry with another size: all 59");
+        for (int64_t id = 0; id < N_CHARS; id++) {
+            char *path = gen_outputs_stamp_path(t->out1, id);
+            replace_file(path, texts[id], NULL);
+            free(path);
+            free(texts[id]);
+        }
+        check_set(t, NULL, "", "the stamps put back");
+    }
+    VEC_FREE(&listed);
+    free(want_list);
+    free(all);
+}
+
+/* What else the selection takes into account, without building. */
+static void case_selection_other(const Trees *t)
+{
+    GenCharIds extra = {0}, none;
+    char *all = all_ids(), *stamp, *kept, *index, *hidden;
+    VEC_PUSH(&extra, 0x22);
+    check_set(t, &extra, "22", "--chars 22 with every stamp current");
+    VEC_PUSH(&extra, 0x40); /* not a character of the game: built as asked */
+    check_set(t, &extra, "22,40", "an id beyond the 59");
+    VEC_FREE(&extra);
+
+    stamp = gen_outputs_stamp_path(t->out1, 0x0e);
+    kept = util_read_text(stamp);
+    CHECK(kept != NULL);
+    remove(stamp);
+    check_set(t, NULL, "0e", "a stamp deleted");
+    if (kept) replace_file(stamp, kept, NULL);
+    free(kept);
+    free(stamp);
+
+    none = gen_outputs_changed_chars(t->out1, test_root(), NULL, t->exe, NULL); /* the stamps were made for the copy */
+    {
+        char *text = id_list(&none);
+        CHECK_STR_EQ(text, all);
+        free(text);
+    }
+    VEC_FREE(&none);
+    none = gen_outputs_changed_chars(t->out1, t->repo, test_root(), t->exe, NULL); /* another disc folder than the one used */
+    {
+        char *text = id_list(&none);
+        CHECK_STR_EQ(text, all);
+        free(text);
+    }
+    VEC_FREE(&none);
+
+    index = util_path_join(t->out1, "docs/movelists/INDEX.md");
+    hidden = util_path_join(t->out1, "docs/movelists/INDEX.md.hidden");
+    CHECK(MoveFileA(index, hidden) != 0);
+    check_set(t, NULL, all, "INDEX.md missing: a subset run could not merge into it");
+    CHECK(MoveFileA(hidden, index) != 0);
+    check_set(t, NULL, "", "INDEX.md back");
+    free(hidden);
+    free(index);
+    free(all);
+}
+
+/* What a touched file selects, without building: the DAT of 05 only 05; data/char_05.c nothing (no page reads it). */
+static void case_selection_files(const Trees *t)
+{
+    char *dat = util_path_join(t->repo, "ports/build-dist/disc/PL05_DAT.BIN");
+    Edit e = edit_start(t->repo, "data/char_05.c", NULL, "\n/* touched by the test */\n");
+    check_set(t, NULL, "", "data/char_05.c touched: no stamp lists it");
+    edit_undo(&e);
+    DeleteFileA(dat); /* the copy is a hard link: the name is replaced, the original is not written */
+    CHECK(util_write_bytes(dat, "not a DAT", 9));
+    check_set(t, NULL, "05", "PL05_DAT.BIN touched: 05 only");
+    DeleteFileA(dat);
+    link_one(test_root(), t->repo, "ports/build-dist/disc/PL05_DAT.BIN", false);
+    check_set(t, NULL, "", "PL05_DAT.BIN put back");
+    free(dat);
+}
+
+/* The exe: nothing changed -> nothing built, no file touched. */
+static void case_exe_none(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    StrList before = tree_states(t->out1), after;
+    StrList stamps_before = stamp_states(t->out1), stamps_after;
+    char *out = NULL, *line;
+    CHECK_INT_EQ(run_gen(t->repo, t->out1, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    CHECK_STR_EQ(line, "none");
+    CHECK(strstr(out, " characters, ") == NULL); /* it built nothing */
+    free(line);
+    free(out);
+    after = tree_states(t->out1);
+    CHECK(same_lines(&before, &after)); /* every file, the stamps folder excluded, with its time as it was */
+    strlist_free(&before);
+    strlist_free(&after);
+    stamps_after = stamp_states(t->out1);
+    CHECK(same_lines(&stamps_before, &stamps_after)); /* no stamp was written either */
+    strlist_free(&stamps_before);
+    strlist_free(&stamps_after);
+}
+
+/* The exe: a touched file of one character -> that character only. */
+static void case_exe_one(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    StrList before = tree_states(t->out1), after;
+    char *out = NULL, *line;
+    Edit e = edit_start(t->repo, "src/s_pl05.c", NULL, "\n/* touched by the test */\n");
+    CHECK_INT_EQ(run_gen(t->repo, t->out1, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    CHECK_STR_EQ(line, "05");
+    CHECK(strstr(out, "1 characters, ") != NULL);
+    free(line);
+    free(out);
+    {
+        /* the stamp this cold single-character run wrote lists what the full run's stamp of 05 listed */
+        char *text = stamp_text(t->out1, 0x05), *keys = text ? stamp_keys(text) : NULL;
+        CHECK(keys != NULL && t->keys05 != NULL && !strcmp(keys, t->keys05));
+        if (keys && t->keys05 && strcmp(keys, t->keys05)) printf("pages_changed: the stamp of 05 lists other entries after the --changed run\n");
+        free(keys);
+        free(text);
+    }
+    after = tree_states(t->out1);
+    {
+        /* every file of another character is untouched (same size and time); 05's own files and the shared ones may change */
+        size_t rewritten = 0, other = 0;
+        for (size_t i = 0; i < after.n; i++) {
+            const char *p = after.v[i];
+            bool same = false;
+            for (size_t j = 0; j < before.n && !same; j++) same = !strcmp(before.v[j], p);
+            if (same) continue;
+            rewritten++;
+            if (!strstr(p, "char_05") && !strstr(p, "INDEX.md")) {
+                other++;
+                printf("pages_changed: unexpected rewrite: %s\n", p);
+            }
+        }
+        printf("pages_changed: %zu files of the tree were rewritten for 05\n", rewritten);
+        CHECK(rewritten > 0);
+        CHECK_INT_EQ(other, 0);
+    }
+    strlist_free(&before);
+    strlist_free(&after);
+    check_set(t, NULL, "", "after the run for 05, with its source still touched");
+    edit_undo(&e);
+    check_set(t, NULL, "05", "the source put back");
+}
+
+/* R18: an output damaged outside the generator makes its character stale. */
+static void case_exe_output(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    char *out = NULL, *line, *page = NULL, *good;
+    StrList names;
+    char *docs = util_path_join(t->out1, "docs/movelists");
+    names = util_list_dir(docs, "char_05_*.txt");
+    CHECK_INT_EQ(names.n, 1);
+    if (names.n) page = util_path_join(docs, names.v[0]);
+    strlist_free(&names);
+    free(docs);
+    if (!page) return;
+    /* the source of 05 is back to the original: build it once more so that its stamp is current, then damage the page */
+    CHECK_INT_EQ(run_gen(t->repo, t->out1, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    CHECK_STR_EQ(line, "05");
+    free(line);
+    free(out);
+    check_set(t, NULL, "", "05 built again");
+    good = util_read_text(page);
+    CHECK(good != NULL);
+    replace_file(page, "this is not the page\n", NULL);
+    check_set(t, NULL, "05", "the page of 05 overwritten");
+    CHECK_INT_EQ(run_gen(t->repo, t->out1, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    CHECK_STR_EQ(line, "05");
+    free(line);
+    free(out);
+    {
+        char *now = util_read_text(page);
+        CHECK(now != NULL && good != NULL && !strcmp(now, good)); /* written again as it was */
+        free(now);
+    }
+    check_set(t, NULL, "", "the page written again");
+    free(good);
+    free(page);
+}
+
+/* The tree after a --changed run equals the tree of a full run on the same inputs. */
+static void case_equal_to_full(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    char *out = NULL, *line, *page_before = NULL, *page_after = NULL, *docs = util_path_join(t->out1, "docs/movelists");
+    StrList names = util_list_dir(docs, "char_05_*.txt");
+    char *page = names.n ? util_path_join(docs, names.v[0]) : NULL;
+    Edit e;
+    strlist_free(&names);
+    free(docs);
+    CHECK(page != NULL);
+    if (page) page_before = util_read_text(page);
+    /* a value edit that changes 05's page: a trait line of its overrides */
+    e = edit_start(t->repo, "tools/move_editor/move_overrides/char_05.json", "Ouroboros lasts 240F.",
+                   "Ouroboros lasts 241F.");
+    CHECK_INT_EQ(run_gen(t->repo, t->out1, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    CHECK_STR_EQ(line, "05");
+    free(line);
+    free(out);
+    if (page) page_after = util_read_text(page);
+    CHECK(page_before && page_after && strcmp(page_before, page_after) != 0); /* the edit changed the page */
+    check_set(t, NULL, "", "after the run for the value edit");
+
+    put_measured(t->out2);
+    CHECK_INT_EQ(run_gen(t->repo, t->out2, NULL, 0, NULL), 0); /* the second full run: the reference */
+    CHECK(trees_equal(t->out1, t->out2));
+    edit_undo(&e);
+    free(page_before);
+    free(page_after);
+    free(page);
+}
+
+void suite_pages_changed(void)
+{
+    Trees t;
+    t.repo = fresh_dir("repo");
+    t.out1 = fresh_dir("out1");
+    t.out2 = fresh_dir("out2");
+    t.exe = program_path("gen_movelists.exe");
+    t.keys05 = NULL;
+    copy_inputs(t.repo);
+    put_measured(t.out1);
+    case_full_run(&t);
+    case_stamp_content(&t);
+    case_selection_shared(&t);
+    case_selection_other(&t);
+    case_selection_files(&t);
+    case_exe_none(&t);
+    case_exe_one(&t);
+    case_exe_output(&t);
+    case_equal_to_full(&t);
+    free(t.repo);
+    free(t.out1);
+    free(t.out2);
+    free(t.exe);
+    free(t.keys05);
+}

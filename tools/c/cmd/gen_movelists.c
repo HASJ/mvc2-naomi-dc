@@ -4,6 +4,8 @@
 
 #include "calc_core.h"
 #include "gen_build.h"
+#include "gen_stamp.h"
+#include "input_log.h"
 #include "mod_version.h"
 #include "span.h"
 
@@ -225,13 +227,23 @@ static int check_outputs(const char *root, const GenCharIds *chars)
     return errors ? 1 : 0;
 }
 
-static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, const char *root, const char *disc)
+/* The pages of chars. With logs_out, each page gets an InputLog (*logs_out is an array parallel to the pages, malloc'ed) that holds
+ * what its build read: the reads made before the loop (Ryu's DAT, the bounce rules), the generator's own executable and the
+ * reads of the page build itself; a page whose build failed gets NULL, so that it is never stamped. */
+static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, const char *root, const char *disc,
+                              InputLog ***logs_out)
 {
     GenPages pages = {0};
+    InputLog *shared = logs_out && !page_dir ? input_log_new() : NULL;
+    InputLog **logs = logs_out ? util_xcalloc(chars->n ? chars->n : 1, sizeof *logs) : NULL;
     FdI64Map ref_damage = {0};
     BounceVec bounce = {0};
     GenBuildOptions options = {root, disc, &ref_damage, &bounce};
     if (!page_dir) {
+        if (shared) {
+            input_log_push(shared);
+            input_log_note_exe();
+        }
         calc_root_set(root);
         FdPlDatCharData ref;
         char *error = NULL;
@@ -240,6 +252,7 @@ static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, con
         frame_data_damage_durations(&ref, &ref_damage);
         frame_data_free(&ref);
         c_data_parse_bounce_rules(root, &bounce);
+        if (shared) input_log_pop();
     }
     for (size_t i = 0; i < chars->n; i++) {
         int64_t id = chars->v[i];
@@ -252,9 +265,18 @@ static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, con
             char *error = NULL;
             char span_name[32];
             snprintf(span_name, sizeof span_name, "gen.char.%02llx", (unsigned long long)id);
+            InputLog *log = shared ? input_log_new() : NULL;
             span_begin(span_name);
+            if (log) input_log_push(log);
             bool built = gen_build_page(&options, id, NULL, NULL, NULL, &page, &error);
+            if (log) input_log_pop();
             span_end();
+            if (log && built) {
+                input_log_merge(log, shared);
+                logs[i] = log;
+            } else if (log) {
+                input_log_free(log);
+            }
             if (!built) {
                 char hex[24];
                 gen_page_format_id(id, hex);
@@ -275,6 +297,8 @@ static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, con
     for (size_t i = 0; i < bounce.n; i++) free(bounce.v[i].comment);
     VEC_FREE(&bounce);
     frame_data_map_free(&ref_damage);
+    if (shared) input_log_free(shared);
+    if (logs_out) *logs_out = logs;
     return pages;
 }
 
@@ -288,12 +312,37 @@ static void dump_pages(const GenPages *pages, const char *folder)
     }
 }
 
+/* The characters whose output is not what a stamp would vouch for are not stamped, and their old stamps go: a run that does
+ * not use the measured results of the out-root (--no-measured, --merge-measured, --pages) writes other files than a plain
+ * run, so a stamp made before it must not pass for one made after. */
+static void remove_stamp(const char *out_root, int64_t id)
+{
+    char *path = gen_outputs_stamp_path(out_root, id);
+    remove(path);
+    free(path);
+}
+
+/* The files of the mismatch report that belong to one character, noted in its log (written by this run or left there). */
+static void note_report_files(InputLog *log, const char *docs_dir, int64_t id)
+{
+    char *folder = util_path_join(docs_dir, "mismatches");
+    const char *exts[] = {".json", ".md"};
+    input_log_push(log);
+    for (size_t i = 0; i < sizeof exts / sizeof *exts; i++) {
+        char *path = gen_outputs_char_file(folder, id, exts[i]);
+        input_log_note_written(path);
+        free(path);
+    }
+    input_log_pop();
+    free(folder);
+}
+
 int main(int argc, char **argv)
 {
     const char *spec = NULL, *out_root = NULL, *page_dir = NULL, *measured_path = NULL;
     const char *repo_root = NULL, *disc = NULL, *dump_dir = NULL;
-    bool check = false, no_measured = false;
-    const char *usage = "usage: gen_movelists [--check | --pages DIR | --dump-pages DIR] [--chars IDS] [--out-root DIR]\n"
+    bool check = false, no_measured = false, changed = false;
+    const char *usage = "usage: gen_movelists [--check | --pages DIR | --dump-pages DIR | --changed] [--chars IDS] [--out-root DIR]\n"
                         "                     [--merge-measured PATH] [--no-measured] [--disc DIR]\n";
 
     for (int i = 1; i < argc; i++) {
@@ -305,6 +354,10 @@ int main(int argc, char **argv)
         }
         if (!strcmp(arg, "--check")) {
             check = true;
+            continue;
+        }
+        if (!strcmp(arg, "--changed")) {
+            changed = true;
             continue;
         }
         if (!strcmp(arg, "--no-measured")) {
@@ -334,7 +387,8 @@ int main(int argc, char **argv)
             return 2;
         }
     }
-    if (dump_dir && (check || page_dir)) {
+    if ((dump_dir && (check || page_dir)) ||
+        (changed && (check || page_dir || dump_dir || measured_path || no_measured))) {
         fputs(usage, stderr);
         return 2;
     }
@@ -351,29 +405,78 @@ int main(int argc, char **argv)
     if (check) {
         result = check_outputs(out_root, &chars);
     } else if (dump_dir) {
-        GenPages pages = collect_pages(&chars, NULL, repo_root, disc);
+        GenPages pages = collect_pages(&chars, NULL, repo_root, disc, NULL);
         dump_pages(&pages, dump_dir);
         gen_pages_free(&pages);
     } else {
         GenOutputs outs = gen_outputs_under(out_root);
-        GenPages pages = collect_pages(&chars, page_dir, repo_root, disc);
+        bool subset = spec && *spec;
+        /* The stamps say what a run read; they are written only by a run that uses the out-root's own measured results. */
+        bool stamps = !page_dir && !no_measured && !measured_path;
+        if (changed) {
+            GenCharIds extra = {0}, todo;
+            if (spec && *spec) extra = chars;
+            span_begin("gen.changed");
+            char exe[32768]; /* the longest path Windows gives */
+            if (!input_log_exe_path(exe, sizeof exe)) util_die("cannot get the path of this program");
+            todo = gen_outputs_changed_chars(out_root, repo_root, disc, exe, &extra);
+            span_end();
+            VEC_FREE(&chars); /* the ids of extra, when --chars was given, are in todo */
+            chars = todo;
+            subset = true;
+            fputs("changed: ", stdout);
+            for (size_t i = 0; i < chars.n; i++) printf("%s%02llx", i ? "," : "", (unsigned long long)chars.v[i]);
+            puts(chars.n ? "" : "none");
+            if (!chars.n) {
+                gen_outputs_free(&outs);
+                VEC_FREE(&chars);
+                free(root);
+                return 0;
+            }
+        }
+        InputLog **logs = NULL;
+        GenPages pages = collect_pages(&chars, page_dir, repo_root, disc, stamps ? &logs : NULL);
         size_t rows = 0;
         for (size_t i = 0; i < pages.n; i++) rows += pages.v[i].rows.n;
         if (!measured_path && !no_measured && util_file_exists(outs.measured)) measured_path = outs.measured;
         PyJson *mismatches = NULL;
         if (measured_path) {
+            /* the measured files are noted per character below, not as a listing every character would depend on */
+            bool was = input_log_suspend(true);
             GenMeasurements measured = gen_merge_parse_measured(measured_path);
             mismatches = gen_merge_measured(&pages, &measured);
             gen_merge_measurements_free(&measured);
+            input_log_suspend(was);
+        }
+        for (size_t i = 0; logs && i < pages.n; i++) {
+            if (!logs[i]) continue;
+            char *file = gen_outputs_char_file(outs.measured, pages.v[i].char_id, ".txt");
+            input_log_push(logs[i]);
+            input_log_note_file(file);
+            input_log_pop();
+            free(file);
         }
         span_begin("gen.outputs");
-        gen_outputs_write_all(&pages, &outs, spec && *spec);
+        gen_outputs_write_all_logged(&pages, &outs, subset, logs);
         if (mismatches) {
             char *folder = util_path_join(outs.docs_dir, "mismatches");
-            gen_outputs_write_mismatches(folder, mismatches, spec && *spec ? &chars : NULL);
+            gen_outputs_write_mismatches(folder, mismatches, subset ? &chars : NULL);
             free(folder);
         }
+        for (size_t i = 0; logs && i < pages.n; i++)
+            if (logs[i]) note_report_files(logs[i], outs.docs_dir, pages.v[i].char_id);
         span_end();
+        for (size_t i = 0; i < pages.n; i++) {
+            if (!logs || !logs[i]) {
+                remove_stamp(out_root, pages.v[i].char_id);
+                continue;
+            }
+            char *stamp = gen_outputs_stamp_path(out_root, pages.v[i].char_id);
+            if (!gen_stamp_write(stamp, logs[i])) fprintf(stderr, "gen_movelists: cannot write %s\n", stamp);
+            free(stamp);
+            input_log_free(logs[i]);
+        }
+        free(logs);
         printf("%zu characters, %zu rows", pages.n, rows);
         if (mismatches) printf(", %zu mismatches", pyjson_arr_len(mismatches));
         putchar('\n');

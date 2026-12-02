@@ -2,6 +2,7 @@
 #ifndef MVC2TOOLS_GEN_PAGE_H
 #define MVC2TOOLS_GEN_PAGE_H
 
+#include "input_log.h"
 #include "pyjson.h"
 #include "util.h"
 
@@ -104,6 +105,21 @@ void gen_outputs_write_text(const char *path, const char *text);
 PyJson *gen_outputs_read_mismatches(const char *folder);
 void gen_outputs_write_mismatches(const char *folder, const PyJson *entries, const GenCharIds *chars);
 void gen_outputs_write_all(const GenPages *pages, const GenOutputs *outs, bool subset);
+/* The same, with a log per page (logs[i] for pages->v[i], NULL entries allowed, logs NULL for none): each log is pushed
+ * while its page is rendered and written, and afterwards holds the page's three output files (.ml, text, jobs). */
+void gen_outputs_write_all_logged(const GenPages *pages, const GenOutputs *outs, bool subset, InputLog *const *logs);
+
+/* The stamps of the characters, one text file each: <out_root>/tools/movelist_stamps/char_XX.txt (gen_stamp.h). */
+char *gen_outputs_stamp_path(const char *out_root, int64_t id);
+/* The characters --changed builds: every id of extra, and every one of the 59 whose stamp is not current (missing,
+ * unreadable, damaged, made for another repository root, disc folder or generator program, or with an entry that no longer matches
+ * the disk).
+ * All of them when <out_root>/docs/movelists/INDEX.md is missing, since a subset run merges into it. Sorted by id (an id of extra beyond the 59
+ * follows them), no duplicates. repo_root is the repository the pages are built from, disc the folder given with --disc (NULL: the default),
+ * exe the path of the generator program that would build them (NULL: the running program): a stamp that does not list that
+ * path was made by another program, which may differ in code. */
+GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root, const char *disc, const char *exe,
+                                     const GenCharIds *extra);
 
 typedef struct {
     int64_t char_id;

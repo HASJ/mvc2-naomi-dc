@@ -7,6 +7,8 @@
 
 #include "repo_values.h"
 
+#include <windows.h> /* last: it defines names the project headers use */
+
 static bool clean(const char *s)
 {
     return !strpbrk(s, "\t\n\r");
@@ -21,7 +23,8 @@ char *gen_stamp_to_text(const InputLog *log)
         const char *file = input_log_file_at(log, i);
         long long size;
         unsigned long long time;
-        input_log_file_state(file, &size, &time);
+        /* the state the log took when it first saw the file, not the state at the end of the run: a file edited meanwhile makes the stamp stale */
+        if (!input_log_file_recorded(log, file, &size, &time)) input_log_file_state(file, &size, &time);
         ok = clean(file);
         sb_printf(&sb, "F\t%s\t%lld\t%llu\n", file, size, time);
     }
@@ -48,14 +51,39 @@ char *gen_stamp_to_text(const InputLog *log)
         sb_free(&sb);
         return NULL;
     }
+    /* the closing line: a stamp is whole only with it, and with as many entry lines as it says */
+    sb_printf(&sb, "E\t%zu\n", input_log_file_count(log) + input_log_dir_count(log) + input_log_tag_count(log) +
+                                   input_log_value_count(log));
     return sb_take(&sb);
+}
+
+/* Makes the folder of path when it is missing. */
+static void make_parent(const char *path)
+{
+    const char *slash = NULL;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\') slash = p;
+    if (slash && slash != path) {
+        char *dir = util_xstrndup(path, (size_t)(slash - path));
+        util_mkdirs(dir);
+        free(dir);
+    }
 }
 
 bool gen_stamp_write(const char *path, const InputLog *log)
 {
-    bool was = input_log_suspend(true), ok;
+    bool was = input_log_suspend(true), ok = false;
     char *text = gen_stamp_to_text(log);
-    ok = text && util_write_bytes(path, text, strlen(text));
+    if (text) {
+        /* written beside the stamp and renamed over it, so that a run killed in the middle leaves the old stamp */
+        char tmp[1024];
+        if ((size_t)snprintf(tmp, sizeof tmp, "%s.tmp%lu", path, (unsigned long)GetCurrentProcessId()) < sizeof tmp) {
+            make_parent(tmp);
+            ok = util_write_bytes(tmp, text, strlen(text));
+            if (ok) ok = MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
+            if (!ok) remove(tmp);
+        }
+    }
     free(text);
     input_log_suspend(was);
     return ok;
@@ -64,12 +92,27 @@ bool gen_stamp_write(const char *path, const InputLog *log)
 /* f holds the whole line: the kind letter and the fields after it. */
 typedef bool (*EntryFn)(char kind, const StrList *f, void *ctx);
 
-/* Calls fn for every line of the text; stops and returns false when it returns false or a line is malformed. */
-static bool each_entry(const char *text, EntryFn fn, void *ctx)
+/* Calls fn for every entry line of the text; stops and returns false when it returns false or a line is malformed, or when
+ * the text does not end with the closing line `E<TAB>count` that names the number of entry lines before it. *count gets
+ * that number (NULL: not wanted). */
+static bool each_entry(const char *text, EntryFn fn, void *ctx, size_t *count)
 {
-    bool was = input_log_suspend(true), ok = true;
+    bool was = input_log_suspend(true), ok;
     StrList lines = util_py_splitlines(text, false);
-    for (size_t i = 0; i < lines.n && ok; i++) {
+    size_t want_n = 0;
+    {
+        StrList last = {0};
+        ok = lines.n > 0;
+        if (ok) last = util_py_split(lines.v[lines.n - 1], "\t");
+        ok = ok && last.n == 2 && !strcmp(last.v[0], "E") && last.v[1][0] >= '0' && last.v[1][0] <= '9' &&
+             last.v[1][strspn(last.v[1], "0123456789")] == '\0' && strlen(last.v[1]) < 10;
+        if (ok) {
+            want_n = (size_t)strtoul(last.v[1], NULL, 10);
+            ok = want_n == lines.n - 1;
+        }
+        strlist_free(&last);
+    }
+    for (size_t i = 0; ok && i + 1 < lines.n; i++) {
         StrList f = util_py_split(lines.v[i], "\t");
         const char *k = f.n ? f.v[0] : "";
         size_t want = !strcmp(k, "T") ? 5 : (!strcmp(k, "F") || !strcmp(k, "D") || !strcmp(k, "V")) ? 4 : 0;
@@ -78,6 +121,7 @@ static bool each_entry(const char *text, EntryFn fn, void *ctx)
     }
     strlist_free(&lines);
     input_log_suspend(was);
+    if (count) *count = want_n;
     return ok;
 }
 
@@ -114,7 +158,9 @@ bool gen_stamp_text_current(const char *text)
 {
     repo_values_register(); /* the evaluators of the V entries; and drop an index that no longer matches the disk */
     repo_values_validate();
-    return text && each_entry(text, check_entry, NULL);
+    size_t n = 0;
+    /* a stamp with no entries says nothing about any input: it is never current */
+    return text && each_entry(text, check_entry, NULL, &n) && n > 0;
 }
 
 bool gen_stamp_current(const char *path)
@@ -131,7 +177,10 @@ static bool add_entry(char kind, const StrList *f, void *ctx)
 {
     InputLog *out = ctx;
     if (kind == 'F') {
-        input_log_add_file(out, f->v[1]);
+        long long size;
+        unsigned long long time;
+        if (sscanf(f->v[2], "%lld", &size) != 1 || sscanf(f->v[3], "%llu", &time) != 1) return false;
+        input_log_add_file_state(out, f->v[1], size, time);
     } else if (kind == 'D') {
         if (strlen(f->v[3]) != 64) return false;
         input_log_add_dir_hash(out, f->v[1], f->v[2], f->v[3]);
@@ -145,7 +194,7 @@ static bool add_entry(char kind, const StrList *f, void *ctx)
 
 bool gen_stamp_text_read(const char *text, InputLog *out)
 {
-    return text && each_entry(text, add_entry, out);
+    return text && each_entry(text, add_entry, out, NULL);
 }
 
 bool gen_stamp_read(const char *path, InputLog *out)

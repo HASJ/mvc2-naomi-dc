@@ -323,10 +323,11 @@ void smap_copy(StrMap *dst, const StrMap *src)
 
 unsigned char *util_read_bytes(const char *path, size_t *len)
 {
-    FILE *f = fopen(path, "rb");
+    FILE *f;
     unsigned char *buf = NULL;
     size_t n = 0, cap = 0;
-    input_log_note_file(path);
+    input_log_note_read(path); /* before the open and the read: the state it takes is not newer than the content read */
+    f = fopen(path, "rb");
     if (!f) return NULL;
     for (;;) {
         size_t got;
@@ -391,7 +392,7 @@ bool util_write_text(const char *path, const char *text)
 
 bool util_file_exists(const char *path)
 {
-    input_log_note_file(path);
+    input_log_note_read(path);
 #ifdef _WIN32
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
 #else

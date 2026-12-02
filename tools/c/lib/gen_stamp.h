@@ -14,9 +14,13 @@
  *                                                              value the parameters the name reaches) and
  *                                                              `repo_hitwork` (the same key, value 0 or 1). Checked by
  *                                                              computing the value again from the current files.
+ *   E <count>                                                  the closing line, last in the text: the number of entry
+ *                                                              lines before it
  * Entries are in the order F, D, T, V and sorted inside a kind, so one input set always gives one stamp. A stamp is
- * current when every entry still matches the disk; a missing or unreadable stamp, and a V entry of a domain nobody can
- * compute, are not current. Each kind is computed on its own by input_log_file_state, input_log_hash_dir,
+ * current when it ends with the closing line, has as many entry lines as that line says (and at least one), and every
+ * entry still matches the disk; a missing, unreadable, empty or cut-off stamp, a malformed line, and a V entry of a
+ * domain nobody can compute, are not current. A stamp is written to a temporary file beside it and renamed over the old
+ * one, so a run killed in the middle leaves the old stamp, not a part of a new one. Each kind is computed on its own by input_log_file_state, input_log_hash_dir,
  * input_log_char_tag_scan and input_log_value_compute, so a snapshot can be made in memory (gen_stamp_to_text) with no
  * file. */
 #ifndef MVC2TOOLS_GEN_STAMP_H
@@ -29,7 +33,8 @@
 /* The stamp of log as text (malloc'ed), with the state each entry has on disk now; NULL when an entry holds a tab or a
  * newline. */
 char *gen_stamp_to_text(const InputLog *log);
-/* Writes that text at path. False when the file cannot be written or the text cannot be made. */
+/* Writes that text at path (the folder is made when missing), through a temporary file in the same folder and a rename. False
+ * when the file cannot be written or the text cannot be made. */
 bool gen_stamp_write(const char *path, const InputLog *log);
 /* True when the stamp text is well formed and every entry matches the disk. */
 bool gen_stamp_text_current(const char *text);

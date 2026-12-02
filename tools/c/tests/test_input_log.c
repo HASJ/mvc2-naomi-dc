@@ -183,11 +183,15 @@ static void test_stamp_files(void)
     write_file(b, "cccc"); /* same size, new content */
     bump_time(b, 5);
     CHECK(!gen_stamp_current(stamp));
+    input_log_free(log); /* a stamp keeps the state the log saw, so a build of the new state takes a new log */
+    log = log_of_files(paths, 2);
     CHECK(gen_stamp_write(stamp, log));
     CHECK(gen_stamp_current(stamp));
 
     remove(b);
     CHECK(!gen_stamp_current(stamp));
+    input_log_free(log);
+    log = log_of_files(paths, 2);
     CHECK(gen_stamp_write(stamp, log)); /* a missing file is a state too */
     CHECK(gen_stamp_current(stamp));
     write_file(b, "dddd"); /* and its appearing is a change */
@@ -199,6 +203,185 @@ static void test_stamp_files(void)
     free(stamp);
     free(b);
     free(a);
+}
+
+/* A stamp claims the state a file had when the build first noted it, not the state at the end of the run: a file edited
+ * between (a new size, or the same size with a new time) makes the stamp not current, also through merge and capture/replay. */
+static void test_stamp_first_state(void)
+{
+    char *a = tmp_path("first_a.txt"), *b = tmp_path("first_b.txt"), *stamp = tmp_path("first.stamp");
+    char *out = tmp_path("first_out.txt");
+    const char *paths[1];
+    InputLog *log;
+    write_file(a, "aaaa");
+    write_file(b, "bbbb");
+    paths[0] = a;
+    log = log_of_files(paths, 1);
+    write_file(a, "aaaaaaaa"); /* edited after the note, before the stamp is written */
+    CHECK(gen_stamp_write(stamp, log));
+    CHECK(!gen_stamp_current(stamp));
+    input_log_free(log);
+
+    write_file(a, "aaaa");
+    log = log_of_files(paths, 1);
+    write_file(a, "aaab"); /* the same size: the time tells */
+    bump_time(a, 5);
+    CHECK(gen_stamp_write(stamp, log));
+    CHECK(!gen_stamp_current(stamp));
+    input_log_free(log);
+
+    /* through a merge and through a capture that is replayed: the state of the first note travels */
+    {
+        InputLog *outer = input_log_new(), *capture, *again = input_log_new();
+        StrMap table;
+        smap_init(&table);
+        write_file(a, "aaaa");
+        input_log_push(outer);
+        capture = input_log_capture_begin();
+        input_log_note_file(a);
+        input_log_capture_end(&table, "k", capture);
+        input_log_pop();
+        write_file(a, "aaaaaaaa");
+        input_log_push(again);
+        input_log_capture_replay(&table, "k"); /* the hit comes after the edit, with the state of the fill */
+        input_log_pop();
+        CHECK(gen_stamp_write(stamp, again));
+        CHECK(!gen_stamp_current(stamp));
+        {
+            InputLog *into = input_log_new();
+            input_log_merge(into, outer);
+            CHECK(gen_stamp_write(stamp, into));
+            CHECK(!gen_stamp_current(stamp));
+            input_log_free(into);
+        }
+        input_log_capture_table_free(&table);
+        input_log_free(again);
+        input_log_free(outer);
+    }
+
+    /* an output noted after its write takes the state after it, even when a read of it was noted before */
+    write_file(out, "one");
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_file(out);
+    write_file(out, "two and more");
+    input_log_note_written(out);
+    input_log_pop();
+    CHECK(gen_stamp_write(stamp, log));
+    CHECK(gen_stamp_current(stamp));
+    write_file(out, "changed after");
+    CHECK(!gen_stamp_current(stamp));
+    input_log_free(log);
+
+    /* the state read back from a stamp is the state written */
+    write_file(b, "bbbb");
+    paths[0] = b;
+    log = log_of_files(paths, 1);
+    CHECK(gen_stamp_write(stamp, log));
+    {
+        InputLog *back = input_log_new();
+        long long s1, s2;
+        unsigned long long t1, t2;
+        char *norm = input_log_normalize(b);
+        CHECK(gen_stamp_read(stamp, back));
+        CHECK(input_log_file_recorded(log, norm, &s1, &t1));
+        CHECK(input_log_file_recorded(back, norm, &s2, &t2));
+        CHECK(s1 == s2 && t1 == t2 && s1 == 4);
+        free(norm);
+        input_log_free(back);
+    }
+    input_log_free(log);
+    free(out);
+    free(stamp);
+    free(b);
+    free(a);
+}
+
+/* A cache of a file that is filled, then hit after the file was edited: the hit notes the state of the first read of the file (the
+ * fill), so the stamp of the build that used the cached data is not current. (frame_data_assist_offsets keeps src/chrdef.c's table for the life
+ * of the process, per repository root.) */
+static void test_stamp_cache_hit(void)
+{
+    char *root = tmp_path("cache_hit_repo"), *src_dir = util_path_join(root, "src"), *chrdef = util_path_join(src_dir, "chrdef.c");
+    char *stamp = tmp_path("cache_hit.stamp");
+    InputLog *fill = input_log_new(), *hit = input_log_new(), *later = input_log_new();
+    const IntVec *ofs;
+    util_mkdirs(src_dir);
+    write_file(chrdef, "int change_in_ofs_tbl[2][3] = { 1, 2, 3, 4, 5, 6 };\n");
+    input_log_push(fill);
+    ofs = frame_data_assist_offsets(root); /* fills the cache: reads the file */
+    CHECK_INT_EQ(ofs->n, 6);
+    input_log_pop();
+    CHECK(gen_stamp_write(stamp, fill));
+    CHECK(gen_stamp_current(stamp));
+
+    write_file(chrdef, "int change_in_ofs_tbl[2][3] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };\n"); /* edited after the fill (a new size) */
+    input_log_push(hit);
+    ofs = frame_data_assist_offsets(root); /* a hit: still the six numbers */
+    CHECK_INT_EQ(ofs->n, 6);
+    input_log_pop();
+    CHECK_INT_EQ(input_log_file_count(hit), 1);
+    CHECK(gen_stamp_write(stamp, hit));
+    CHECK(!gen_stamp_current(stamp)); /* the page built from the cached text is stale */
+
+    /* the first read wins: a fresh read after the edit stamps the old state too, and so does a hit after that read, which
+     * must not take the new state for the cached text */
+    {
+        InputLog *scratch = input_log_new();
+        char *text;
+        input_log_push(scratch);
+        text = util_read_text(chrdef);
+        input_log_pop();
+        free(text);
+        CHECK(gen_stamp_write(stamp, scratch));
+        CHECK(!gen_stamp_current(stamp));
+        input_log_free(scratch);
+    }
+    input_log_push(later);
+    (void)frame_data_assist_offsets(root);
+    input_log_pop();
+    CHECK(gen_stamp_write(stamp, later));
+    CHECK(!gen_stamp_current(stamp));
+
+    /* a cache filled with no log pushed has its state too */
+    {
+        char *root2 = tmp_path("cache_hit_repo2"), *src2 = util_path_join(root2, "src"), *chrdef2 = util_path_join(src2, "chrdef.c");
+        InputLog *log2 = input_log_new();
+        util_mkdirs(src2);
+        write_file(chrdef2, "int change_in_ofs_tbl[1][3] = { 1, 2, 3 };\n");
+        CHECK_INT_EQ(frame_data_assist_offsets(root2)->n, 3); /* no log pushed */
+        write_file(chrdef2, "int change_in_ofs_tbl[1][3] = { 1, 2, 3, 4 };\n");
+        input_log_push(log2);
+        CHECK_INT_EQ(frame_data_assist_offsets(root2)->n, 3);
+        input_log_pop();
+        CHECK(gen_stamp_write(stamp, log2));
+        CHECK(!gen_stamp_current(stamp));
+        input_log_free(log2);
+        free(chrdef2);
+        free(src2);
+        free(root2);
+    }
+
+    /* after input_log_reset_states a read takes the state the file has then */
+    input_log_reset_states();
+    {
+        InputLog *scratch = input_log_new();
+        char *text;
+        input_log_push(scratch);
+        text = util_read_text(chrdef);
+        input_log_pop();
+        free(text);
+        CHECK(gen_stamp_write(stamp, scratch));
+        CHECK(gen_stamp_current(stamp));
+        input_log_free(scratch);
+    }
+    input_log_free(later);
+    input_log_free(hit);
+    input_log_free(fill);
+    free(stamp);
+    free(chrdef);
+    free(src_dir);
+    free(root);
 }
 
 static void test_stamp_dir(void)
@@ -241,6 +424,87 @@ static void test_stamp_dir(void)
     free(dir);
 }
 
+
+
+/* A stamp is whole only with its closing line: an empty, a cut-off and a malformed stamp are never current, and a stamp is
+ * written through a temporary file, so none is left beside it. */
+static void test_stamp_whole(void)
+{
+    char *a = tmp_path("whole_a.txt"), *stamp = tmp_path("whole.stamp"), *tmp = tmp_path("whole.stamp.tmp");
+    const char *paths[1];
+    InputLog *log;
+    char *text, *cut;
+    size_t n;
+    write_file(a, "aaaa");
+    paths[0] = a;
+    log = log_of_files(paths, 1);
+    CHECK(gen_stamp_write(stamp, log));
+    CHECK(gen_stamp_current(stamp));
+    text = util_read_text(stamp);
+    CHECK(text != NULL);
+    if (!text) text = util_xstrdup("");
+    n = strlen(text);
+    CHECK(n > 4 && strstr(text, "\nE\t1\n") != NULL); /* the closing line names the one entry line */
+    CHECK(text[n - 1] == '\n');
+    CHECK(gen_stamp_text_current(text));
+
+    write_file(stamp, ""); /* what a run killed before writing its first byte left */
+    CHECK(!gen_stamp_current(stamp));
+    write_file(stamp, "E\t0\n"); /* closed, but it says nothing about any input */
+    CHECK(!gen_stamp_current(stamp));
+    {
+        InputLog *empty = input_log_new();
+        CHECK(gen_stamp_write(stamp, empty)); /* a log with no entry gives a stamp that is never current */
+        CHECK(!gen_stamp_current(stamp));
+        input_log_free(empty);
+    }
+    cut = util_xstrndup(text, n - 4); /* the closing line gone */
+    CHECK(!gen_stamp_text_current(cut));
+    free(cut);
+    cut = util_xstrndup(text, n / 2); /* cut in the middle of the entry line */
+    CHECK(!gen_stamp_text_current(cut));
+    free(cut);
+    {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "%s%s", text, "F\tmore.txt\t1\t2\n"); /* a line after the closing one */
+        CHECK(!gen_stamp_text_current(sb.s));
+        sb_free(&sb);
+        sb_init(&sb);
+        sb_printf(&sb, "F\t%s\n%s", "only_a_name", "E\t1\n"); /* an entry line with too few fields */
+        CHECK(!gen_stamp_text_current(sb.s));
+        sb_free(&sb);
+        sb_init(&sb);
+        sb_printf(&sb, "X\tkind\tof\tline\nE\t1\n"); /* a kind nobody knows */
+        CHECK(!gen_stamp_text_current(sb.s));
+        sb_free(&sb);
+        sb_init(&sb);
+        sb_printf(&sb, "%.*sE\t2\n", (int)(n - 4), text); /* a count that does not match the lines */
+        CHECK(!gen_stamp_text_current(sb.s));
+        sb_free(&sb);
+    }
+    {
+        InputLog *back = input_log_new();
+        CHECK(gen_stamp_read(stamp, back)); /* the empty-log stamp is well formed: it reads, with no entry */
+        CHECK_INT_EQ(input_log_file_count(back), 0);
+        input_log_free(back);
+    }
+    CHECK(gen_stamp_write(stamp, log)); /* a good write replaces whatever was there, and leaves no temporary file */
+    CHECK(gen_stamp_current(stamp));
+    CHECK(!util_file_exists(tmp));
+    {
+        char *dir = util_path_join(test_tmp(), "input_log");
+        StrList left = util_list_dir(dir, "whole.stamp.tmp*");
+        free(dir);
+        CHECK_INT_EQ(left.n, 0);
+        strlist_free(&left);
+    }
+    input_log_free(log);
+    free(text);
+    free(tmp);
+    free(stamp);
+    free(a);
+}
 
 /* ---- cold versus warm ---- */
 
@@ -691,7 +955,10 @@ void suite_input_log(void)
     test_stack_and_inactive();
     test_util_hooks();
     test_stamp_files();
+    test_stamp_first_state();
+    test_stamp_cache_hit();
     test_stamp_dir();
+    test_stamp_whole();
     cold_versus_warm(0x05);
     cold_versus_warm(0x22);
     test_dependencies();
