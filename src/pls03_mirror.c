@@ -5,7 +5,9 @@
    turned to face him, held at neither the screen's edge nor the stage's wall. When it starts,
    Lilith comes out of Morrigan and flies across to her place (the end's flight to her, the other
    way). It strikes with her own boxes and hit data, as her (work_no), and cannot be
-   struck, pushed or thrown. The install costs a level to start, then drains a level every 600
+   struck, pushed or thrown. Its body counts against the opponent's as hers does (pl03_mirror_push_hold,
+   at the end of this file): while it follows, her walking or jumping into him moves her and not him,
+   and every other push moves him as before. The install costs a level to start, then drains a level every 600
    frames until the gauge is empty; 22PP again ends it at no cost, and so does any other hyper
    combo of hers. The install's state is in her tlocal (pl03_mirror.h), nothing in file-scope
    variables, so two Morrigans keep their own. */
@@ -36,18 +38,20 @@ static int mirror_env( int *cache, const char *name )
 	if( *cache < 0 ) *cache = host_env_on( name ) ;
 	return *cache ;
 }
-static int env_test = -1, env_trace = -1, env_no_auto = -1, env_hit_her = -1, env_hit_early = -1 ;
+static int env_test = -1, env_trace = -1, env_no_auto = -1, env_hit_her = -1, env_hit_early = -1, env_no_push = -1 ;
 #define	MIRROR_TEST		mirror_env( &env_test, "MVC2_MIRROR_TEST" )		/* the install is on from the fight's start */
 #define	MIRROR_TRACE	mirror_env( &env_trace, "MVC2_MIRROR_TRACE" )	/* a line a frame in mvc2.log */
 #define	MIRROR_NO_AUTO	mirror_env( &env_no_auto, "MVC2_MIRROR_NO_AUTO_GAUGE" )	/* training's auto gauge off while it is on */
 #define	MIRROR_HIT_HER	mirror_env( &env_hit_her, "MVC2_MIRROR_HIT_HER" )	/* the opponent's standing LP strikes her 150 frames into the double's following */
 #define	MIRROR_HIT_EARLY	mirror_env( &env_hit_early, "MVC2_MIRROR_HIT_EARLY" )	/* the same 48 frames in, leaving her a point of gauge */
+#define	MIRROR_NO_PUSH	mirror_env( &env_no_push, "MVC2_MIRROR_NO_PUSH" )	/* her body shoves the opponent as it did before the double had a position box */
 #else
 #define	MIRROR_TEST		0
 #define	MIRROR_TRACE	0
 #define	MIRROR_NO_AUTO	0
 #define	MIRROR_HIT_HER	0
 #define	MIRROR_HIT_EARLY	0
+#define	MIRROR_NO_PUSH	0
 #endif
 
 /*==============================================================*/
@@ -630,4 +634,73 @@ void pl03_mirror_tlocal_keep( PLAYER_WORK *pl_w, PL03_MIRROR_W *save, int restor
 {
 	if( restore ) *PL03_MIRROR( pl_w ) = *save ;
 	else *save = *PL03_MIRROR( pl_w ) ;
+}
+
+/****************************************************************/
+/*			The double's body against the opponent's: it stands	*/
+/*			at the mirror of hers, so it touches him exactly	*/
+/*			when she does and pushes him back as hard as she	*/
+/*			pushes. Instead of a push box on the double (which	*/
+/*			would have to resolve against the walls and the	*/
+/*			camera), the push between the two point characters	*/
+/*			(pl_push) leaves the opponent the part of its		*/
+/*			displacement that his own movement caused, and		*/
+/*			gives her the part that hers did					*/
+/****************************************************************/
+static int mirror_following( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+
+	if( pl_w->pl_type != PL_MORRIGAN || !PL03_MIRROR( pl_w )->on || !mirror_master_ok( pl_w ) ) return 0 ;
+	return ( ew = mirror_copy_get( pl_w ) ) && ew->routine_0 == MIRROR_FOLLOW ;
+}
+
+/*--------------------------------------------------------------*/
+/* a and b overlap: when one is a Morrigan whose double follows and the other is her opponent, the Morrigan (0 when
+   neither is, or when her body did not close in on him this frame: the push is as it is) and in *keep the share of
+   the displacement the push gives him that he keeps (the others pass to her). The shares are those of how far each
+   moved toward the other since the last check */
+PLAYER_WORK *pl03_mirror_push_hold( PLAYER_WORK *a, PLAYER_WORK *b, Float *keep )
+{
+	PLAYER_WORK *m, *o ;
+	PL03_MIRROR_W *mw ;
+	Float s, cm, co ;
+
+	if( MIRROR_NO_PUSH ) return 0 ;
+	if( mirror_following( a ) && a->target_w == b ){ m = a ; o = b ; }
+	else if( mirror_following( b ) && b->target_w == a ){ m = b ; o = a ; }
+	else return 0 ;
+	mw = PL03_MIRROR( m ) ;
+	if( mw->push_no != o->work_no + 1 ) return 0 ;	/* no earlier place to measure from */
+	s = o->pos.x > m->pos.x ? 1.0f : -1.0f ;
+	cm = ( m->pos.x - mw->push_x[0] ) * s ;	/* how far she moved toward him */
+	co = ( mw->push_x[1] - o->pos.x ) * s ;	/* how far he moved toward her */
+	if( cm <= 0.001f ) return 0 ;
+	if( co < 0.0f ) co = 0.0f ;
+	*keep = co / ( cm + co ) ;
+#ifdef HOST_PORT
+	if( MIRROR_TRACE ) host_log( "MIRROR_PUSH f=%u pl=%d cm=%.2f co=%.2f keep=%.2f", host_frame(), m->pl_no, cm, co, *keep ) ;
+#endif
+	return m ;
+}
+
+/*--------------------------------------------------------------*/
+/* after the pushes: notes where she and her opponent stand, for the next frame's shares */
+void pl03_mirror_push_end( void )
+{
+	PLAYER_WORK *m ;
+	PL03_MIRROR_W *mw ;
+	int i ;
+
+	for( i = 0 ; i < 6 ; i ++ ){
+		m = &pl_work[i] ;
+		if( m->pl_type != PL_MORRIGAN ) continue ;
+		mw = PL03_MIRROR( m ) ;
+		if( mirror_following( m ) ){
+			if( !mw->push_no ) mirror_log( m, "push_on" ) ;	/* the double follows: from here her body is held */
+			mw->push_no = m->target_w->work_no + 1 ;
+			mw->push_x[0] = m->pos.x ;
+			mw->push_x[1] = m->target_w->pos.x ;
+		} else mw->push_no = 0 ;
+	}
 }

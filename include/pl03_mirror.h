@@ -27,9 +27,10 @@ typedef struct PL03_MIRROR_W {
 	Uint8	on;				/* 04: the install is on */
 	Uint8	end_why;		/* 05: how it last ended (PL03_MIRROR_END_...); 0 while on */
 	Uint8	col_on;			/* 06: her start pose has her intro's colours on */
-	Uint8	unk_07;
+	Uint8	push_no;		/* 07: pl_push: the work number + 1 of the opponent whose place was noted below at the last push check, 0 for none */
 	Sint32	drain_acc;		/* 08: the drain's remainder: 144 a frame, a point taken for each 600 */
 	COM_WORK	com_w;		/* 0c: the 22PP command (her com_w0 to com_w12 are all taken) */
+	Float	push_x[2];		/* 14: her x and his x at the last push check, while the double follows */
 } PL03_MIRROR_W;
 
 /* end_why */
@@ -53,5 +54,8 @@ extern int pl03_mirror_shot_pay( PLAYER_WORK *pl_w );	/* her Soul Fist commands:
 /* training's character state MVC2_CS_MORRIGAN_MIRROR (src/dc/training_api.c): -1 when she is not Morrigan */
 extern int pl03_mirror_train_set( PLAYER_WORK *pl_w, int on );
 extern int pl03_mirror_train_get( PLAYER_WORK *pl_w );
+/* the push between the point characters (pl_push, src/pl_sub.c): while the double follows her, her body does not shove him */
+extern PLAYER_WORK *pl03_mirror_push_hold( PLAYER_WORK *a, PLAYER_WORK *b, Float *keep );
+extern void pl03_mirror_push_end( void );	/* once a frame, after the pushes */
 
 #endif

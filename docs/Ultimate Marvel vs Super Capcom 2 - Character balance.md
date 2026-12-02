@@ -338,6 +338,10 @@
       - The copy is not held at the edge of the screen or of the stage: when the same distance puts it off the screen or beyond the stage's wall it stands there. Its attacks still hit from there, and its shots fly in from off the screen
       - Lilith comes out of Morrigan and flies across to her place in 28 frames, the merge's flight the other way. The same at the start, after a tag-in and when training mode turns the state on
       - While it follows her the copy uses Morrigan's sprites and colours; Lilith's own sprites show only while she flies out of Morrigan and back into her
+      - [x] The copy has a position box: the opponent is sandwiched between the two (ruling of 2026-12-02)
+        - The copy is always as far beyond the opponent as she is before him, so its box touches him only when hers does. What it comes to: while the copy follows her, her body no longer shoves him. When she walks, dashes or jumps into him he stays where he is and she is held at contact, as against an opponent at a wall
+        - The knock-back of her hits, launches, throws and his own movement move him as before, and when he walks into her she is pushed as before
+        - Built as that rule in the push between the two point characters (`pl_push`, `src/pl_sub.c`; `pl03_mirror_push_hold`): he keeps only the share of a push that his own movement caused, and she takes the rest. Not while Lilith flies out or back
       - The copy also copies her pose and place while she is hit or thrown about. It does not throw, and it does not strike during her hypers or her snapback
       - The snapback is not counted as a hyper: it does not end the install
       - The gauge does not drain during a hyper's freeze; outside it the drain is exact, 144 points in 600 frames
