@@ -87,6 +87,7 @@ void app_field_set_registry(AppField *f, StrMap *registry);
 void app_field_focus_in(AppField *f);
 void app_field_commit(AppField *f, const char *trigger);
 bool app_field_escape(AppField *f); /* true: the text was put back ("break") */
+void app_field_reset_orig(AppField *f); /* state["orig"] = None, as a field that never had the focus: Escape does nothing */
 void app_field_step(AppField *f, int delta);
 
 #endif

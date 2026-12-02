@@ -555,6 +555,7 @@ void app_char_panel_free(App *app);
 enum { APP_SRC_DEBOUNCE_MS = 500 }; /* SRC_DEBOUNCE_MS (app.py:186) */
 void app_build_assist_workspace(App *app, const char *page);
 void app_refresh_assist_panel(App *app);
+char *app_assist_ctx_text(const App *app); /* for tests: the kept slots' jump contexts, one line each; malloc'ed */
 void app_assist_changed(App *app, const char *slot, const char *field, bool has_entry, int64_t entry);
 void app_timer_changed(App *app, const char *macro);
 bool app_stage_op(App *app, const SrcOp *op);

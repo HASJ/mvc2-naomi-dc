@@ -303,6 +303,12 @@ static const AppCharField *walk_field(App *app)
     return found ? v.p : NULL;
 }
 
+static const AppCharField *field_named(const App *app, const char *ident)
+{
+    SmapVal v;
+    return smap_get(&app->char_fields, ident, &v) ? v.p : NULL;
+}
+
 /* a field saved to the scratch repo is what the editor shows after another character and back, and what a fresh load of
  * the scratch repo shows */
 static void test_a_saved_field_shows_after_a_switch_back_as_in_a_fresh_load(void)
@@ -651,6 +657,54 @@ static void test_a_reload_of_the_shown_character_is_never_taken_from_the_store(v
     remove_tree(scratch);
 }
 
+/* The panels keep their widgets across a reload (Ctrl+R), so what a field remembers of the user's last action must go as it
+ * does in a fresh field: the red mark of a constant that was typed wrong, and the text a kept field restores on Escape. */
+static void test_a_reload_clears_the_marks_and_memory_of_the_kept_fields(void)
+{
+    fresh_scratch("reload_marks");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    Shown first = shown_take(app);
+    const AppCharField *cf = NULL;
+    size_t it = 0;
+    const char *key;
+    SmapVal v;
+    while (!cf && smap_next(&app->char_fields, &it, &key, &v))
+        if (((const AppCharField *)v.p)->cnst) cf = v.p;
+    CHECK(cf != NULL);
+    const AppCharField *wf = walk_field(app);
+    CHECK(wf != NULL);
+    char *ident = cf ? util_xstrdup(cf->ident) : NULL;
+    if (cf && wf) {
+        tkc_var_set(app->tk, cf->var, "not a number");
+        app_field_commit(cf->field, "enter");
+        TKC(app->tk, cf->widget, "instate", "invalid");
+        CHECK_STR_EQ(tkc_result(app->tk), "1");
+        app_field_focus_in(wf->field); /* the field now remembers its text for Escape */
+        CHECK(app_load_char(app, CHAR_A, false)); /* Ctrl+R */
+        cf = field_named(app, ident);
+        CHECK(cf != NULL);
+        if (cf) {
+            TKC(app->tk, cf->widget, "instate", "invalid");
+            CHECK_STR_EQ(tkc_result(app->tk), "0");
+        }
+        wf = walk_field(app);
+        CHECK(wf != NULL);
+        if (wf) CHECK(!app_field_escape(wf->field)); /* a fresh field has no text to put back */
+        Shown again = shown_take(app);
+        check_same_shown("reload_marks", &first, &again);
+        shown_free(&again);
+    }
+    free(ident);
+    shown_free(&first);
+    app_test_close(app, &errors);
+    remove_tree(scratch);
+}
+
 /* A character that is clean (no unsaved edit, no undo step) whose file the editor wrote is not given back: the Save changed
  * the files its log recorded, and ended every entry's right to be given back (app_keep_clear). */
 static void test_a_clean_character_whose_file_the_editor_wrote_is_not_taken(void)
@@ -898,6 +952,7 @@ void suite_switch(void)
     test_store_rules();
     test_a_file_put_back_to_its_first_state_does_not_revive_a_character_read_meanwhile();
     test_a_reload_of_the_shown_character_is_never_taken_from_the_store();
+    test_a_reload_clears_the_marks_and_memory_of_the_kept_fields();
     test_a_clean_character_whose_file_the_editor_wrote_is_not_taken();
     test_a_changed_scanned_file_that_the_page_did_not_read_is_seen();
     test_a_cache_filled_with_newer_text_does_not_revive_an_older_file_state();

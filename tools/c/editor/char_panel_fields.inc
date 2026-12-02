@@ -7,6 +7,8 @@
     const char *char_note;        /* _char_note: the shared multipliers note; NULL when cleared */
     const char *char_wide;        /* _char_wide: the wide labelframe; NULL when cleared */
     StrList char_groups;          /* _char_groups: the other labelframes in reading order */
+    StrList char_gfp;             /* what each group was built from (a fingerprint of its widgets' arguments, without the tooltip texts): char_groups, then char_wide */
+    StrList char_gtip;            /* per group, parallel to char_gfp: the paths of the widgets that have a tooltip, one per line, in creation order */
     int char_cols;                /* _char_cols: the columns laid out (0 before the first layout) */
     StrMap char_fields;           /* ident -> AppCharField * (owned by char_panel.c) */
     StrMap char_jump_text;        /* "<prefix>:<dir>" -> Tk variable name (dropped on clear) */

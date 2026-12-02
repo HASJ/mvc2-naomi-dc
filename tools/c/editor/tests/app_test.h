@@ -430,11 +430,14 @@ static inline void app_test_check_msg(const AppTestMsgs *m, int count, const cha
  *
  * One text of the shown character: the character box and status, the Move tree's rows, the movelist table's rows, the
  * movelist panel, every widget of the Character and Assists & Timers panels (class, text, variable value, values, state,
- * by child index), the choice lists, the Action / State list, the selected state's frame fields, the form selector and
- * the dirty, undo and unsaved state. Two loads of the same data give the same text: it holds the rows' ids, texts,
- * values and tags (they come from the data), and no pointer, no timing, no Tk path or window geometry (a widget path
- * carries a counter that differs per load; a widget is named by its place in its parent). Keyed maps are written in
- * key order, not insertion order. The caller frees the text.
+ * style, from, to, increment, width, justify, padding, anchor, the ttk state flags, the grid or pack options and the
+ * tooltip text, by child index), the choice lists, the Action / State list, the selected state's frame fields, the form
+ * selector and the dirty, undo and unsaved state. Two loads of the same data give the same text: it holds the rows'
+ * ids, texts, values and tags (they come from the data), and no pointer, no timing, no Tk path or window geometry (a
+ * widget path carries a counter that differs per load; a widget is named by its place in its parent; -wraplength is
+ * left out, since a label's wrap width is set from the window's width). Keyed maps are written in key order, not
+ * insertion order. The caller frees the text. A panel whose widgets a switch keeps (Task 12) is compared widget by
+ * widget with a fresh load through these options, so a property a switch changes on a kept widget must be one of them.
  *
  * Not in the dump, and what a task that adds such state to the editor must add:
  *   - the sprite cache, the strip, the timeline and the canvas (Task 12's sprite cache: dump its keys and what each
@@ -521,9 +524,29 @@ static inline void app_test_dump_tree(StrBuf *sb, Tkc *tk, const char *title, co
     sb_printf(sb, "selection=%s\n", tkc_result(tk));
 }
 
+/* what a widget shows besides its options: the ttk state flags, how its manager places it (grid or pack, without the
+ * "-in" parent path, which carries a counter), and its tooltip text (NULL tips: none read) */
+static inline void app_test_dump_widget_extras(StrBuf *sb, Tkc *tk, const Tips *tips, const char *w)
+{
+    if (TKC_TRY(tk, w, "state") && *tkc_result(tk)) sb_printf(sb, " | flags=%s", tkc_result(tk));
+    if (TKC_TRY(tk, "winfo", "manager", w) && *tkc_result(tk)) {
+        char *manager = util_xstrdup(tkc_result(tk));
+        if (TKC_TRY(tk, manager, "info", w)) {
+            StrList info = tkc_result_list(tk);
+            sb_printf(sb, " | %s", manager);
+            for (size_t i = 0; i + 1 < info.n; i += 2)
+                if (strcmp(info.v[i], "-in")) sb_printf(sb, " %s %s", info.v[i], info.v[i + 1]);
+            strlist_free(&info);
+        }
+        free(manager);
+    }
+    const ToolTip *t = tips ? tooltip_of(tips, w) : NULL;
+    if (t) sb_printf(sb, " | tip=%s", tooltip_text(t));
+}
+
 /* the widgets below root, depth first, one line each: the child index path, the class, and of -text, -textvariable (its
  * value), -variable (its value), -values and -state those the widget has. A Text widget shows its content. */
-static inline void app_test_dump_widgets(StrBuf *sb, Tkc *tk, const char *root, const char *indices, int depth)
+static inline void app_test_dump_widgets(StrBuf *sb, Tkc *tk, const Tips *tips, const char *root, const char *indices, int depth)
 {
     TKC(tk, "winfo", "children", root);
     StrList kids = tkc_result_list(tk);
@@ -533,7 +556,9 @@ static inline void app_test_dump_widgets(StrBuf *sb, Tkc *tk, const char *root, 
         snprintf(index, sizeof index, "%s/%zu", indices, i);
         TKC(tk, "winfo", "class", w);
         sb_printf(sb, "%*s%s %s", depth * 2, "", index, tkc_result(tk));
-        static const char *const opts[] = {"-text", "-textvariable", "-variable", "-values", "-state"};
+        static const char *const opts[] = {"-text", "-textvariable", "-variable", "-values", "-state",
+                                           "-style", "-from", "-to", "-increment", "-width", "-justify",
+                                           "-padding", "-anchor"};
         for (size_t o = 0; o < sizeof opts / sizeof opts[0]; o++) {
             if (!TKC_TRY(tk, w, "cget", opts[o])) continue;
             char *val = util_xstrdup(tkc_result(tk));
@@ -548,20 +573,21 @@ static inline void app_test_dump_widgets(StrBuf *sb, Tkc *tk, const char *root, 
             }
             free(val);
         }
+        app_test_dump_widget_extras(sb, tk, tips, w);
         TKC(tk, "winfo", "class", w);
         if (!strcmp(tkc_result(tk), "Text") && TKC_TRY(tk, w, "get", "1.0", "end")) sb_printf(sb, " | content=%s", tkc_result(tk));
         sb_printf(sb, "\n");
         TKC(tk, "winfo", "class", w);
         bool skip = !strcmp(tkc_result(tk), "Treeview");
-        if (!skip) app_test_dump_widgets(sb, tk, w, index, depth + 1);
+        if (!skip) app_test_dump_widgets(sb, tk, tips, w, index, depth + 1);
     }
     strlist_free(&kids);
 }
 
-static inline void app_test_dump_panel(StrBuf *sb, Tkc *tk, const char *title, const char *root)
+static inline void app_test_dump_panel(StrBuf *sb, Tkc *tk, const Tips *tips, const char *title, const char *root)
 {
     sb_printf(sb, "[%s widgets]\n", title);
-    if (root) app_test_dump_widgets(sb, tk, root, "", 0);
+    if (root) app_test_dump_widgets(sb, tk, tips, root, "", 0);
     else sb_printf(sb, "(none)\n");
 }
 
@@ -605,7 +631,7 @@ static inline char *app_test_dump(App *app)
         app_test_dump_var(&sb, tk, keys.v[i], ((const AppCharField *)v.p)->var);
     }
     strlist_free(&keys);
-    app_test_dump_panel(&sb, tk, "character panel", app->char_box);
+    app_test_dump_panel(&sb, tk, app->tips, "character panel", app->char_box);
     sb_printf(&sb, "[assists panel]\n");
     keys = app_test_sorted_keys(&app->assist_widgets);
     for (size_t i = 0; i < keys.n; i++) {
@@ -617,8 +643,13 @@ static inline char *app_test_dump(App *app)
     }
     strlist_free(&keys);
     app_test_dump_var_map(&sb, tk, "timer.", &app->timer_vars);
-    app_test_dump_panel(&sb, tk, "assists", app->assist_box);
-    app_test_dump_panel(&sb, tk, "timers", app->timer_box);
+    {
+        char *ctx = app_assist_ctx_text(app);
+        sb_printf(&sb, "[assist jump contexts]\n%s", ctx);
+        free(ctx);
+    }
+    app_test_dump_panel(&sb, tk, app->tips, "assists", app->assist_box);
+    app_test_dump_panel(&sb, tk, app->tips, "timers", app->timer_box);
     app_test_dump_choice(&sb, "category choices", &app->cb_cat);
     app_test_dump_choice(&sb, "move choices", &app->cb_move);
     app_test_dump_choice(&sb, "version choices", &app->cb_version);

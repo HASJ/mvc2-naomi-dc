@@ -435,7 +435,7 @@ static void test_26_app_writes_staged_ops_and_timer_spinbox_stages(void)
 static void test_assist_rows_and_timer_rows_get_tips_when_rebuilt(void)
 {
     OPEN(0x1C);
-    app_refresh_assist_panel(app); /* a rebuild destroys the widgets and makes new ones */
+    app_refresh_assist_panel(app); /* the slots keep their widgets, the timer rows are made again */
     TKC(tk, "update", "idletasks");
     static const char *const checked[] = {"TLabel", "Label", "TEntry", "Entry", "TSpinbox", "TCombobox",
                                           "TCheckbutton", "Checkbutton", "TButton", "Button", "TScale", "Scale",

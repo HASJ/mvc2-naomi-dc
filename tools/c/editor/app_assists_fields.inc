@@ -7,3 +7,4 @@
     StrMap assist_thc;      /* slot -> AppAssistThcRows * (w["thc"] of the Python; owned by app_assists.c) */
     VEC(void *) assist_ctxs; /* the callback contexts of the current slot and timer widgets (owned) */
     bool assists_init;       /* assist_thc is initialised */
+    struct AsKeep *assist_keep; /* the slots' widgets kept between refreshes (app_assists.c); NULL: none made */

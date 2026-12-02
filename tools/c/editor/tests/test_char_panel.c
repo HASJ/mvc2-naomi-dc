@@ -980,15 +980,41 @@ static void test_char_refreshing_guard_and_rebuild_hygiene(void)
         app_refresh_character_panel(app, false);
     }
 
-    /* a refresh keeps the widgets, a rebuild replaces them */
+    /* a refresh keeps the widgets, and so does a rebuild of a group whose widgets would be the same (the values and the
+     * tooltip texts are put in again); a group with other widgets is made again (the groups of constants differ from
+     * one character to the next: the switch suite compares every widget with a fresh load) */
     const AppCharField *f = field(app, "walk_fwd");
     CHECK(f != NULL);
     char *widget = util_xstrdup(f ? f->widget : ".");
     app_refresh_character_panel(app, false);
     CHECK_STR_EQ(R("winfo", "exists", widget), "1");
     app_refresh_character_panel(app, true);
-    CHECK_STR_EQ(R("winfo", "exists", widget), "0");
+    CHECK_STR_EQ(R("winfo", "exists", widget), "1");
     CHECK_INT_EQ(panel_vars(tk), smap_len(&app->char_fields) + 9);
+    TKC(tk, "winfo", "children", app->char_grid);
+    StrList kids = tkc_result_list(tk);
+    CHECK_INT_EQ(kids.n, app->char_groups.n + 1);
+    for (size_t i = 0; i < app->char_groups.n && i < kids.n; i++) CHECK_STR_EQ(kids.v[i], app->char_groups.v[i]);
+    strlist_free(&kids);
+
+    /* a switch to another character keeps the Walk group, gives its tooltips the new character's texts and leaves the
+     * groups in reading order */
+    app_test_load_char(app, 0x35);
+    f = field(app, "walk_fwd");
+    CHECK(f != NULL);
+    CHECK_STR_EQ(R("winfo", "exists", widget), "1");
+    {
+        const ToolTip *tip = f ? tooltip_of(app->tips, f->widget) : NULL;
+        CHECK(tip != NULL);
+        CHECK(tip && strstr(tooltip_text(tip), "0x35") != NULL);
+    }
+    TKC(tk, "winfo", "children", app->char_grid);
+    kids = tkc_result_list(tk);
+    CHECK_INT_EQ(kids.n, app->char_groups.n + 1);
+    for (size_t i = 0; i < app->char_groups.n && i < kids.n; i++) CHECK_STR_EQ(kids.v[i], app->char_groups.v[i]);
+    strlist_free(&kids);
+    CHECK_INT_EQ(panel_vars(tk), smap_len(&app->char_fields) + 9); /* no variable of a dropped group is left */
+    app_test_load_char(app, 0x00);
     free(widget);
 
     /* no source: the panel is cleared, and comes back with it */

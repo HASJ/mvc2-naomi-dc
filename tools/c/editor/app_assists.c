@@ -1,11 +1,17 @@
 /* app_assists: the Assists & Timers workspace (tools/move_editor/app.py:1900-1919, 4471-4763).
  *
+ * The slots' widgets are made once for a structure (assist_sig) and kept by every refresh (a staged edit, Undo, Save, a
+ * switch to a character with the same structure): slot_apply puts the values back, and only the timer rows are made
+ * again. The widgets, the variables and the callback contexts of the slots stay until another structure or the
+ * workspace's <Destroy>.
+ *
  * Where it differs from app.py, and why:
- * - a rebuild, the workspace's <Destroy> and app_assists_free cancel the pending spinbox timers (_src_after); the
+ * - a refresh, the workspace's <Destroy> and app_assists_free cancel the pending spinbox timers (_src_after); the
  *   Python's fire later against the new widgets, which hold the staged value, so they stage nothing either.
  * - a fired timer leaves src_after; the Python keeps its stale id until the next click of the same key.
- * - the widgets' callbacks take (slot, field, entry) or (macro, level) from context blocks the section owns and frees
- *   at the next rebuild, in place of the Python's lambdas; the strings they need are copied before the call.
+ * - the widgets' callbacks take (slot, field, entry) or (macro, level) from context blocks the section owns, in place
+ *   of the Python's lambdas (the slots' contexts live until another structure or the workspace's <Destroy>, the timer
+ *   rows' contexts are freed at each refresh); the strings they need are copied before the call.
  * - the offset and timer texts read ASCII digits only: other Unicode decimal digits (which Python's int() reads) are
  *   malformed text, the silent refresh; a sign and more than 18 significant digits is INT64_MAX or INT64_MIN, so the
  *   writer refuses it by its bounds as it refuses the Python's big number.
@@ -22,6 +28,7 @@
 
 #include "mismatch_triage.h"
 #include "move_catalog_src.h"
+#include "span.h"
 
 typedef VEC(AppAssistThcRow) AppAssistThcRows;
 
@@ -45,6 +52,23 @@ typedef struct {
     bool has_level;
     int64_t level;
 } AsCtx;
+
+/* the widgets of one slot that slot_apply gives values to again (paths are owned copies) */
+typedef struct AsSlotKeep {
+    char *slot;
+    StrList choice_cbs;    /* the combos that list the moves */
+    StrList thc_level_cbs; /* the team hyper rows level combos, in row order */
+    VEC(AsCtx *) thc_ctx;  /* the team hyper rows jump contexts (owned by assist_ctxs) */
+    char *level_cb, *type_cb, *clevel_cb; /* clevel_cb: NULL without a counter that differs */
+    char *props_lbl;
+} AsSlotKeep;
+
+/* what app_refresh_assist_panel keeps of the slots between two refreshes */
+typedef struct AsKeep {
+    char *sig; /* assist_sig of the structure the slots were made for */
+    VEC(AsSlotKeep *) slots;
+    size_t slot_ctxs; /* the first assist_ctxs entries belong to the slots, the rest to the timer rows */
+} AsKeep;
 
 static const char *const LEVEL_NAMES[2] = {"L", "H"}; /* ASSIST_LEVELS */
 
@@ -231,10 +255,32 @@ static void cancel_src_after(App *app)
     smap_init(&app->src_after);
 }
 
+static void keep_free(AsKeep *keep)
+{
+    if (!keep) return;
+    for (size_t i = 0; i < keep->slots.n; i++) {
+        AsSlotKeep *kp = keep->slots.v[i];
+        free(kp->slot);
+        strlist_free(&kp->choice_cbs);
+        strlist_free(&kp->thc_level_cbs);
+        VEC_FREE(&kp->thc_ctx);
+        free(kp->level_cb);
+        free(kp->type_cb);
+        free(kp->clevel_cb);
+        free(kp->props_lbl);
+        free(kp);
+    }
+    VEC_FREE(&keep->slots);
+    free(keep->sig);
+    free(keep);
+}
+
 /* drop (with Tk alive) the variables and free what the rows own; the outer maps are left empty */
 static void release_rows(App *app, bool tk_alive)
 {
     Tkc *tk = app->tk;
+    keep_free(app->assist_keep);
+    app->assist_keep = NULL;
     size_t it = 0;
     const char *k;
     SmapVal v;
@@ -456,76 +502,9 @@ static const char *new_var(Tkc *tk, const char *stem, const char *value)
     return var;
 }
 
-static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAssistInfo *info,
-                              const FdPersonalSites *entries, const StrList *type_names, const StrMap *names)
+/* the keys of the team hyper rows of a slot: one entry per slot, or several for a slot that picks by element */
+static IntVec thc_keys(size_t idx, const FdPersonalSites *entries)
 {
-    Tkc *tk = app->tk;
-    StrMap *w = util_xmalloc(sizeof *w);
-    smap_init(w);
-    /* U+03B1, U+03B2, U+03B3: the Greek small letters alpha, beta and gamma */
-    static const char *const greek[3] = {"\xCE\xB1 Alpha", "\xCE\xB2 Beta", "\xCE\xB3 Gamma"};
-    const char *title = idx < 3 ? greek[idx] : slot;
-    const char *lf = TKW(tk, "ttk::labelframe", app->assist_box, "labelframe", "-text", title, "-padding", "4");
-    TKC(tk, "pack", lf, "-side", "left", "-fill", "y", "-anchor", "n", "-padx", "2", "-pady", "2");
-    StrList current = {0};
-    strlist_push(&current, info->macro ? info->macro : "");
-    strlist_push(&current, info->counter_macro ? info->counter_macro : "");
-    for (size_t i = 0; i < entries->n; i++) strlist_push(&current, entries->v[i].macro ? entries->v[i].macro : "");
-    StrList choices = sp_choices(app, names, &current);
-    strlist_free(&current);
-    char *choice_list = tkc_list((const char *const *)choices.v, choices.n);
-    strlist_free(&choices);
-    char *level_list = tkc_list(LEVEL_NAMES, 2);
-
-    const char *r1 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
-    TKC(tk, "pack", r1, "-fill", "x");
-    TKC(tk, "pack", TKW(tk, "ttk::label", r1, "label", "-text", "Assist move:", "-width", "12"), "-side", "left");
-    char *s = sp_label(names, info->macro ? info->macro : "");
-    const char *mvar = new_var(tk, "as_move", s);
-    free(s);
-    smap_set(w, "move", smap_val_p((void *)mvar));
-    TKC(tk, "pack", combo(app, r1, mvar, choice_list, "26", slot, "move", false, 0), "-side", "left", "-padx", "0 4");
-    s = level_text(info->has_level, info->level);
-    const char *lvar = new_var(tk, "as_level", s);
-    free(s);
-    smap_set(w, "level", smap_val_p((void *)lvar));
-    const char *lb = combo(app, r1, lvar, level_list, "3", slot, "level", false, 0);
-    if (!info->has_level) TKC(tk, lb, "configure", "-state", "disabled");
-    TKC(tk, "pack", lb, "-side", "left", "-padx", "0 8");
-    const char *bj = TKW(tk, "ttk::button", r1, "button", "-text", "Jump to Assist Move");
-    TKC(tk, bj, "configure", "-command", tkc_command(tk, bj, on_jump_assist, new_ctx(app, slot, NULL)));
-    TKC(tk, "pack", bj, "-side", "left");
-
-    const char *r2 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
-    TKC(tk, "pack", r2, "-fill", "x", "-pady", "2 0");
-    TKC(tk, "pack", TKW(tk, "ttk::label", r2, "label", "-text", "Type:", "-width", "12"), "-side", "left");
-    const char *tvar = new_var(tk, "as_type", info->kind ? info->kind : "");
-    smap_set(w, "type", smap_val_p((void *)tvar));
-    char *type_list = tkc_list((const char *const *)type_names->v, type_names->n);
-    TKC(tk, "pack", combo(app, r2, tvar, type_list, "14", slot, "type", false, 0), "-side", "left", "-padx", "0 8");
-    free(type_list);
-    TKC(tk, "pack", TKW(tk, "ttk::label", r2, "label", "-text", "Entry offset:"), "-side", "left");
-    s = level_text(info->has_offset, info->offset);
-    if (info->has_offset && (info->offset == 0 || info->offset == 1)) {
-        free(s);
-        StrBuf sb;
-        sb_init(&sb);
-        sb_printf(&sb, "%" PRId64, info->offset);
-        s = sb_take(&sb);
-    }
-    const char *ovar = new_var(tk, "as_offset", s);
-    free(s);
-    smap_set(w, "offset", smap_val_p((void *)ovar));
-    const char *sp = TKW(tk, "ttk::spinbox", r2, "spinbox", "-from", "-32768", "-to", "32767", "-textvariable", ovar,
-                         "-width", "7");
-    AsCtx *oc = new_ctx(app, slot, "offset");
-    TKC(tk, sp, "configure", "-command", tkc_command(tk, sp, on_offset_spin, oc));
-    tkc_bind(tk, sp, "<Return>", false, on_offset_event, oc);
-    tkc_bind(tk, sp, "<FocusOut>", false, on_offset_event, oc);
-    TKC(tk, "pack", sp, "-side", "left", "-padx", "2 0");
-    tooltip_attach(app->tips, sp, tooltip_field("assist_offset"));
-
-    /* the team hyper combo hyper(s): one entry per slot, or several for a slot that picks by element */
     IntVec keys = {0};
     if (idx == 2 && entries->n > 3) {
         for (size_t i = 0; i < entries->n; i++)
@@ -543,13 +522,194 @@ static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAs
                 break;
             }
     }
+    return keys;
+}
+
+static const FdPersonalSite *entry_of(const FdPersonalSites *entries, int64_t key)
+{
+    for (size_t j = 0; j < entries->n; j++)
+        if (entries->v[j].slot == key) return &entries->v[j];
+    return NULL;
+}
+
+/* The widgets of every slot are made once for a structure (assist_sig) and given their values by slot_apply, so that a
+ * panel of the same structure is not made again for another character: a Tk widget costs more than its values do. */
+static bool slot_has_counter(const FdAssistInfo *info)
+{
+    return info->counter_macro && *info->counter_macro;
+}
+
+/* what the slots' widgets are made of, apart from their values: the slots, their team hyper keys and their counter row.
+ * "" when there is no slot (the panel is then a label). */
+static char *assist_sig(const FdAssists *infos, const FdPersonalSites *entries)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t idx = 0; idx < 3; idx++) {
+        const char *slot = frame_data_assist_names[idx];
+        for (size_t i = 0; i < infos->n; i++) {
+            const FdAssistInfo *info = &infos->v[i];
+            if (strcmp(info->slot, slot)) continue;
+            IntVec keys = thc_keys(idx, entries);
+            sb_printf(&sb, "%zu:%s:thc", idx, slot);
+            for (size_t k = 0; k < keys.n; k++) sb_printf(&sb, ",%" PRId64, keys.v[k]);
+            sb_printf(&sb, "/%d%d;", slot_has_counter(info), slot_has_counter(info) && frame_data_assist_counter_differs(info));
+            VEC_FREE(&keys);
+            break;
+        }
+    }
+    return sb_take(&sb);
+}
+
+/* the values of a slot's widgets: the move choices, the variables, the states of the level boxes, the team hyper rows'
+ * jump contexts and the line of props */
+static void slot_apply(App *app, AsSlotKeep *kp, size_t idx, const FdAssistInfo *info, const FdPersonalSites *entries,
+                       const StrList *type_names, const StrMap *names)
+{
+    Tkc *tk = app->tk;
+    StrMap *w = slot_map(app, kp->slot);
+    StrList current = {0};
+    strlist_push(&current, info->macro ? info->macro : "");
+    strlist_push(&current, info->counter_macro ? info->counter_macro : "");
+    for (size_t i = 0; i < entries->n; i++) strlist_push(&current, entries->v[i].macro ? entries->v[i].macro : "");
+    StrList choices = sp_choices(app, names, &current);
+    strlist_free(&current);
+    char *choice_list = tkc_list((const char *const *)choices.v, choices.n);
+    strlist_free(&choices);
+    for (size_t i = 0; i < kp->choice_cbs.n; i++) TKC(tk, kp->choice_cbs.v[i], "configure", "-values", choice_list);
+    free(choice_list);
+
+    char *s = sp_label(names, info->macro ? info->macro : "");
+    tkc_var_set(tk, wvar(w, "move"), s);
+    free(s);
+    s = level_text(info->has_level, info->level);
+    tkc_var_set(tk, wvar(w, "level"), s);
+    free(s);
+    TKC(tk, kp->level_cb, "configure", "-state", info->has_level ? "readonly" : "disabled");
+    tkc_var_set(tk, wvar(w, "type"), info->kind ? info->kind : "");
+    char *type_list = tkc_list((const char *const *)type_names->v, type_names->n);
+    TKC(tk, kp->type_cb, "configure", "-values", type_list);
+    free(type_list);
+    if (info->has_offset) {
+        StrBuf sb;
+        sb_init(&sb);
+        sb_printf(&sb, "%" PRId64, info->offset);
+        tkc_var_set(tk, wvar(w, "offset"), sb.s);
+        sb_free(&sb);
+    } else {
+        tkc_var_set(tk, wvar(w, "offset"), "");
+    }
+
+    IntVec keys = thc_keys(idx, entries);
+    SmapVal v;
+    const AppAssistThcRows *rows = smap_get(&app->assist_thc, kp->slot, &v) ? v.p : NULL;
+    for (size_t i = 0; rows && i < keys.n && i < rows->n; i++) {
+        const FdPersonalSite *e = entry_of(entries, keys.v[i]);
+        s = sp_label(names, e->macro ? e->macro : "");
+        tkc_var_set(tk, rows->v[i].mvar, s);
+        free(s);
+        s = level_text(e->has_level, e->level);
+        tkc_var_set(tk, rows->v[i].lvar, s);
+        free(s);
+        TKC(tk, kp->thc_level_cbs.v[i], "configure", "-state", e->has_level ? "readonly" : "disabled");
+        AsCtx *jc = kp->thc_ctx.v[i];
+        free(jc->macro);
+        jc->macro = util_xstrdup(e->macro ? e->macro : "");
+        jc->has_level = e->has_level;
+        jc->level = e->level;
+    }
+    VEC_FREE(&keys);
+
+    if (kp->clevel_cb) { /* the counter row of a counter that is not the assist's move */
+        s = sp_label(names, info->counter_macro);
+        tkc_var_set(tk, wvar(w, "cmove"), s);
+        free(s);
+        s = level_text(info->has_counter_level, info->counter_level);
+        tkc_var_set(tk, wvar(w, "clevel"), s);
+        free(s);
+        TKC(tk, kp->clevel_cb, "configure", "-state", info->has_counter_level ? "readonly" : "disabled");
+    }
+
+    const EdMove *em = NULL;
+    for (size_t i = 0; i < app->editor_moves.n && !em; i++) {
+        const EdMove *m = &app->editor_moves.v[i];
+        if (m->assist && m->assist->slot && !strcmp(m->assist->slot, kp->slot)) em = m;
+    }
+    char *props = em ? strlist_join(&em->assist->row.props, ", ") : util_xstrdup("");
+    bool pending = false;
+    for (size_t i = 0; app->src_stage && i < app->src_stage->ops.n && !pending; i++) {
+        const char *key = app->src_stage->ops.v[i].op.key;
+        pending = key && !strcmp(key, kp->slot);
+    }
+    StrBuf pt;
+    sb_init(&pt);
+    sb_printf(&pt, "Props: %s%s", *props ? props : "-", pending ? "  [saved source: Save to refresh]" : "");
+    free(props);
+    TKC(tk, kp->props_lbl, "configure", "-text", pt.s);
+    sb_free(&pt);
+}
+
+static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAssistInfo *info,
+                              const FdPersonalSites *entries, const StrList *type_names, const StrMap *names)
+{
+    Tkc *tk = app->tk;
+    StrMap *w = util_xmalloc(sizeof *w);
+    smap_init(w);
+    AsKeep *keep = app->assist_keep;
+    AsSlotKeep *kp = util_xcalloc(1, sizeof *kp);
+    kp->slot = util_xstrdup(slot);
+    VEC_PUSH(&keep->slots, kp);
+    /* U+03B1, U+03B2, U+03B3: the Greek small letters alpha, beta and gamma */
+    static const char *const greek[3] = {"\xCE\xB1 Alpha", "\xCE\xB2 Beta", "\xCE\xB3 Gamma"};
+    const char *title = idx < 3 ? greek[idx] : slot;
+    const char *lf = TKW(tk, "ttk::labelframe", app->assist_box, "labelframe", "-text", title, "-padding", "4");
+    TKC(tk, "pack", lf, "-side", "left", "-fill", "y", "-anchor", "n", "-padx", "2", "-pady", "2");
+    /* the values (the move choices, the variables, the states) are put in by slot_apply */
+    char *level_list = tkc_list(LEVEL_NAMES, 2);
+
+    const char *r1 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
+    TKC(tk, "pack", r1, "-fill", "x");
+    TKC(tk, "pack", TKW(tk, "ttk::label", r1, "label", "-text", "Assist move:", "-width", "12"), "-side", "left");
+    const char *mvar = new_var(tk, "as_move", "");
+    smap_set(w, "move", smap_val_p((void *)mvar));
+    const char *mcb = combo(app, r1, mvar, "", "26", slot, "move", false, 0);
+    strlist_push(&kp->choice_cbs, mcb);
+    TKC(tk, "pack", mcb, "-side", "left", "-padx", "0 4");
+    const char *lvar = new_var(tk, "as_level", "");
+    smap_set(w, "level", smap_val_p((void *)lvar));
+    const char *lb = combo(app, r1, lvar, level_list, "3", slot, "level", false, 0);
+    kp->level_cb = util_xstrdup(lb);
+    TKC(tk, "pack", lb, "-side", "left", "-padx", "0 8");
+    const char *bj = TKW(tk, "ttk::button", r1, "button", "-text", "Jump to Assist Move");
+    TKC(tk, bj, "configure", "-command", tkc_command(tk, bj, on_jump_assist, new_ctx(app, slot, NULL)));
+    TKC(tk, "pack", bj, "-side", "left");
+
+    const char *r2 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
+    TKC(tk, "pack", r2, "-fill", "x", "-pady", "2 0");
+    TKC(tk, "pack", TKW(tk, "ttk::label", r2, "label", "-text", "Type:", "-width", "12"), "-side", "left");
+    const char *tvar = new_var(tk, "as_type", "");
+    smap_set(w, "type", smap_val_p((void *)tvar));
+    const char *tcb = combo(app, r2, tvar, "", "14", slot, "type", false, 0);
+    kp->type_cb = util_xstrdup(tcb);
+    TKC(tk, "pack", tcb, "-side", "left", "-padx", "0 8");
+    TKC(tk, "pack", TKW(tk, "ttk::label", r2, "label", "-text", "Entry offset:"), "-side", "left");
+    const char *ovar = new_var(tk, "as_offset", "");
+    smap_set(w, "offset", smap_val_p((void *)ovar));
+    const char *sp = TKW(tk, "ttk::spinbox", r2, "spinbox", "-from", "-32768", "-to", "32767", "-textvariable", ovar,
+                         "-width", "7");
+    AsCtx *oc = new_ctx(app, slot, "offset");
+    TKC(tk, sp, "configure", "-command", tkc_command(tk, sp, on_offset_spin, oc));
+    tkc_bind(tk, sp, "<Return>", false, on_offset_event, oc);
+    tkc_bind(tk, sp, "<FocusOut>", false, on_offset_event, oc);
+    TKC(tk, "pack", sp, "-side", "left", "-padx", "2 0");
+    tooltip_attach(app->tips, sp, tooltip_field("assist_offset"));
+
+    /* the team hyper combo hyper(s) */
+    IntVec keys = thc_keys(idx, entries);
     AppAssistThcRows *thc = util_xmalloc(sizeof *thc);
     *thc = (AppAssistThcRows){0};
     for (size_t i = 0; i < keys.n; i++) {
         int64_t k = keys.v[i];
-        const FdPersonalSite *e = NULL;
-        for (size_t j = 0; j < entries->n && !e; j++)
-            if (entries->v[j].slot == k) e = &entries->v[j];
         bool has_arg = keys.n > 1;
         const char *r3 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
         TKC(tk, "pack", r3, "-fill", "x", "-pady", "2 0");
@@ -559,22 +719,18 @@ static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAs
         else sb_puts(&lt, "THC hyper:");
         TKC(tk, "pack", TKW(tk, "ttk::label", r3, "label", "-text", lt.s, "-width", "12"), "-side", "left");
         sb_free(&lt);
-        s = sp_label(names, e->macro ? e->macro : "");
-        const char *tm = new_var(tk, "as_thc_move", s);
-        free(s);
-        s = level_text(e->has_level, e->level);
-        const char *tl = new_var(tk, "as_thc_level", s);
-        free(s);
-        TKC(tk, "pack", combo(app, r3, tm, choice_list, "26", slot, "thc_move", true, k), "-side", "left", "-padx",
-            "0 4");
+        const char *tm = new_var(tk, "as_thc_move", "");
+        const char *tl = new_var(tk, "as_thc_level", "");
+        const char *tmcb = combo(app, r3, tm, "", "26", slot, "thc_move", true, k);
+        strlist_push(&kp->choice_cbs, tmcb);
+        TKC(tk, "pack", tmcb, "-side", "left", "-padx", "0 4");
         const char *lb3 = combo(app, r3, tl, level_list, "3", slot, "thc_level", true, k);
-        if (!e->has_level) TKC(tk, lb3, "configure", "-state", "disabled");
+        strlist_push(&kp->thc_level_cbs, lb3);
         TKC(tk, "pack", lb3, "-side", "left", "-padx", "0 8");
         const char *bt = TKW(tk, "ttk::button", r3, "button", "-text", "Jump to THC Hyper");
         AsCtx *jc = new_ctx(app, slot, NULL);
-        jc->macro = util_xstrdup(e->macro ? e->macro : "");
-        jc->has_level = e->has_level;
-        jc->level = e->level;
+        jc->macro = util_xstrdup("");
+        VEC_PUSH(&kp->thc_ctx, jc);
         TKC(tk, bt, "configure", "-command", tkc_command(tk, bt, on_jump_thc, jc));
         TKC(tk, "pack", bt, "-side", "left");
         AppAssistThcRow row = {k, has_arg, has_arg ? k : 0, tm, tl};
@@ -583,23 +739,20 @@ static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAs
     VEC_FREE(&keys);
     smap_set(&app->assist_thc, slot, smap_val_p(thc));
 
-    if (info->counter_macro && *info->counter_macro) {
+    if (slot_has_counter(info)) {
         const char *r4 = tkc_widget(tk, "ttk::frame", lf, "frame", (const char *)NULL);
         TKC(tk, "pack", r4, "-fill", "x", "-pady", "2 0");
         TKC(tk, "pack", TKW(tk, "ttk::label", r4, "label", "-text", "Counter:", "-width", "12"), "-side", "left");
         if (frame_data_assist_counter_differs(info)) {
-            s = sp_label(names, info->counter_macro);
-            const char *cm = new_var(tk, "as_cmove", s);
-            free(s);
+            const char *cm = new_var(tk, "as_cmove", "");
             smap_set(w, "cmove", smap_val_p((void *)cm));
-            TKC(tk, "pack", combo(app, r4, cm, choice_list, "26", slot, "counter_move", false, 0), "-side", "left",
-                "-padx", "0 4");
-            s = level_text(info->has_counter_level, info->counter_level);
-            const char *cl = new_var(tk, "as_clevel", s);
-            free(s);
+            const char *cmcb = combo(app, r4, cm, "", "26", slot, "counter_move", false, 0);
+            strlist_push(&kp->choice_cbs, cmcb);
+            TKC(tk, "pack", cmcb, "-side", "left", "-padx", "0 4");
+            const char *cl = new_var(tk, "as_clevel", "");
             smap_set(w, "clevel", smap_val_p((void *)cl));
             const char *clb = combo(app, r4, cl, level_list, "3", slot, "counter_level", false, 0);
-            if (!info->has_counter_level) TKC(tk, clb, "configure", "-state", "disabled");
+            kp->clevel_cb = util_xstrdup(clb);
             TKC(tk, "pack", clb, "-side", "left", "-padx", "0 8");
             TKC(tk, "pack",
                 TKW(tk, "ttk::label", r4, "label", "-text", "(not the assist's move: edited on its own)", "-style",
@@ -612,29 +765,14 @@ static void build_assist_slot(App *app, size_t idx, const char *slot, const FdAs
                 "-side", "left");
         }
     }
-    free(choice_list);
     free(level_list);
 
-    const EdMove *em = NULL;
-    for (size_t i = 0; i < app->editor_moves.n && !em; i++) {
-        const EdMove *m = &app->editor_moves.v[i];
-        if (m->assist && m->assist->slot && !strcmp(m->assist->slot, slot)) em = m;
-    }
-    char *props = em ? strlist_join(&em->assist->row.props, ", ") : util_xstrdup("");
-    bool pending = false;
-    for (size_t i = 0; app->src_stage && i < app->src_stage->ops.n && !pending; i++) {
-        const char *key = app->src_stage->ops.v[i].op.key;
-        pending = key && !strcmp(key, slot);
-    }
-    StrBuf pt;
-    sb_init(&pt);
-    sb_printf(&pt, "Props: %s%s", *props ? props : "-", pending ? "  [saved source: Save to refresh]" : "");
-    free(props);
-    const char *pl = TKW(tk, "ttk::label", lf, "label", "-text", pt.s, "-font", "Consolas 8", "-style",
-                         "Muted.TLabel", "-wraplength", "420", "-justify", "left");
-    sb_free(&pt);
+    const char *pl = TKW(tk, "ttk::label", lf, "label", "-text", "", "-font", "Consolas 8", "-style", "Muted.TLabel",
+                         "-wraplength", "420", "-justify", "left");
     TKC(tk, "pack", pl, "-anchor", "w", "-pady", "2 0");
+    kp->props_lbl = util_xstrdup(pl);
     smap_set(&app->assist_widgets, slot, smap_val_p(w));
+    slot_apply(app, kp, idx, info, entries, type_names, names);
 }
 
 /* the tips of a move countdown's row (frames false) and spinbox: it is not a Timer_Gauge_Set gauge; malloc'ed */
@@ -715,44 +853,123 @@ static void build_timer_rows(App *app, const SrcStage *stage, const StrMap *name
     frame_data_timers_free(&timers);
 }
 
+/* the timer rows go, the slots stay: the variables and the contexts of the timer rows are dropped */
+static void release_timer_rows(App *app)
+{
+    Tkc *tk = app->tk;
+    destroy_children(tk, app->timer_box);
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(&app->timer_vars, &it, &k, &v)) tkc_var_drop(tk, v.p);
+    smap_free(&app->timer_vars);
+    smap_init(&app->timer_vars);
+    for (size_t i = app->assist_keep->slot_ctxs; i < app->assist_ctxs.n; i++) {
+        AsCtx *c = app->assist_ctxs.v[i];
+        free(c->macro);
+        free(c);
+    }
+    app->assist_ctxs.n = app->assist_keep->slot_ctxs;
+}
+
+static void clear_assist_panel(App *app)
+{
+    destroy_children(app->tk, app->assist_box);
+    destroy_children(app->tk, app->timer_box);
+    release_rows(app, true);
+}
+
 void app_refresh_assist_panel(App *app)
 {
     if (!app || !app->assist_box || !app->timer_box) return;
     Tkc *tk = app->tk;
     cancel_src_after(app);
-    destroy_children(tk, app->assist_box);
-    destroy_children(tk, app->timer_box);
-    release_rows(app, true);
     SrcStage *stage = app->src_stage;
-    if (!stage || !app->char_data) return;
+    if (!stage || !app->char_data) {
+        span_begin("assists.clear");
+        clear_assist_panel(app);
+        span_end();
+        return;
+    }
     FdAssists infos = {0};
     FdPersonalSites entries = {0};
     StrList type_names = {0};
+    span_begin("assists.parse");
     src_stage_assists(stage, &infos);
     src_stage_unison_entries(stage, &entries);
     src_stage_type_names(stage, &type_names);
     StrMap names;
     frame_data_move_names(app->repo_root, app->char_id, &names);
-    if (!infos.n) {
-        TKC(tk, "pack",
-            TKW(tk, "ttk::label", app->assist_box, "label", "-text", "This character has no assist slots.", "-style",
-                "Muted.TLabel"),
-            "-anchor", "w");
+    span_end();
+    /* slots made for the same structure (the same rows, the same counter rows) are given their values again */
+    char *sig = assist_sig(&infos, &entries);
+    bool reuse = app->assist_keep && *sig && !strcmp(app->assist_keep->sig, sig);
+    span_begin("assists.clear");
+    if (reuse) release_timer_rows(app);
+    else clear_assist_panel(app);
+    span_end();
+    span_begin("assists.build");
+    if (reuse) {
+        size_t next = 0;
+        for (size_t idx = 0; idx < 3; idx++) {
+            const char *slot = frame_data_assist_names[idx];
+            for (size_t i = 0; i < infos.n; i++)
+                if (!strcmp(infos.v[i].slot, slot)) {
+                    slot_apply(app, app->assist_keep->slots.v[next++], idx, &infos.v[i], &entries, &type_names,
+                               &names);
+                    break;
+                }
+        }
+        free(sig);
+    } else {
+        AsKeep *keep = util_xcalloc(1, sizeof *keep);
+        keep->sig = sig;
+        app->assist_keep = keep;
+        if (!infos.n) {
+            TKC(tk, "pack",
+                TKW(tk, "ttk::label", app->assist_box, "label", "-text", "This character has no assist slots.",
+                    "-style", "Muted.TLabel"),
+                "-anchor", "w");
+        }
+        for (size_t idx = 0; idx < 3; idx++) {
+            const char *slot = frame_data_assist_names[idx];
+            for (size_t i = 0; i < infos.n; i++)
+                if (!strcmp(infos.v[i].slot, slot)) {
+                    build_assist_slot(app, idx, slot, &infos.v[i], &entries, &type_names, &names);
+                    break;
+                }
+        }
+        keep->slot_ctxs = app->assist_ctxs.n;
     }
-    for (size_t idx = 0; idx < 3; idx++) {
-        const char *slot = frame_data_assist_names[idx];
-        for (size_t i = 0; i < infos.n; i++)
-            if (!strcmp(infos.v[i].slot, slot)) {
-                build_assist_slot(app, idx, slot, &infos.v[i], &entries, &type_names, &names);
-                break;
-            }
-    }
+    span_end();
+    span_begin("assists.timers");
     build_timer_rows(app, stage, &names);
+    span_end();
+    span_begin("assists.tips");
     tooltips_apply(app->tips, ".");
+    span_end();
     frame_data_move_names_free(&names);
     strlist_free(&type_names);
     frame_data_personal_sites_free(&entries);
     frame_data_assists_free(&infos);
+}
+
+/* For tests (app_test_dump): the C data the kept slots hold apart from their widgets, one line per team hyper jump
+ * button: slot, row, macro, level. Malloc'ed. */
+char *app_assist_ctx_text(const App *app)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    const AsKeep *keep = app->assist_keep;
+    for (size_t i = 0; keep && i < keep->slots.n; i++) {
+        const AsSlotKeep *kp = keep->slots.v[i];
+        for (size_t j = 0; j < kp->thc_ctx.n; j++) {
+            const AsCtx *c = kp->thc_ctx.v[j];
+            sb_printf(&sb, "%s thc[%zu] macro=%s has_level=%d level=%" PRId64 "\n", kp->slot, j,
+                      c->macro ? c->macro : "", c->has_level, c->level);
+        }
+    }
+    return sb_take(&sb);
 }
 
 /* ---- edits ---- */

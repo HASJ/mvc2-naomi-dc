@@ -543,6 +543,13 @@ void app_field_commit(AppField *f, const char *trigger)
     release(f);
 }
 
+void app_field_reset_orig(AppField *f)
+{
+    if (!f || f->dead) return;
+    free(f->orig);
+    f->orig = NULL;
+}
+
 bool app_field_escape(AppField *f)
 {
     if (!f || f->dead || !f->orig) return false;
