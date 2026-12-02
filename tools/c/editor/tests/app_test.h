@@ -423,4 +423,286 @@ static inline void app_test_check_msg(const AppTestMsgs *m, int count, const cha
 #define APP_TEST_MEASURE_BUSY "A measurement is already running."
 #define APP_TEST_MEASURE_NO_EXE "Could not find ports/build-dist/mvc2dc.exe.\nBuild and install the PC port first."
 
+/* ---- app_test_dump: what a load shows, as text ----
+ *
+ * One text of the shown character: the character box and status, the Move tree's rows, the movelist table's rows, the
+ * movelist panel, every widget of the Character and Assists & Timers panels (class, text, variable value, values, state,
+ * by child index), the choice lists, the Action / State list, the selected state's frame fields, the form selector and
+ * the dirty, undo and unsaved state. Two loads of the same data give the same text: it holds the rows' ids, texts,
+ * values and tags (they come from the data), and no pointer, no timing, no Tk path or window geometry (a widget path
+ * carries a counter that differs per load; a widget is named by its place in its parent). Keyed maps are written in
+ * key order, not insertion order. The caller frees the text.
+ *
+ * Not in the dump, and what a task that adds such state to the editor must add:
+ *   - the sprite cache, the strip, the timeline and the canvas (Task 12's sprite cache: dump its keys and what each
+ *     holds, or a stale sprite of the previous character passes);
+ *   - what depends on the selected attack row, hitbox slot and the Live readout: app_test_dump_picked.
+ * The widget walk does not enter a Treeview (the Move tree and the movelist table are dumped as rows above).  */
+
+static inline void app_test_dump_var(StrBuf *sb, Tkc *tk, const char *label, const char *var)
+{
+    sb_printf(sb, "%s=%s\n", label, var ? tkc_var_get(tk, var) : "(none)");
+}
+
+static inline int app_test_cmp_str(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* the keys of a map, sorted (the caller frees the list) */
+static inline StrList app_test_sorted_keys(const StrMap *m)
+{
+    StrList keys = {0};
+    size_t it = 0;
+    const char *key;
+    SmapVal val;
+    while (smap_next(m, &it, &key, &val)) strlist_push(&keys, key);
+    if (keys.n) qsort(keys.v, keys.n, sizeof keys.v[0], app_test_cmp_str);
+    return keys;
+}
+
+/* a map name -> Tk variable name, as label=value in key order; prefix is put before the label */
+static inline void app_test_dump_var_map(StrBuf *sb, Tkc *tk, const char *prefix, const StrMap *m)
+{
+    StrList keys = app_test_sorted_keys(m);
+    for (size_t i = 0; i < keys.n; i++) {
+        SmapVal v;
+        smap_get(m, keys.v[i], &v);
+        char label[200];
+        snprintf(label, sizeof label, "%s%s", prefix, keys.v[i]);
+        app_test_dump_var(sb, tk, label, v.p);
+    }
+    strlist_free(&keys);
+}
+
+static inline void app_test_dump_choice(StrBuf *sb, const char *title, const ChoiceModel *m)
+{
+    sb_printf(sb, "[%s] %zu\n", title, choice_model_count(m));
+    for (size_t i = 0; i < choice_model_count(m); i++) sb_printf(sb, "%s\n", choice_model_at(m, i));
+}
+
+/* the rows of a ttk::treeview below parent, one line each, a child two spaces deeper than its parent */
+static inline void app_test_dump_rows(StrBuf *sb, Tkc *tk, const char *view, const char *parent, int depth)
+{
+    TKC(tk, view, "children", parent);
+    StrList kids = tkc_result_list(tk);
+    for (size_t i = 0; i < kids.n; i++) {
+        const char *iid = kids.v[i];
+        TKC(tk, view, "item", iid, "-text");
+        char *text = util_xstrdup(tkc_result(tk));
+        TKC(tk, view, "item", iid, "-values");
+        char *values = util_xstrdup(tkc_result(tk));
+        TKC(tk, view, "item", iid, "-tags");
+        char *tags = util_xstrdup(tkc_result(tk));
+        TKC(tk, view, "item", iid, "-open");
+        char *open = util_xstrdup(tkc_result(tk));
+        sb_printf(sb, "%*s%s | %s | %s | %s | open=%s\n", depth * 2, "", iid, text, values, tags, open);
+        free(text);
+        free(values);
+        free(tags);
+        free(open);
+        app_test_dump_rows(sb, tk, view, iid, depth + 1);
+    }
+    strlist_free(&kids);
+}
+
+static inline void app_test_dump_tree(StrBuf *sb, Tkc *tk, const char *title, const char *view)
+{
+    sb_printf(sb, "[%s]\n", title);
+    if (!view) {
+        sb_printf(sb, "(none)\n");
+        return;
+    }
+    app_test_dump_rows(sb, tk, view, "", 0);
+    TKC(tk, view, "selection");
+    sb_printf(sb, "selection=%s\n", tkc_result(tk));
+}
+
+/* the widgets below root, depth first, one line each: the child index path, the class, and of -text, -textvariable (its
+ * value), -variable (its value), -values and -state those the widget has. A Text widget shows its content. */
+static inline void app_test_dump_widgets(StrBuf *sb, Tkc *tk, const char *root, const char *indices, int depth)
+{
+    TKC(tk, "winfo", "children", root);
+    StrList kids = tkc_result_list(tk);
+    for (size_t i = 0; i < kids.n; i++) {
+        const char *w = kids.v[i];
+        char index[160];
+        snprintf(index, sizeof index, "%s/%zu", indices, i);
+        TKC(tk, "winfo", "class", w);
+        sb_printf(sb, "%*s%s %s", depth * 2, "", index, tkc_result(tk));
+        static const char *const opts[] = {"-text", "-textvariable", "-variable", "-values", "-state"};
+        for (size_t o = 0; o < sizeof opts / sizeof opts[0]; o++) {
+            if (!TKC_TRY(tk, w, "cget", opts[o])) continue;
+            char *val = util_xstrdup(tkc_result(tk));
+            if (o == 1 || o == 2) { /* a variable's name carries a counter: its value is what is shown */
+                if (*val && TKC_TRY(tk, "info", "exists", val) && !strcmp(tkc_result(tk), "1")) {
+                    char *shown = util_xstrdup(tkc_var_get(tk, val));
+                    sb_printf(sb, " | %s=%s", opts[o], shown);
+                    free(shown);
+                }
+            } else if (*val) {
+                sb_printf(sb, " | %s=%s", opts[o], val);
+            }
+            free(val);
+        }
+        TKC(tk, "winfo", "class", w);
+        if (!strcmp(tkc_result(tk), "Text") && TKC_TRY(tk, w, "get", "1.0", "end")) sb_printf(sb, " | content=%s", tkc_result(tk));
+        sb_printf(sb, "\n");
+        TKC(tk, "winfo", "class", w);
+        bool skip = !strcmp(tkc_result(tk), "Treeview");
+        if (!skip) app_test_dump_widgets(sb, tk, w, index, depth + 1);
+    }
+    strlist_free(&kids);
+}
+
+static inline void app_test_dump_panel(StrBuf *sb, Tkc *tk, const char *title, const char *root)
+{
+    sb_printf(sb, "[%s widgets]\n", title);
+    if (root) app_test_dump_widgets(sb, tk, root, "", 0);
+    else sb_printf(sb, "(none)\n");
+}
+
+static inline char *app_test_dump(App *app)
+{
+    Tkc *tk = app->tk;
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "[character]\nchar_id=%02x\n", (unsigned)app->char_id);
+    app_test_dump_var(&sb, tk, "box", app->var_char);
+    app_test_dump_var(&sb, tk, "status", app->var_status);
+    app_test_dump_var(&sb, tk, "sb_char", app->var_sb_char);
+    app_test_dump_var(&sb, tk, "sb_dirty", app->var_sb_dirty);
+    app_test_dump_var(&sb, tk, "category", app->var_category);
+    sb_printf(&sb, "[form selector]\nform_idx=%d\n", app->form_idx);
+    app_test_dump_var(&sb, tk, "form", app->var_form);
+    if (app->cb_form && TKC_TRY(tk, app->cb_form, "cget", "-values")) sb_printf(&sb, "values=%s\n", tkc_result(tk));
+    sb_printf(&sb, "[dirty and undo state]\n");
+    sb_printf(&sb, "dirty_data=%d dirty_src_c=%d bounce_dirty=%d cancel_dirty=%d normal_whiff_dirty=%d\n",
+              app->dirty_data, app->dirty_src_c, app->bounce_dirty, app->cancel_dirty, app->normal_whiff_dirty);
+    sb_printf(&sb, "undo=%zu redo=%zu staged_ops=%zu\n", app->undo_stack.n, app->redo_stack.n,
+              app->src_stage ? app->src_stage->ops.n : (size_t)0);
+    StrList areas = app_unsaved_areas(app);
+    char *joined = strlist_join(&areas, ", ");
+    sb_printf(&sb, "unsaved_areas=%s\n", joined);
+    free(joined);
+    strlist_free(&areas);
+    app_test_dump_tree(&sb, tk, "move tree", app->move_tree ? move_tree_view_view(app->move_tree) : NULL);
+    app_test_dump_tree(&sb, tk, "movelist table", app->ml_table ? movelist_table_view(app->ml_table) : NULL);
+    sb_printf(&sb, "[movelist panel]\n");
+    app_test_dump_var(&sb, tk, "ov_title", app->var_ov_title);
+    app_test_dump_var(&sb, tk, "ov_note", app->var_ov_note);
+    if (app->txt_traits && TKC_TRY(tk, app->txt_traits, "get", "1.0", "end")) sb_printf(&sb, "traits=%s\n", tkc_result(tk));
+    app_test_dump_var_map(&sb, tk, "", &app->ov_vars);
+    app_test_dump_var_map(&sb, tk, "flag.", &app->ov_flags);
+    sb_printf(&sb, "[character panel]\n");
+    StrList keys = app_test_sorted_keys(&app->char_fields);
+    for (size_t i = 0; i < keys.n; i++) {
+        SmapVal v;
+        smap_get(&app->char_fields, keys.v[i], &v);
+        app_test_dump_var(&sb, tk, keys.v[i], ((const AppCharField *)v.p)->var);
+    }
+    strlist_free(&keys);
+    app_test_dump_panel(&sb, tk, "character panel", app->char_box);
+    sb_printf(&sb, "[assists panel]\n");
+    keys = app_test_sorted_keys(&app->assist_widgets);
+    for (size_t i = 0; i < keys.n; i++) {
+        SmapVal v;
+        smap_get(&app->assist_widgets, keys.v[i], &v);
+        char prefix[100];
+        snprintf(prefix, sizeof prefix, "%s.", keys.v[i]);
+        app_test_dump_var_map(&sb, tk, prefix, v.p);
+    }
+    strlist_free(&keys);
+    app_test_dump_var_map(&sb, tk, "timer.", &app->timer_vars);
+    app_test_dump_panel(&sb, tk, "assists", app->assist_box);
+    app_test_dump_panel(&sb, tk, "timers", app->timer_box);
+    app_test_dump_choice(&sb, "category choices", &app->cb_cat);
+    app_test_dump_choice(&sb, "move choices", &app->cb_move);
+    app_test_dump_choice(&sb, "version choices", &app->cb_version);
+    app_test_dump_choice(&sb, "attack choices", &app->cb_atck); /* the list, not the index: that is app_test_dump_picked */
+    app_test_dump_choice(&sb, "action list", &app->cb_action);
+    sb_printf(&sb, "action_current=%d\n", choice_model_current(&app->cb_action));
+    sb_printf(&sb, "[selected state and move]\n");
+    sb_printf(&sb, "state=%lld,%lld\n", app->current_action ? (long long)app->current_action->group : -1LL,
+              app->current_action ? (long long)app->current_action->anim_idx : -1LL);
+    sb_printf(&sb, "move=%s\n", app->current_editor_move ? app->current_editor_move->catalog_key : "(none)");
+    sb_printf(&sb, "frame_idx=%lld\n", (long long)app->current_frame_idx);
+    const struct {
+        const char *label, *var;
+    } vars[] = {
+        {"action", app->var_action}, {"move", app->var_move}, {"version", app->var_version},
+        {"frame_status", app->var_frame_status},
+        {"timing_summary", app->var_timing_summary}, {"move_timing", app->var_move_timing},
+        {"move_notes", app->var_move_notes},
+        {"fr_ctr", app->var_fr_ctr}, {"fr_spr", app->var_fr_spr}, {"fr_box", app->var_fr_box},
+        {"fr_atk", app->var_fr_atk}, {"fr_ate", app->var_fr_ate}, {"fr_ng", app->var_fr_ng},
+        {"fr_flag1", app->var_fr_flag1}, {"fr_se", app->var_fr_se}, {"fr_zoom", app->var_fr_zoom},
+        {"fr_prio", app->var_fr_prio}, {"fr_shadow", app->var_fr_shadow}, {"fr_prm", app->var_fr_prm},
+        {"fr_type", app->var_fr_type}, {"fr_spawn", app->var_fr_spawn}, {"flag1_text", app->var_flag1_text},
+        {"fr_flag2", app->var_fr_flag2}, {"fr_rival", app->var_fr_rival},
+    };
+    for (size_t i = 0; i < sizeof vars / sizeof vars[0]; i++) app_test_dump_var(&sb, tk, vars[i].label, vars[i].var);
+    return sb_take(&sb);
+}
+
+/* The fields that depend on the selected attack row, hitbox slot and the Live readout: the Attack choice and Hit row,
+ * the HIT_DATA, bounce, cancel and whiff panels, the hitbox inspector, the Live [C] vs [M] cells and the strip's
+ * states. They are NOT in app_test_dump: app_load_char resets neither the row nor the slot, so right after a load they
+ * show what the previously shown character left selected (05 loaded after 0e shows 0e's row 0x37, loaded after 00 it
+ * shows row 0x00), and the Live readout keeps what its last refresh left (a Save leaves "No move selected", a fresh
+ * editor an empty text) and fills after a debounce timer. They are data once a move is picked (which sets the row and
+ * the slot) and app_flush_live_readout ran: dump them then, after both. */
+static inline char *app_test_dump_picked(App *app)
+{
+    Tkc *tk = app->tk;
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "[picked]\natck_no=%lld\nstrip_branch=%u\nstrip_states=", (long long)app->current_atck_no,
+              app->strip_branch);
+    for (size_t i = 0; i < app->strip_states.n; i++)
+        sb_printf(&sb, "%s%lld:%lld", i ? " " : "", (long long)app->strip_states.v[i].group,
+                  (long long)app->strip_states.v[i].anim);
+    sb_printf(&sb, "\n");
+#define APP_TEST_V(name) {#name, app->var_##name}
+    const struct {
+        const char *label, *var;
+    } vars[] = {
+        APP_TEST_V(atck), APP_TEST_V(hit_row), APP_TEST_V(live_props), APP_TEST_V(live_measured),
+        APP_TEST_V(live_recipe),
+        APP_TEST_V(hd_comment), APP_TEST_V(hd_summary), APP_TEST_V(hd_damage), APP_TEST_V(hd_chip_info),
+        APP_TEST_V(hd_special), APP_TEST_V(hd_hyper), APP_TEST_V(hd_cls40), APP_TEST_V(hd_cls80),
+        APP_TEST_V(hd_no_chip), APP_TEST_V(hd_no_weight), APP_TEST_V(hd_no_scale), APP_TEST_V(hd_no_combo),
+        APP_TEST_V(hd_no_ko), APP_TEST_V(hd_black_combo), APP_TEST_V(hd_aerial_fin), APP_TEST_V(hd_shc),
+        APP_TEST_V(hd_shc_nogauge), APP_TEST_V(hd_meter_info), APP_TEST_V(whiff_sp_amt), APP_TEST_V(whiff_sp_label),
+        APP_TEST_V(hd_guard), APP_TEST_V(hd_strength), APP_TEST_V(hd_k_low), APP_TEST_V(hd_k_back_max),
+        APP_TEST_V(hd_element), APP_TEST_V(hd_hit_stop), APP_TEST_V(hd_guard_time), APP_TEST_V(hd_guard_time_eff),
+        APP_TEST_V(hd_sandbag_time), APP_TEST_V(hd_sleep_time), APP_TEST_V(hd_catch_ng), APP_TEST_V(hd_piyo),
+        APP_TEST_V(hd_hit_cnt), APP_TEST_V(hd_jug), APP_TEST_V(hd_abyss_jug), APP_TEST_V(hd_kd_preset),
+        APP_TEST_V(hd_dm_no), APP_TEST_V(hd_dm_desc), APP_TEST_V(hd_fly_screen), APP_TEST_V(hd_no_vec),
+        APP_TEST_V(hd_no_zu), APP_TEST_V(hd_power), APP_TEST_V(hd_vector), APP_TEST_V(hd_physics_detail),
+        APP_TEST_V(hd_mark), APP_TEST_V(hd_se), APP_TEST_V(hd_score), APP_TEST_V(hd_range), APP_TEST_V(hd_cpu_ans),
+        APP_TEST_V(hd_rbox1), APP_TEST_V(hd_rbox2), APP_TEST_V(hd_unk13), APP_TEST_V(hd_unk15),
+        APP_TEST_V(hd_unk1a0), APP_TEST_V(hd_unk1a1),
+        APP_TEST_V(bounce_prop), APP_TEST_V(bounce_need_air), APP_TEST_V(bounce_no_fly), APP_TEST_V(bounce_height),
+        APP_TEST_V(cancel_status), APP_TEST_V(cancel_jump), APP_TEST_V(cancel_special), APP_TEST_V(cancel_hyper),
+        APP_TEST_V(cancel_separate),
+        APP_TEST_V(hb_slot), APP_TEST_V(hb_slot_disp), APP_TEST_V(hb_slot_note), APP_TEST_V(hb_id), APP_TEST_V(hb_x),
+        APP_TEST_V(hb_w), APP_TEST_V(hb_y), APP_TEST_V(hb_h), APP_TEST_V(hb_throw_bit), APP_TEST_V(hb_body3_type),
+        APP_TEST_V(hb_lift_on), APP_TEST_V(hb_lift), APP_TEST_V(hb_lift_note), APP_TEST_V(hb_push_stance),
+        APP_TEST_V(hb_share_info),
+    };
+#undef APP_TEST_V
+    for (size_t i = 0; i < sizeof vars / sizeof vars[0]; i++) app_test_dump_var(&sb, tk, vars[i].label, vars[i].var);
+    for (size_t i = 0; i < app->n_whiff_normal; i++) {
+        char label[32];
+        snprintf(label, sizeof label, "whiff_normal%zu", i);
+        app_test_dump_var(&sb, tk, label, app->var_whiff_normal[i]);
+    }
+    for (int r = 0; r < 2; r++)
+        for (int c = 0; c < 5; c++)
+            if (app->live_cells[r][c] && TKC_TRY(tk, app->live_cells[r][c], "cget", "-text"))
+                sb_printf(&sb, "live_cell.%c.%s=%s\n", r ? 'M' : 'C', APP_LIVE_COLS[c], tkc_result(tk));
+    return sb_take(&sb);
+}
+
 #endif
