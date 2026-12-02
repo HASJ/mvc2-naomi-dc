@@ -2,6 +2,7 @@
  * a filter). The suite list comes from test_suites.inc, which CMake writes from tests/test_*.c. */
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
 
 #include "src_stage.h"
 #include "test.h"
@@ -21,6 +22,15 @@ static const Suite suites[] = {
 #include "test_suites.inc"
 #undef SUITE
 };
+
+/* Seconds on the performance counter; only differences mean anything. */
+static double seconds_now(void)
+{
+    LARGE_INTEGER t, f;
+    QueryPerformanceCounter(&t);
+    QueryPerformanceFrequency(&f);
+    return (double)t.QuadPart / (double)f.QuadPart;
+}
 
 int test_checks = 0;
 int test_failures = 0;
@@ -88,15 +98,19 @@ int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     int ran = 0, total_checks = 0, total_failures = 0;
+    double t_all = seconds_now();
     for (size_t i = 0; i < sizeof suites / sizeof suites[0]; i++) {
         int c0, f0;
+        double t0;
         if (!wanted(suites[i].name, argc - 1, argv + 1)) continue;
         /* Every suite starts with source mirrors inside its test workspace. */
         src_stage_set_temp_dir(test_tmp());
         c0 = test_checks;
         f0 = test_failures;
+        t0 = seconds_now();
         suites[i].run();
-        printf("%s: %d checks, %d failures\n", suites[i].name, test_checks - c0, test_failures - f0);
+        printf("%s: %d checks, %d failures, %.3f s\n", suites[i].name, test_checks - c0, test_failures - f0,
+               seconds_now() - t0);
         total_checks += test_checks - c0;
         total_failures += test_failures - f0;
         ran++;
@@ -106,6 +120,7 @@ int main(int argc, char **argv)
         printf("no suite matches the filters\n");
         return 1;
     }
-    printf("total: %d suites, %d checks, %d failures\n", ran, total_checks, total_failures);
+    printf("total: %d suites, %d checks, %d failures, %.3f s\n", ran, total_checks, total_failures,
+           seconds_now() - t_all);
     return total_failures ? 1 : 0;
 }
