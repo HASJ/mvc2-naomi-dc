@@ -162,8 +162,7 @@ static bool has_kind(App *app, const char *kind)
 
 static void render_search(App *app, const char *text)
 {
-    tkc_var_set(app->tk, move_tree_view_var_search(app->move_tree), text);
-    move_tree_view_render(app->move_tree); /* the box renders after a short delay; render now */
+    move_tree_view_set_search(app->move_tree, text); /* the box renders after a short delay: set and render now, the delay cancelled */
 }
 
 /* ---- the panes ---- */
@@ -714,6 +713,287 @@ static void test_the_selected_action_is_highlighted_under_the_picked_entry(void)
     app_test_shared_end();
 }
 
+/* ---- a move is one move in the tree: its animation sequences are parts of its strip, not rows ---- */
+
+/* The iid of the selected row, malloc'ed; NULL for none. */
+static char *selected_iid(App *app)
+{
+    TKC(app->tk, move_tree_view_view(app->move_tree), "selection");
+    StrList sel = tkc_result_list(app->tk);
+    char *out = sel.n ? util_xstrdup(sel.v[0]) : NULL;
+    strlist_free(&sel);
+    return out;
+}
+
+static bool selected_is(App *app, const char *iid)
+{
+    char *sel = selected_iid(app);
+    bool same = sel && iid && !strcmp(sel, iid);
+    free(sel);
+    return same;
+}
+
+/* The move entry that holds a state named `raw` (a sequence), with that item; NULL for none. */
+static const SgEntry *move_entry_with_sequence(App *app, const char *raw, const SgItem **item)
+{
+    MtvMatches m = mtv_match_list(app->sg_tree, raw, MTV_MATCH_LIMIT);
+    const SgEntry *found = NULL;
+    for (size_t i = 0; i < m.n && !found; i++) {
+        if (!m.v[i].item || !state_groups_item_in_strip(m.v[i].entry, m.v[i].item)) continue;
+        if (!m.v[i].item->raw || !strstr(m.v[i].item->raw, raw)) continue;
+        found = m.v[i].entry;
+        *item = m.v[i].item;
+    }
+    mtv_matches_free(&m);
+    return found;
+}
+
+/* Strider's Slide (pl05_crouch_k_03, then pl05_crouch_k_04): its only child rows are hit rows, a search for the second
+ * sequence still shows the move, and going to that sequence opens the move's strip on that state's first frame. */
+static void test_a_move_shows_one_row_not_one_per_sequence(void)
+{
+    OPEN(app, 0x05);
+    app_populate_move_tree(app);
+    const SgItem *hidden = NULL;
+    const SgEntry *slide = app->move_tree ? move_entry_with_sequence(app, "pl05_crouch_k_04", &hidden) : NULL;
+    CHECK(slide != NULL);
+    if (!slide) {
+        app_test_shared_end();
+        return;
+    }
+    CHECK(strstr(slide->name, "Slide") != NULL);
+    MoveTreeView *mt = app->move_tree;
+    const char *eid = move_tree_view_find(mt, slide->key, NULL, NULL, NULL);
+    CHECK(eid != NULL);
+    char *iid = eid ? util_xstrdup(eid) : NULL;
+    if (iid) {
+        TKC(tk, move_tree_view_view(mt), "children", iid);
+        StrList kids = tkc_result_list(tk);
+        CHECK(kids.n > 0);
+        for (size_t i = 0; i < kids.n; i++) {
+            const SgItem *it = NULL;
+            CHECK(move_tree_view_row(mt, kids.v[i], NULL, &it) && it != NULL);
+            if (it) CHECK_STR_EQ(it->kind, "hit");
+        }
+        strlist_free(&kids);
+    }
+    /* the item has no row of its own: no row of another entry is the answer to a search for it under Slide */
+    CHECK(move_tree_view_find(mt, NULL, "anim", hidden->ref, slide) == NULL);
+
+    /* a search for the hidden sequence still shows the move (it may have no rows under it) */
+    render_search(app, "pl05_crouch_k_04");
+    CHECK(move_tree_view_find(mt, slide->key, NULL, NULL, NULL) != NULL);
+    render_search(app, "");
+    mt = app->move_tree;
+
+    /* goto of the hidden item: the entry row is selected, the strip is Slide's, the cursor is on that state's first frame */
+    CHECK(move_tree_view_goto(mt, slide, hidden));
+    tkc_update(tk);
+    eid = move_tree_view_find(mt, slide->key, NULL, NULL, NULL);
+    CHECK(eid != NULL && selected_is(app, eid));
+    CHECK(app->current_action != NULL);
+    if (app->current_action) {
+        CHECK_INT_EQ(app->current_action->group, hidden->ref[0]);
+        CHECK_INT_EQ(app->current_action->anim_idx, hidden->ref[1]);
+    }
+    CHECK(app->strip_states.n >= 2);
+    CHECK(app->current_frame_idx > 0);
+    CHECK_INT_EQ(app->current_frame_idx, app_current_state_first_frame(app));
+    CHECK(app->current_seq == NULL || strstr(app->current_seq->name, "crouch_k_04") != NULL);
+
+    /* the same with the search open: the box is cleared as goto does for any row, then the entry row is found */
+    render_search(app, "pl05_crouch_k_04");
+    CHECK(move_tree_view_goto(app->move_tree, slide, hidden));
+    CHECK_INT_EQ(app->current_frame_idx, app_current_state_first_frame(app));
+    render_search(app, "");
+    free(iid);
+    app_test_shared_end();
+}
+
+/* Ame no Murakumo keeps its version rows. A pick of one opens that version's strip and the highlight stays on that version row;
+ * a move without versions highlights its entry row. */
+static void test_a_move_with_versions_highlights_its_version_row(void)
+{
+    OPEN(app, 0x05);
+    app_populate_move_tree(app);
+    MoveTreeView *mt = app->move_tree;
+    const SgEntry *ame = NULL;
+    for (size_t f = 0; mt && app->sg_tree && f < app->sg_tree->folders.n && !ame; f++)
+        for (size_t i = 0; i < app->sg_tree->folders.v[f]->entries.n && !ame; i++) {
+            const SgEntry *e = app->sg_tree->folders.v[f]->entries.v[i];
+            size_t vers = 0;
+            for (size_t k = 0; k < e->items.n; k++) vers += !strcmp(e->items.v[k]->kind, "ver");
+            if (!strcmp(e->kind, "move") && util_startswith(e->key, "sp_murakumo") && vers >= 2) ame = e;
+        }
+    CHECK(ame != NULL);
+    if (ame) {
+        for (size_t k = 0; k < ame->items.n; k++) {
+            const SgItem *it = ame->items.v[k];
+            if (strcmp(it->kind, "ver")) continue;
+            const char *vid = move_tree_view_find_version(mt, ame, it->key);
+            CHECK(vid != NULL);
+            if (!vid) continue;
+            move_tree_view_pick(mt, vid);
+            tkc_update(tk);
+            CHECK_STR_EQ(app->current_version_key, it->key);
+            CHECK(app->strip_states.n >= 2);
+            vid = move_tree_view_find_version(app->move_tree, ame, it->key); /* a pick may render the tree again */
+            CHECK(vid != NULL && selected_is(app, vid));
+        }
+        /* a pick of a state of the strip moves the highlight to the open version, not to an anim row */
+        const SgItem *state = NULL;
+        for (size_t k = 0; k < ame->items.n && !state; k++)
+            if (state_groups_item_in_strip(ame, ame->items.v[k])) state = ame->items.v[k];
+        CHECK(state != NULL);
+        if (state) {
+            CHECK(move_tree_view_goto(app->move_tree, ame, state));
+            tkc_update(tk);
+            const char *vid = move_tree_view_find_version(app->move_tree, ame, app->current_version_key);
+            CHECK(vid != NULL && selected_is(app, vid));
+        }
+    }
+
+    /* a move with no versions: its entry row */
+    const SgItem *hidden = NULL;
+    const SgEntry *slide = move_entry_with_sequence(app, "pl05_crouch_k_04", &hidden);
+    CHECK(slide != NULL);
+    if (slide) {
+        const char *eid = move_tree_view_find(app->move_tree, slide->key, NULL, NULL, NULL);
+        CHECK(eid != NULL);
+        move_tree_view_pick(app->move_tree, eid);
+        tkc_update(tk);
+        eid = move_tree_view_find(app->move_tree, slide->key, NULL, NULL, NULL);
+        CHECK(eid != NULL && selected_is(app, eid));
+    }
+    app_test_shared_end();
+}
+
+/* A "rest" or group entry keeps every row: the highlight of one of its states is its anim row. And a sequence that a move's strip
+ * holds and a group entry lists too is highlighted under the move when the move is the current entry. */
+static void test_a_group_entry_keeps_its_anim_rows_and_the_highlight_is_one_of_them(void)
+{
+    OPEN(app, 0x05);
+    app_populate_move_tree(app);
+    MoveTreeView *mt = app->move_tree;
+    Rows anims = mt ? tree_items(app, "anim") : (Rows){0};
+    const Row *row = NULL;
+    const SgEntry *rest = NULL;
+    const SgItem *rest_item = NULL;
+    for (size_t i = 0; i < anims.n && !row; i++) {
+        const SgEntry *e = NULL;
+        const SgItem *it = NULL;
+        move_tree_view_row(mt, anims.v[i].iid, &e, &it);
+        if (e && !strcmp(e->kind, "rest") && !it->effect) {
+            row = &anims.v[i];
+            rest = e;
+            rest_item = it;
+        }
+    }
+    CHECK(row != NULL);
+    if (row) {
+        char *iid = util_xstrdup(row->iid);
+        move_tree_view_pick(mt, iid);
+        tkc_update(tk);
+        CHECK(app->current_action != NULL);
+        CHECK(selected_is(app, move_tree_view_find(app->move_tree, NULL, "anim", rest_item->ref, rest)));
+        free(iid);
+    }
+    /* every anim item of a "rest" entry has its row */
+    size_t listed = 0, items = 0;
+    for (size_t f = 0; app->sg_tree && f < app->sg_tree->folders.n; f++)
+        for (size_t i = 0; i < app->sg_tree->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = app->sg_tree->folders.v[f]->entries.v[i];
+            if (strcmp(e->kind, "rest")) continue;
+            for (size_t k = 0; k < e->items.n; k++) {
+                if (strcmp(e->items.v[k]->kind, "anim")) continue;
+                items++;
+                listed += move_tree_view_find(mt, NULL, "anim", e->items.v[k]->ref, e) != NULL;
+            }
+        }
+    CHECK(items > 0);
+    CHECK_INT_EQ(listed, items);
+
+    rows_free(&anims);
+    app_test_shared_end();
+}
+
+/* A move entry with a shared item in its strip carries the shared mark and tag on its own row. */
+static void test_a_move_entry_with_a_shared_state_takes_the_shared_mark(void)
+{
+    OPEN(app, 0x05);
+    app_populate_move_tree(app);
+    MoveTreeView *mt = app->move_tree;
+    size_t marked = 0, with_shared = 0;
+    for (size_t f = 0; mt && app->sg_tree && f < app->sg_tree->folders.n; f++)
+        for (size_t i = 0; i < app->sg_tree->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = app->sg_tree->folders.v[f]->entries.v[i];
+            bool shared = false;
+            for (size_t k = 0; k < e->items.n; k++)
+                shared = shared || (state_groups_item_in_strip(e, e->items.v[k]) && e->items.v[k]->shared);
+            const char *eid = move_tree_view_find(mt, e->key, NULL, NULL, NULL);
+            if (!eid) continue;
+            TKC(tk, move_tree_view_view(mt), "item", eid, "-text");
+            bool mark = util_startswith(tkc_result(tk), MTV_SHARED_MARK);
+            TKC(tk, move_tree_view_view(mt), "item", eid, "-tags");
+            bool tag = strstr(tkc_result(tk), "shared") != NULL;
+            CHECK(mark == shared && tag == shared);
+            with_shared += shared;
+            marked += mark;
+        }
+    CHECK(with_shared > 0);
+    CHECK_INT_EQ(marked, with_shared);
+    app_test_shared_end();
+}
+
+/* A state that the strip of a move holds and a group entry lists too: with the move the current entry its row is highlighted, not
+ * the group entry's anim row. Looked for on a few characters (the overlap is not on every one). */
+static bool strip_state_in_a_group_entry(App *app, const SgEntry **mv, const SgItem **item)
+{
+    MoveTreeView *mt = app->move_tree;
+    for (size_t f = 0; mt && app->sg_tree && f < app->sg_tree->folders.n; f++)
+        for (size_t i = 0; i < app->sg_tree->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = app->sg_tree->folders.v[f]->entries.v[i];
+            for (size_t k = 0; k < e->items.n; k++) {
+                const SgItem *it = e->items.v[k];
+                if (!state_groups_item_in_strip(e, it)) continue;
+                const char *other = move_tree_view_find(mt, NULL, "anim", it->ref, NULL);
+                const SgEntry *oe = NULL;
+                if (other && move_tree_view_row(mt, other, &oe, NULL) && oe != e && strcmp(oe->kind, "move")) {
+                    *mv = e;
+                    *item = it;
+                    return true;
+                }
+            }
+        }
+    return false;
+}
+
+static void test_a_state_in_a_strip_and_a_group_entry_is_highlighted_under_the_move(void)
+{
+    static const int ids[] = {0x00, 0x01, 0x05, 0x0c, 0x1e};
+    bool done = false;
+    for (size_t n = 0; n < sizeof ids / sizeof ids[0] && !done; n++) {
+        OPEN(app, ids[n]);
+        app_populate_move_tree(app);
+        const SgEntry *mv = NULL;
+        const SgItem *item = NULL;
+        if (strip_state_in_a_group_entry(app, &mv, &item)) {
+            done = true;
+            CHECK(move_tree_view_goto(app->move_tree, mv, item));
+            tkc_update(tk);
+            const SgEntry *sel = NULL;
+            const SgItem *sel_item = NULL;
+            char *sid = selected_iid(app);
+            CHECK(sid != NULL && move_tree_view_row(app->move_tree, sid, &sel, &sel_item) && sel == mv);
+            CHECK(sel_item == NULL || !strcmp(sel_item->kind, "ver")); /* the entry row, or the open version's */
+            free(sid);
+        }
+        app_test_shared_end();
+    }
+    CHECK(done);
+}
+
+
 void suite_app_tree(void)
 {
     /* the shared editor, on Ryu: the tests that read or pick; the go-to test loads character 01 and goes last of them */
@@ -728,6 +1008,11 @@ void suite_app_tree(void)
     test_a_hit_row_of_the_tree_selects_that_row();
     test_the_hit_row_box_reaches_a_row_the_tree_does_not_list();
     test_go_to_and_tree_search_survive_repopulation();
+    test_a_move_shows_one_row_not_one_per_sequence();
+    test_a_move_with_versions_highlights_its_version_row();
+    test_a_group_entry_keeps_its_anim_rows_and_the_highlight_is_one_of_them();
+    test_a_move_entry_with_a_shared_state_takes_the_shared_mark();
+    test_a_state_in_a_strip_and_a_group_entry_is_highlighted_under_the_move();
     app_test_shared_close();
     /* a private editor each: the window just opened, destroyed widgets, the state it remembers */
     test_a_window_just_opened_and_the_state_it_remembers();

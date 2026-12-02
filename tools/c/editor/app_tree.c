@@ -504,6 +504,14 @@ static bool entry_has_state(const SgEntry *e, int64_t group, int64_t anim)
     return false;
 }
 
+/* True when `e` is a move entry whose animation strip holds the state (an item the tree draws no row for). */
+static bool entry_strip_has_state(const SgEntry *e, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; i < e->items.n; i++)
+        if (state_groups_item_in_strip(e, e->items.v[i]) && e->items.v[i]->ref[0] == group && e->items.v[i]->ref[1] == anim) return true;
+    return false;
+}
+
 char *app_editor_move_key(const EdMove *em)
 {
     return ed_key(em);
@@ -545,9 +553,17 @@ void app_sync_tree_highlight(App *app)
         else if (app->current_move) prefer = cat_key(app->current_move);
     }
     int64_t ref[2] = {app->current_action->group, app->current_action->anim_idx};
-    SgEntry want = {0};
-    want.key = prefer;
-    const char *iid = move_tree_view_find(app->move_tree, NULL, "anim", ref, prefer ? &want : NULL);
+    const SgEntry *entry = prefer ? tree_entry_by_key(app->sg_tree, prefer) : NULL;
+    const char *iid = NULL;
+    if (entry && entry_strip_has_state(entry, ref[0], ref[1])) {
+        /* A move shows its strip as one row: the version row that is open, else the entry's. */
+        if (app->current_version_key) iid = move_tree_view_find_version(app->move_tree, entry, app->current_version_key);
+        if (!iid) iid = move_tree_view_find(app->move_tree, entry->key, NULL, NULL, NULL);
+    } else {
+        SgEntry want = {0};
+        want.key = prefer;
+        iid = move_tree_view_find(app->move_tree, NULL, "anim", ref, prefer ? &want : NULL);
+    }
     move_tree_view_highlight(app->move_tree, iid);
     free(prefer);
 }

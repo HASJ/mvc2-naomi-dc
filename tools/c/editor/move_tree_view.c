@@ -197,6 +197,35 @@ static char *entry_label(const SgEntry *entry)
     return sb_take(&sb);
 }
 
+/* The items of a move entry that its one animation strip holds are drawn by no row; the entry row stands for them. */
+static bool item_hidden(const SgEntry *entry, const SgItem *item)
+{
+    return state_groups_item_in_strip(entry, item);
+}
+
+/* An entry row is "shared" when a hidden item of it is. `names` (may be NULL) gets the other entries those items are listed in,
+ * once each, as a comma list. */
+static bool entry_shared(const SgEntry *entry, StrBuf *names)
+{
+    bool shared = false;
+    StrList seen = {0};
+    for (size_t i = 0; i < entry->items.n; i++) {
+        const SgItem *it = entry->items.v[i];
+        if (!item_hidden(entry, it) || !it->shared) continue;
+        shared = true;
+        for (size_t k = 0; k < it->shared_with.n; k++) {
+            const char *n = it->shared_with.v[k];
+            bool dup = false;
+            for (size_t s = 0; s < seen.n && !dup; s++) dup = !strcmp(seen.v[s], n);
+            if (dup) continue;
+            strlist_push(&seen, n);
+            if (names) sb_printf(names, "%s%s", seen.n > 1 ? ", " : "", n);
+        }
+    }
+    strlist_free(&seen);
+    return shared;
+}
+
 MtvMatches mtv_match_list(const SgTree *tree, const char *query, size_t limit)
 {
     MtvMatches out = {0};
@@ -283,12 +312,12 @@ static void set_last(MoveTreeView *v, const char *iid)
     v->last = iid ? util_xstrdup(iid) : NULL;
 }
 
-static void dispatch_pick(MoveTreeView *v, const char *iid)
+static void dispatch_pick(MoveTreeView *v, const char *iid, const SgItem *as_item)
 {
     const MtvRowEntry *row = find_row_entry(v, iid);
     if (!row) return;
     const SgEntry *entry = row->entry;
-    const SgItem *item = row->item;
+    const SgItem *item = as_item ? as_item : row->item;
     if (!v->on_pick) return;
     v->busy++;
     v->on_pick(v->ctx, entry, item);
@@ -296,7 +325,9 @@ static void dispatch_pick(MoveTreeView *v, const char *iid)
     if (v->dead && !v->busy) free_view(v);
 }
 
-static void on_select(MoveTreeView *v)
+/* The selected row is picked; `as_item` (may be NULL) is the item the callback gets instead of the row's: a goto of an item that
+ * has no row names the entry row and the hidden item. */
+static void on_select_as(MoveTreeView *v, const SgItem *as_item)
 {
     if (v->dead) return;
     TKC(v->tk, v->view, "selection");
@@ -313,7 +344,7 @@ static void on_select(MoveTreeView *v)
     }
     uint64_t gen = v->render_gen;
     v->busy++;
-    dispatch_pick(v, iid);
+    dispatch_pick(v, iid, as_item);
     v->busy--;
     if (v->dead) {
         free(iid);
@@ -328,6 +359,11 @@ static void on_select(MoveTreeView *v)
         strlist_free(&after);
     }
     free(iid);
+}
+
+static void on_select(MoveTreeView *v)
+{
+    on_select_as(v, NULL);
 }
 
 static bool on_treeview_select(void *ctx, const TkcEvent *ev)
@@ -376,7 +412,21 @@ static bool on_motion(void *ctx, const TkcEvent *ev)
     const MtvRowEntry *row = find_row_entry(v, iid);
     const SgItem *item = row ? row->item : NULL;
     const char *note = (item && item->note) ? item->note : "";
+    char *shared_tip = NULL;
+    if (row && !item) {
+        StrBuf names;
+        sb_init(&names);
+        if (entry_shared(row->entry, &names)) {
+            StrBuf tip;
+            sb_init(&tip);
+            sb_printf(&tip, "Also listed by: %s", names.s ? names.s : "");
+            shared_tip = sb_take(&tip);
+            note = shared_tip;
+        }
+        sb_free(&names);
+    }
     pointer_tip_point(v->row_tip, iid, note, ev->x_root, ev->y_root);
+    free(shared_tip);
     return false;
 }
 
@@ -527,13 +577,24 @@ void move_tree_view_render(MoveTreeView *v)
             snprintf(eid, sizeof eid, "f%zu" "e%zu", fi, ei);
             char *elabel = entry_label(r->entry);
             char *eval = one_value_list(r->entry->raw);
-            TKC(tk, v->view, "insert", fid, "end", "-id", eid, "-text", elabel, "-values", eval, "-open",
-                q[0] ? "1" : "0");
+            if (entry_shared(r->entry, NULL)) {
+                sb_clear(&sb);
+                sb_printf(&sb, "%s %s", MTV_SHARED_MARK, elabel);
+                char *stext = sb_take(&sb);
+                sb_init(&sb);
+                TKC(tk, v->view, "insert", fid, "end", "-id", eid, "-text", stext, "-values", eval, "-open",
+                    q[0] ? "1" : "0", "-tags", "shared");
+                free(stext);
+            } else {
+                TKC(tk, v->view, "insert", fid, "end", "-id", eid, "-text", elabel, "-values", eval, "-open",
+                    q[0] ? "1" : "0");
+            }
             free(eval);
             free(elabel);
             add_row(v, eid, "entry", r->entry, NULL);
 
             for (size_t ii = 0; ii < r->n_items; ii++) {
+                if (item_hidden(r->entry, r->items[ii])) continue;
                 n_items++;
                 const SgItem *it = r->items[ii];
                 char iid[64];
@@ -592,7 +653,7 @@ void move_tree_view_set_search(MoveTreeView *v, const char *text)
 
 static const char *locate_for_goto(const MoveTreeView *v, const SgEntry *entry, const SgItem *item)
 {
-    if (!item) return move_tree_view_find(v, entry->key, NULL, NULL, NULL);
+    if (!item || item_hidden(entry, item)) return move_tree_view_find(v, entry->key, NULL, NULL, NULL);
     return move_tree_view_find(v, NULL, item->kind, item->ref, entry);
 }
 
@@ -612,7 +673,15 @@ bool move_tree_view_goto(MoveTreeView *v, const SgEntry *entry, const SgItem *it
     if (!iid) return false;
     char *copy = util_xstrdup(iid);
     TKC(v->tk, v->view, "see", copy);
-    move_tree_view_pick(v, copy);
+    if (item && item_hidden(entry, item)) {
+        /* No row of its own: the entry row is selected and picked with the hidden item. */
+        set_last(v, NULL);
+        TKC(v->tk, v->view, "selection", "set", copy);
+        TKC(v->tk, v->view, "focus", copy);
+        on_select_as(v, item);
+    } else {
+        move_tree_view_pick(v, copy);
+    }
     free(copy);
     return true;
 }
@@ -711,6 +780,21 @@ void move_tree_view_pick(MoveTreeView *v, const char *iid)
     on_select(v);
 }
 
+/* prefer_entry may be a stub that carries only a key: the entry of the tree with that key is the one looked at. */
+static bool entry_hides_ref(const MoveTreeView *v, const SgEntry *prefer, const char *kind, const int64_t *ref)
+{
+    const SgEntry *e = prefer;
+    for (size_t f = 0; v->tree && prefer->key && f < v->tree->folders.n; f++)
+        for (size_t i = 0; i < v->tree->folders.v[f]->entries.n; i++)
+            if (v->tree->folders.v[f]->entries.v[i]->key && !strcmp(v->tree->folders.v[f]->entries.v[i]->key, prefer->key))
+                e = v->tree->folders.v[f]->entries.v[i];
+    for (size_t i = 0; i < e->items.n; i++) {
+        const SgItem *it = e->items.v[i];
+        if (!strcmp(it->kind, kind) && it->ref[0] == ref[0] && it->ref[1] == ref[1] && item_hidden(e, it)) return true;
+    }
+    return false;
+}
+
 const char *move_tree_view_find(const MoveTreeView *v, const char *key, const char *kind, const int64_t *ref,
                                 const SgEntry *prefer_entry)
 {
@@ -729,7 +813,20 @@ const char *move_tree_view_find(const MoveTreeView *v, const char *key, const ch
             if (!found) found = r->iid;
         }
     }
+    /* The item has no row in the entry asked for (its strip holds it): a row of another entry is not the answer. */
+    if (found && kind && ref && prefer_entry && entry_hides_ref(v, prefer_entry, kind, ref)) return NULL;
     return found;
+}
+
+const char *move_tree_view_find_version(const MoveTreeView *v, const SgEntry *entry, const char *version_key)
+{
+    for (size_t i = 0; i < v->rows.n && entry && version_key; i++) {
+        const MtvRowEntry *r = &v->rows.v[i];
+        if (r->item && !strcmp(r->item->kind, "ver") && r->item->key && !strcmp(r->item->key, version_key) &&
+            (r->entry == entry || (r->entry->key && entry->key && !strcmp(r->entry->key, entry->key))))
+            return r->iid;
+    }
+    return NULL;
 }
 
 void move_tree_view_highlight(MoveTreeView *v, const char *iid)
