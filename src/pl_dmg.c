@@ -1247,7 +1247,7 @@ static void dm_zuri( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	dm_w->recover_ng_flag = 0 ;
 	guard_back_set( dm_w, at_w ) ;
 	dm_elem_set( dm_w, at_w ) ;
-	dm_w->timer1 = dm_w->pl_stance == STANCE_AIR ? 0 : dm_w->hit_data_adrs->stun_add ; dm_char_set( dm_w ) ;	/* a grounded victim holds the damage animation's last frame stun_add frames longer (dm_zuri_move, pl_dm.c) */
+	dm_w->timer1 = dm_w->pl_stance == STANCE_AIR || at_w->nml_chained ? 0 : dm_w->hit_data_adrs->stun_add ; dm_char_set( dm_w ) ;	/* a grounded victim holds the damage animation's last frame stun_add frames longer (dm_zuri_move, pl_dm.c), unless the attacker chained into this normal (nml_chained: pl_act.c) */
 }
 
 /*==============================================================*/

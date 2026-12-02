@@ -41,7 +41,8 @@ typedef struct HIT_DATA {
 	Uint8	cpu_answer_no;	/* 019: the computer's answer to the attack, a record of its cpu_answer_adrs data */
 	/* 01a: the last two bytes; a row's `{ 0, 0 }` fills the array. stun_add is this fork's: the frames a
 	   grounded victim's hit stun is lengthened by (dm_zuri holds the damage animation's last frame that long);
-	   0 changes nothing. Blocks, air hits and throws never read it. */
+	   0 changes nothing. Blocks, air hits and throws never read it, and neither does a hit by a normal the attacker chained
+	   into from another normal (PLAYER_WORK.nml_chained): only the first normal of a ground string lengthens the stun. */
 	union {
 		Uint8	unk_1a[0x1c - 0x1a];
 		struct {
