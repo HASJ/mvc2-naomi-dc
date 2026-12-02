@@ -459,6 +459,14 @@ bool pl_dat_open(PlDatArchive *a, const char *path, char *err, size_t err_size)
     return true;
 }
 
+void pl_dat_cell_cache_free(PlDatArchive *a)
+{
+    for (size_t i = 0; i < a->n_cell_cache; i++) free(a->cell_cache[i].idx);
+    free(a->cell_cache);
+    a->cell_cache = NULL;
+    a->n_cell_cache = 0;
+}
+
 void pl_dat_close(PlDatArchive *a)
 {
     for (size_t i = 0; i < a->n_cell_cache; i++) free(a->cell_cache[i].idx);

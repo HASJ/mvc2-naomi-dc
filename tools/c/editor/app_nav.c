@@ -34,8 +34,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "char_keep.h"
+#include "code_timing_priv.h"
 #include "constants.h"
 #include "frame_data_cmd.h"
+#include "gen_build_timing.h"
+#include "gen_stamp.h"
 #include "span.h"
 
 static const char *s0(const char *s)
@@ -127,29 +131,6 @@ static void set_no_hit_summary(App *app)
 
 /* ---- load_char ---- */
 
-/* What a load reads before the App changes: owned until it is swapped in or freed */
-typedef struct {
-    jmp_buf jb;
-    char die_msg[512];
-    char *err; /* malloc'ed: why the load failed; NULL: it worked */
-    CharSourceData *cd;
-    bool cd_loaded;
-    StrMap chain;
-    AppPlainRedirects redirect;
-    McActions acts;
-    char *odir;
-    PyJson *ov_saved, *ov;
-    McCatalog *cat;
-    SgLinks links;
-    PlDatArchive *arc;
-    EdMoves moves;
-    SrcStage *stage;
-    BounceVec bounce;
-    CancelVec cancel;
-    IntVec gauge;
-    int spans_open; /* the read's timing spans still open: a die jumps out of them, nav_read_guarded ends them */
-} NavLoad;
-
 static NavLoad *nav_loading; /* the load whose read runs: its recovery point */
 static void nav_die(const char *msg)
 {
@@ -157,12 +138,17 @@ static void nav_die(const char *msg)
     longjmp(nav_loading->jb, 1);
 }
 
-static void nav_load_free(NavLoad *ld)
+/* A source stage and its mirror folder (a stage that never got a mirror owns nothing to close) */
+static void nav_stage_free(SrcStage *st)
 {
-    if (ld->stage) {
-        if (ld->stage->mirror) src_stage_close(ld->stage);
-        free(ld->stage);
-    }
+    if (st->mirror) src_stage_close(st);
+    free(st);
+}
+
+void nav_load_free(NavLoad *ld)
+{
+    if (ld->stage) nav_stage_free(ld->stage);
+    input_log_free(ld->log);
     if (ld->arc) {
         pl_dat_close(ld->arc);
         free(ld->arc);
@@ -198,6 +184,20 @@ static void nav_span_end(NavLoad *ld)
 {
     span_end();
     ld->spans_open--;
+}
+
+/* The source stage of the character: the mirror folder of the files its staged edits can write, made fresh from the repository (a kept
+ * character owns none). No Tk call. */
+static void nav_open_stage(App *app, int char_id, NavLoad *ld)
+{
+    nav_span_begin(ld, "nav_read.stage");
+    SrcPatchErr perr = {0};
+    ld->stage = util_xcalloc(1, sizeof *ld->stage);
+    if (!src_stage_open(ld->stage, app->repo_root, char_id, &perr)) {
+        ld->err = util_xstrdup(perr.msg ? perr.msg : s0(perr.type));
+        src_patch_err_free(&perr);
+    }
+    nav_span_end(ld);
 }
 
 /* app.py:2300-2315 and 2330-2333, the reads: no Tk call (a die jumps out of here) */
@@ -277,36 +277,196 @@ static void nav_read(App *app, int char_id, NavLoad *ld)
         if (!ld->err) ld->err = util_xstrdup("build_editor_moves failed");
         return;
     }
-    nav_span_begin(ld, "nav_read.stage");
-    SrcPatchErr perr = {0};
-    ld->stage = util_xcalloc(1, sizeof *ld->stage);
-    if (!src_stage_open(ld->stage, root, char_id, &perr)) {
-        ld->err = util_xstrdup(perr.msg ? perr.msg : s0(perr.type));
-        src_patch_err_free(&perr);
-    }
-    nav_span_end(ld);
+    nav_open_stage(app, char_id, ld);
 }
 
-/* nav_read with the die caught: the NavLoad, err set when the read failed */
-static NavLoad *nav_read_guarded(App *app, int char_id)
+/* The files a load reads fresh every time and no process cache keeps: the state of such a file in the log is that of the read
+ * this load makes, not of the first read since the process started (input_log.h). Without this a file saved by the editor, or
+ * edited outside it, would show in every later log as it was at the first read, and the character could never be kept again.
+ * Forgetting a state is safe only for a file whose content, every time the load needs it, is read again from the disk by this
+ * load (so the state taken now is the state of the content in the entry). One by one:
+ *  - data/char_XX.c, frame_boxXX.c, hit_XX.c, hit_dtXX.c: c_data_load_character parses them anew at every load; no cache keeps
+ *    their text or tables (the C data of the shown character is the NavLoad's own).
+ *  - the overrides JSON of the character: move_catalog_load_overrides reads it at every load into the NavLoad.
+ *  - PLXX_DAT.BIN of the loaded character: pl_dat_open (nav_read.pl_dat) reads it at every load; frame_data's own read of it fills
+ *    caches that src_stage_open clears at the end of every load, so none holds an earlier read.
+ * Never in the list, whatever the character: every file a cache of the process keeps for its life holds content that may be older
+ * than a state taken now: the damage reference (editor_data_ref_damage) is made once from PL00_DAT.BIN; the routine runner takes
+ * the grip tables of Cammy and Magneto from PL24_DAT.BIN and PL2C_DAT.BIN (routine_run_bee.c, routine_run_grav.c) and keeps the
+ * routine's result in caches nothing clears, so those two files keep the first state when their own character loads. The same goes
+ * for every file of src/ and include/ (the catalog's and the page build's caches, filled by the first page build of the process).
+ * A state kept as first describes what such a cache holds, and nav_read_guarded refuses to keep an entry whose log is not current
+ * at the end of its own read. That is not enough for a cache that is cleared and filled again while the process runs: its text can
+ * be newer than the first state, and a file put back to the first size and time would make the entry current. gen_build_timing's
+ * caches (cleared by every move preview, and by app_keep_clear) therefore note the state they were filled at
+ * (input_log_note_file_state), and a log that holds two states of a file never matches. What stays uncovered: a cache that is
+ * never cleared and is first filled after the file changed, then the file put back; its first state is older than its text. */
+static bool nav_char_dat_is_read_by_a_cache(int char_id)
 {
-    NavLoad *ld = util_xcalloc(1, sizeof *ld);
-    smap_init(&ld->chain);
+    return char_id == 0x00 || char_id == 0x24 || char_id == 0x2c;
+}
+
+static void nav_forget_fresh_states(const char *root, int char_id)
+{
+    static const char *const formats[] = {"data/char_%02x.c", "data/frame_box%02x.c", "data/hit_%02x.c", "data/hit_dt%02x.c"};
+    char rel[64];
+    for (size_t i = 0; i < sizeof formats / sizeof formats[0]; i++) {
+        snprintf(rel, sizeof rel, formats[i], (unsigned)char_id);
+        char *path = util_path_join(root, rel);
+        input_log_forget_state(path);
+        free(path);
+    }
+    char *odir = move_catalog_override_dir(root), *ovr = move_catalog_override_path(odir, char_id);
+    input_log_forget_state(ovr);
+    free(ovr);
+    free(odir);
+    if (!nav_char_dat_is_read_by_a_cache(char_id)) {
+        snprintf(rel, sizeof rel, "ports/build-dist/disc/PL%02X_DAT.BIN", (unsigned)char_id);
+        char *dat = util_path_join(root, rel);
+        input_log_forget_state(dat);
+        free(dat);
+    }
+}
+
+/* One step of a load with the die caught (the step's util_die comes back here): err set when it failed. With a log, the step's
+ * reads are noted in it (and in any log the caller pushed); a die can leave the logs of the interrupted work pushed, so the
+ * stack goes back to its depth. */
+static void nav_step_guarded(App *app, int char_id, NavLoad *ld, void (*step)(App *, int, NavLoad *), InputLog *log)
+{
     void (*old_hook)(const char *) = util_die_hook;
     NavLoad *old_loading = nav_loading;
+    int depth = input_log_depth();
+    bool was_suspended = false;
+    if (log) {
+        was_suspended = input_log_suspend(false);
+        input_log_push(log);
+    }
     nav_loading = ld;
     util_die_hook = nav_die;
     bool died = false;
-    if (!setjmp(ld->jb)) nav_read(app, char_id, ld);
+    if (!setjmp(ld->jb)) step(app, char_id, ld);
     else died = true;
     util_die_hook = old_hook;
     nav_loading = old_loading;
+    if (log) {
+        input_log_pop_to(depth);
+        input_log_suspend(was_suspended);
+    }
     while (ld->spans_open > 0) nav_span_end(ld); /* a die left its step's span open */
     if (died) {
         free(ld->err);
         ld->err = util_xstrdup(ld->die_msg);
     }
+}
+
+/* nav_read under a new log: the NavLoad (its log set), err set when the read failed */
+static NavLoad *nav_read_guarded(App *app, int char_id)
+{
+    NavLoad *ld = util_xcalloc(1, sizeof *ld);
+    smap_init(&ld->chain);
+    ld->log = input_log_new();
+    nav_forget_fresh_states(app->repo_root, char_id);
+    nav_step_guarded(app, char_id, ld, nav_read, ld->log);
+    /* Every V entry of the log came from the page-build index when the process has made only one (generation 1: the first
+     * root it worked on); after a change of root, a cache of the page build may replay a value of an earlier index, so the
+     * generation is 0 (not known) and a take computes the values (char_keep.c). */
+    ld->idx_gen = ct_repo_index_generation() == 1 ? 1 : 0;
+    /* A log keeps the FIRST state of each file the process read (input_log.h), which can be older than the content this read
+     * got (a file saved or restored since). A character whose log does not say what the disk says at the end of its own read is
+     * never kept: its snapshot could become current again (a file put back to its first size and time) while the entry holds
+     * other content. The log goes, and with it the right to be put into the store. */
+    if (ld->log && !ld->err) {
+        GenStamp *snap = gen_stamp_snapshot(ld->log);
+        if (!snap || !gen_stamp_snapshot_current_part(snap, GEN_STAMP_FILE_STATES)) {
+            input_log_free(ld->log);
+            ld->log = NULL;
+        }
+        gen_stamp_snapshot_free(snap);
+    }
     return ld;
+}
+
+/* Forgets every kept character and the right of the shown one to be kept: for the moments the editor writes the repository (Save,
+ * Restore, Measure, Test, Backup, Git Commit: app_mutation_begin and app_mutation_end call it). What the shown character holds
+ * may differ from what its log says once a file was written, and a file written and then put back (Restore) could make an old
+ * snapshot current again. The text caches of the timing build (gen_build_timing) go too: filled before the write they hold the
+ * old text, filled after it the new, and the log of a page that read them says only the state of the file. */
+void app_keep_clear(App *app)
+{
+    gen_build_timing_clear_caches();
+    if (app->keep) char_keep_clear(app->keep);
+    input_log_free(app->char_log);
+    app->char_log = NULL;
+}
+
+/* What nav_read does for a kept character: only the source stage is made again */
+static void nav_reopen(App *app, int char_id, NavLoad *ld)
+{
+    nav_open_stage(app, char_id, ld);
+}
+
+/* The kept character, when the store has it and its inputs are current: NULL otherwise. The NavLoad is whole (err set when its
+ * stage could not be made, as for any load). */
+static NavLoad *nav_take_kept(App *app, int char_id)
+{
+    NavLoad kept;
+    if (!app->keep || !char_keep_take(app->keep, char_id, &kept)) return NULL;
+    NavLoad *ld = util_xmalloc(sizeof *ld);
+    *ld = kept;
+    nav_step_guarded(app, char_id, ld, nav_reopen, NULL);
+    return ld;
+}
+
+/* True when the shown character has nothing the user did: no unsaved area, no staged source operation, no undo or redo history
+ * (a character with an edit is not kept: its data is not what the files hold). */
+static bool nav_keepable(const App *app)
+{
+    StrList areas = app_unsaved_areas(app);
+    bool clean = areas.n == 0;
+    strlist_free(&areas);
+    return clean && !app->dirty_data && !app->dirty_src_c && !app->bounce_dirty && !app->cancel_dirty &&
+           !app->normal_whiff_dirty && !app->undo_stack.n && !app->redo_stack.n &&
+           (!app->src_stage || (!app->src_stage->ops.n && !app->src_stage->touched.n));
+}
+
+/* The shown character's data as a NavLoad: every pointer moves out of the App, which is left to take the next character's (the
+ * stage and the log included). NULL when the App shows none. */
+static NavLoad *nav_detach(App *app)
+{
+    if (!app->char_data) return NULL;
+    NavLoad *old = util_xcalloc(1, sizeof *old);
+    old->cd = app->char_data;
+    old->cd_loaded = true;
+    old->chain = app->chain_tables;
+    old->redirect = app->plain_redirect;
+    old->acts = app->acts_meta;
+    old->ov_saved = app->overrides_saved;
+    old->ov = app->overrides;
+    old->cat = app->char_catalog;
+    old->links = app->state_links;
+    old->arc = app->pl_archive;
+    old->moves = app->editor_moves;
+    old->stage = app->src_stage;
+    old->bounce = app->bounce_rules;
+    old->cancel = app->cancel_rules;
+    old->gauge = app->atck_gauge_tbl;
+    old->log = app->char_log;
+    old->idx_gen = app->char_idx_gen;
+    app->char_data = NULL;
+    smap_init(&app->chain_tables);
+    app->plain_redirect = (AppPlainRedirects){0};
+    app->acts_meta = (McActions){0};
+    app->overrides_saved = app->overrides = NULL;
+    app->char_catalog = NULL;
+    app->state_links = (SgLinks){0};
+    app->pl_archive = NULL;
+    app->editor_moves = (EdMoves){0};
+    app->src_stage = NULL;
+    app->bounce_rules = (BounceVec){0};
+    app->cancel_rules = (CancelVec){0};
+    app->atck_gauge_tbl = (IntVec){0};
+    app->char_log = NULL;
+    return old;
 }
 
 static void snapshots_clear(AppSnapshots *v)
@@ -362,12 +522,25 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
             return false;
         }
     }
+    if (!app->keep) app->keep = char_keep_new(char_keep_max_from_env());
     char span_name[24]; /* span_begin keeps the pointer until the span ends: the load's */
     snprintf(span_name, sizeof span_name, "load.%02x", (unsigned)char_id);
     span_begin(span_name);
     app_close_move_preview(app);
     app_stop_play(app);
-    NavLoad *ld = nav_read_guarded(app, char_id);
+    /* A reload of the shown character (Ctrl+R, Restore) shows what the files hold now: it is never served from the store, no
+     * entry of the id stays, and the instance it replaces is freed, not kept (it would be the next reload's answer). */
+    bool reload = app->char_data && char_id == app->char_id;
+    NavLoad *ld = NULL;
+    if (reload) {
+        char_keep_drop(app->keep, char_id);
+    } else {
+        span_begin("keep.take");
+        ld = nav_take_kept(app, char_id); /* a kept character, when its inputs are all current */
+        span_end();
+    }
+    bool from_keep = ld != NULL && !ld->err;
+    if (!ld) ld = nav_read_guarded(app, char_id);
     if (ld->err) {
         set_var_char(app, app->char_id);
         char *label = app_char_label(char_id);
@@ -382,6 +555,10 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
         return false;
     }
 
+    /* the character on screen goes into the store when it has no edit of the user's (decided before its history is cleared) */
+    bool keep_old = !reload && app->keep && app->char_data && app->char_log && nav_keepable(app);
+    int old_id = app->char_id;
+    if (from_keep) app->keep_hits++;
     app->char_id = char_id;
     set_var_char(app, char_id);
     /* what points into the old character goes first */
@@ -403,59 +580,51 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     app_cancel_free(app);
     app->current_move = NULL;
     app->current_editor_move = NULL;
-    /* then the old character, replaced by the new one */
-    editor_data_moves_free(&app->editor_moves);
+    /* then the old character, replaced by the new one: its data leaves the App as a NavLoad, which is kept or freed below */
+    NavLoad *old = nav_detach(app);
     app->editor_moves = ld->moves;
     ld->moves = (EdMoves){0};
-    if (app->char_data) {
-        c_data_free(app->char_data);
-        free(app->char_data);
-    }
     app->char_data = ld->cd;
     ld->cd = NULL;
-    c_data_free_chain_tables(&app->chain_tables);
     app->chain_tables = ld->chain;
     smap_init(&ld->chain);
-    VEC_FREE(&app->plain_redirect);
     app->plain_redirect = ld->redirect;
     ld->redirect = (AppPlainRedirects){0};
-    move_catalog_actions_free(&app->acts_meta);
     app->acts_meta = ld->acts;
     ld->acts = (McActions){0};
-    pyjson_free(app->overrides_saved);
     app->overrides_saved = ld->ov_saved;
     ld->ov_saved = NULL;
-    pyjson_free(app->overrides);
     app->overrides = ld->ov;
     ld->ov = NULL;
-    state_groups_links_free(&app->state_links);
     app->state_links = ld->links;
     ld->links = (SgLinks){0};
-    if (app->char_catalog) move_catalog_catalog_free(app->char_catalog);
     app->char_catalog = ld->cat;
     ld->cat = NULL;
-    if (app->pl_archive) {
-        pl_dat_close(app->pl_archive);
-        free(app->pl_archive);
-    }
     app->pl_archive = ld->arc;
     ld->arc = NULL;
-    if (app->src_stage) {
-        src_stage_close(app->src_stage);
-        free(app->src_stage);
-    }
     app->src_stage = ld->stage;
     ld->stage = NULL;
-    c_data_bounce_rules_free(&app->bounce_rules);
     app->bounce_rules = ld->bounce;
     ld->bounce = (BounceVec){0};
-    c_data_cancel_rules_free(&app->cancel_rules);
     app->cancel_rules = ld->cancel;
     ld->cancel = (CancelVec){0};
-    VEC_FREE(&app->atck_gauge_tbl);
     app->atck_gauge_tbl = ld->gauge;
     ld->gauge = (IntVec){0};
+    app->char_log = ld->log;
+    ld->log = NULL;
+    app->char_idx_gen = ld->idx_gen;
     nav_load_free(ld);
+    if (old) {
+        if (keep_old) {
+            /* kept without its mirror folder (made again at the next load): the stage goes now, as it did before */
+            nav_stage_free(old->stage);
+            old->stage = NULL;
+            if (old->arc) pl_dat_cell_cache_free(old->arc); /* grows with every sprite drawn: decoded again on demand */
+            char_keep_put(app->keep, old_id, old, NULL);
+        } else {
+            nav_load_free(old);
+        }
+    }
 
     app_clear_sprite_cache(app);
     refresh_form_selector(app);
@@ -509,6 +678,11 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
 int app_load_count(const App *app)
 {
     return app->load_count;
+}
+
+int app_keep_hits(const App *app)
+{
+    return app->keep_hits;
 }
 
 void app_on_char_selected(App *app)
@@ -1381,5 +1555,9 @@ bool app_overrides_dirty(const App *app)
 
 void app_nav_free(App *app)
 {
+    char_keep_free(app->keep);
+    app->keep = NULL;
+    input_log_free(app->char_log);
+    app->char_log = NULL;
     move_catalog_actions_free(&app->acts_meta);
 }

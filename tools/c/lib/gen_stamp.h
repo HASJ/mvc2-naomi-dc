@@ -45,4 +45,20 @@ bool gen_stamp_current(const char *path);
 bool gen_stamp_text_read(const char *text, InputLog *out);
 bool gen_stamp_read(const char *path, InputLog *out);
 
+/* A stamp kept in memory (a character the editor keeps): the text gen_stamp_to_text gives, in the same entry format as the file.
+ * gen_stamp_snapshot takes the states the log recorded (the first read of each file by this thread, see input_log.h), not the
+ * states on disk now, so a file edited after the read makes it not current. NULL when the stamp cannot be made (an entry holds a
+ * tab or a newline). */
+typedef struct GenStamp GenStamp;
+GenStamp *gen_stamp_snapshot(const InputLog *log);
+/* True when every entry of the snapshot still matches the disk (the rules of gen_stamp_text_current); NULL is not current. */
+bool gen_stamp_snapshot_current(const GenStamp *snap);
+/* The same check in two parts, for a caller that decides the value entries (V) another way: the file, folder and tag entries
+ * (GEN_STAMP_FILES) and the value entries (GEN_STAMP_VALUES). GEN_STAMP_ALL is gen_stamp_snapshot_current.
+ * GEN_STAMP_FILE_STATES looks at the file (F) entries only: the cheap check of whether a log's recorded file states are still
+ * the disk's. */
+typedef enum { GEN_STAMP_ALL, GEN_STAMP_FILES, GEN_STAMP_VALUES, GEN_STAMP_FILE_STATES } GenStampPart;
+bool gen_stamp_snapshot_current_part(const GenStamp *snap, GenStampPart part);
+void gen_stamp_snapshot_free(GenStamp *snap);
+
 #endif

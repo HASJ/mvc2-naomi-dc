@@ -413,6 +413,7 @@ bool app_prepare_temp_test_patch(App *app, bool include_src_c, char **err)
 
 bool app_restore_temp_test_patch(App *app)
 {
+    app_keep_clear(app); /* the restore puts files of the repository back */
     return !app->test_preparing && restore(app, true);
 }
 

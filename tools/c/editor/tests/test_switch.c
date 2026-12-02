@@ -17,12 +17,34 @@
 
 #include "app.h"
 #include "app_test.h"
+#include "calc_core.h"
+#include "char_keep.h"
+#include "code_timing_priv.h"
+#include "gen_build_timing.h"
+#include "gen_stamp.h"
+#include "input_log.h"
 #include "test.h"
 
 void suite_switch(void);
 
 #define CHAR_A 0x05 /* the character that is left and come back to */
 #define CHAR_B 0x0e /* the one shown in between */
+
+/* MVC2_EDITOR_KEEP as the process had it, to put back (the shared test editor sets a low default, app_test.h, and the cases
+ * here set their own) */
+static char *keep_env_save(void)
+{
+    const char *v = getenv("MVC2_EDITOR_KEEP");
+    return v ? util_xstrdup(v) : NULL;
+}
+
+static void keep_env_restore(char *saved)
+{
+    char buf[64];
+    snprintf(buf, sizeof buf, "MVC2_EDITOR_KEEP=%s", saved ? saved : ""); /* "NAME=" removes the variable */
+    CHECK(_putenv(buf) == 0);
+    free(saved);
+}
 
 /* On a difference the two texts go to test_tmp() (switch_<name>_1.txt and _2.txt) and the first line that differs is
  * printed, so that a failing CHECK of two whole dumps is not the only clue. Returns true when they are equal. */
@@ -141,8 +163,10 @@ static void test_a_switch_back_shows_what_a_load_shows(void)
         CHECK(strcmp(first.loaded, other.loaded) != 0); /* the dump does tell two characters apart */
         /* the timer rows are in the dump for at least one of the two (a character may have none) */
         CHECK(strstr(first.loaded, "[timers widgets]\n/0 ") != NULL || strstr(other.loaded, "[timers widgets]\n/0 ") != NULL);
+        CHECK_INT_EQ(app_keep_hits(app), 0); /* the first load of B came from the files */
         shown_free(&other);
         if (app_test_load_char(app, CHAR_A)) {
+            CHECK_INT_EQ(app_keep_hits(app), 1); /* the switch back took the kept character */
             Shown back = shown_take(app);
             check_same_shown("real", &first, &back);
             shown_free(&back);
@@ -242,9 +266,9 @@ static void remove_tree(const char *dir)
 /* A fresh scratch repo, named by the process id so that two runs sharing a build directory do not meet: what a load
  * and a Save read and write (data/, src/, include/, the overrides) and the disc files of the characters the case shows
  * (the editor's first load is A, and 00 is the fallback of a failed one). One check on the whole copy. */
-static void fresh_scratch(void)
+static void fresh_scratch(const char *name)
 {
-    snprintf(scratch, sizeof scratch, "%s\\switch_root_%lu", test_tmp(), (unsigned long)GetCurrentProcessId());
+    snprintf(scratch, sizeof scratch, "%s\\switch_%s_%lu", test_tmp(), name, (unsigned long)GetCurrentProcessId());
     remove_tree(scratch);
     util_mkdirs(scratch);
     bool copied = true;
@@ -283,7 +307,7 @@ static const AppCharField *walk_field(App *app)
  * the scratch repo shows */
 static void test_a_saved_field_shows_after_a_switch_back_as_in_a_fresh_load(void)
 {
-    fresh_scratch();
+    fresh_scratch("saved");
     char saved_value[32] = "";
     Shown back = {0};
     int errors = 0;
@@ -304,6 +328,9 @@ static void test_a_saved_field_shows_after_a_switch_back_as_in_a_fresh_load(void
             if (f) CHECK_STR_EQ(tkc_var_get(app->tk, f->var), saved_value);
         }
         if (*saved_value && app_test_load_char(app, CHAR_B) && app_test_load_char(app, CHAR_A)) {
+            /* not taken: the save left undo history (a character with it is not put back), and it ended the character's right
+             * to be kept anyway (app_keep_clear): the files the editor wrote are not what its log says */
+            CHECK_INT_EQ(app_keep_hits(app), 0);
             const AppCharField *g = walk_field(app);
             if (g) CHECK_STR_EQ(tkc_var_get(app->tk, g->var), saved_value);
             back = shown_take(app);
@@ -327,8 +354,554 @@ static void test_a_saved_field_shows_after_a_switch_back_as_in_a_fresh_load(void
     remove_tree(scratch);
 }
 
+
+/* ---- what the store keeps and when it gives it back ---- */
+
+/* an edit that is not saved: the character is not put back when another is chosen (discarding the edit), and its next load
+ * is a load of the files */
+static void test_an_edited_character_is_not_kept(void)
+{
+    int errors = 0;
+    App *app = open_on(test_root(), CHAR_A, &errors);
+    if (!app) return;
+    Shown first = shown_take(app);
+    const AppCharField *f = walk_field(app);
+    if (f) {
+        int64_t old = 0;
+        char value[32];
+        CHECK(util_py_int(tkc_var_get(app->tk, f->var), 10, &old));
+        snprintf(value, sizeof value, "%lld", (long long)(old == 900 ? 904 : 900));
+        tkc_var_set(app->tk, f->var, value);
+        app_field_commit(f->field, "enter");
+        tkc_update(app->tk);
+        CHECK(app->dirty_src_c);
+        AppTestMsgs msgs;
+        app_test_record_msgs(app->tk, &msgs);
+        msgs.yesno = TKC_MSG_YES; /* Discard and switch character */
+        CHECK(app_load_char(app, CHAR_B, true));
+        CHECK_INT_EQ(msgs.count, 1);
+        CHECK_INT_EQ(char_keep_count(app->keep), 0); /* the edited character was not put back */
+        if (app_test_load_char(app, CHAR_A)) {
+            CHECK_INT_EQ(app_keep_hits(app), 0);
+            Shown back = shown_take(app);
+            check_same_shown("edited", &first, &back); /* the discarded edit is gone */
+            shown_free(&back);
+        }
+    }
+    shown_free(&first);
+    app_test_close(app, &errors);
+}
+
+/* A scratch file's last write time set to now: what `touch` does */
+static void touch(const char *rel)
+{
+    char *path = join(scratch, rel);
+    HANDLE h = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    if (h != INVALID_HANDLE_VALUE) {
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        CHECK(SetFileTime(h, NULL, NULL, &now));
+        CloseHandle(h);
+    }
+    free(path);
+}
+
+/* A file a kept character was read from changes: the entry is not taken and the load shows what the files hold. A data file
+ * is read fresh by every load (no process cache keeps it), so the load takes its new state and the next switch back is taken
+ * again. A source file keeps the state of its first read (the caches of the page build hold its text for the life of the
+ * process, input_log.h): the entry is not taken; whether a later one is, is not asserted. */
+static void test_a_changed_file_makes_the_kept_character_stale(void)
+{
+    fresh_scratch("touch");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    Shown first = {0};
+    if (app) {
+        first = shown_take(app);
+        CHECK(app_test_load_char(app, CHAR_B));
+        CHECK_INT_EQ(char_keep_count(app->keep), 1);
+        touch("data\\char_05.c");
+        if (app_test_load_char(app, CHAR_A)) {
+            CHECK_INT_EQ(app_keep_hits(app), 0); /* stale: read again */
+            Shown again = shown_take(app);
+            check_same_shown("touched", &first, &again);
+            shown_free(&again);
+            if (app_test_load_char(app, CHAR_B) && app_test_load_char(app, CHAR_A)) {
+                CHECK_INT_EQ(app_keep_hits(app), 2); /* B (kept when A was read again) and then A: both taken */
+                Shown back = shown_take(app);
+                check_same_shown("touched_back", &first, &back);
+                shown_free(&back);
+                if (app_test_load_char(app, CHAR_B)) {
+                    touch("src\\s_pl05.c");
+                    if (app_test_load_char(app, CHAR_A)) {
+                        CHECK_INT_EQ(app_keep_hits(app), 3); /* B was taken, A was not: a source file changed */
+                        Shown src = shown_take(app);
+                        check_same_shown("touched_src", &first, &src);
+                        shown_free(&src);
+                    }
+                }
+            }
+        }
+        app_test_close(app, &errors);
+    }
+    shown_free(&first);
+    remove_tree(scratch);
+}
+
+/* with room for two characters, loading four keeps two */
+static void test_the_store_keeps_at_most_max_characters(void)
+{
+    char *saved_env = keep_env_save();
+    CHECK(_putenv("MVC2_EDITOR_KEEP=2") == 0);
+    int errors = 0;
+    App *app = open_on(test_root(), CHAR_A, &errors);
+    keep_env_restore(saved_env);
+    if (!app) return;
+    if (app_test_load_char(app, CHAR_B) && app_test_load_char(app, 0x00) && app_test_load_char(app, 0x01)) {
+        CHECK_INT_EQ(char_keep_count(app->keep), 2); /* 05 went when 00 was put; 0e and 00 stay */
+        if (app_test_load_char(app, CHAR_A)) {
+            CHECK_INT_EQ(app_keep_hits(app), 0); /* 05 was dropped */
+            if (app_test_load_char(app, 0x00)) CHECK_INT_EQ(app_keep_hits(app), 1);
+        }
+    }
+    app_test_close(app, &errors);
+}
+
+/* the store itself, with no editor: the oldest goes first, a take removes the entry, an entry whose file changed is not given
+ * back and leaves, and MVC2_EDITOR_KEEP is read */
+static NavLoad *fake_load(void)
+{
+    NavLoad *ld = util_xcalloc(1, sizeof *ld);
+    smap_init(&ld->chain);
+    return ld;
+}
+
+static void test_store_rules(void)
+{
+    char path[MAX_PATH];
+    snprintf(path, sizeof path, "%s\\keep_input_%lu.txt", test_tmp(), (unsigned long)GetCurrentProcessId());
+    CHECK(util_write_bytes(path, "one", 3));
+    CharKeep *keep = char_keep_new(2);
+    for (int id = 1; id <= 3; id++) {
+        InputLog *log = input_log_new();
+        input_log_add_file(log, path);
+        char_keep_put(keep, id, fake_load(), log);
+    }
+    CHECK_INT_EQ(char_keep_count(keep), 2); /* 1 went */
+    NavLoad out;
+    CHECK(!char_keep_take(keep, 1, &out));
+    CHECK(char_keep_take(keep, 2, &out));
+    CHECK(out.log != NULL);
+    CHECK_INT_EQ(char_keep_count(keep), 1);
+    NavLoad *again = util_xmalloc(sizeof *again);
+    *again = out;
+    nav_load_free(again);
+    CHECK(!char_keep_take(keep, 2, &out)); /* a take removes the entry */
+    CHECK(util_write_bytes(path, "changed", 7)); /* the size changed: the entry of 3 is stale */
+    CHECK(!char_keep_take(keep, 3, &out));
+    CHECK_INT_EQ(char_keep_count(keep), 0);
+    char_keep_free(keep);
+    remove(path);
+
+    char *saved_env = keep_env_save();
+    CHECK(_putenv("MVC2_EDITOR_KEEP=3") == 0);
+    CHECK_INT_EQ(char_keep_max_from_env(), 3);
+    CHECK(_putenv("MVC2_EDITOR_KEEP=0") == 0);
+    CHECK_INT_EQ(char_keep_max_from_env(), 0);
+    CHECK(_putenv("MVC2_EDITOR_KEEP=x") == 0);
+    CHECK_INT_EQ(char_keep_max_from_env(), CHAR_KEEP_DEFAULT_MAX);
+    CHECK(_putenv("MVC2_EDITOR_KEEP=") == 0);
+    CHECK_INT_EQ(char_keep_max_from_env(), CHAR_KEEP_DEFAULT_MAX);
+    keep_env_restore(saved_env);
+}
+
+/* ---- what the editor's own writes and reloads do to the store ---- */
+
+/* The path of the first file under src or include of the scratch repo that both snapshot texts list ("F<tab>path<tab>size<tab>
+ * time" lines), malloc'ed; NULL when there is none */
+static char *first_common_source(const char *a, const char *b)
+{
+    for (const char *p = a; p && *p;) {
+        const char *eol = strchr(p, '\n');
+        size_t n = eol ? (size_t)(eol - p) : strlen(p);
+        const char *tab = (n > 2 && p[0] == 'F' && p[1] == '\t') ? memchr(p + 2, '\t', n - 2) : NULL;
+        if (tab) {
+            char *file = util_xstrndup(p + 2, (size_t)(tab - (p + 2)));
+            char want[MAX_PATH + 8];
+            snprintf(want, sizeof want, "F\t%s\t", file);
+            bool source = strstr(file, "switch_restore_") &&
+                          (strstr(file, "\\src\\") || strstr(file, "/src/") || strstr(file, "\\include\\") || strstr(file, "/include/"));
+            if (source && strstr(b, want)) return file;
+            free(file);
+        }
+        p = eol ? eol + 1 : NULL;
+    }
+    return NULL;
+}
+
+static void set_write_time(const char *path, const FILETIME *t)
+{
+    HANDLE h = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    if (h != INVALID_HANDLE_VALUE) {
+        CHECK(SetFileTime(h, NULL, NULL, t));
+        CloseHandle(h);
+    }
+}
+
+/* A file the editor's log first saw in one state changes (a Save or a Restore is such a change) and is then put back to the
+ * size and time of that first read: a character read while the file differed must not be given back, because its content
+ * came from the other file. The entry is not put at all (the check at the end of the read, nav_read_guarded), so no later
+ * state of the file can make it current. */
+static void test_a_file_put_back_to_its_first_state_does_not_revive_a_character_read_meanwhile(void)
+{
+    fresh_scratch("restore");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    char *text_a = gen_stamp_to_text(app->char_log);
+    CHECK(app_test_load_char(app, CHAR_B));
+    char *text_b = gen_stamp_to_text(app->char_log);
+    char *x = (text_a && text_b) ? first_common_source(text_a, text_b) : NULL;
+    CHECK(x != NULL); /* both pages read a source file: the case is about it */
+    size_t len = 0;
+    unsigned char *orig = x ? util_read_bytes(x, &len) : NULL;
+    WIN32_FILE_ATTRIBUTE_DATA st;
+    memset(&st, 0, sizeof st);
+    CHECK(orig != NULL && GetFileAttributesExA(x, GetFileExInfoStandard, &st));
+    Shown fresh_b = {0};
+    if (orig) {
+        unsigned char *more = util_xmalloc(len + 1);
+        memcpy(more, orig, len);
+        more[len] = '\n';
+        CHECK(util_write_bytes(x, more, len + 1)); /* another size ... */
+        free(more);
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        set_write_time(x, &now); /* ... and another time */
+        CHECK(app_load_char(app, CHAR_B, false)); /* B again, read while the file differs */
+        CHECK(util_write_bytes(x, orig, len)); /* the file as at the first read: size ... */
+        set_write_time(x, &st.ftLastWriteTime); /* ... and time */
+        CHECK(app_test_load_char(app, CHAR_A));
+        int hits = app_keep_hits(app);
+        CHECK(app_test_load_char(app, CHAR_B));
+        CHECK_INT_EQ(app_keep_hits(app), hits); /* B was not put when it was left, so this is a load of the files */
+        fresh_b = shown_take(app);
+        check_shown_is_full(&fresh_b, CHAR_B);
+    }
+    free(orig);
+    free(x);
+    free(text_a);
+    free(text_b);
+    app_test_close(app, &errors);
+    if (fresh_b.loaded) {
+        App *fresh = open_on(scratch, CHAR_B, &errors);
+        if (fresh) {
+            Shown now = shown_take(fresh);
+            check_same_shown("restore", &fresh_b, &now);
+            shown_free(&now);
+            app_test_close(fresh, &errors);
+        }
+    }
+    shown_free(&fresh_b);
+    remove_tree(scratch);
+}
+
+/* A reload of the shown character (Ctrl+R, Restore: app_load_char with the id on show) shows what the files hold: it is never
+ * answered from the store, an entry of that id is dropped, and the instance it replaces is freed, not put. */
+static void test_a_reload_of_the_shown_character_is_never_taken_from_the_store(void)
+{
+    fresh_scratch("reload");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    Shown first = shown_take(app);
+    CHECK(app_test_load_char(app, CHAR_B));
+    CHECK(app_test_load_char(app, CHAR_A));
+    CHECK_INT_EQ(app_keep_hits(app), 1);
+    CHECK_INT_EQ(char_keep_count(app->keep), 1); /* B, put when A was taken */
+    /* an entry of the shown id (it cannot arise in a use of the editor: a take removes it): a reload drops it, does not take it */
+    InputLog *log = input_log_new();
+    char *file = join(scratch, "data\\char_05.c");
+    input_log_add_file(log, file);
+    free(file);
+    char_keep_put(app->keep, CHAR_A, fake_load(), log);
+    CHECK_INT_EQ(char_keep_count(app->keep), 2);
+    for (int k = 0; k < 2; k++) {
+        CHECK(app_load_char(app, CHAR_A, false)); /* Ctrl+R */
+        CHECK_INT_EQ(app_keep_hits(app), 1); /* never taken */
+        CHECK_INT_EQ(char_keep_count(app->keep), 1); /* the entry of A is gone; the old instance of A was freed, not put */
+        Shown again = shown_take(app);
+        check_same_shown("reload", &first, &again);
+        shown_free(&again);
+    }
+    CHECK(app_test_load_char(app, CHAR_B));
+    CHECK_INT_EQ(app_keep_hits(app), 2); /* B was kept all along */
+    shown_free(&first);
+    app_test_close(app, &errors);
+    remove_tree(scratch);
+}
+
+/* A character that is clean (no unsaved edit, no undo step) whose file the editor wrote is not given back: the Save changed
+ * the files its log recorded, and ended every entry's right to be given back (app_keep_clear). */
+static void test_a_clean_character_whose_file_the_editor_wrote_is_not_taken(void)
+{
+    fresh_scratch("clean_saved");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (app) {
+        const AppCharField *f = walk_field(app);
+        if (f) {
+            int64_t old = 0;
+            char value[32];
+            CHECK(util_py_int(tkc_var_get(app->tk, f->var), 10, &old));
+            snprintf(value, sizeof value, "%lld", (long long)(old == 900 ? 904 : 900));
+            tkc_var_set(app->tk, f->var, value);
+            app_field_commit(f->field, "enter");
+            tkc_update(app->tk);
+            CHECK(app_save_all(app));
+            app_test_shared_forget_history(app); /* clean: nothing to undo, nothing unsaved */
+            CHECK(!app->dirty_src_c);
+            CHECK(app_test_load_char(app, CHAR_B));
+            CHECK_INT_EQ(char_keep_count(app->keep), 0); /* A was not put: its files are not what its log says */
+            CHECK(app_test_load_char(app, CHAR_A));
+            CHECK_INT_EQ(app_keep_hits(app), 0);
+            const AppCharField *g = walk_field(app);
+            if (g) CHECK_STR_EQ(tkc_var_get(app->tk, g->var), value);
+        }
+        app_test_close(app, &errors);
+    }
+    remove_tree(scratch);
+}
+
+/* A file the page-build index scanned changes while every file of the page itself stays as it was: the index's own check says
+ * so (the fast path that takes the values as current is not taken), and the character is still given back, its values
+ * computed and found equal. */
+static void test_a_changed_scanned_file_that_the_page_did_not_read_is_seen(void)
+{
+    fresh_scratch("scanned");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (app) {
+        Shown first = shown_take(app);
+        char *text_a = gen_stamp_to_text(app->char_log);
+        CHECK(text_a != NULL);
+        CHECK(app_test_load_char(app, CHAR_B));
+        CHECK(ct_repo_index_reads_current()); /* as the scan saw them */
+        if (text_a && !strstr(text_a, "s_pl0e.c")) {
+            touch("src\\s_pl0e.c"); /* scanned by the index, a file of B's page, not of A's */
+            CHECK(!ct_repo_index_reads_current());
+            CHECK(app_test_load_char(app, CHAR_A));
+            CHECK_INT_EQ(app_keep_hits(app), 1); /* A's own files are as they were: given back */
+            Shown back = shown_take(app);
+            check_same_shown("scanned", &first, &back);
+            shown_free(&back);
+        } else {
+            CHECK(false); /* the premise: A's page does not read the source file of B */
+        }
+        free(text_a);
+        shown_free(&first);
+        app_test_close(app, &errors);
+    }
+    remove_tree(scratch);
+}
+
+
+/* The text caches of the timing build (gen_build_timing) are cleared by every move preview and filled again while the process runs,
+ * so a cache can hold text NEWER than the first state of the file the log records. A character read from such a cache while the
+ * file is later put back to its first size and time must not be given back: its content is the newer text. The trace: the file
+ * is saved (another size and time), a preview clears the cache, Ctrl+R fills it with the new text, the file is restored (the old
+ * size and time, outside the editor's own writes), then another character and back: the page hits the cache; then another
+ * character, a preview, and back to the character, which must be read again. */
+static void test_a_cache_filled_with_newer_text_does_not_revive_an_older_file_state(void)
+{
+    fresh_scratch("cache");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    char *x = join(scratch, "src\\s_pl05.c");
+    size_t len = 0;
+    unsigned char *orig = util_read_bytes(x, &len);
+    WIN32_FILE_ATTRIBUTE_DATA st;
+    memset(&st, 0, sizeof st);
+    CHECK(orig != NULL && GetFileAttributesExA(x, GetFileExInfoStandard, &st));
+    Shown back = {0};
+    if (orig) {
+        static const char more[] = "\n/* newer text */\n";
+        unsigned char *newer = util_xmalloc(len + sizeof more);
+        memcpy(newer, orig, len);
+        memcpy(newer + len, more, sizeof more - 1);
+        CHECK(util_write_bytes(x, newer, len + sizeof more - 1)); /* the Save: S1 */
+        free(newer);
+        FILETIME now;
+        GetSystemTimeAsFileTime(&now);
+        set_write_time(x, &now);
+        gen_build_timing_clear_caches(); /* a move preview */
+        CHECK(app_load_char(app, CHAR_A, false)); /* Ctrl+R: the cache is filled with the text of S1 */
+        CHECK(util_write_bytes(x, orig, len)); /* the file as at the first read, put back outside the editor */
+        set_write_time(x, &st.ftLastWriteTime);
+        CHECK(app_test_load_char(app, CHAR_B));
+        CHECK(app_test_load_char(app, CHAR_A)); /* the page hits the cache: the text of S1 */
+        CHECK(app_test_load_char(app, CHAR_B));
+        gen_build_timing_clear_caches(); /* a move preview */
+        int hits = app_keep_hits(app);
+        CHECK(app_test_load_char(app, CHAR_A));
+        CHECK_INT_EQ(app_keep_hits(app), hits); /* read again, not given back */
+        back = shown_take(app);
+        check_shown_is_full(&back, CHAR_A);
+    }
+    free(orig);
+    free(x);
+    app_test_close(app, &errors);
+    if (back.loaded) {
+        App *fresh = open_on(scratch, CHAR_A, &errors);
+        if (fresh) {
+            Shown now = shown_take(fresh);
+            check_same_shown("cache", &back, &now);
+            shown_free(&now);
+            app_test_close(fresh, &errors);
+        }
+    }
+    shown_free(&back);
+    remove_tree(scratch);
+}
+
+/* The fast path of the take (snapshot_current: the V entries taken as current without being computed) is closed by the check that
+ * every file the page-build index scanned is as the scan saw it. A made-up entry whose V value is the reach of `foo` in a made-up
+ * root, with the index of that root as the entry's own (idx_gen the current generation): given back while the files are as they
+ * were, and not given back once the scanned file defines no `foo` any more (the value would change, and no file of the entry's own
+ * list changed). With ct_repo_index_reads_current replaced by true, the second take succeeds. */
+static void test_the_fast_path_is_closed_by_the_files_the_index_scanned(void)
+{
+    char *prev_root = util_xstrdup(calc_root());
+    char *root = join(test_tmp(), "switch_fast_root");
+    char *src = join(root, "src");
+    char *a = join(src, "a.c"), *b = join(src, "b.c");
+    remove_tree(root);
+    util_mkdirs(src);
+    /* the brace on a line of its own: the page-build index reads a definition only so */
+    static const char foo_src[] = "void foo(void)\n{\n}\n", bar_src[] = "void bar(void)\n{\n}\n", foo2_src[] = "void foo2(void)\n{\n}\n";
+    CHECK(util_write_bytes(a, foo_src, strlen(foo_src)));
+    CHECK(util_write_bytes(b, bar_src, strlen(bar_src)));
+    calc_root_set(root);
+    CharKeep *keep = char_keep_new(4);
+    for (int id = 1; id <= 2; id++) {
+        InputLog *log = input_log_new();
+        CtReach reach;
+        input_log_push(log);
+        bool found = ct_repo_touches("foo", &reach); /* the page-build index of the root; the V entry goes to the log */
+        input_log_pop();
+        CHECK(found);
+        NavLoad *ld = fake_load();
+        ld->idx_gen = ct_repo_index_generation();
+        CHECK(ld->idx_gen != 0);
+        char_keep_put(keep, id, ld, log);
+    }
+    CHECK_INT_EQ(char_keep_count(keep), 2);
+    NavLoad out;
+    CHECK(char_keep_take(keep, 1, &out)); /* as the scan saw the files: given back (the fast path) */
+    NavLoad *again = util_xmalloc(sizeof *again);
+    *again = out;
+    nav_load_free(again);
+    CHECK(util_write_bytes(a, foo2_src, strlen(foo2_src))); /* no `foo` in the scanned tree: the V value would be another */
+    CHECK(!char_keep_take(keep, 2, &out)); /* not given back */
+    CHECK_INT_EQ(char_keep_count(keep), 0);
+    char_keep_free(keep);
+    calc_root_set(prev_root);
+    remove_tree(root);
+    free(b);
+    free(a);
+    free(src);
+    free(root);
+    free(prev_root);
+}
+
+/* The text caches of the timing build are emptied when the editor writes the repository (app_keep_clear, called by the Save): a
+ * Save that follows a change of a file a cache holds must be followed by reads of the file as it is. The super freeze length is
+ * read from src/hyper_ef.c and cached; the file is changed by hand, then the editor saves (a real in-editor write), and the length
+ * is asked again: it is the new one. Without gen_build_timing_clear_caches in app_keep_clear the cached length comes back. */
+static void test_a_save_empties_the_timing_caches(void)
+{
+    fresh_scratch("clearcache");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (app) {
+        char *hf = join(scratch, "src\\hyper_ef.c");
+        char *err = NULL;
+        int64_t before = 0, after = 0;
+        CHECK(gen_build_super_freeze_ticks(scratch, &before, &err)); /* fills the cache */
+        free(err);
+        err = NULL;
+        char *text = util_read_text(hf);
+        char *at = text ? strstr(text, "hyper_ef_nml_init") : NULL;
+        at = at ? strstr(at, "timer0") : NULL;
+        at = at ? strchr(at, '=') : NULL;
+        CHECK(at != NULL);
+        if (at) {
+            at++;
+            while (*at == ' ' || *at == '\t') at++;
+            char *end = at;
+            while (*end >= '0' && *end <= '9') end++;
+            char num[32];
+            snprintf(num, sizeof num, "%lld", (long long)before + 6); /* the length is timer0 + 1: the new timer0 is before + 6, the new length before + 7 */
+            size_t head = (size_t)(at - text), tail = strlen(end);
+            char *changed = util_xmalloc(head + strlen(num) + tail + 1);
+            memcpy(changed, text, head);
+            strcpy(changed + head, num);
+            strcpy(changed + head + strlen(num), end);
+            CHECK(util_write_bytes(hf, changed, strlen(changed)));
+            free(changed);
+            const AppCharField *f = walk_field(app);
+            if (f) {
+                int64_t old = 0;
+                char value[32];
+                CHECK(util_py_int(tkc_var_get(app->tk, f->var), 10, &old));
+                snprintf(value, sizeof value, "%lld", (long long)(old == 900 ? 904 : 900));
+                tkc_var_set(app->tk, f->var, value);
+                app_field_commit(f->field, "enter");
+                tkc_update(app->tk);
+                CHECK(app_save_all(app)); /* the editor writes the repository */
+            }
+            CHECK(gen_build_super_freeze_ticks(scratch, &after, &err));
+            free(err);
+            CHECK_INT_EQ((long long)after, (long long)before + 7); /* the length of the file as it is, not the cached one */
+        }
+        free(text);
+        free(hf);
+        app_test_close(app, &errors);
+    }
+    remove_tree(scratch);
+}
+
+
 void suite_switch(void)
 {
+    char *outer_env = keep_env_save(); /* room for the few characters a case keeps, whatever the shared editor set */
+    CHECK(_putenv("MVC2_EDITOR_KEEP=8") == 0);
     test_a_switch_back_shows_what_a_load_shows();
     test_a_saved_field_shows_after_a_switch_back_as_in_a_fresh_load();
+    test_an_edited_character_is_not_kept();
+    test_a_changed_file_makes_the_kept_character_stale();
+    test_the_store_keeps_at_most_max_characters();
+    test_store_rules();
+    test_a_file_put_back_to_its_first_state_does_not_revive_a_character_read_meanwhile();
+    test_a_reload_of_the_shown_character_is_never_taken_from_the_store();
+    test_a_clean_character_whose_file_the_editor_wrote_is_not_taken();
+    test_a_changed_scanned_file_that_the_page_did_not_read_is_seen();
+    test_a_cache_filled_with_newer_text_does_not_revive_an_older_file_state();
+    test_the_fast_path_is_closed_by_the_files_the_index_scanned();
+    test_a_save_empties_the_timing_caches();
+    keep_env_restore(outer_env);
 }

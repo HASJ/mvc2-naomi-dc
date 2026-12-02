@@ -125,9 +125,14 @@ static bool each_entry(const char *text, EntryFn fn, void *ctx, size_t *count)
     return ok;
 }
 
+static _Thread_local int check_part; /* a GenStampPart: which entries check_entry looks at, the others pass */
+
 static bool check_entry(char kind, const StrList *f, void *ctx)
 {
     (void)ctx;
+    if (check_part == GEN_STAMP_FILES && kind == 'V') return true;
+    if (check_part == GEN_STAMP_VALUES && kind != 'V') return true;
+    if (check_part == GEN_STAMP_FILE_STATES && kind != 'F') return true;
     if (kind == 'F') {
         long long size;
         unsigned long long time;
@@ -156,8 +161,11 @@ static bool check_entry(char kind, const StrList *f, void *ctx)
 
 bool gen_stamp_text_current(const char *text)
 {
+    int part = check_part;
+    check_part = 0; /* the check of the index the values are computed from (repo_values_validate) is a whole one */
     repo_values_register(); /* the evaluators of the V entries; and drop an index that no longer matches the disk */
     repo_values_validate();
+    check_part = part;
     size_t n = 0;
     /* a stamp with no entries says nothing about any input: it is never current */
     return text && each_entry(text, check_entry, NULL, &n) && n > 0;
@@ -205,4 +213,42 @@ bool gen_stamp_read(const char *path, InputLog *out)
     free(text);
     input_log_suspend(was);
     return ok;
+}
+
+/* ---- a snapshot in memory ---- */
+
+struct GenStamp {
+    char *text;
+};
+
+GenStamp *gen_stamp_snapshot(const InputLog *log)
+{
+    char *text = gen_stamp_to_text(log);
+    if (!text) return NULL;
+    GenStamp *snap = util_xcalloc(1, sizeof *snap);
+    snap->text = text;
+    return snap;
+}
+
+bool gen_stamp_snapshot_current_part(const GenStamp *snap, GenStampPart part)
+{
+    bool was = input_log_suspend(true), ok;
+    int saved = check_part;
+    check_part = (int)part;
+    ok = snap && gen_stamp_text_current(snap->text);
+    check_part = saved;
+    input_log_suspend(was);
+    return ok;
+}
+
+bool gen_stamp_snapshot_current(const GenStamp *snap)
+{
+    return gen_stamp_snapshot_current_part(snap, GEN_STAMP_ALL);
+}
+
+void gen_stamp_snapshot_free(GenStamp *snap)
+{
+    if (!snap) return;
+    free(snap->text);
+    free(snap);
 }

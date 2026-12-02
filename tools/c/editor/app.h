@@ -67,6 +67,7 @@
 #include "col_flow.h" /* WrapFlow (app_dock_fields.inc), ColumnFlow (app_inspector_fields.inc) */
 #include "editor_data.h"
 #include "gen_page.h"
+#include "input_log.h"
 #include "move_catalog.h"
 #include "move_tree_view.h"
 #include "movelist_table.h"
@@ -81,6 +82,9 @@
 #include "util.h"
 
 /* ---- the types the fields use ---- */
+
+/* The characters kept in memory (char_keep.h) */
+typedef struct CharKeep CharKeep;
 
 /* _EditorSnapshot (app.py:306-330): defined in app_undo.c */
 typedef struct EditorSnapshot EditorSnapshot;
@@ -234,6 +238,11 @@ App *app_new_with_fallback(Tkc *tk, const char *repo_root, int char_id, int fall
 int app_initial_char(const PyJson *state, bool char_given, int char_id);
 /* How many characters app_load_char has loaded into app since it was made (a refused or failed load is not counted). */
 int app_load_count(const App *app);
+/* How many switches app_load_char served from the characters it keeps (char_keep.h) since the App was made. */
+int app_keep_hits(const App *app);
+/* Forgets the kept characters and the shown character's right to be kept (app_nav.c): the editor is about to write, or has written,
+ * files of the repository. */
+void app_keep_clear(App *app);
 /* No Tk call but tkc_after_cancel of the App's timers and tkc_image_delete of its images
  * (nothing once tkc_free has run): before tkc_free with no event in between, or after it; NULL allowed. */
 void app_free(App *app);

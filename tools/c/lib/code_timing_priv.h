@@ -260,6 +260,11 @@ void ct_repo_index_free(CtRepoIndex *idx);
 bool ct_repo_touches(const char *name, CtReach *out);
 /* _repo_cache[str(SOURCE_ROOT)], built as _repo_touches builds it when it is not there. */
 CtRepoIndex *ct_repo_index_current(void);
+/* How many page-build indexes ct_repo_index_current has made so far (a new root makes a new one). */
+unsigned long long ct_repo_index_generation(void);
+/* True when the current page-build index exists and every file and listing its scan read is still as the scan saw it: then the
+ * answers it gave (the V entries of a stamp, repo_values.h) are what a new scan of the disk would give. */
+bool ct_repo_index_reads_current(void);
 /* The root of that cached index (what code_timing_source_root gave when it was built); NULL before the first. */
 const char *ct_repo_index_root(void);
 /* The files and listings the scan of an index read, noted while it was built (the index owns the log). */

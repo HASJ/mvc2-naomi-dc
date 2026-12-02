@@ -40,6 +40,105 @@ static bool eff_step_cache_init;
 static StrMap freeze_cache; /* "<root>" -> SmapVal.i */
 static bool freeze_cache_init;
 
+/* What state each file was in when a cache of this module read it. These caches are cleared (every move preview and every write of
+ * the editor clear them) and filled again while the process runs, so the text they serve can be NEWER than the first read of the
+ * file by the thread, which is the state input_log_note_file would give a hit (input_log.h). A hit notes the state the text was
+ * read at instead (input_log_note_file_state), so a file put back to an older state on disk does not make a log that holds the newer
+ * text current. The state is statted once per cache generation (the first fill of an entry since the caches were cleared), just before
+ * the cache's read: for an entry filled by one read that is the state of the text. A file the entry rereads on its own (include/pl_def.h,
+ * which the definitions of every character read again into defs->pl_values) is statted once per generation but read per character, so
+ * its recorded state can be older than the text of a later fill; that is harmless, because this cache keeps only defs->values (from
+ * plXX_def.h) and nothing here reads pl_values. A failed freeze fill forgets its state (fill_forget); a failed source load caches
+ * NULL and keeps it. Keyed by a letter for the cache ("s" source, "d" definitions, "f" freeze) and the path; cleared with the caches. */
+typedef struct {
+    long long size;
+    unsigned long long time;
+} FillState;
+
+static StrMap fill_states;
+static bool fill_states_init;
+
+static char *fill_key(char cache, const char *path)
+{
+    size_t n = strlen(path);
+    char *key = util_xmalloc(n + 3);
+    key[0] = cache;
+    key[1] = '\x1f';
+    memcpy(key + 2, path, n + 1);
+    return key;
+}
+
+/* Before a cache reads path: remembers the state the file has now (the first fill since the caches were cleared). */
+static void fill_remember(char cache, const char *path)
+{
+    char *key = fill_key(cache, path);
+    if (!fill_states_init) {
+        smap_init(&fill_states);
+        fill_states_init = true;
+    }
+    if (!smap_get(&fill_states, key, NULL)) {
+        FillState *fs = util_xmalloc(sizeof *fs);
+        input_log_file_state(path, &fs->size, &fs->time);
+        smap_set(&fill_states, key, smap_val_p(fs));
+    }
+    free(key);
+}
+
+/* A fill that failed: the next call stats the file again. */
+static void fill_forget(char cache, const char *path)
+{
+    SmapVal sv;
+    char *key = fill_key(cache, path);
+    if (fill_states_init && smap_get(&fill_states, key, &sv)) {
+        free(sv.p);
+        smap_del(&fill_states, key);
+    }
+    free(key);
+}
+
+/* A hit of the cache on path: the log takes the state the text was read at (the state of the first note when none was remembered). */
+static void fill_hit(char cache, const char *path)
+{
+    SmapVal sv;
+    char *key;
+    if (!input_log_active()) return; /* nothing to note: no allocation, no lookup */
+    key = fill_key(cache, path);
+    if (fill_states_init && smap_get(&fill_states, key, &sv)) {
+        const FillState *fs = sv.p;
+        input_log_note_file_state(path, fs->size, fs->time);
+    } else {
+        input_log_note_file(path);
+    }
+    free(key);
+}
+
+static char *defs_path(const char *root, int char_id, bool char_file)
+{
+    char name[64];
+    if (char_file) snprintf(name, sizeof name, "include/pl%02x_def.h", (unsigned)char_id);
+    else snprintf(name, sizeof name, "include/pl_def.h");
+    return util_path_join(root, name);
+}
+
+/* The two files the definitions of a character are read from (move_catalog_src_parse_defs): before the read, and at a hit. */
+static void defs_fill_remember(const char *root, int char_id)
+{
+    for (int k = 0; k < 2; k++) {
+        char *p = defs_path(root, char_id, k == 0);
+        fill_remember('d', p);
+        free(p);
+    }
+}
+
+static void defs_hit(const char *root, int char_id)
+{
+    for (int k = 0; k < 2; k++) {
+        char *p = defs_path(root, char_id, k == 0);
+        fill_hit('d', p);
+        free(p);
+    }
+}
+
 void gen_build_set_src_root(const char *root)
 {
     free(src_root_buf);
@@ -92,7 +191,14 @@ void gen_build_timing_clear_caches(void)
         smap_free(&freeze_cache);
         freeze_cache_init = false;
     }
+    if (fill_states_init) {
+        size_t fit = 0;
+        while (smap_next(&fill_states, &fit, &k, &v)) free(v.p);
+        smap_free(&fill_states);
+        fill_states_init = false;
+    }
 }
+
 
 static CachedSrc *load_cached_src(const char *path)
 {
@@ -104,9 +210,10 @@ static CachedSrc *load_cached_src(const char *path)
         src_cache_init = true;
     }
     if (smap_get(&src_cache, path, &sv)) {
-        input_log_note_file(path); /* a hit reads nothing but still depends on the file (or on its absence) */
+        fill_hit('s', path); /* a hit reads nothing but still depends on the file (or on its absence), as it was when the text was read */
         return sv.p;
     }
+    fill_remember('s', path);
     src = move_catalog_src_load(path);
     if (!src) {
         smap_set(&src_cache, path, smap_val_p(NULL));
@@ -149,10 +256,11 @@ static const McDefs *cached_defs(int char_id)
     sb_init(&key);
     sb_printf(&key, "%s\x1f%d", root, char_id);
     if (smap_get(&defs_cache, key.s, &sv)) {
-        move_catalog_src_note_defs(root, char_id);
+        defs_hit(root, char_id);
         sb_free(&key);
         return sv.p;
     }
+    defs_fill_remember(root, char_id);
     defs = move_catalog_src_parse_defs(root, char_id);
     smap_set(&defs_cache, key.s, smap_val_p(defs));
     sb_free(&key);
@@ -490,7 +598,7 @@ void gen_build_effect_steps_of(const FdPlDatCharData *data, const GenState *stat
             sb_init(&key);
             sb_printf(&key, "%s\x1f%lld:%lld", paths.v[pi], (long long)states[i].group, (long long)states[i].anim);
             if (smap_get(&eff_step_cache, key.s, &sv)) {
-                move_catalog_src_note_defs(gen_build_src_root(), (int)data->char_id); /* the consts of the miss */
+                defs_hit(gen_build_src_root(), (int)data->char_id); /* the consts of the miss */
                 ent = sv.p;
             } else {
                 CtAnim anim = {states[i].group, states[i].anim};
@@ -1216,16 +1324,18 @@ bool gen_build_super_freeze_ticks(const char *root, int64_t *out, char **err)
     }
     path = util_path_join(root, "src/hyper_ef.c");
     if (smap_get(&freeze_cache, path, &sv)) {
-        input_log_note_file(path);
+        fill_hit('f', path);
         free(path);
         *out = sv.i;
         return true;
     }
+    fill_remember('f', path);
     text = util_read_text(path);
     if (!text) {
         StrBuf sb;
         sb_init(&sb);
         sb_printf(&sb, "%s: cannot read file", path);
+        fill_forget('f', path);
         free(path);
         set_err(err, sb_take(&sb));
         return false;
@@ -1237,6 +1347,7 @@ bool gen_build_super_freeze_ticks(const char *root, int64_t *out, char **err)
         free(text);
         sb_init(&sb);
         sb_printf(&sb, "%s: the super freeze length (`timer0 = N` in hyper_ef_nml_init) was not found", path);
+        fill_forget('f', path);
         free(path);
         set_err(err, sb_take(&sb));
         return false;

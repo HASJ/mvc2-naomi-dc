@@ -76,11 +76,13 @@ bool app_mutation_begin(App *app, const char *operation)
         return false;
     }
     app->mutation_operation = operation;
+    app_keep_clear(app); /* an operation that writes the repository: nothing kept before it is trusted after it */
     return true;
 }
 
 void app_mutation_end(App *app)
 {
+    app_keep_clear(app);
     app->mutation_operation = NULL;
     if (!app->repo_lock_session) app_repository_unlock(app);
 }
@@ -88,6 +90,7 @@ void app_mutation_end(App *app)
 void app_note_sources_saved(App *app)
 {
     app->source_generation++;
+    app_keep_clear(app);
 }
 
 /* Persist a conservative invalidation before publishing source files or starting

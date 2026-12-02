@@ -31,7 +31,11 @@ typedef struct {
 typedef struct {
     long long size;
     unsigned long long time;
+    bool explicit_; /* noted by input_log_note_file_state: the state of the content a cache holds, not the first state of the thread */
 } FileState;
+
+/* The size a file gets in a log that was told two different states of it (input_log_note_file_state): no file has it, so the entry never matches. */
+#define STATE_MIXED (-3LL)
 
 struct InputLog {
     StrMap file_set; /* key: the normalised path; value: a FileState * (owned) */
@@ -127,6 +131,17 @@ void input_log_pop(void)
     stack_gen++;
 }
 
+int input_log_depth(void)
+{
+    return depth;
+}
+
+void input_log_pop_to(int to)
+{
+    while (depth > to && depth > 0) depth--;
+    stack_gen++;
+}
+
 InputLog *input_log_private_begin(InputLogSaved *saved)
 {
     InputLog *log = input_log_new();
@@ -199,7 +214,15 @@ static void add_file(InputLog *log, const char *norm, const FileState *st, bool 
 {
     SmapVal v;
     if (smap_get(&log->file_set, norm, &v)) {
-        if (replace) *(FileState *)v.p = *st;
+        FileState *old = v.p;
+        if (replace) {
+            *old = *st;
+        } else if ((old->explicit_ || st->explicit_) && (old->size != st->size || old->time != st->time)) {
+            /* the content of a cache and the first state of the thread disagree about this file: no state of the file is the right one */
+            old->size = STATE_MIXED;
+            old->time = 0;
+            old->explicit_ = true;
+        }
         return;
     }
     FileState *copy = util_xmalloc(sizeof *copy);
@@ -213,12 +236,13 @@ static void add_file(InputLog *log, const char *norm, const FileState *st, bool 
 static void state_now(const char *norm, FileState *st)
 {
     input_log_file_state(norm, &st->size, &st->time);
+    st->explicit_ = false;
 }
 
 void input_log_add_file_state(InputLog *log, const char *path, long long size, unsigned long long time)
 {
     char *norm = input_log_normalize(path);
-    FileState st = {size, time};
+    FileState st = {size, time, false};
     add_file(log, norm, &st, false);
     free(norm);
 }
@@ -266,6 +290,19 @@ void input_log_reset_states(void)
     while (smap_next(&fill_states, &it, &k, &v)) free(v.p);
     smap_free(&fill_states);
     smap_init(&fill_states);
+}
+
+void input_log_forget_state(const char *path)
+{
+    char *norm;
+    SmapVal v;
+    if (!path || !*path || !fill_states_ready) return;
+    norm = input_log_normalize(path);
+    if (smap_get(&fill_states, norm, &v)) {
+        free(v.p);
+        smap_del(&fill_states, norm);
+    }
+    free(norm);
 }
 
 /* The state the logs of the stack take for norm: the first state of this thread's reads (from the table; when there is none, the
@@ -330,7 +367,12 @@ void input_log_note_file(const char *path)
         SmapVal v;
         bool looked = false;
         for (int i = 0; i < depth; i++) {
-            if (smap_get(&stack[i]->file_set, norm, NULL)) continue;
+            if (smap_get(&stack[i]->file_set, norm, &v)) {
+                /* an entry that came from input_log_note_file_state holds the state its cache was filled at; the first state of the thread
+                 * is another cache's view of the file, and two states mark the file mixed (add_file). Other entries keep the cheap skip. */
+                const FileState *have = v.p;
+                if (!have->explicit_ || have->size == STATE_MIXED) continue;
+            }
             if (!looked) {
                 /* a file this thread read earlier keeps the state of its first read (a cache hit reads nothing now) */
                 if (fill_states_ready && smap_get(&fill_states, norm, &v)) {
@@ -354,6 +396,24 @@ void input_log_note_file(const char *path)
         note_memo[slot].path = util_xstrdup(path);
         note_memo[slot].gen = stack_gen;
     }
+}
+
+void input_log_note_file_state(const char *path, long long size, unsigned long long time)
+{
+    char *norm;
+    FileState st = {size, time, true};
+    if (!input_log_active() || !path || !*path) return;
+    norm = input_log_normalize(path);
+    for (int i = 0; i < depth; i++) {
+        if (stack[i]->fresh) { /* a private log takes the state now, as every note does */
+            FileState now;
+            state_now(norm, &now);
+            add_file(stack[i], norm, &now, false);
+        } else {
+            add_file(stack[i], norm, &st, false);
+        }
+    }
+    free(norm);
 }
 
 void input_log_note_written(const char *path)

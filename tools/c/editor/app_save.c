@@ -471,6 +471,7 @@ bool app_save_recover(App *app)
     const char *root = app->game_root ? app->game_root : app->repo_root;
     char *dir = journal_path(root);
     bool ok = recover_journal(root, dir);
+    app_keep_clear(app); /* the recovery wrote or restored files */
     if (!ok) {
         char *body = fmt("A previous Save could not be recovered. Keep the journal at %s and resolve the file conflict before editing.", dir);
         tkc_msg_error(app->tk, NULL, "Save recovery required", body);

@@ -192,6 +192,9 @@ static inline App *app_test_shared_get(int char_id)
 {
     AppTestShared *s = app_test_shared_state();
     if (!s->app) {
+        /* the editor keeps recently shown characters (MVC2_EDITOR_KEEP, default 40: char_keep.h); the many tests that load
+         * characters one after another need only a few, so the shared editor keeps 4 unless the run says otherwise */
+        if (!getenv("MVC2_EDITOR_KEEP")) _putenv("MVC2_EDITOR_KEEP=4");
         s->app = app_test_open(&s->errors);
         CHECK(s->app != NULL);
         if (!s->app) return NULL;

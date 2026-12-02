@@ -3,3 +3,7 @@
 
     McActions acts_meta; /* _acts_meta: (group, anim_idx, seq_name, comment) per action, for the catalog; owned */
     int load_count;      /* the loads app_load_char has finished since app_new (app_load_count) */
+    CharKeep *keep;      /* the characters opened lately, kept for a switch back (char_keep.h); owned */
+    InputLog *char_log;  /* what the read of the shown character saw: owned; goes with the character into keep */
+    int keep_hits;       /* the switches served from keep (app_keep_hits) */
+    unsigned long long char_idx_gen; /* NavLoad.idx_gen of the shown character */

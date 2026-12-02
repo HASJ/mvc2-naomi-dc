@@ -9,6 +9,7 @@
 #include "c_data.h"
 #include "calc_core.h"
 #include "char_props.h"
+#include "code_timing_priv.h"
 #include "frame_data.h"
 #include "gen_build.h"
 #include "gen_build_timing.h"
@@ -944,6 +945,234 @@ static void test_dependencies(void)
     free(root);
 }
 
+/* A snapshot kept in memory (the editor's kept characters): it holds the states the log recorded, so a file edited after the
+ * read makes it not current; input_log_forget_state lets a path that no cache holds take its new state at the next read;
+ * input_log_pop_to leaves the stack at a depth. */
+static void test_snapshot(void)
+{
+    char *a = tmp_path("snap_a.txt");
+    const char *paths[1];
+    InputLog *log;
+    GenStamp *snap;
+    write_file(a, "aaaa");
+    paths[0] = a;
+    log = log_of_files(paths, 1);
+    snap = gen_stamp_snapshot(log);
+    CHECK(snap != NULL);
+    CHECK(gen_stamp_snapshot_current(snap));
+    CHECK(!gen_stamp_snapshot_current(NULL));
+    write_file(a, "aaaaaaaa"); /* the file changed after the read */
+    CHECK(!gen_stamp_snapshot_current(snap));
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+
+    /* the recorded state is the first read's, not the disk's at the snapshot: a read, an edit, a later note of the file */
+    input_log_reset_states();
+    write_file(a, "aaaa");
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_read(a);
+    write_file(a, "bbbbbb");
+    input_log_note_file(a); /* a cache hit: it takes the state of the read */
+    input_log_pop();
+    snap = gen_stamp_snapshot(log);
+    CHECK(snap != NULL);
+    CHECK(!gen_stamp_snapshot_current(snap)); /* the content read was the 4-byte one */
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+
+    /* forget the state of the path: the next read takes what the file has now */
+    input_log_forget_state(a);
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_read(a);
+    input_log_note_file(a);
+    input_log_pop();
+    snap = gen_stamp_snapshot(log);
+    CHECK(snap != NULL);
+    CHECK(gen_stamp_snapshot_current(snap));
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+    input_log_reset_states();
+    gen_stamp_snapshot_free(NULL);
+
+    /* the two parts: a changed file fails the file part and not the value part; the whole fails with the file part */
+    write_file(a, "aaaa");
+    input_log_reset_states();
+    log = log_of_files(paths, 1);
+    snap = gen_stamp_snapshot(log);
+    CHECK(gen_stamp_snapshot_current_part(snap, GEN_STAMP_FILES));
+    CHECK(gen_stamp_snapshot_current_part(snap, GEN_STAMP_VALUES));
+    CHECK(gen_stamp_snapshot_current_part(snap, GEN_STAMP_ALL));
+    write_file(a, "aaaaaaaa");
+    CHECK(!gen_stamp_snapshot_current_part(snap, GEN_STAMP_FILES));
+    CHECK(gen_stamp_snapshot_current_part(snap, GEN_STAMP_VALUES));
+    CHECK(!gen_stamp_snapshot_current_part(snap, GEN_STAMP_ALL));
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+    input_log_reset_states();
+
+    /* pop_to: the logs a die left pushed go */
+    {
+        int depth = input_log_depth();
+        InputLog *one = input_log_new(), *two = input_log_new();
+        input_log_push(one);
+        input_log_push(two);
+        CHECK_INT_EQ(input_log_depth(), depth + 2);
+        input_log_pop_to(depth);
+        CHECK_INT_EQ(input_log_depth(), depth);
+        input_log_pop_to(depth + 5); /* never pops more than it was asked: a depth above is left as it is */
+        CHECK_INT_EQ(input_log_depth(), depth);
+        input_log_free(one);
+        input_log_free(two);
+    }
+    remove(a);
+    free(a);
+}
+
+/* input_log_note_file_state: a hit of a cache that was filled at another state than the thread's first read. The log takes the state
+ * the cache gave; a log told two different states of one file (this and a read, in either order, or two of this) holds a state
+ * no file has, so its snapshot is never current. */
+static void test_note_file_state(void)
+{
+    char *a = tmp_path("nfs_a.txt");
+    char *norm;
+    long long size;
+    unsigned long long time;
+    InputLog *log;
+    GenStamp *snap;
+    write_file(a, "aaaa");
+    input_log_reset_states();
+    input_log_file_state(a, &size, &time);
+    norm = input_log_normalize(a);
+
+    /* the state of the content, not the first state: the file was read at 4 bytes, the cache holds what it read at 9 */
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_file_state(a, 9, 77);
+    input_log_pop();
+    {
+        long long s;
+        unsigned long long t;
+        CHECK(input_log_file_recorded(log, norm, &s, &t));
+        CHECK(s == 9 && t == 77);
+    }
+    input_log_free(log);
+
+    /* the same state as the first read: nothing changes, and the snapshot is current */
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_read(a);
+    input_log_note_file_state(a, size, time);
+    input_log_note_file(a);
+    input_log_pop();
+    snap = gen_stamp_snapshot(log);
+    CHECK(snap != NULL && gen_stamp_snapshot_current(snap));
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+
+    /* a read after the note, a note after a read: two states, so a state no file has */
+    for (int order = 0; order < 2; order++) {
+        long long s;
+        unsigned long long t;
+        log = input_log_new();
+        input_log_push(log);
+        if (order == 0) input_log_note_file_state(a, size + 5, time + 1);
+        input_log_note_read(a);
+        if (order == 1) input_log_note_file_state(a, size + 5, time + 1);
+        input_log_pop();
+        CHECK(input_log_file_recorded(log, norm, &s, &t));
+        CHECK(s == -3 && t == 0);
+        snap = gen_stamp_snapshot(log);
+        CHECK(snap != NULL && !gen_stamp_snapshot_current(snap));
+        CHECK(snap != NULL && !gen_stamp_snapshot_current_part(snap, GEN_STAMP_FILE_STATES));
+        gen_stamp_snapshot_free(snap);
+        input_log_free(log);
+    }
+
+    /* the hit of a never-cleared cache (input_log_note_file) after the fill state of another cache: the first-read state of the thread
+     * is another state of the file, so the entry is mixed, not left with the fill state (which would be newer than that cache's text) */
+    {
+        long long s;
+        unsigned long long t;
+        input_log_note_read(a); /* the thread has read the file: its first state is the state on disk */
+        log = input_log_new();
+        input_log_push(log);
+        input_log_note_file_state(a, size + 5, time + 1);
+        input_log_note_file(a);
+        input_log_pop();
+        CHECK(input_log_file_recorded(log, norm, &s, &t));
+        CHECK(s == -3 && t == 0);
+        snap = gen_stamp_snapshot(log);
+        CHECK(snap != NULL && !gen_stamp_snapshot_current(snap));
+        gen_stamp_snapshot_free(snap);
+        input_log_free(log);
+    }
+
+    /* the file put back to the state the cache text was read at is the one that matches; another state does not */
+    log = input_log_new();
+    input_log_push(log);
+    input_log_note_file_state(a, size + 5, time + 1);
+    input_log_pop();
+    snap = gen_stamp_snapshot(log);
+    CHECK(snap != NULL && !gen_stamp_snapshot_current(snap)); /* the file is as the first read: not as the content */
+    gen_stamp_snapshot_free(snap);
+    input_log_free(log);
+
+    free(norm);
+    remove(a);
+    free(a);
+}
+
+/* The page-build index of a root and what its scan read: ct_repo_index_reads_current is true while every scanned file is as the
+ * scan saw it and false after one changed (the check a kept character uses to take its V entries as current without computing
+ * them: editor/char_keep.c); a new root makes a new index (a new generation) whose own scan is the one checked. */
+static void test_page_index_reads(void)
+{
+    char *root = tmp_path("index_root"), *src, *a, *b, *other = tmp_path("index_root2");
+    CtReach reach;
+    util_mkdirs(root);
+    src = util_path_join(root, "src");
+    util_mkdirs(src);
+    a = util_path_join(src, "a.c");
+    b = util_path_join(src, "b.c");
+    write_file(a, "void foo(void) { }\n");
+    write_file(b, "void bar(void) { }\n");
+    calc_root_set(root);
+    unsigned long long gen0 = ct_repo_index_generation();
+    (void)ct_repo_touches("foo", &reach); /* builds the index of this root */
+    unsigned long long gen = ct_repo_index_generation();
+    CHECK(gen > gen0);
+    CHECK(ct_repo_index_reads_current());
+    CHECK(ct_repo_index_reads_current()); /* the same answer, from the kept text */
+    (void)ct_repo_touches("bar", &reach);
+    CHECK_INT_EQ((int)ct_repo_index_generation(), (int)gen); /* the same root: the same index */
+    write_file(b, "void bar(void) { int x; }\n"); /* a scanned file the page of "foo" never read */
+    bump_time(b, 5);
+    CHECK(!ct_repo_index_reads_current());
+    write_file(b, "void bar(void) { }\n"); /* its size back; the time is still the later one */
+    CHECK(!ct_repo_index_reads_current());
+    util_mkdirs(other);
+    {
+        char *osrc = util_path_join(other, "src");
+        char *oa = util_path_join(osrc, "a.c");
+        util_mkdirs(osrc);
+        write_file(oa, "void foo(void) { }\n");
+        calc_root_set(other);
+        (void)ct_repo_touches("foo", &reach);
+        CHECK(ct_repo_index_generation() > gen); /* a new root: a new index */
+        CHECK(ct_repo_index_reads_current());
+        free(oa);
+        free(osrc);
+    }
+    calc_root_set(test_root());
+    free(other);
+    free(b);
+    free(a);
+    free(src);
+    free(root);
+}
+
 void suite_input_log(void)
 {
     const char *cold_spec = getenv(COLD_ENV);
@@ -959,6 +1188,9 @@ void suite_input_log(void)
     test_stamp_cache_hit();
     test_stamp_dir();
     test_stamp_whole();
+    test_snapshot();
+    test_note_file_state();
+    test_page_index_reads();
     cold_versus_warm(0x05);
     cold_versus_warm(0x22);
     test_dependencies();

@@ -16,6 +16,7 @@
 #include "calc_core.h"
 #include "code_timing_priv.h"
 #include "csrc.h"
+#include "gen_stamp.h"
 #include "input_log.h"
 #include "repo_values.h"
 
@@ -2721,6 +2722,8 @@ void ct_repo_index_free(CtRepoIndex *idx)
 static struct {
     char *root;
     CtRepoIndex *idx;
+    unsigned long long gen;
+    char *reads_text; /* the stamp text of idx->reads, made at the first ct_repo_index_reads_current */
 } repo_cache;
 
 CtRepoIndex *ct_repo_index_current(void)
@@ -2729,10 +2732,25 @@ CtRepoIndex *ct_repo_index_current(void)
     if (!repo_cache.idx || strcmp(repo_cache.root, root) != 0) {
         ct_repo_index_free(repo_cache.idx);
         free(repo_cache.root);
+        free(repo_cache.reads_text);
+        repo_cache.reads_text = NULL;
         repo_cache.root = util_xstrdup(root);
         repo_cache.idx = ct_repo_index_new(root);
+        repo_cache.gen++;
     }
     return repo_cache.idx;
+}
+
+unsigned long long ct_repo_index_generation(void)
+{
+    return repo_cache.gen;
+}
+
+bool ct_repo_index_reads_current(void)
+{
+    if (!repo_cache.idx) return false;
+    if (!repo_cache.reads_text) repo_cache.reads_text = gen_stamp_to_text(repo_cache.idx->reads);
+    return repo_cache.reads_text && gen_stamp_text_current(repo_cache.reads_text);
 }
 
 bool ct_repo_touches(const char *name, CtReach *out)

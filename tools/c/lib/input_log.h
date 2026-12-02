@@ -29,6 +29,10 @@ void input_log_free(InputLog *log);
 /* Push log on this thread's stack (up to LOG_STACK_MAX deep; a deeper push dies) and pop the innermost one. */
 void input_log_push(InputLog *log);
 void input_log_pop(void);
+/* How many logs are pushed on this thread, and a pop of the innermost ones down to depth: for a caller that catches a die, which can
+ * leave the logs of the work it interrupted pushed. */
+int input_log_depth(void);
+void input_log_pop_to(int depth);
 /* True when a note would be recorded: a log is pushed on this thread and notes are not suspended. */
 bool input_log_active(void);
 /* Suspends (true) or resumes (false) the notes of this thread, which the readers of stamps and the listing of a folder
@@ -49,6 +53,13 @@ void input_log_private_end(const InputLogSaved *saved);
  * (input_log_note_read), so that a file edited after the cache was filled shows in the stamp; with no earlier read, its state now.
  * Relative paths are made absolute from the working directory at the time of the note. */
 void input_log_note_file(const char *path);
+/* A hit of a cache that was filled while the file had this size and time (input_log_file_state): the log takes that state, not
+ * the thread's first state, because the content the cache serves is the content of that state. For a cache that is cleared and
+ * filled again while the process runs (gen_build_timing's), whose text can be newer than the first read of the file. When the
+ * log already holds a different state of the file (from this kind of note or from a read), or input_log_note_file later brings a
+ * different first-read state to an entry this note made, the file gets a state no file has (size -3): a stamp or a snapshot of that log is never current.
+ * A private log takes the state now, as every note does. */
+void input_log_note_file_state(const char *path, long long size, unsigned long long time);
 /* A read of the file at path that is about to happen (or a check of its existence). The first read of a path by this thread, with
  * a log pushed or not, keeps the state the file has then; this and every later note of the path under any log (a read, or the
  * note of a cache hit with input_log_note_file) uses that first state, never the state at the time of the note. A file edited
@@ -57,6 +68,10 @@ void input_log_note_read(const char *path);
 /* Forgets the first states: for a task that drops its caches, so that the next reads take the states of the files as they are
  * then. gen_movelists never calls it. */
 void input_log_reset_states(void);
+/* Forgets the first state of one path (no other): the next read of it takes the state the file has then. For a path no process cache
+ * holds (every read of it is a fresh read, so the state taken at the read is never newer than the content, whatever was read before);
+ * with a cache that keeps its content for the life of the process the first state is what keeps a stamp honest. */
+void input_log_forget_state(const char *path);
 /* The running program's own executable: a build made by another version of it is not the same build. */
 void input_log_note_exe(void);
 /* The path of the running program (as GetModuleFileName gives it) into out; false when it is not known or does not fit in cap. */

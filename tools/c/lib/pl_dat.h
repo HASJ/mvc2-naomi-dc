@@ -102,6 +102,9 @@ typedef struct {
 /* PlDatArchive(path). False with a message in err when the file cannot be read or is shorter than 64 bytes. */
 bool pl_dat_open(PlDatArchive *a, const char *path, char *err, size_t err_size);
 void pl_dat_close(PlDatArchive *a);
+/* Frees the decoded cells (the cache grows with every cell drawn); a later decode makes them again. Every PlCell result an earlier
+ * call gave is invalid after it. */
+void pl_dat_cell_cache_free(PlDatArchive *a);
 /* The name test of the constructor: re.fullmatch(r"PL([0-9A-F]{2})_DAT\.BIN", name, re.IGNORECASE); the id. */
 bool pl_dat_parse_name(const char *name, int *char_id);
 int64_t pl_dat_cell_count(const PlDatArchive *a);
