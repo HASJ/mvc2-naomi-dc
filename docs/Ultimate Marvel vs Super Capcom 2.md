@@ -276,7 +276,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 TIMEOUT rows and one NO_ATTACK row (Sakura's Shun Goku Satsu does not start in its pass)
   - [x] The 3 unselectable Abyss forms (18, 19, 1a) keep the automatic `[C]` pages
 - [x] Move editor (`tools/move_editor/`): [layout spec](superpowers/specs/2026-11-22-move-editor-layout.md)
-  - [x] Layout C: every animation in the browser, each move's states grouped under it, a searchable move tree, hover help on every control, light and dark themes, and the V14 polish
+  - [x] Layout C: every animation in the browser, each move one entry with all of its states (one strip since 2026-12-01), a searchable move tree, hover help on every control, light and dark themes, and the V14 polish
   - [x] Keyboard control, parts 1 and 2
   - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (minimum stop height, frames to stop the rise, steering)
   - [x] Per-move normal-into-normal cancel rules, read and staged in the Gauge, Cancels & Other tab
@@ -289,6 +289,9 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Done 2026-11-24:
     - [x] The forms keep every value they do not show: strength level 0x40 (Hulk's and Chun-Li's heavy punches, some hypers) has a name, and unnamed values and unshown bits survive an edit
     - [x] New fields: a frame's draw priority and shadow, the turned lift of a held animation, and each character's defence rate
+  - [x] Done 2026-12-01:
+    - [x] One animation strip per move, for the whole cast: a move opens every animation state the character plays for it, in order, with a line between states, and one strip per version (LP, HP) when it has versions. The tree no longer lists those sequences as rows (Strider's 3+HK slide is one entry with its hit row); a projectile or effect keeps its own `fx` row and strip
+    - [x] Strider's Formations are named for what they call: A is the tiger (LK) or the bird (HK), B the robot, C the bomb
 - Not planned: AI ghost opponents, fully produced tutorials and Modern controls
 - Move behavior changes the move editor cannot make, such as Akuma's j236LK(4) as a hitgrab, are character code for v0.7
 
