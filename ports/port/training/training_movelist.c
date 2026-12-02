@@ -50,7 +50,7 @@ typedef struct MlAssist {
     char props[112];
 } MlAssist;
 
-#define ML_TEXT 256
+#define ML_TEXT 512
 
 typedef struct MlPage {
     int id;

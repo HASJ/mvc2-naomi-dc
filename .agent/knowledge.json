@@ -556,7 +556,7 @@
     },
     {
       "id": "movelist-overlay",
-      "text": "In-training movelist overlay (ports/port/training/training_movelist.c): Ctrl+5 or Ctrl+M (also F1 -> TRAINING DISPLAYS > MOVELIST) toggles it, only in a live training fight (ml_allowed: not netplay, session playback or replay). Up/Down scroll, PageUp/PageDown page, Left/Right tabs ALL/NORMALS/SPECIALS/HYPERS/INFO, Esc closes; main_sdl.c gives it the arrow keys while it is open. It follows the P1 point character, loads movelists/char_XX.ml beside the exe, and never writes mvc2.cfg. Page text buffers: ML_TEXT 256 for traits and notes (160 clipped Strider's 172-char trait), ML_LINE 120 per drawn row after row_wrapped wraps by pixel width (menu_text_fit). --movelist-check is the self-test (it also fails if a trait or note fills its buffer).",
+      "text": "In-training movelist overlay (ports/port/training/training_movelist.c): Ctrl+5 or Ctrl+M (also F1 -> TRAINING DISPLAYS > MOVELIST) toggles it, only in a live training fight (ml_allowed: not netplay, session playback or replay). Up/Down scroll, PageUp/PageDown page, Left/Right tabs ALL/NORMALS/SPECIALS/HYPERS/INFO, Esc closes; main_sdl.c gives it the arrow keys while it is open. It follows the P1 point character, loads movelists/char_XX.ml beside the exe, and never writes mvc2.cfg. Page text buffers: ML_TEXT 512 for traits and notes (160 clipped Strider's 172-byte trait, 256 his 322-byte Formation trait), ML_LINE 120 per drawn row after row_wrapped wraps by pixel width (menu_text_fit). --movelist-check is the self-test (it also fails if a trait or note fills its buffer).",
       "sources": [
         {
           "path": "ports/port/training/training_movelist.c",
