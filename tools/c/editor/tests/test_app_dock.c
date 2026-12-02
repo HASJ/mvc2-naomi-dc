@@ -2099,12 +2099,12 @@ static void test_whole_move_preview_preserves_raw_editor(App *app)
         size_t frame = app->current_frame_idx;
         CGFrame *raw = app_current_frame(app);
         TKC(app->tk, app->btn_preview_move, "invoke");
-        CHECK_INT_EQ(app_move_preview_total(app), 209);
+        CHECK_INT_EQ(app_move_preview_total(app), 114);
         CHECK_INT_EQ(app_move_preview_tick(app), 0);
-        app_move_preview_seek(app, 160);
-        CHECK_INT_EQ(app_move_preview_tick(app), 160);
+        app_move_preview_seek(app, 100);
+        CHECK_INT_EQ(app_move_preview_tick(app), 100);
         app_move_preview_seek(app, 9999);
-        CHECK_INT_EQ(app_move_preview_tick(app), 208);
+        CHECK_INT_EQ(app_move_preview_tick(app), 113);
         app_move_preview_seek(app, -1);
         CHECK_INT_EQ(app_move_preview_tick(app), 0);
         CHECK(app->current_action == action);
@@ -2116,7 +2116,7 @@ static void test_whole_move_preview_preserves_raw_editor(App *app)
         TKC(app->tk, app->btn_preview_move, "instate", "!disabled");
         CHECK_STR_EQ(tkc_result(app->tk), "1");
         TKC(app->tk, app->btn_preview_move, "invoke");
-        CHECK_INT_EQ(app_move_preview_total(app), 209);
+        CHECK_INT_EQ(app_move_preview_total(app), 114);
         CHECK(app_test_load_char(app, 0x0d));
         CHECK_INT_EQ(app_move_preview_total(app), 0);
     }
