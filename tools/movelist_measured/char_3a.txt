@@ -1,15 +1,15 @@
 MVC2MRES 1
 RES	3a	norm_5lp	OK	7	4	4	4	-	-	whiffed,unblocked
-RES	3a	norm_5mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0700
+RES	3a	norm_5mp	OK	7	4	4	4	+11	+6	st_from_hit,keep_act,chain
 RES	3a	norm_5hp	OK	9	4	4	36	Launch	-22	
 RES	3a	norm_5lk	OK	7	4	4	4	-	-	whiffed,unblocked
-RES	3a	norm_5mk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0800
+RES	3a	norm_5mk	OK	7	4	4	4	+11	+6	st_from_hit,keep_act,chain
 RES	3a	norm_5hk	OK	9	4	4	36	Launch	-22	
 RES	3a	norm_2lp	OK	7	6	6	21	-	-16	whiffed
-RES	3a	norm_2mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0900
+RES	3a	norm_2mp	OK	7	6	6	21	-8	-13	st_from_hit,keep_act,chain
 RES	3a	norm_2hp	OK	13	4	4	32	KD	-6	
 RES	3a	norm_2lk	OK	7	6	6	21	-15	-16	
-RES	3a	norm_2mk	OK	7	6	6	21	-8	-	st_from_hit,keep_act,chain,chain_whiffed
+RES	3a	norm_2mk	OK	7	6	6	21	-8	-13	st_from_hit,keep_act,chain
 RES	3a	norm_2hk	OK	13	4	4	32	KD	-6	
 RES	3a	norm_jlp	OK	5	6	6	12	+1	+0	
 RES	3a	norm_jmp	OK	6	5	5	1	+13	+8	st_from_hit,keep_act,keep_rec,chain

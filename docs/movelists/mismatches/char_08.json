@@ -2,27 +2,6 @@
   {
     "char": "08",
     "name": "Psylocke",
-    "move_id": "norm_2mk",
-    "move": "Crouch MK",
-    "input": "2MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "4",
-      "act": "7",
-      "rec": "10",
-      "hit": "Launch",
-      "blk": "+0"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0a00",
-    "code_timers": []
-  },
-  {
-    "char": "08",
-    "name": "Psylocke",
     "move_id": "cmd_4_hk",
     "move": "Back Heavy Kick (flip)",
     "input": "4+HK",

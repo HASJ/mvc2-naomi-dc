@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Mega Man (1c)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
-
-## Mega Man (1c): Stand MP `norm_5mp`
-
-Input `5MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 3 | - |  |
-| rec | 24 | - |  |
-| hit | -5 | - |  |
-| blk | -10 | - |  |
-
-Harness note: chain_not_touched,first=0700
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Mega Man (1c): Mega Buster (charged) `sp_buster:*`
 

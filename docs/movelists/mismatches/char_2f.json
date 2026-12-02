@@ -2,27 +2,6 @@
   {
     "char": "2f",
     "name": "Silver Samurai",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "6",
-      "act": "9",
-      "rec": "12",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00,mash_spaced",
-    "code_timers": []
-  },
-  {
-    "char": "2f",
-    "name": "Silver Samurai",
     "move_id": "sp_shuriken:*",
     "move": "Shuriken",
     "input": "236+P",

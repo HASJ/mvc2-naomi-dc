@@ -9,7 +9,7 @@ RES	06	norm_2lp	OK	6	2	2	7	+5	+4
 RES	06	norm_2mp	OK	7	0	0	0	+9	+4	st_from_hit,keep_act,keep_rec,chain
 RES	06	norm_2hp	SKIP	-	-	-	-	-	-	
 RES	06	norm_2lk	OK	6	2	2	10	+2	+1	
-RES	06	norm_2mk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0a00
+RES	06	norm_2mk	OK	4	5	5	18	Launch	-9	st_from_hit,keep_act,chain
 RES	06	norm_2hk	OK	9	2	2	29	KD	-13	
 RES	06	norm_jlp	OK	5	10	10	14	+10	+9	
 RES	06	norm_jmp	OK	4	8	8	1	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
@@ -20,7 +20,7 @@ RES	06	norm_jhk	OK	7	3	3	15	+17	+12	air_low
 RES	06	cmd_j_2mp	OK	6	1	1	0	+24	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
 RES	06	cmd_j_2hp	OK	8	9	9	7	+17	+10	
 RES	06	cmd_j_2lk	OK	5	10	10	14	-5	-10	
-RES	06	cmd_j_2mk	OK	7	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,unblocked
+RES	06	cmd_j_2mk	OK	7	1	1	0	+18	+13	st_from_hit,keep_act,keep_rec,chain
 RES	06	cmd_j_2hk	OK	8	7	7	12	+7	+0	
 RES	06	throw_63214_p	SKIP	-	-	-	-	-	-	
 RES	06	throw_1_3_hk	SKIP	-	-	-	-	-	-	

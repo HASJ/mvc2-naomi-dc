@@ -9,16 +9,16 @@ TRAIT	Bull Mover (236+K) is a roll along the ground that hits several times; Kin
 TRAIT	Lunch Rush (236+PP) is different for each partner type picked: the gamma type's is a burst of pieces, the beta type's pieces from above.
 TRAIT	His dash can be followed by a second one while time is left; his strong punch works standing or in the air.
 MOVE	NORM	Stand LP	5LP	7	4	4	+4	+3	M	Calc:Hit/Blk
-MOVE	NORM	Stand MP	5MP	7	4	4	+11	+6	C	
+MOVE	NORM	Stand MP	5MP	7	4	4	+11	+6	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	9	4	36	Launch	-22	M	Launcher
 MOVE	NORM	Stand LK	5LK	7	4	4	+4	+3	M	Calc:Hit/Blk
-MOVE	NORM	Stand MK	5MK	7	4	4	+11	+6	C	
+MOVE	NORM	Stand MK	5MK	7	4	4	+11	+6	M	Calc:Act
 MOVE	NORM	Stand HK	5HK	9	4	36	Launch	-22	M	Launcher
 MOVE	NORM	Crouch LP	2LP	7	6	21	-15	-16	M	Calc:Hit
-MOVE	NORM	Crouch MP	2MP	7	6	21	-8	-13	C	
+MOVE	NORM	Crouch MP	2MP	7	6	21	-8	-13	M	Calc:Act
 MOVE	NORM	Crouch HP	2HP	13	4	32	KD	-6	M	Low
 MOVE	NORM	Crouch LK	2LK	7	6	21	-15	-16	M	Low
-MOVE	NORM	Crouch MK	2MK	7	6	21	-8	-13	M	Low,Calc:Act/Blk
+MOVE	NORM	Crouch MK	2MK	7	6	21	-8	-13	M	Low,Calc:Act
 MOVE	NORM	Crouch HK	2HK	13	4	32	KD	-6	M	Low
 MOVE	NORM	Jump LP	j.LP	5	6	12	+1	+0	M	Overhead
 MOVE	NORM	Jump MP	j.MP	6	4	20	+13	+8	M	Overhead,Calc:Act/Rec

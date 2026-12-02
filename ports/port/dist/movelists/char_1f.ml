@@ -8,10 +8,10 @@ TRAIT	Smile & Missile and Happy are charge moves: [4]6+P or K on the ground and 
 TRAIT	Beautiful Memory (41236+KK) is a hyper that grabs the opponent on its first hit.
 TRAIT	Apple for You (63214+KK) is a throwing hyper: a step, the catch, and the throw's own steps.
 MOVE	NORM	Stand LP	5LP	4	4	8	+0	-1	M	
-MOVE	NORM	Stand MP	5MP	10	4	16	-1	-6	M	Calc:Act/Blk
+MOVE	NORM	Stand MP	5MP	10	4	16	-1	-6	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	10	38(14)	26	-15	-28	M	
 MOVE	NORM	Stand LK	5LK	5	3	9	+0	-1	M	
-MOVE	NORM	Stand MK	5MK	6	2	10	Launch	+6	C	Launcher
+MOVE	NORM	Stand MK	5MK	6	2	10	Launch	+6	M	Launcher,Calc:Act
 MOVE	NORM	Stand HK	5HK	-	-	-	-	-	-	
 MOVE	NORM	Crouch LP	2LP	5	4	8	+0	-1	M	
 MOVE	NORM	Crouch MP	2MP	7	6	12	+1	-4	M	Calc:Act

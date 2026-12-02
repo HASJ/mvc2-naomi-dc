@@ -112,27 +112,6 @@
   {
     "char": "37",
     "name": "Jin",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "4",
-      "rec": "16",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "37",
-    "name": "Jin",
     "move_id": "sp_typhoon:LP",
     "move": "Saotome Typhoon (LP)",
     "input": "[4]6+LP",

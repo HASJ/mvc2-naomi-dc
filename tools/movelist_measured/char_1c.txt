@@ -1,6 +1,6 @@
 MVC2MRES 1
 RES	1c	norm_5lp	OK	2	2	2	9	+1	+0	
-RES	1c	norm_5mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_touched,first=0700
+RES	1c	norm_5mp	OK	7	1	1	0	-5	-10	st_from_hit,keep_act,keep_rec,chain
 RES	1c	norm_5hp	SKIP	-	-	-	-	-	-	
 RES	1c	norm_5lk	OK	2	2	2	10	+0	-1	
 RES	1c	norm_5mk	OK	11	1	1	0	+0	-5	st_from_hit,keep_act,keep_rec,chain

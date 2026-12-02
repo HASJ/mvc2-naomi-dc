@@ -2,27 +2,6 @@
   {
     "char": "1e",
     "name": "Akuma",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "10",
-      "act": "7",
-      "rec": "9",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=1403",
-    "code_timers": []
-  },
-  {
-    "char": "1e",
-    "name": "Akuma",
     "move_id": "cmd_6_hk",
     "move": "Hop Kick",
     "input": "6+HK",

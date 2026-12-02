@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Akuma (1e)
 
-21 move(s) where the in-game measurement differs from the computed frame data.
-
-## Akuma (1e): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 7 | - |  |
-| rec | 9 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=1403
+20 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Akuma (1e): Hop Kick `cmd_6_hk`
 

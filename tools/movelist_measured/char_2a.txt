@@ -17,7 +17,7 @@ RES	2a	norm_jhp	OK	11	6	6	18	+22	+15
 RES	2a	norm_jlk	OK	4	7	7	8	-3	-4	
 RES	2a	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
 RES	2a	norm_jhk	OK	9	4	4	22	+21	+14	
-RES	2a	cmd_j_8mp	OK	11	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed,air_close
+RES	2a	cmd_j_8mp	OK	11	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,unblocked,air_close
 RES	2a	cmd_j_2mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
 RES	2a	cmd_hp_lk	OK	11	32	32	27	Launch	-15	far_clock,keep_rec
 RES	2a	sp_typhoon:LK	OK	14	1	1	63	-20	-27	st_from_hit

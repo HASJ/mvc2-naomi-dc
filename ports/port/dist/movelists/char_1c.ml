@@ -9,7 +9,7 @@ TRAIT	Rush Drill (236+KK) is a hyper where Mega Man grows huge and is steered ab
 TRAIT	Beat Plane (214+KK) is a hyper where Mega Man flies about, steered by the stick, for 180 frames.
 TRAIT	Hyper Mega Man (236+PP) hits faster while the hits connect.
 MOVE	NORM	Stand LP	5LP	2	2	9	+1	+0	M	
-MOVE	NORM	Stand MP	5MP	7	3	24	-5	-10	C	
+MOVE	NORM	Stand MP	5MP	7	3	24	-5	-10	M	Calc:Act/Rec
 MOVE	NORM	Stand HP	5HP	-	-	-	-	-	-	
 MOVE	NORM	Stand LK	5LK	2	2	10	+0	-1	M	
 MOVE	NORM	Stand MK	5MK	11	2	19	+0	-5	M	Calc:Act/Rec

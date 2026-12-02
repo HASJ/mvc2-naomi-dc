@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Cyclops (06)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
-
-## Cyclops (06): Crouch MK `norm_2mk`
-
-Input `2MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | - |  |
-| act | 6 | - |  |
-| rec | 18 | - |  |
-| hit | Launch | - |  |
-| blk | -9 | - |  |
-
-Harness note: chain_not_touched,first=0a00
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Cyclops (06): Optic Blast (LP) `sp_blast:LP`
 

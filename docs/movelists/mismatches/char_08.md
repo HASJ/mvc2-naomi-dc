@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Psylocke (08)
 
-11 move(s) where the in-game measurement differs from the computed frame data.
-
-## Psylocke (08): Crouch MK `norm_2mk`
-
-Input `2MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 4 | - |  |
-| act | 7 | - |  |
-| rec | 10 | - |  |
-| hit | Launch | - |  |
-| blk | +0 | - |  |
-
-Harness note: chain_not_touched,first=0a00
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Psylocke (08): Back Heavy Kick (flip) `cmd_4_hk`
 

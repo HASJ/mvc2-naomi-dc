@@ -2,69 +2,6 @@
   {
     "char": "3a",
     "name": "Servbot",
-    "move_id": "norm_5mp",
-    "move": "Stand MP",
-    "input": "5MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "4",
-      "hit": "+11",
-      "blk": "+6"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0700",
-    "code_timers": []
-  },
-  {
-    "char": "3a",
-    "name": "Servbot",
-    "move_id": "norm_5mk",
-    "move": "Stand MK",
-    "input": "5MK",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "4",
-      "rec": "4",
-      "hit": "+11",
-      "blk": "+6"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0800",
-    "code_timers": []
-  },
-  {
-    "char": "3a",
-    "name": "Servbot",
-    "move_id": "norm_2mp",
-    "move": "Crouch MP",
-    "input": "2MP",
-    "kind": "NORM",
-    "air": false,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "6",
-      "rec": "21",
-      "hit": "-8",
-      "blk": "-13"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_touched,first=0900",
-    "code_timers": []
-  },
-  {
-    "char": "3a",
-    "name": "Servbot",
     "move_id": "sp_fire:LP",
     "move": "Kobun Fire (LP)",
     "input": "236+LP",

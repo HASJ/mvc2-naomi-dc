@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: Roll (1d)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
-
-## Roll (1d): Stand MK `norm_5mk`
-
-Input `5MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 5 | - |  |
-| act | 6 | - |  |
-| rec | 20 | - |  |
-| hit | -5 | - |  |
-| blk | -10 | - |  |
-
-Harness note: chain_not_touched,first=0800
-
-## Roll (1d): Crouch MK `norm_2mk`
-
-Input `2MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 4 | - |  |
-| rec | 16 | - |  |
-| hit | +3 | - |  |
-| blk | -2 | - |  |
-
-Harness note: chain_not_touched,first=0a00
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Roll (1d): Roll Buster `sp_buster:*`
 

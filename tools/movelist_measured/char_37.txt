@@ -15,7 +15,7 @@ RES	37	norm_jlp	OK	3	16	16	8	+6	+5
 RES	37	norm_jmp	OK	8	11	11	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
 RES	37	norm_jhp	OK	13	6	6	21	+13	+12	keep_rec
 RES	37	norm_jlk	OK	6	12	12	18	+8	+7	
-RES	37	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	37	norm_jmk	OK	8	11	11	0	+16	+15	st_from_hit,keep_act,keep_rec,chain,air_close
 RES	37	norm_jhk	OK	9	19	10	12	+18	+17	keep_rec
 RES	37	cmd_j_2hk	OK	13	13	13	0	+24	+17	keep_act,until_land,keep_rec
 RES	37	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	

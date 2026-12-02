@@ -9,7 +9,7 @@ TRAIT	Gamma Slam (236+P) and Gamma Wave (236+PP) send a wave along the ground th
 TRAIT	Gamma Tornado (63214+P) is a grabbing spin that ends in a throw; Gamma Crush (214+PP) rises and comes down on the opponent.
 TRAIT	Gamma Quake (236+KK) is a pose that drops rocks from the top of the screen.
 MOVE	NORM	Stand LP	5LP	8	5	31	-17	-18	M	
-MOVE	NORM	Stand MP	5MP	12	7	31	Launch	-20	M	Calc:Act/Blk
+MOVE	NORM	Stand MP	5MP	12	7	31	Launch	-20	M	Calc:Act
 MOVE	NORM	Stand HP	5HP	14	2	50	Launch	-32	M	
 MOVE	NORM	Stand LK	5LK	5	4	22	-14	-8	M	
 MOVE	NORM	Stand MK	5MK	11	4	31	Launch	-13	M	Calc:Act/Rec
@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	7	12	4	+11	+17	M	Overhead
 MOVE	NORM	Jump MP	j.MP	11	6	14	-	-	C	Overhead,AirFin
 MOVE	NORM	Jump HP	j.HP	15	9	20	-3	-4	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	6	10	9	-7	-1	M	Overhead
-MOVE	NORM	Jump MK	j.MK	9	10	10	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	9	10	10	+16	+15	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	16	8	10	+17	+16	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Gamma Charge (LK)	[4]6+LK	11	15	30	Launch	-27	M	Invuln:11F

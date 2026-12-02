@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: B.B. Hood (1f)
 
-15 move(s) where the in-game measurement differs from the computed frame data.
+14 move(s) where the in-game measurement differs from the computed frame data.
 
 ## B.B. Hood (1f): Stand HP `norm_5hp`
 
@@ -13,20 +13,6 @@ Input `5HP`, status OK.
 | rec | 26 | 26 |  |
 | hit | -15 | -15 |  |
 | blk | -16 | -28 | -12 |
-
-## B.B. Hood (1f): Stand MK `norm_5mk`
-
-Input `5MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | - |  |
-| act | 2 | - |  |
-| rec | 10 | - |  |
-| hit | Launch | - |  |
-| blk | +6 | - |  |
-
-Harness note: chain_not_touched,first=0800
 
 ## B.B. Hood (1f): Crouch HP `norm_2hp`
 

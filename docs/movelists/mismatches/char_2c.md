@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Magneto (2c)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
-
-## Magneto (2c): Stand MP `norm_5mp`
-
-Input `5MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 11 | - |  |
-| rec | 11 | - |  |
-| hit | Launch | - |  |
-| blk | -8 | - |  |
-
-Harness note: chain_not_touched,first=0700
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Magneto (2c): Stand HK `norm_5hk`
 

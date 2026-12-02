@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Guile (02)
 
-12 move(s) where the in-game measurement differs from the computed frame data.
-
-## Guile (02): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 5 | - |  |
-| rec | 15 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c03
+11 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Guile (02): Back Light Kick `cmd_4_lk`
 

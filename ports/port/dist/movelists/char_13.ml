@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	5	10	8	+11	+10	M	Overhead
 MOVE	NORM	Jump MP	j.MP	9	3	16	-	-	C	Overhead
 MOVE	NORM	Jump HP	j.HP	13	3	45	-	+16	M	Overhead,AirFin,Calc:Rec
 MOVE	NORM	Jump LK	j.LK	6	10	6	+10	+9	M	Overhead
-MOVE	NORM	Jump MK	j.MK	9	3	8	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	9	3	8	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	10	3	6	-	+13	M	Overhead,AirFin
 MOVE	CMD	Air Throw	j.2/4/6+HP	-	-	-	-	-	-	Throw
 MOVE	SPEC	Schwarzaile (LP)	236+LP	12	38	27	Launch	-31	M	Calc:Rec

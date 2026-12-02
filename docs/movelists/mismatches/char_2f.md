@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Silver Samurai (2f)
 
-7 move(s) where the in-game measurement differs from the computed frame data.
-
-## Silver Samurai (2f): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | - |  |
-| act | 9 | - |  |
-| rec | 12 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00,mash_spaced
+6 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Silver Samurai (2f): Shuriken `sp_shuriken:*`
 

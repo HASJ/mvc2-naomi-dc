@@ -15,7 +15,7 @@ RES	35	norm_jlp	OK	3	10	10	3	+11	+10
 RES	35	norm_jmp	SKIP	-	-	-	-	-	-	
 RES	35	norm_jhp	SKIP	-	-	-	-	-	-	
 RES	35	norm_jlk	OK	5	10	10	10	+11	+10	
-RES	35	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	35	norm_jmk	OK	8	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiffed
 RES	35	norm_jhk	SKIP	-	-	-	-	-	-	
 RES	35	sp_thunder:LP	OK	18	1	1	86	KD	-55	st_from_hit
 RES	35	sp_thunder:HP	OK	18	1	1	86	KD	-	unblocked

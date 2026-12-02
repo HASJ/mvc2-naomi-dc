@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Tron Bonne (10)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Tron Bonne (10): Stand HP `norm_5hp`
 
@@ -25,34 +25,6 @@ Input `5HK`, status OK.
 | rec | 46 | 46 |  |
 | hit | Launch | Launch |  |
 | blk | -24 | +7 | +31 |
-
-## Tron Bonne (10): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 20 | - |  |
-| rec | 8 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Tron Bonne (10): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 6 | - |  |
-| rec | 10 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Tron Bonne (10): Bonne Strike `sp_strike:*`
 

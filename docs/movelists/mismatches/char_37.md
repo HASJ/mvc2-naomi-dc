@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Jin (37)
 
-13 move(s) where the in-game measurement differs from the computed frame data.
+12 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Jin (37): Stand MK `norm_5mk`
 
@@ -57,20 +57,6 @@ Input `2HK`, status OK.
 | blk | - | -25 |  |
 
 Harness note: far_whiff
-
-## Jin (37): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 4 | - |  |
-| rec | 16 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Jin (37): Saotome Typhoon (LP) `sp_typhoon:LP`
 
