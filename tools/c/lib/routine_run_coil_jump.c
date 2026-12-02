@@ -1,21 +1,22 @@
 /* routine_run_coil_jump: see routine_run_coil_jump.h. */
 #include "routine_run_coil_jump.h"
+#include "routine_run_victim.h"
 #include "char_props.h"
 #include <string.h>
 
-enum { CHAR_STAND = 0, CHAR_JUMP = 1, CG_END = 0x80 }; /* pl_def.h:106-107, pl_data.h */
+enum { CHAR_STAND = 0, CHAR_JUMP = 1 }; /* pl_def.h:106-107, pl_data.h */
 
 /* The step of pl_char_set's and pl_char_move's loops (pl_char.c:103-107,
    125-131): past an END row the animation goes on from its loop row. */
 static bool row_next(RrCoilJump *j, int *end)
 {
-    const FdFrames *rows = &j->d->rows;
-    int64_t next = j->cur + 1;
-    *end = (int)(rows->v[j->cur].end & CG_END);
-    if (*end && (!frame_data_map_get(&j->d->loop, j->cur, &next) || next < 0)) return false;
-    if (next < 0 || (uint64_t)next >= rows->n) return false;
+    int64_t next;
+    bool ended;
+    RrVictimAnimResult result = rrv_anim_next(j->d, j->cur, &next, &ended);
+    *end = ended;
+    if (result != RRV_ANIM_OK) return false;
     j->cur = next;
-    j->ctr = (int)(rows->v[next].ctr & 0xff);
+    j->ctr = (int)(j->d->rows.v[next].ctr & 0xff);
     return true;
 }
 

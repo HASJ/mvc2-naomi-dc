@@ -33,15 +33,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "c_data.h"
 #include "char_props.h"
 #include "code_timing.h"
 #include "frame_data.h"
-#include "pl_dat.h"
 #include "routine_run_contact.h"
 #include "routine_run_float.h"
 #include "routine_run_grav.h"
 #include "routine_run_priv.h"
+#include "routine_run_victim.h"
 
 typedef struct GravMag {
     RrWork *w;
@@ -52,61 +51,12 @@ typedef struct GravMag {
 typedef struct RrGrav {
     bool assist;
     int level;
-    RrWork *rival, *partner;
-    FdPlDatCharData *rd;   /* Ryu, owned by the arena */
-    size_t row, last;      /* his standing animation: first row .. END row */
-    int64_t rbox;          /* the one frame box every idle row shares */
-    uint8_t grips[1024];   /* Magneto's PL2C_DAT parts[3]: 128 eight-byte records for the Ryu victim */
+    RrVictim v;
+    RrWork *partner;
     float eye, goal;       /* scr_work.eye[0].x and its goal, src/scr.c */
     GravMag mag[RR_GRAV_MAGNETS];
     RrGravFacts f;
-    bool grips_ok;
 } RrGrav;
-
-static void grav_data_free(void *p) { frame_data_free(p); }
-
-/* ---- field helpers ---- */
-
-static bool gint(const RrWork *w, const char *name, int64_t *out)
-{
-    CalcSym s = calc_sym(name);
-    CalcVal v;
-    if (calc_set_has(w->poisoned, s) || !calc_map_get(w->fields, s, &v) || v.kind != CV_INT) return false;
-    *out = v.u.i;
-    return true;
-}
-
-static void gput(RrWork *w, const char *name, int64_t v)
-{
-    CalcSym s = calc_sym(name);
-    calc_set_discard(w->poisoned, s);
-    calc_map_set(w->fields, s, calc_int(v));
-}
-
-static void gput_work(RrWork *w, const char *name, RrWork *x)
-{
-    CalcSym s = calc_sym(name);
-    calc_set_discard(w->poisoned, s);
-    calc_map_set(w->fields, s, routine_run_val_work(x));
-}
-
-static bool gwork(const RrWork *w, const char *name, RrWork **out)
-{
-    CalcSym s = calc_sym(name);
-    CalcVal v;
-    if (calc_set_has(w->poisoned, s) || !calc_map_get(w->fields, s, &v) || v.kind != CV_WORK) return false;
-    *out = v.u.work;
-    return true;
-}
-
-static bool gfloat(RrMachine *m, RrWork *w, const char *name, float *out)
-{
-    if (calc_set_has(w->poisoned, calc_sym(name))) return false;
-    CalcVal v = rrf_fget(m, w, name);
-    if (v.kind != CV_F32 || !isfinite(v.u.f)) return false;
-    *out = v.u.f;
-    return true;
-}
 
 static bool is_magnet(const RrWork *w)
 {
@@ -132,106 +82,43 @@ bool rr_grav_scenario(const RrRunOpts *o, const FdPlDatCharData *data, const cha
            !strcmp(entry, "pl2c_sp_atck");
 }
 
-/* Ryu, loaded once, with his standing loop proved to keep one frame box. */
-static RrStatus grav_load_rival_data(RrMachine *m, RrGrav *g)
-{
-    CharSourceData cd = {0};
-    char *err = NULL;
-    if (!c_data_load_character(calc_root(), 0, &cd, &err)) {
-        free(err);
-        return rr_unknown("Hyper Grav requires Ryu's collision data");
-    }
-    free(err);
-    FdPlDatCharData *d = calc_arena_alloc(m->arena, sizeof *d);
-    memset(d, 0, sizeof *d);
-    frame_data_from_char_data(0, &cd, d);
-    c_data_free(&cd);
-    calc_arena_on_free(m->arena, grav_data_free, d);
-    g->rd = d;
-    int64_t row;
-    if (!frame_data_map_get(&d->start, frame_data_ga_key(0, 0), &row) || row < 0 || (uint64_t)row >= d->rows.n)
-        return rr_unknown("Hyper Grav opponent has no standing animation");
-    int64_t release;
-    if (!frame_data_map_get(&d->start, frame_data_ga_key(0, 5), &release) || release != row)
-        return rr_unknown("Hyper Grav opponent no longer uses the reviewed standing alias");
-    bool loop = false;
-    for (size_t i = (size_t)row; i < d->rows.n; i++) {
-        if (d->rows.v[i].box != d->rows.v[row].box)
-            return rr_unknown("Hyper Grav opponent's idle collision changes during the scenario");
-        if (d->rows.v[i].end & 0x80) {
-            int64_t next;
-            loop = frame_data_map_get(&d->loop, (int64_t)i, &next) && next == row;
-            g->last = i;
-            break;
-        }
-    }
-    if (!loop) return rr_unknown("Hyper Grav opponent's standing loop is not bounded");
-    g->row = (size_t)row;
-    g->rbox = d->rows.v[row].box;
-    if (g->rbox < 0 || (uint64_t)g->rbox >= d->frame_boxes.n)
-        return rr_unknown("Hyper Grav opponent's frame box is unknown");
-    return RS_OK;
-}
-
-/* Magneto's grip table for the Ryu victim (catch_pos_tbl[0], src/pl_dm.c:43). */
-static RrStatus grav_load_grips(RrGrav *g)
-{
-    PlDatArchive a = {0};
-    char *disc = frame_data_default_disc_dir(calc_root());
-    char *path = frame_data_pl_dat_path(0x2c, disc);
-    char message[256];
-    bool ok = pl_dat_open(&a, path, message, sizeof message);
-    free(path);
-    free(disc);
-    if (!ok) return rr_unknown("Hyper Grav needs PL2C_DAT.BIN for the grip table (%s)", message);
-    if (a.parts[3].len < sizeof g->grips) {
-        pl_dat_close(&a);
-        return rr_unknown("Hyper Grav grip table in PL2C_DAT.BIN is shorter than 128 records");
-    }
-    memcpy(g->grips, a.parts[3].ptr, sizeof g->grips);
-    pl_dat_close(&a);
-    g->grips_ok = true;
-    return RS_OK;
-}
-
 static RrWork *grav_new_ryu(RrMachine *m, const char *name, int pl_no, int64_t disp_dir)
 {
     RrGrav *g = m->grav;
     RrWork *w = routine_run_work_new(m->arena, calc_sym(name), NULL);
     VEC_PUSH(&m->works, w);
-    w->cur = (int32_t)g->row;
-    gput(w, "pl_type", 0);
-    gput(w, "pl_no", pl_no);
-    gput(w, "team_no", 0);
-    gput(w, "work_kind", 0);
-    gput(w, "disp_dir", disp_dir);
-    gput(w, "pl_stance", 0);   /* STANCE_STAND */
-    gput(w, "routine_1", 0);   /* PL_NORM */
-    gput(w, "routine_2", 0);
-    gput(w, "routine_3", 0);
-    gput(w, "vital_new", 144);
-    gput(w, "vital_red", 144);
-    gput(w, "be_flag", 1);
-    gput(w, "dm_flag", 0x80);  /* HIT_PL */
-    gput(w, "atck_flag", 0);
-    gput(w, "hit_flag", 0);
-    gput(w, "fly_flag", 0);
-    gput(w, "catch_type", 0);
-    gput(w, "hit_stop", 0);
-    gput(w, "wall_ng_timer", 0);
-    gput(w, "wall_wide_timer", 0);
-    gput(w, "wall_flag", 0);
-    gput(w, "renda_timer", 0);
+    w->cur = (int32_t)g->v.idle_first;
+    rrv_put_int(w, "pl_type", 0);
+    rrv_put_int(w, "pl_no", pl_no);
+    rrv_put_int(w, "team_no", 0);
+    rrv_put_int(w, "work_kind", 0);
+    rrv_put_int(w, "disp_dir", disp_dir);
+    rrv_put_int(w, "pl_stance", RRV_ST_STAND);
+    rrv_put_int(w, "routine_1", RRV_PL_NORM);
+    rrv_put_int(w, "routine_2", 0);
+    rrv_put_int(w, "routine_3", 0);
+    rrv_put_int(w, "vital_new", 144);
+    rrv_put_int(w, "vital_red", 144);
+    rrv_put_int(w, "be_flag", 1);
+    rrv_put_int(w, "dm_flag", 0x80); /* HIT_PL */
+    rrv_put_int(w, "atck_flag", 0);
+    rrv_put_int(w, "hit_flag", 0);
+    rrv_put_int(w, "fly_flag", 0);
+    rrv_put_int(w, "catch_type", 0);
+    rrv_put_int(w, "hit_stop", 0);
+    rrv_put_int(w, "wall_ng_timer", 0);
+    rrv_put_int(w, "wall_wide_timer", 0);
+    rrv_put_int(w, "wall_flag", 0);
+    rrv_put_int(w, "renda_timer", 0);
     return w;
 }
 
+/* The shared placement, and the depth axis as well: Hyper Grav has always placed its three fighters with pos.z 0 and
+ * scale.z 1. */
 static RrStatus grav_place(RrMachine *m, RrWork *w, float x)
 {
-    RrStatus st = rrf_fset(m, w, "pos.x", calc_f32(x));
-    const char *zero[] = {"pos.y", "pos.z", "ground_y"};
-    for (size_t i = 0; st == RS_OK && i < 3; i++) st = rrf_fset(m, w, zero[i], calc_f32(0.0f));
-    if (st == RS_OK) st = rrf_fset(m, w, "scale.x", calc_f32(1.0f));
-    if (st == RS_OK) st = rrf_fset(m, w, "scale.y", calc_f32(1.0f));
+    RrStatus st = rrv_place_work(m, w, x);
+    if (st == RS_OK) st = rrf_fset(m, w, "pos.z", calc_f32(0.0f));
     if (st == RS_OK) st = rrf_fset(m, w, "scale.z", calc_f32(1.0f));
     return st;
 }
@@ -291,28 +178,31 @@ RrStatus rr_grav_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     for (int i = 0; i < RR_GRAV_MAGNETS; i++) g->f.spawn_tick[i] = g->f.end_tick[i] = g->f.free_tick[i] = -1;
     g->f.eye_ok = true;
     g->mag[0].r1 = g->mag[1].r1 = g->mag[2].r1 = g->mag[3].r1 = -1;
-    RrStatus st = grav_load_rival_data(m, g);
-    if (st == RS_OK) st = grav_load_grips(g);
+    RrStatus st = rrv_load_ryu(m, &g->v, "Hyper Grav requires Ryu's collision data");
+    if (st == RS_OK)
+        st = rrv_check_idle_loop(&g->v, RRV_IDLE_CONST_BOX | RRV_IDLE_LOOP_BACK | RRV_IDLE_ALIAS_05 |
+                                 RRV_IDLE_CHECK_BOX_BOUNDS, "Hyper Grav");
+    if (st == RS_OK) st = rrv_load_grips(&g->v, 0x2c, "Hyper Grav");
     if (st != RS_OK) return st;
     float sign = opts->facing ? 1.0f : -1.0f;
-    g->rival = grav_new_ryu(m, "grav_rival", 1, opts->facing ^ 1);
+    g->v.work = grav_new_ryu(m, "grav_rival", 1, opts->facing ^ 1);
     float fighter_x = 0.0f, rival_x = 0.0f, point_x = 0.0f;
     if (g->assist) {
         st = grav_assist_entrance(m, opts, &fighter_x, &point_x);
         if (st != RS_OK) return st;
         rival_x = 80.0f * sign;
         g->partner = grav_new_ryu(m, "grav_point", 0, opts->facing);
-        gput(g->partner, "vital_new", 100);
+        rrv_put_int(g->partner, "vital_new", 100);
         st = grav_place(m, g->partner, point_x);
         if (st != RS_OK) return st;
     } else {
         fighter_x = (opts->facing ? -128.0f : 128.0f) * 1.6666666f;
         rival_x = -fighter_x;
     }
-    st = grav_place(m, g->rival, rival_x);
+    st = grav_place(m, g->v.work, rival_x);
     if (st == RS_OK) st = grav_place(m, m->fighter, fighter_x);
     if (st != RS_OK) return st;
-    calc_map_set(m->fighter->fields, calc_sym("target_w"), routine_run_val_work(g->rival));
+    calc_map_set(m->fighter->fields, calc_sym("target_w"), routine_run_val_work(g->v.work));
     g->f.rival_x0 = rival_x;
     g->f.rival_x1 = rival_x;
     return RS_OK;
@@ -326,7 +216,7 @@ void rr_grav_result(const RrMachine *m, RrGravFacts *out)
     if (!g) return;
     *out = g->f;
     float x;
-    if (gfloat((RrMachine *)m, g->rival, "pos.x", &x)) out->rival_x1 = x;
+    if (rrv_get_float((RrMachine *)m, g->v.work, "pos.x", &x)) out->rival_x1 = x;
 }
 
 /* ---- the tracked camera (src/scr.c scr_x_normal, scr_x_limit, scr_eye_x_set(0, 8)) ---- */
@@ -335,19 +225,9 @@ static RrStatus grav_camera_step(RrMachine *m, RrGrav *g)
 {
     float p1, p2;
     RrWork *w1 = g->assist ? g->partner : m->fighter;
-    if (!gfloat(m, w1, "pos.x", &p1) || !gfloat(m, g->rival, "pos.x", &p2))
+    if (!rrv_get_float(m, w1, "pos.x", &p1) || !rrv_get_float(m, g->v.work, "pos.x", &p2))
         return rr_unknown("Hyper Grav camera needs both tracked positions");
-    float goal = g->goal;
-    float d1 = fabsf(p1 - goal) - 200.0f, d2 = fabsf(p2 - goal) - 200.0f;
-    if (d1 < 0.0f) d1 = 0.0f;
-    if (d2 < 0.0f) d2 = 0.0f;
-    if (fabsf(p1 - p2) > 400.0f) goal = (p1 + p2) / 2.0f;
-    else if (d1 >= d2 && d1 > 0.0f) goal += p1 > goal ? d1 : -d1;
-    else if (d2 > 0.0f) goal += p2 > goal ? d2 : -d2;
-    if (goal + 320.0f > 1280.0f) goal = 1280.0f - 320.0f;
-    if (-1280.0f > goal - 320.0f) goal = -1280.0f + 320.0f;
-    g->goal = goal;
-    g->eye = g->eye + (goal - g->eye) / 8.0f;
+    rrv_cam_x_normal(p1, p2, &g->goal, &g->eye);
     return RS_OK;
 }
 
@@ -358,9 +238,9 @@ static RrStatus grav_in_x(RrMachine *m, RrWork *mg, CalcVal *out)
     RrGrav *g = m->grav;
     float x, z, s;
     int64_t front, back, dir;
-    if (!gfloat(m, mg, "pos.x", &x) || !gfloat(m, mg, "pos.z", &z) || !gfloat(m, mg, "scale.x", &s) || z != 0.0f ||
-        s != 1.0f || !gint(mg, "size_front", &front) || !gint(mg, "size_back", &back) || front != 32 || back != 32 ||
-        !gint(mg, "disp_dir", &dir) || (dir != 0 && dir != 1) || !(x > -30000.0f && x < 30000.0f))
+    if (!rrv_get_float(m, mg, "pos.x", &x) || !rrv_get_float(m, mg, "pos.z", &z) || !rrv_get_float(m, mg, "scale.x", &s) || z != 0.0f ||
+        s != 1.0f || !rrv_get_int(mg, "size_front", &front) || !rrv_get_int(mg, "size_back", &back) || front != 32 || back != 32 ||
+        !rrv_get_int(mg, "disp_dir", &dir) || (dir != 0 && dir != 1) || !(x > -30000.0f && x < 30000.0f))
         return rr_unknown("scr_in_x_ck of a Hyper Grav magnet whose size or position the run does not hold");
     float f = (float)front * s * 1.6666666f, b = (float)back * s * 1.6666666f;
     float sx = x - g->eye + 320.0f;
@@ -378,24 +258,24 @@ static RrStatus c_sp_catch_ck(RrMachine *m, RrWork *mg, CalcVal *out)
     int64_t hf, v;
     RrWork *em, *dm;
     *out = calc_int(0);
-    if (!gint(mg, "hit_flag", &hf)) return rr_unknown("pl_sp_catch_ck of a magnet whose hit_flag the run does not hold");
+    if (!rrv_get_int(mg, "hit_flag", &hf)) return rr_unknown("pl_sp_catch_ck of a magnet whose hit_flag the run does not hold");
     if (!(hf & 0x80)) return RS_OK;
-    if (!gwork(mg, "em_w", &em) || em != g->rival)
+    if (!rrv_get_work(mg, "em_w", &em) || em != g->v.work)
         return rr_unknown("a Hyper Grav magnet hit a work that is not the scenario opponent");
-    if (!gint(em, "work_kind", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's work_kind is unknown");
+    if (!rrv_get_int(em, "work_kind", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's work_kind is unknown");
     if (v) return RS_OK;
     if (hf & (0x01 | 0x10)) return RS_OK;
-    if (!gwork(em, "dm_hit_w", &dm)) return rr_unknown("pl_sp_catch_ck: the opponent's dm_hit_w is unknown");
+    if (!rrv_get_work(em, "dm_hit_w", &dm)) return rr_unknown("pl_sp_catch_ck: the opponent's dm_hit_w is unknown");
     if (dm != mg) return RS_OK;
-    if (!gint(em, "team_no", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's team_no is unknown");
+    if (!rrv_get_int(em, "team_no", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's team_no is unknown");
     if (v) return RS_OK;
-    if (!gint(em, "pl_stance", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's pl_stance is unknown");
+    if (!rrv_get_int(em, "pl_stance", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's pl_stance is unknown");
     if (v == 3) return RS_OK;
-    if (!gint(em, "vital_new", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's vital_new is unknown");
+    if (!rrv_get_int(em, "vital_new", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's vital_new is unknown");
     if (!v) return RS_OK;
-    if (!gint(em, "routine_1", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's routine_1 is unknown");
+    if (!rrv_get_int(em, "routine_1", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's routine_1 is unknown");
     if (v != 3) return RS_OK;
-    if (!gint(m->fighter, "routine_1", &v)) return rr_unknown("pl_sp_catch_ck: the fighter's routine_1 is unknown");
+    if (!rrv_get_int(m->fighter, "routine_1", &v)) return rr_unknown("pl_sp_catch_ck: the fighter's routine_1 is unknown");
     if (v == 2 || v == 1) return RS_OK;
     *out = calc_int(1);
     return RS_OK;
@@ -407,23 +287,10 @@ static RrStatus c_ef_catch_set(RrMachine *m, RrWork *mg, RrWork *em)
 {
     RrGrav *g = m->grav;
     RrWork *f = m->fighter;
-    if (em != g->rival) return rr_unknown("pl_ef_catch_set of a work that is not the scenario opponent");
-    gput_work(f, "catch_pair.w", em);
-    gput_work(f, "catch_w", em);
-    gput_work(mg, "catch_pair.w", em);
-    gput_work(mg, "catch_w", em);
-    gput_work(em, "catch_pair.w", mg);
-    gput_work(em, "catch_w", f);
-    gput(f, "catch_flag", 1);
-    int64_t no;
-    if (gint(f, "catch_no", &no)) gput(em, "catch_no", no);
-    gput(em, "routine_1", 2); /* PL_CAUGHT */
-    gput(em, "dm_flag", 0);
-    gput(em, "catch_type", 0);
-    gput(em, "routine_2", 0);
-    gput(em, "routine_3", 0);
-    gput(em, "hit_stop", 0);
-    gput(em, "fly_flag", 0);
+    if (em != g->v.work) return rr_unknown("pl_ef_catch_set of a work that is not the scenario opponent");
+    int64_t no = 0;
+    bool has_no = rrv_get_int(f, "catch_no", &no);
+    rrv_ef_catch_set_base(f, mg, em, has_no, no);
     return RS_OK;
 }
 
@@ -435,7 +302,7 @@ static RrStatus c_hold_renda_set(RrMachine *m, RrWork *em, int64_t no)
 {
     (void)m;
     int64_t t = no + renda_rnd[1 & 31];
-    gput(em, "renda_timer", t <= 0 ? 1 : t);
+    rrv_put_int(em, "renda_timer", t <= 0 ? 1 : t);
     return RS_OK;
 }
 
@@ -444,12 +311,12 @@ static RrStatus c_hold_renda_ck(RrMachine *m, RrWork *em, CalcVal *out)
 {
     (void)m;
     int64_t v, t;
-    if (!gint(em, "vital_new", &v)) return rr_unknown("hold_renda_ck: the opponent's vital_new is unknown");
+    if (!rrv_get_int(em, "vital_new", &v)) return rr_unknown("hold_renda_ck: the opponent's vital_new is unknown");
     if (!v) {
         *out = calc_int(1);
         return RS_OK;
     }
-    if (!gint(em, "renda_timer", &t)) return rr_unknown("hold_renda_ck: the opponent's renda_timer is unknown");
+    if (!rrv_get_int(em, "renda_timer", &t)) return rr_unknown("hold_renda_ck: the opponent's renda_timer is unknown");
     *out = calc_int(t > 0 ? 0 : 1);
     return RS_OK;
 }
@@ -460,26 +327,23 @@ static RrStatus c_catch_pos_set(RrMachine *m, RrWork *mg, RrWork *em)
     RrGrav *g = m->grav;
     int64_t grip, dir, wng, wwd;
     float mx, my;
-    if (em != g->rival || !is_magnet(mg)) return rr_unknown("catch_pos_set outside the Hyper Grav hold");
-    if (!gint(mg, "cg_rival", &grip) || !gint(mg, "disp_dir", &dir) || (dir != 0 && dir != 1) ||
-        !gfloat(m, mg, "pos.x", &mx) || !gfloat(m, mg, "pos.y", &my))
+    if (em != g->v.work || !is_magnet(mg)) return rr_unknown("catch_pos_set outside the Hyper Grav hold");
+    if (!rrv_get_int(mg, "cg_rival", &grip) || !rrv_get_int(mg, "disp_dir", &dir) || (dir != 0 && dir != 1) ||
+        !rrv_get_float(m, mg, "pos.x", &mx) || !rrv_get_float(m, mg, "pos.y", &my))
         return rr_unknown("catch_pos_set: the magnet's grip row or position is unknown");
-    grip &= 255;
-    if (grip >= 128) return rr_unknown("catch_pos_set: the magnet's grip row is outside the 128 records");
-    const uint8_t *p = g->grips + 8 * grip;
-    int64_t gx = routine_run_wrap((uint16_t)(p[0] | p[1] << 8), 16, true);
-    int64_t gy = routine_run_wrap((uint16_t)(p[2] | p[3] << 8), 16, true);
-    float vx = dir ? mx - (float)gx * 1.6666666f : mx + (float)gx * 1.6666666f;
-    float vy = my + (float)gy * 2.142857f;
-    if (!gint(em, "wall_ng_timer", &wng) || !gint(em, "wall_wide_timer", &wwd))
+    RrVictimGrip pos;
+    if (!rrv_grip_decode(g->v.grips, grip, dir, mx, my, &pos))
+        return rr_unknown("catch_pos_set: the magnet's grip row is outside the 128 records");
+    float vx = pos.vx, vy = pos.vy;
+    if (!rrv_get_int(em, "wall_ng_timer", &wng) || !rrv_get_int(em, "wall_wide_timer", &wwd))
         return rr_unknown("catch_pos_set: the opponent's wall timers are unknown");
     if (!wng && !wwd && ((int)vx <= (int)(g->eye - 285.0f) || (int)vx >= (int)(g->eye + 285.0f)))
         return rr_unknown("catch_pos_set holds the opponent against the screen edge (wall push unmodeled)");
     RrStatus st = rrf_fset(m, em, "pos.x", calc_f32(vx));
     if (st == RS_OK) st = rrf_fset(m, em, "pos.y", calc_f32(vy));
     if (st != RS_OK) return st;
-    gput(em, "disp_dir", (p[5] & 1) ^ dir);
-    gput(em, "catch_grip_old", grip);
+    rrv_put_int(em, "disp_dir", pos.disp_dir);
+    rrv_put_int(em, "catch_grip_old", pos.lo);
     return RS_OK;
 }
 
@@ -529,13 +393,13 @@ RrStatus rr_grav_call(RrMachine *m, CalcSym name, const CalcVal *args, size_t n,
         *out = calc_none();
         return c_ef_catch_set(m, args[0].u.work, args[1].u.work);
     }
-    if (!strcmp(name, "hold_renda_set") && n == 2 && args[0].kind == CV_WORK && args[0].u.work == g->rival &&
+    if (!strcmp(name, "hold_renda_set") && n == 2 && args[0].kind == CV_WORK && args[0].u.work == g->v.work &&
         args[1].kind == CV_INT && m->cur_func && !strcmp(m->cur_func, "shl2c_03_fly")) {
         *handled = true;
         *out = calc_none();
         return c_hold_renda_set(m, args[0].u.work, args[1].u.i);
     }
-    if (!strcmp(name, "hold_renda_ck") && n == 1 && args[0].kind == CV_WORK && args[0].u.work == g->rival &&
+    if (!strcmp(name, "hold_renda_ck") && n == 1 && args[0].kind == CV_WORK && args[0].u.work == g->v.work &&
         m->cur_func && !strcmp(m->cur_func, "shl2c_03_hold")) {
         *handled = true;
         return c_hold_renda_ck(m, args[0].u.work, out);
@@ -573,12 +437,12 @@ RrStatus rr_grav_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out
     *handled = false;
     if (!g) return RS_OK;
     if (w == m->fighter && !strcmp(name, "target_w")) {
-        *out = routine_run_val_work(g->rival);
+        *out = routine_run_val_work(g->v.work);
         *handled = true;
     } else if (is_magnet(w) && !strcmp(name, "hit_flag")) {
         *out = calc_set_has(w->poisoned, name) ? calc_none() : routine_run_work_get(w, name);
         *handled = true;
-    } else if (w == g->rival && (!strcmp(name, "hit_flag") || !strcmp(name, "hit_box_no"))) {
+    } else if (w == g->v.work && (!strcmp(name, "hit_flag") || !strcmp(name, "hit_box_no"))) {
         /* The opponent re-registers every pass before the shot lists run, so hit_box_no reads 0 at the magnets'
          * turn; a hit the hit pass makes is consumed (pl_hit_ck) by the end of the same pass. */
         *out = !strcmp(name, "hit_box_no") ? calc_int(0) : routine_run_work_get(w, name);
@@ -612,12 +476,12 @@ static RrStatus grav_clearance(RrMachine *m, RrWork *a, RrWork *b, int64_t af, i
     RrGrav *g = m->grav;
     float ax, ay, asx, asy, bx, by, bsx, bsy;
     int64_t adir, bdir;
-    if (!gfloat(m, a, "pos.x", &ax) || !gfloat(m, a, "pos.y", &ay) || !gfloat(m, a, "scale.x", &asx) ||
-        !gfloat(m, a, "scale.y", &asy) || !gfloat(m, b, "pos.x", &bx) || !gfloat(m, b, "pos.y", &by) ||
-        !gfloat(m, b, "scale.x", &bsx) || !gfloat(m, b, "scale.y", &bsy) || !gint(a, "disp_dir", &adir) ||
-        !gint(b, "disp_dir", &bdir) || (adir != 0 && adir != 1) || (bdir != 0 && bdir != 1))
+    if (!rrv_get_float(m, a, "pos.x", &ax) || !rrv_get_float(m, a, "pos.y", &ay) || !rrv_get_float(m, a, "scale.x", &asx) ||
+        !rrv_get_float(m, a, "scale.y", &asy) || !rrv_get_float(m, b, "pos.x", &bx) || !rrv_get_float(m, b, "pos.y", &by) ||
+        !rrv_get_float(m, b, "scale.x", &bsx) || !rrv_get_float(m, b, "scale.y", &bsy) || !rrv_get_int(a, "disp_dir", &adir) ||
+        !rrv_get_int(b, "disp_dir", &bdir) || (adir != 0 && adir != 1) || (bdir != 0 && bdir != 1))
         return rr_unknown("Hyper Grav contact pose unknown");
-    const FrameBox *ab = &m->data->frame_boxes.v[af], *db = &g->rd->frame_boxes.v[bf];
+    const FrameBox *ab = &m->data->frame_boxes.v[af], *db = &g->v.data->frame_boxes.v[bf];
     int64_t attacks[] = {ab->atck_box & 0x1fff, routine_run_wrap(ab->atck_box2, 16, true) > 0 ? ab->atck_box2 & 0x1fff : 0};
     int64_t bodies[] = {db->body_box0 & 0x1fff, db->body_box1 & 0x1fff, db->body_box2 & 0x1fff, db->body_box3 & 0x1fff};
     float best = INFINITY;
@@ -629,8 +493,8 @@ static RrStatus grav_clearance(RrMachine *m, RrWork *a, RrWork *b, int64_t af, i
         const HitBox *h = &m->data->hit_boxes.v[attacks[i]];
         for (size_t j = 0; j < 4; j++) {
             if (!bodies[j]) continue;
-            if ((uint64_t)bodies[j] >= g->rd->hit_boxes.n) return rr_unknown("Hyper Grav body box out of bounds");
-            const HitBox *d = &g->rd->hit_boxes.v[bodies[j]];
+            if ((uint64_t)bodies[j] >= g->v.data->hit_boxes.n) return rr_unknown("Hyper Grav body box out of bounds");
+            const HitBox *d = &g->v.data->hit_boxes.v[bodies[j]];
             float d0 = (float)routine_run_wrap(h->x, 16, true) * asx * 1.6666666f;
             float d1 = (float)routine_run_wrap(d->x, 16, true) * bsx * 1.6666666f;
             if (adir) d0 = -d0;
@@ -670,7 +534,7 @@ static RrStatus grav_fighter_contact(RrMachine *m, RrGrav *g)
     const FrameBox *b = &m->data->frame_boxes.v[r->box];
     if (!(b->atck_box & 0x1fff) && routine_run_wrap(b->atck_box2, 16, true) <= 0) return RS_OK;
     RrContact c;
-    RrStatus st = rr_contact_boxes(m, f, g->rival, m->data, r->box, g->rd, g->rbox, &c);
+    RrStatus st = rr_contact_boxes(m, f, g->v.work, m->data, r->box, g->v.data, g->v.idle_box, &c);
     if (st != RS_OK) return st;
     if (c.body_kind) return rr_unknown("Hyper Grav: the fighter's own attack box overlaps the opponent at tick %d", m->tick);
     return RS_OK;
@@ -683,8 +547,8 @@ static RrStatus grav_hit_pass(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
         RrWork *w = alive->v[i];
         int64_t af, hf, rdm, type, atck_no;
         if (!is_magnet(w) || !w->fx->in_hit_list) continue;
-        if (!gint(w, "atck_flag", &af) || !gint(w, "hit_flag", &hf) || !gint(g->rival, "dm_flag", &rdm) ||
-            !gint(w, "type", &type) || type < 0 || type > 3)
+        if (!rrv_get_int(w, "atck_flag", &af) || !rrv_get_int(w, "hit_flag", &hf) || !rrv_get_int(g->v.work, "dm_flag", &rdm) ||
+            !rrv_get_int(w, "type", &type) || type < 0 || type > 3)
             return rr_unknown("Hyper Grav hit pass: the magnet's or the opponent's hit flags are unknown");
         if (!af || hf || !rdm) continue;
         if (w->cur < 0 || (uint64_t)w->cur >= m->data->rows.n)
@@ -693,11 +557,11 @@ static RrStatus grav_hit_pass(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
         if (af_box < 0 || (uint64_t)af_box >= m->data->frame_boxes.n)
             return rr_unknown("Hyper Grav hit pass: the magnet's frame box is unknown");
         RrContact c;
-        RrStatus st = rr_contact_boxes(m, w, g->rival, m->data, af_box, g->rd, g->rbox, &c);
+        RrStatus st = rr_contact_boxes(m, w, g->v.work, m->data, af_box, g->v.data, g->v.idle_box, &c);
         if (st != RS_OK) return st;
         float clr = 0.0f;
         bool yov = false, any = false;
-        st = grav_clearance(m, w, g->rival, af_box, g->rbox, &clr, &yov, &any);
+        st = grav_clearance(m, w, g->v.work, af_box, g->v.idle_box, &clr, &yov, &any);
         if (st != RS_OK) return st;
         if (any != (c.body_kind != 0))
             return rr_unknown("Hyper Grav hit pass: the clearance helper disagrees with the contact test");
@@ -708,23 +572,22 @@ static RrStatus grav_hit_pass(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
             k->hit = c.body_kind != 0;
             k->y_overlap = yov;
             k->clearance = clr;
-            gfloat(m, w, "pos.x", &k->x_magnet);
-            gfloat(m, w, "pos.y", &k->y_magnet);
+            rrv_get_float(m, w, "pos.x", &k->x_magnet);
+            rrv_get_float(m, w, "pos.y", &k->y_magnet);
         }
         g->f.check_n++;
         if (!c.body_kind) continue;
         /* hit_set (hit.c) and pl_hit_ck -> pl_damage (pl_dmg.c). The first overlapping magnet in reverse registration
          * order wins; the opponent's hit_box_no then blocks the rest of the pass. */
-        if (!gint(w, "atck_no", &atck_no)) return rr_unknown("Hyper Grav hit: the magnet's atck_no is unknown");
+        if (!rrv_get_int(w, "atck_no", &atck_no)) return rr_unknown("Hyper Grav hit: the magnet's atck_no is unknown");
         const HitData *hd = frame_data_hit(m->data, atck_no & 0x7f);
         if (!hd) return rr_unknown("Hyper Grav hit: attack %d has no hit data", (int)(atck_no & 0x7f));
         if (hd->hit_stop != 0) return rr_unknown("Hyper Grav hit: hit data %d has a hit stop the run does not model", (int)(atck_no & 0x7f));
         if (hd->damage < 0 || hd->damage >= 144) return rr_unknown("Hyper Grav hit: the damage would not leave the opponent alive");
-        gput(w, "hit_flag", -128); /* (dm_flag & HIT_PL_ONLY) | HR_HIT, as a Sint8 */
-        gput_work(w, "em_w", g->rival);
-        gput_work(g->rival, "dm_hit_w", w);
-        gput(g->rival, "routine_1", 3); /* PL_DAMAGE */
-        gput(g->rival, "vital_new", 144 - hd->damage);
+        rrv_set_hit_target(w, g->v.work);
+        rrv_put_work(g->v.work, "dm_hit_w", w);
+        rrv_put_int(g->v.work, "routine_1", 3); /* PL_DAMAGE */
+        rrv_put_int(g->v.work, "vital_new", 144 - hd->damage);
         g->f.hit_tick = t;
         g->f.hit_magnet = (int32_t)type;
         return RS_OK;
@@ -739,7 +602,7 @@ static void grav_observe(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
     for (size_t i = 0; i < alive->n; i++) {
         RrWork *w = alive->v[i];
         int64_t type, r0, r1, t1;
-        if (!is_magnet(w) || !gint(w, "type", &type) || type < 0 || type > 3) continue;
+        if (!is_magnet(w) || !rrv_get_int(w, "type", &type) || type < 0 || type > 3) continue;
         GravMag *mg = &g->mag[type];
         if (!mg->seen) {
             int64_t lv;
@@ -747,14 +610,14 @@ static void grav_observe(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
             mg->w = w;
             g->f.spawn_tick[type] = t;
             /* the strength the thrown magnets actually carry (shl2c_03_main copies pl_w->atck_level) */
-            if (gint(w, "atck_level", &lv)) g->f.level = (int32_t)lv;
+            if (rrv_get_int(w, "atck_level", &lv)) g->f.level = (int32_t)lv;
         }
         now[type] = true;
         if (w->fx->in_hit_list) {
             if (g->f.reg_n[type] < RR_GRAV_REG_MAX) g->f.reg_tick[type][g->f.reg_n[type]] = t;
             g->f.reg_n[type]++;
         }
-        if (!gint(w, "routine_0", &r0) || !gint(w, "routine_1", &r1)) continue;
+        if (!rrv_get_int(w, "routine_0", &r0) || !rrv_get_int(w, "routine_1", &r1)) continue;
         if (r0 == 2 && g->f.end_tick[type] < 0) {
             g->f.end_tick[type] = t;
             if (r1 == 3 && g->f.release_tick < 0) g->f.release_tick = t;
@@ -762,7 +625,7 @@ static void grav_observe(RrMachine *m, RrGrav *g, const RrxWorkVec *alive)
         if (mg->r1 == 1 && r1 == 2 && g->f.capture_tick < 0) {
             g->f.capture_tick = t;
             g->f.capture_magnet = (int32_t)type;
-        } else if (r1 == 2 && gint(w, "timer1", &t1) && t1 == 4) {
+        } else if (r1 == 2 && rrv_get_int(w, "timer1", &t1) && t1 == 4) {
             if (g->f.refresh_n < RR_GRAV_REFRESH_MAX) g->f.refresh_tick[g->f.refresh_n] = t;
             g->f.refresh_n++;
         }
