@@ -553,6 +553,9 @@ struct RrMachine {
     unsigned preview_throw_command;
     unsigned preview_throw_renda;
     bool preview_assist; /* partner input is released */
+    bool end_air;        /* the move ended in pl_jump_ret, pl_jump_ret2 or pl_sjump_ret (rr_c_end_air) */
+    bool end_act_held;   /* and end_act is the act_st that call gave the fighter (rr_c_end_air) */
+    int64_t end_act;
     bool preview_assist_init; /* executing the actual assist selection routine */
     bool preview_release_after_command;
     CalcSym main;        /* NULL for None */

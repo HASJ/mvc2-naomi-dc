@@ -49,13 +49,17 @@ void routine_run_hooks_set_call(RrHooks *h, const char *name, RrCallFn fn, const
 
 void routine_run_install_core(RrHooks *h)
 {
-    static const char *const enders[] = {"pl_stand_ret", "pl_jump_ret", "pl_jump_ret2", "pl_sjump_ret", "pl_stop_stand_ret"};
+    static const char *const enders[] = {"pl_stand_ret", "pl_stop_stand_ret"};
+    static const char *const air_enders[] = {"pl_jump_ret", "pl_jump_ret2"};
     static const char *const rendas[] = {"sw_renda_ck", "lever_gacha_ck", "lever_sw_renda_ck"};
     routine_run_hooks_set_call(h, "pl_char_set", rr_c_char_set, NULL);
     routine_run_hooks_set_call(h, "pl_char_set2", rr_c_char_set2, NULL);
     routine_run_hooks_set_call(h, "pl_char_move", rr_c_char_move, NULL);
     routine_run_hooks_set_call(h, "pl_char_move2", rr_c_char_move, NULL);
     for (size_t i = 0; i < sizeof enders / sizeof enders[0]; i++) routine_run_hooks_set_call(h, enders[i], rr_c_end, NULL);
+    for (size_t i = 0; i < sizeof air_enders / sizeof air_enders[0]; i++)
+        routine_run_hooks_set_call(h, air_enders[i], rr_c_end_air, NULL);
+    routine_run_hooks_set_call(h, "pl_sjump_ret", rr_c_end_sjump, NULL);
     routine_run_hooks_set_call(h, "pl_hyper_start", rr_c_hyper_start, NULL);
     routine_run_hooks_set_call(h, "pl_air_set", rr_c_air_set, NULL);
     routine_run_hooks_set_call(h, "pl_sp_catch_ck", rr_c_sp_catch_ck, NULL);

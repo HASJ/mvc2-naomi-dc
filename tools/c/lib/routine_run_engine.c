@@ -120,6 +120,47 @@ RrStatus rr_c_end(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *ar
     return RS_MOVE_END;
 }
 
+/* pl_jump_ret, pl_jump_ret2 and pl_sjump_ret end the move like pl_stand_ret, and every way through them leaves
+ * routine_1 PL_NORM: jump_ret_set writes it (src/pl_act.c:126-130; pl_jump_ret goes to pl_jump_ret2, :90-93, whose
+ * jump and pl_sjump_ret end in it, :103-107,114-119), and the flight's pl_act_set (:102) and the guard that
+ * jump_ret_set may start (:136, pl_guard_req_ck's pl_act_set at :814,830,850) write it too (:1300).
+ * Their act_st is known too, but for a flight: pl_sjump_ret's act_st_set( N_SJUMP_AIR ) (:116), and pl_jump_ret2's
+ * act_st_set( N_JUMP_AIR ) or, with sjump_flag, pl_sjump_ret's (:102-107). jump_ret_set's guard (:136), the one
+ * pl_act_set that could follow, needs old_act_st N_AIR_DASH, which act_st_set makes the act_st before the call
+ * (:1219). They start no other action and run none of the character's code, so the end tick's other values are
+ * the move's. rrx_shot_tail reads routine_1 and act_st on the end tick (routine_run_effects_walk.c). */
+static RrStatus rr_end_air(RrMachine *m, RrWork *w, bool sjump)
+{
+    CalcVal fly = routine_run_work_get(w, calc_sym("fly_flag")), sj = routine_run_work_get(w, calc_sym("sjump_flag"));
+    CalcVal act = routine_run_work_get(w, calc_sym("act_st"));
+    if (w != m->fighter) return RS_MOVE_END;
+    m->end_air = true;
+    if (act.kind != CV_INT || act.u.i == 26 /* N_AIR_DASH, include/pl_def.h:94 */) return RS_MOVE_END;
+    if (sjump) m->end_act = 14; /* N_SJUMP_AIR, include/pl_def.h:82 */
+    else if (fly.kind != CV_INT || fly.u.i || sj.kind != CV_INT) return RS_MOVE_END;
+    else m->end_act = sj.u.i ? 14 : 3; /* N_JUMP_AIR, include/pl_def.h:71 */
+    m->end_act_held = true;
+    return RS_MOVE_END;
+}
+
+RrStatus rr_c_end_air(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)args;
+    (void)n;
+    (void)out;
+    return rr_end_air(m, w, false);
+}
+
+RrStatus rr_c_end_sjump(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)args;
+    (void)n;
+    (void)out;
+    return rr_end_air(m, w, true);
+}
+
 RrStatus rr_c_hyper_start(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
     CalcVal tt, smf;

@@ -978,26 +978,52 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * stick, and pl_act_set (pl_act.c:1291-1306, act_st_set at :1215-1225) sets act_st, old_act_st, team_type,
      * cancel_timer and routine_1..3 and its action's char_set the char_no. A flight goes on in the character's
      * own main, which ends it on a timer (s_pl2e.c:283-290, pl_fly.c:103-108) the tail does not run either. So
-     * those fighter fields are unknown to a shot in the tail, and a shot that reads them is lost there. team_no and
-     * be_flag too: the player may tag then, which gives the fighter its partner's place and later takes it out of the
-     * fight (pl_com.c:607, change_tag at pl_team.c:701-709, pl_change_out at pl_main.c:1505-1508), and
-     * routine_run_round.c gives them their values on point only until the move ends. An assist leaves the fight on the
-     * same change_out once its attack is over (act_change_assist_end, pl_main.c:1772-1797, change_type 2), on a frame
-     * the tail does not step to either. */
+     * those fighter fields are unknown to a shot in the tail, and a shot that reads them is lost there.
+     *
+     * The values routine_run_round.c gave the fighter stay as they are: only the player's next input changes them (a
+     * tag for team_no, be_flag and disp_flag, pl_com.c:607, change_tag at pl_team.c:701-709 and its change_out at
+     * pl_main.c:1505-1508; another special or hyper for the rest, named in each entry's comment), and a preview shows
+     * the move alone, with no input after it. An assist is different: it leaves the fight by itself on that change_out
+     * once its attack is over (act_change_assist_end, pl_main.c:1772-1797, change_type 2), on a frame the tail does
+     * not step to, so its team_no, be_flag and disp_flag are unknown in the tail. */
     static const char *const after_end[] = {"char_no.w", "char_no.s", "char_no.b.grp", "char_no.b.no",
                                             "act_st", "old_act_st", "team_type", "cancel_timer",
                                             "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag", "team_no",
-                                            "be_flag"};
-    CalcSym added[sizeof after_end / sizeof after_end[0]];
-    size_t n_added = 0;
-    for (size_t i = 0; i < sizeof after_end / sizeof after_end[0]; i++) {
+                                            "be_flag", "disp_flag"};
+    /* The last three entries of after_end are the assist's only. */
+    const size_t n_after = sizeof after_end / sizeof after_end[0] - (m->preview_assist ? 0 : 3);
+    CalcSym added[sizeof after_end / sizeof after_end[0]], late[sizeof after_end / sizeof after_end[0]];
+    size_t n_added = 0, n_late = 0;
+    /* An air end call (rr_c_end_air, routine_run_engine.c) leaves routine_1 PL_NORM and, but for a flight, a known act_st
+     * whatever the player does, and starts nothing else: the shots of the end tick, which the game moves after the
+     * fighter (the tail's first frame), read those and the move's own values. From the next frame the player's input
+     * may change them (a throw, pl_catch_set at src/pl_act.c:640; a special). pl_stand_ret may start that throw, or a
+     * normal, on the end tick itself (pl_nml_atck_ck and pl_cmd_atck_ck, src/pl_act.c:78-82,218-221), so after it they
+     * are unknown there. */
+    struct { CalcSym s; CalcVal val, old; bool had; } held[2];
+    size_t n_held = 0;
+    for (int j = 0; m->end_air && j < 2; j++) {
+        CalcSym s = calc_sym(j ? "act_st" : "routine_1");
+        if ((j && !m->end_act_held) || calc_set_has(m->fighter->poisoned, s)) continue;
+        held[n_held].s = s;
+        held[n_held].val = calc_int(j ? m->end_act : 0);
+        held[n_held].had = calc_map_get(m->fighter->fields, s, &held[n_held].old);
+        calc_map_set(m->fighter->fields, s, held[n_held].val);
+        n_held++;
+    }
+    for (size_t i = 0; i < n_after; i++) {
         CalcSym s = calc_sym(after_end[i]);
         CalcVal v = routine_run_work_get(m->fighter, s);
+        bool hold = false;
         /* fly_flag 0 stays: only a flight's own routine sets it (s_pl2e.c:1829), and the fighter is not stepped. */
         if (!strcmp(after_end[i], "fly_flag") && v.kind == CV_INT && v.u.i == 0) continue;
+        for (size_t j = 0; j < n_held; j++) hold = hold || held[j].s == s;
         if (calc_set_has(m->fighter->poisoned, s)) continue;
-        calc_set_add(m->fighter->poisoned, s);
-        added[n_added++] = s;
+        if (hold) late[n_late++] = s;
+        else {
+            calc_set_add(m->fighter->poisoned, s);
+            added[n_added++] = s;
+        }
     }
 
     for (int32_t k = 0; k < RRX_TAIL_LIMIT && tracked_alive(fx); k++) {
@@ -1022,6 +1048,10 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
             break;
         }
         rrx_record_pass(m, fx, false);
+        for (size_t i = 0; k == 0 && i < n_late; i++) {
+            calc_set_add(m->fighter->poisoned, late[i]);
+            added[n_added++] = late[i];
+        }
     }
     for (size_t i = 0; i < fx->tracks.n; i++) {
         RrShotTrack *tr = &fx->tracks.v[i];
@@ -1062,6 +1092,10 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
     m->stop_hi = stop_hi;
     m->flash_tick = flash_tick;
     for (size_t i = 0; i < n_added; i++) calc_set_discard(m->fighter->poisoned, added[i]);
+    for (size_t j = 0; j < n_held; j++) {
+        if (held[j].had) calc_map_set(m->fighter->fields, held[j].s, held[j].old);
+        else calc_map_del(m->fighter->fields, held[j].s);
+    }
     m->tick = t;
 }
 
