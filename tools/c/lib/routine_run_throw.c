@@ -4,6 +4,7 @@
  * animation/physics are not part of the fighter-only timeline. */
 #include "routine_run_priv.h"
 #include "routine_run_float.h"
+#include "routine_run_victim.h"
 #include "constants.h"
 #include "char_props.h"
 #include <math.h>
@@ -116,7 +117,7 @@ static bool stance_contact(const FdPlDatCharData *d, const FdPlDatCharData *e,
 /* Before the throw, reproduce two ordinary jumps. Use the same
  * byte-counter/END semantics as rr_char_move, and the no-hop neutral
  * jump rates from chrmove.c. Only the throw itself is recorded. */
-typedef struct { int64_t row; unsigned ctr; float y, sy, ay, x, sx, ax; unsigned direction; } ThrowJump;
+typedef struct { int64_t row; unsigned ctr; float y, sy, ay, x, sx, ax; unsigned direction, n; } ThrowJump; /* n: y steps since takeoff */
 
 static bool jump_advance(const FdPlDatCharData *d, ThrowJump *j)
 {
@@ -187,7 +188,7 @@ static size_t jump_ascending(const FdPlDatCharData *d, ThrowJump j, ThrowJump *o
 {
     size_t n=0;
     while (n<120 && jump_advance(d,&j)) {
-        j.y+=j.sy; j.sy+=j.ay;
+        j.y+=j.sy; j.sy+=j.ay; j.n++;
         if (j.sy<=0 || j.y<=0) break;
         out[n++]=j;
     }
@@ -204,7 +205,7 @@ static size_t jump_flight(const FdPlDatCharData *d, ThrowJump j, ThrowJump *out)
 {
     size_t n=0;
     while (n<120 && jump_advance(d,&j)) {
-        j.y+=j.sy; j.sy+=j.ay; j.x+=j.sx;
+        j.y+=j.sy; j.sy+=j.ay; j.x+=j.sx; j.n++;
         if (j.y<=0) break;
         out[n++]=j;
     }
@@ -212,7 +213,7 @@ static size_t jump_flight(const FdPlDatCharData *d, ThrowJump j, ThrowJump *out)
 }
 
 static bool jump_pair(const FdPlDatCharData *d, const FdPlDatCharData *e, const char *root,
-                      float *contact, ThrowJump *f, ThrowJump *v)
+                      float *contact, ThrowJump *f, ThrowJump *v, ThrowJump *f0, ThrowJump *v0)
 {
     float contact_x=*contact;
     CharPropsInts rates={0}, limits={0}; SrcPatchErr err={0};
@@ -224,10 +225,11 @@ static bool jump_pair(const FdPlDatCharData *d, const FdPlDatCharData *e, const 
     src_patch_err_free(&err); VEC_FREE(&rates); VEC_FREE(&limits);
     if (!ok) return false;
     ThrowJump start_f=*f,start_v=*v;
+    *f0=start_f; *v0=start_v;
     /* Preserve the original synchronized pair whenever it has reach. */
     for (unsigned n=0;n<120;n++) {
         if (!jump_advance(d,f) || !jump_advance(e,v)) break;
-        f->y+=f->sy; f->sy+=f->ay; v->y+=v->sy; v->sy+=v->ay;
+        f->y+=f->sy; f->sy+=f->ay; v->y+=v->sy; v->sy+=v->ay; f->n++; v->n++;
         if (f->sy<=0 || v->y<=0) break;
         if (f->y>64.0f*2.142857f) {
             if (jump_reaches(d,e,f,v,contact_x)) return true;
@@ -289,7 +291,7 @@ static bool jump_pair(const FdPlDatCharData *d, const FdPlDatCharData *e, const 
         float separation=nextafterf(initial-fs[i].x,INFINITY);
         if (separation<air_contact) continue;
         if (jump_reaches(d,e,&fs[i],&vs[j],separation)) {
-            *contact=separation; *f=fs[i]; *v=vs[j]; return true;
+            *contact=separation; *f=fs[i]; *v=vs[j]; *f0=forward; return true;
         }
     }
     return false;
@@ -363,7 +365,7 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
     m->preview_throw_command=command?(unsigned)opts->preview_throw_no:0;
     m->preview_throw_data=opts->preview_throw_opponent;
     m->preview_throw_grips=opts->preview_throw_grips;
-    if (m->preview_throw_command==0x43 && !m->preview_throw_grips)
+    if ((m->preview_throw_command==0x43 || (air && m->data->char_id==6)) && !m->preview_throw_grips)
         return rr_unknown("beam throw requires original Ryu grip data");
     if (air && m->data->char_id==0x11 && !m->preview_throw_grips)
         return rr_unknown("Jill air throw requires original Ryu grip data");
@@ -390,9 +392,9 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
         if (x>contact_x) contact_x=x;
     }
     int64_t fr,er;
-    ThrowJump fj={0},ej={0};
+    ThrowJump fj={0},ej={0},fj0={0},ej0={0};
     if (air) {
-        if (!jump_pair(m->data,m->preview_throw_data,opts->preview_source_root,&contact_x,&fj,&ej))
+        if (!jump_pair(m->data,m->preview_throw_data,opts->preview_source_root,&contact_x,&fj,&ej,&fj0,&ej0))
             return rr_unknown("no valid paired jump for air throw");
         fr=fj.row; er=ej.row;
     } else if (!(crouch ? frame_data_map_get(&m->data->start,frame_data_ga_key(3,1),&fr) :
@@ -425,7 +427,7 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
     put(e,"nml_catch_ng_timer",0);put(e,"change_req",0);put(e,"team_no",0);
     put(e,"catch_cnt",0);put(e,"catch_dm_cnt",0);put(e,"dm_elem",0);
     put(e,"cpu_flag",0);
-    if (m->preview_throw_command==0x43) put(e,"wall_flag",0);
+    if (m->preview_throw_command==0x43 || (air && m->data->char_id==6)) put(e,"wall_flag",0);
     /* pl_nml_atck_ck, pl_act.c: heavy normal with forward held. */
     put(f,"atck_lever",command?0x0400:crouch?0x1800:0x0800);put(f,"atck_pk",opts->preview_throw_button-1);
     put(f,"atck_level",1);put(f,"nml_no",2);
@@ -446,7 +448,30 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
          * past +-200 of it (src/scr.c:846-862), scr_y_normal rises only for a top past 350 (src/scr.c:881-885). */
         volatile float ex0=fx+contact_x, ft=fj.y+m->preview_cam_self_top, et=ej.y+m->preview_cam_rival_top;
         if (!(fabsf(fx)<=200.0f && fabsf(ex0)<=200.0f)) m->preview_cam_x_ok=false;
-        if (!(ft<=350.0f && et<=350.0f)) m->preview_cam_y_ok=false;
+        /* an air throw's jumps: the fighter took off fj.x behind its catch x, the opponent in place (jump_pair);
+         * both points stay within +-200 of eye 0 on every frame of the jumps only if the takeoff x does */
+        if (air && !(fabsf(fx-fj.x)<=200.0f && fj.direction<=1 && ej.x==0.0f)) m->preview_cam_x_ok=false;
+        if (!air && !(ft<=350.0f && et<=350.0f)) m->preview_cam_y_ok=false;
+        if (air) {
+            /* scr_y_normal resets rise_y each frame and eases eye.y a quarter of the way to 95 plus the higher top's
+             * height past 350 (src/scr.c:461-467,873-890), so eye.y at the catch is the replay of both jumps from
+             * the camera at rest: each point stays at 0 until its own takeoff, aligned so both reach (fj, ej) on the
+             * frame before the catch, whose pl_nml_atck_ck comes before pl_jump_move (src/pl_main.c:548-561). The
+             * replay must land on the same heights jump_pair found, or the y is left unknown. */
+            ThrowJump a=fj0,b=ej0;
+            unsigned last=fj.n>ej.n?fj.n:ej.n;
+            float eye=95.0f;
+            for (unsigned t=1;t<=last;t++) {
+                if (t+fj.n>last) { a.y+=a.sy; a.sy+=a.ay; }
+                if (t+ej.n>last) { b.y+=b.sy; b.sy+=b.ay; }
+                volatile float at=a.y+m->preview_cam_self_top, bt=b.y+m->preview_cam_rival_top;
+                float top=at;
+                if (!(top>bt)) top=bt;
+                rrv_cam_y_follow(top,true,NULL,&eye);
+            }
+            if (a.y==fj.y && b.y==ej.y) m->preview_cam_eye_y=eye;
+            else m->preview_cam_y_ok=false;
+        }
     }
     if (air && ((st=rrf_fset(m,f,"spd.y",calc_f32(fj.sy)))!=RS_OK ||
         (st=rrf_fset(m,f,"acc.y",calc_f32(fj.ay)))!=RS_OK ||
@@ -667,7 +692,11 @@ RrStatus rr_ground_throw_tick(RrMachine *m)
                 return rr_unknown("unknown inverse grip hold context");
             return step.u.i>=2?rr_ground_throw_inverse(m):RS_OK;
         }
-        if (m->preview_throw_command==0x43) {
+        /* Cyclops's air throw (catch_no 0x84, s_pl06.c:2239) holds through the same hold_hit as the Beam Throw
+         * (pl06_hold, catch_no & CATCH_NO_MASK 4, s_pl06.c:2779-2799), and catch_pos_set reads the same grip table
+         * (src/pl_dm.c:39-56), so the same hold follows it while both x stay inside +-200. False if the air throw
+         * took another hold routine. */
+        if (m->preview_throw_command==0x43 || (m->preview_throw_air && m->data->char_id==6)) {
             /* s_pl06.c:2796-2799 calls catch_pos_set only while the
              * thrower's CG type is nonzero. Neutral beam direction leaves
              * both x positions fixed during the subsequent lift.

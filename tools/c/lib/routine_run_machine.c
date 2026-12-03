@@ -3977,6 +3977,39 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
+    /* A part of the shield (shl0b_01_move, src/shl0b_01.c:110-133) whose shield's disp_flag the run does not hold (the
+     * skipped frame_set above): past its end check (:115-119, routine_0 2 once the fighter's routine_0 reaches 2) and
+     * the shield_st check (:120-123), every way through it, :124-132 and shl0b_01_rot_move / shl0b_01_norm_move
+     * (:158-230), only writes the part's own display: disp_flag, sub_prio, pos, disp_dir, rot[2] and its animation
+     * (pl_char_set2, src/pl_char.c:141-160). None frees the part, spawns or writes another work, so its life is the
+     * end check's alone, and those fields stay values the run does not hold. False if a later edit of that code freed
+     * the part or wrote outside it. */
+    if (m->preview && m->data->char_id == 0x0b && !strcmp(name, "shl0b_01_move") && n == 2 &&
+        routine_run_is_work(args[0]) && args[0].u.work->fx && !strcmp(args[0].u.work->fx->stem, "shl0b_01") &&
+        routine_run_is_work(args[1]) && args[1].u.work->fx && !strcmp(args[1].u.work->fx->stem, "shl0b_00")) {
+        RrWork *ew = args[0].u.work, *sw = args[1].u.work, *mw = m->fighter;
+        CalcVal master = routine_run_work_get(ew, calc_sym("master_w"));
+        CalcVal r0 = routine_run_work_get(mw, calc_sym("routine_0"));
+        CalcVal held = calc_none(), disp = routine_run_work_get(sw, calc_sym("disp_flag"));
+        bool has_held = calc_map_get(mw->local, calc_sym("shield_st"), &held);
+        if (routine_run_is_work(master) && master.u.work == mw &&
+            r0.kind == CV_INT && r0.u.i < 2 && !calc_set_has(mw->poisoned, calc_sym("routine_0")) &&
+            has_held && held.kind == CV_INT && held.u.i == 0 && !calc_set_has(mw->poisoned, calc_sym("shield_st")) &&
+            (disp.kind != CV_INT || calc_set_has(sw->poisoned, calc_sym("disp_flag")))) {
+            static const char *const ints[] = {"disp_flag", "sub_prio", "disp_dir", "char_no.b.grp", "char_no.b.no",
+                                               "char_no.w", "cg_prm", "cg_type", "cg_ctr", "cg_end_flag", "cg_flag1",
+                                               "cg_flag2", "cg_atck_flag", "cg_rival"};
+            static const char *const floats[] = {"pos.x", "pos.y", "rot[2]"};
+            RrStatus st;
+            for (size_t i = 0; i < sizeof ints / sizeof *ints; i++)
+                if ((st = routine_run_work_set(m, ew, calc_sym(ints[i]), calc_none())) != RS_OK) return st;
+            for (size_t i = 0; i < sizeof floats / sizeof *floats; i++)
+                if ((st = rrf_fset(m, ew, floats[i], calc_none())) != RS_OK) return st;
+            ew->cur = -1; /* its animation is no longer a row the run holds */
+            *out = calc_none();
+            return RS_OK;
+        }
+    }
     if (m->preview && m->data->char_id == 0x0b &&
         !strcmp(name, "shield_req") && n == 3 && args[0].kind == CV_LOCAL &&
         args[0].u.local->work == m->fighter &&

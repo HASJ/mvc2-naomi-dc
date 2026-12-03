@@ -65,7 +65,7 @@ static MovePreviewStatus build_throw(const char *repo_root, const char *source_r
     opts.preview_throw_no = catch_no;
     PlDatArchive grips = {0};
     bool have_grips = false;
-    if ((data->char_id==6 && command) || ((data->char_id==0x11 || data->char_id==0x37) && air)) {
+    if ((data->char_id==6 && (command || air)) || ((data->char_id==0x11 || data->char_id==0x37) && air)) {
         char *disc=frame_data_default_disc_dir(repo_root);
         char *path=frame_data_pl_dat_path(data->char_id,disc);
         char message[256];

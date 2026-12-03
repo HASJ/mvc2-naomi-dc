@@ -1415,7 +1415,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             }
         }
     }
-    if (st == RS_OK && opts.preview && opts.preview_throw_opponent && !opts.airborne && !m->preview_corner_whiff &&
+    if (st == RS_OK && opts.preview && opts.preview_throw_opponent && (!opts.airborne || opts.airborne == 1) &&
+        !m->preview_corner_whiff &&
         !m->grav && !m->bee && !m->maximum && !m->preview_coil && !opts.preview_wall_action && !m->preview_assist &&
         (data->char_id < 0x18 || data->char_id > 0x1a)) {
         /* A ground throw (routine_run_throw.c): the fight camera's scr_x_normal and scr_y_normal follow both points
@@ -1427,6 +1428,8 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             preview_char_size_top(m->preview_source_root, opts.preview_throw_opponent->char_id, &rival_top)) {
             m->preview_cam_throw = true;
             m->preview_cam_x_ok = m->preview_cam_y_ok = true;
+            /* An air throw (opts.airborne 1): both points come from the paired jumps of rr_ground_throw_start, which
+             * keeps each axis only where those jumps leave the camera at rest (routine_run_throw.c). */
             m->preview_cam_fixed = false;
             m->preview_cam_eye_x = m->preview_cam_goal_x = 0.0f;
             m->preview_cam_eye_y = 95.0f;

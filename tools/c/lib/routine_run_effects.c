@@ -1683,6 +1683,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&
         !strcmp(f->stem,"shl34_00");
     if (rocket) rrf_fset(m, ew, "pos.y", calc_f32(0.0f)); /* hit_work.c:93 */
+    /* Strider's shl05_02: Legion's types 1 and 2 add their height to the zero work_get2 leaves in pos.y
+     * (src/hit_work.c:93; ew->pos.y += shl05_02_y1/y2[sub_type], src/shl05_02.c:156,184), and the other types set it
+     * first (:112,227,239,262), so the 0 is the game's value wherever the file reads it. False only if work_get2
+     * stopped zeroing the work. */
+    if (m->preview && !strcmp(f->stem, "shl05_02")) rrf_fset(m, ew, "pos.y", calc_f32(0.0f));
 
     wfx->stem = f->stem;
     wfx->kind = kind;

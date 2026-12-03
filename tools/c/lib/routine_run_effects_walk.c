@@ -1049,6 +1049,21 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * change_type 2; act_change_out's hop, pl_main.c:1381-1511), which routine_run_tail.c (assist_end) steps through
      * to the frame it leaves the screen: be_flag and disp_flag 0. */
     RrTail tail;
+    /* The corner scenario (routine_run_run.c, preview_corner_whiff) holds its camera's x at the stage end,
+     * preview_corner_eye_x = sign * (1280 - 320), with the still opponent standing on the outer wall, where its own
+     * pl_wall_ck keeps it at eye.x + sign * 285 (src/pl_sub.c:1109-1119). From the end call on the tail reads them as
+     * the fight camera's (the turn of pl_jump_ret's pl_dir_set and pl_stand_ret's pl_turn_ck, pl_wall_ck): scr_x_normal
+     * then keeps the eye where it is, since for any fighter x inside the screen (eye.x - 285 on) the goal is at or
+     * beyond the stage-limited one (src/scr.c:842-866,1427-1436). The move's own run is left as it was. False if
+     * the opponent were not on that wall, which is the scenario's own premise. */
+    if (m->preview_corner_whiff && !m->preview_cam_x_ok && !m->preview_dynamic_camera && !m->preview_assist &&
+        !m->preview_wall_target) {
+        m->preview_cam_x_ok = true;
+        m->preview_cam_eye_x = m->preview_cam_goal_x = m->preview_corner_eye_x;
+        m->preview_cam_rival_x = m->preview_corner_eye_x + (m->preview_corner_eye_x > 0.0f ? 285.0f : -285.0f);
+        m->preview_cam_x_mode = 0;
+        m->preview_cam_fixed = false;
+    }
     rr_tail_begin(m, &tail);
     fx->tail = &tail;
 

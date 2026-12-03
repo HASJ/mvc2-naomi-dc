@@ -1058,12 +1058,12 @@ static void test_elm_full_rows_17(const StRows *g)
     test_followed(g, "Hypers", "Hyper Viper Beam", "pls17_01", ef);
 }
 /* Elm 2: p->part[0] of a Sint8 part[2][4] member is the member's address, not a read (src/shl0b_01.c:213,
- * include/pl0b_def.h:69); the shield's parts now stop where the skipped shl0b_00_frame_set leaves the shield's
- * disp_flag unknown (src/shl0b_00.c:1062-1077, src/shl0b_01.c:122). */
+ * include/pl0b_def.h:69); where the skipped shl0b_00_frame_set leaves the shield's disp_flag unknown
+ * (src/shl0b_00.c:1062-1077, src/shl0b_01.c:122) the parts now go on by their end check (Onyx, test_onyx_shield_0b). */
 static void test_elm_member_array_0b(const StRows *g)
 {
     test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_01", "a field of a pointer the run does not hold: part");
-    test_lost_names(g, "Specials", "Shield Slash (LP)", "shl0b_01", "!sw->disp_flag");
+    test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_01", "!sw->disp_flag");
 }
 /* Elm 3: CHAR_ANIM_COPY copies cg_prm to cg_rival (include/pl_work.h:646-650): Zombie Escape's stand-in for the
  * zombie's hit boxes (src/shl11_01.c:609) shows the zombie's frame until the zombie is lost. */
@@ -1390,6 +1390,41 @@ static void test_wren_main_guard_09(const StRows *g)
     test_briar_ends(g, "Specials", "Ice Fist (buff) (LP)", "pls09_02", RR_SHOT_CUT, 1, "arm_flag");
     test_not_lost_on(g, "Specials", "Ice Fist (buff) (HP)", "pls09_02", "arm_flag");
 }
+/* Onyx, Legion: a new shl05_02 work's pos.y is the 0 work_get2 leaves (src/hit_work.c:93), to which types 1 and 2 add
+ * their height (src/shl05_02.c:156,184). The animals are no longer lost at the landing test (:403), so the run no
+ * longer takes their file as able to write Strider's place (shl05_02_carry, :741-745) and keeps the camera. */
+static void test_onyx_legion_05(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Legion", "shl05_02", "ew->pos.y < ew->master_w->ground_y");
+    test_not_lost_on(g, "Hypers", "Legion", "shl05_02", "camera x");
+    test_all_freed(g, "Hypers", "Legion", "shl05_02", 16);
+}
+/* Onyx, Cajun Explosion: in the corner scenario the tail holds the camera at the stage end and the still opponent on
+ * its wall (src/scr.c:842-866, src/pl_sub.c:1109-1119), so pl_jump_ret's pl_dir_set gives the turn; what is left is
+ * jump_ret_set's jump_dir (src/pl_act.c:131-133). */
+static void test_onyx_cajun_28(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Cajun Explosion", "shl28_00", "pl_dir_set needs");
+    test_all_freed(g, "Hypers", "Cajun Explosion", "shl28_00", 1); /* with jump_dir at its round-start -1 (Moss) */
+}
+/* Onyx, Air Beam Throw: the air throw holds the opponent through the Beam Throw's hold_hit (s_pl06.c:2779-2799) and
+ * keeps the camera the paired jumps leave (src/scr.c:842-890), so the beam's screen checks are held. */
+static void test_onyx_air_throw_06(const StRows *g)
+{
+    test_not_lost_on(g, "Throws", "Air Beam Throw", "shl06_01", "scr_in_x_ck");
+    test_not_lost_on(g, "Throws", "Air Beam Throw", "shl06_01", "get_2d_pos");
+    test_all_freed(g, "Throws", "Air Beam Throw", "shl06_01", 7);
+}
+/* Onyx, Shield Slash: the shield's parts live by shl0b_01_move's end check alone (src/shl0b_01.c:110-133), and the
+ * shield's wait_ck after the end call reads the turn the corner tail gives. */
+static void test_onyx_shield_0b(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_01", "!sw->disp_flag");
+    test_not_lost_on(g, "Specials", "Shield Slash (HP)", "shl0b_01", "!sw->disp_flag");
+    test_not_lost_on(g, "Assists", "Shield Slash (L)", "shl0b_01", "!sw->disp_flag");
+    test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_00", "pl_w->act_st == N_CHANGE");
+    test_not_lost_on(g, "Specials", "Shield Slash (HP)", "shl0b_00", "pl_w->act_st == N_CHANGE");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1684,5 +1719,13 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x15)) test_wren_team_no_15(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x09)) test_wren_main_guard_09(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x05)) test_onyx_legion_05(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x28)) test_onyx_cajun_28(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x06)) test_onyx_air_throw_06(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0b)) test_onyx_shield_0b(&p2);
     rows_close(&p2);
 }
