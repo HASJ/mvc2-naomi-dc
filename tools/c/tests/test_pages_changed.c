@@ -581,6 +581,30 @@ static void case_selection_other(const Trees *t)
     check_set(t, NULL, all, "INDEX.md missing: a subset run could not merge into it");
     CHECK(MoveFileA(hidden, index) != 0);
     check_set(t, NULL, "", "INDEX.md back");
+    {
+        /* the stamps and INDEX.md copied to another out-root: they list the first root's outputs, so none counts there */
+        char *other = fresh_dir("copied"), *stamps = util_path_join(other, "tools/movelist_stamps");
+        char *docs = util_path_join(other, "docs/movelists"), *index2 = util_path_join(docs, "INDEX.md"), *text;
+        GenCharIds ids = gen_page_parse_chars(NULL), got;
+        CHECK(util_mkdirs(stamps) && util_mkdirs(docs));
+        CHECK(CopyFileA(index, index2, FALSE) != 0);
+        for (size_t i = 0; i < ids.n; i++) {
+            char *from = gen_outputs_stamp_path(t->out1, ids.v[i]), *to = gen_outputs_stamp_path(other, ids.v[i]);
+            CHECK(CopyFileA(from, to, FALSE) != 0);
+            free(from);
+            free(to);
+        }
+        got = gen_outputs_changed_chars(other, t->repo, NULL, t->exe, NULL);
+        text = id_list(&got);
+        CHECK_STR_EQ(text, all);
+        free(text);
+        VEC_FREE(&got);
+        VEC_FREE(&ids);
+        free(index2);
+        free(docs);
+        free(stamps);
+        free(other);
+    }
     free(hidden);
     free(index);
     free(all);

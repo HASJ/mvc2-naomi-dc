@@ -230,12 +230,14 @@ static bool stamp_lists(const char *text, const char *path)
     return found;
 }
 
-static bool stamp_ok(const char *stamp, const char *bounce, const char *dat, const char *exe)
+/* ml is the character's .ml under the out-root being checked: a stamp copied from another out-root lists that one's outputs, not this. */
+static bool stamp_ok(const char *stamp, const char *bounce, const char *dat, const char *exe, const char *ml)
 {
     bool was = input_log_suspend(true), ok = false;
     char *text = util_read_text(stamp);
     if (text)
-        ok = stamp_lists(text, bounce) && stamp_lists(text, dat) && stamp_lists(text, exe) && gen_stamp_text_current(text);
+        ok = stamp_lists(text, bounce) && stamp_lists(text, dat) && stamp_lists(text, exe) && stamp_lists(text, ml) &&
+             gen_stamp_text_current(text);
     free(text);
     input_log_suspend(was);
     return ok;
@@ -249,6 +251,7 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
     char *index = util_path_join(out_root, "docs/movelists/INDEX.md"), *bounce = util_path_join(repo_root, "src/pl_bounce.c");
     char *disc_dir = disc && *disc ? util_xstrdup(disc) : frame_data_default_disc_dir(repo_root);
     char *dat = frame_data_pl_dat_path(0, disc_dir); /* the first read of every build: the reference damage */
+    char *ml_dir = util_path_join(out_root, "ports/port/dist/movelists");
     bool all = !util_file_exists(index);
     if (!exe) {
         if (!input_log_exe_path(own, sizeof own)) util_die("gen_outputs_changed_chars: cannot get the path of this program");
@@ -260,8 +263,9 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
         bool take = all;
         for (size_t i = 0; i < (extra ? extra->n : 0) && !take; i++) take = extra->v[i] == id;
         if (!take) {
-            char *stamp = gen_outputs_stamp_path(out_root, id);
-            take = !stamp_ok(stamp, bounce, dat, exe);
+            char *stamp = gen_outputs_stamp_path(out_root, id), *ml = gen_outputs_char_file(ml_dir, id, ".ml");
+            take = !stamp_ok(stamp, bounce, dat, exe, ml);
+            free(ml);
             free(stamp);
         }
         if (take) VEC_PUSH(&out, id);
@@ -274,6 +278,7 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
         if (!seen) VEC_PUSH(&out, extra->v[i]);
     }
     gen_stamp_check_spans_note();
+    free(ml_dir);
     free(dat);
     free(disc_dir);
     free(bounce);
