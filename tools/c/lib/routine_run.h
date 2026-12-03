@@ -712,7 +712,7 @@ struct RrExpr {
     size_t n;
     CalcSym *words;
     size_t nwords;
-    const char *ta, *tb; /* && and ||: the source text of a and b (NULL in a tree built by the run) */
+    const char *ta, *tb; /* && and ||: the source text of a and b; RX_IDX: tb, the index's (NULL in a tree built by the run) */
 };
 const char *routine_run_expr_kind_name(int kind); /* "num", "flt", ... */
 

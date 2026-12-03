@@ -982,7 +982,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_get(m, obj, name, out);
     }
-    return rr_unknown("a field of a pointer the run does not hold");
+    return rr_unknown("a field of a pointer the run does not hold: %s", name);
 }
 
 /* Whether own is the own area (EF_WK( w )->work) of a live effect work of the run. */
@@ -1726,6 +1726,10 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
         return rr_static_ref_get(base.u.opaque, out);
     }
     if (rr_lw_ptr(base)) return rr_lw_ptr_load(m, base, idx, out); /* src/pls00_01.c:62-64 ofs_p[k] */
+    if (m->preview && rr_own_view(base)) { /* src/shl2d_02.c:155 rec[1], a struct of the own area */
+        if (idx.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
+        return rr_own_view_move(m, base, idx.u.i, out);
+    }
     if (routine_run_is_scratch(base)) {
         if (base.kind == CV_SCRATCH && base.u.scratch->vec_array[0]) {
             if (idx.kind != CV_INT || idx.u.i < 0 || idx.u.i >= 2)
@@ -1894,6 +1898,10 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
                                      obj.u.opaque->member, v);
         if (rr_field_view(obj)) return rr_field_view_set(m, obj.u.opaque, 0, v);
         if (rr_static_ref(obj)) return rr_static_ref_set(obj.u.opaque, v);
+        if (rr_own_view(obj)) { /* src/shl2d_02.c:155 *rec = rec[1] */
+            if (!rr_own_view(v)) return rr_unknown("a struct copy over a work's own area from something else");
+            return rr_own_view_copy(m, obj, v);
+        }
     }
     /* p[k] = v of a pointer to a member of a live effect's own area (src/pls00_01.c:51,87-88) */
     if (m->preview && target->kind == RX_IDX && target->a->kind == RX_ID) {
@@ -2535,6 +2543,8 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if ((st = routine_run_ev(m, n->a, vars, fn, &old)) != RS_OK) return st;
         if (m->preview && old.kind == CV_TBL && old.u.tbl->kind == 'p') {
             if ((st = rr_int_pointer(m, old, !strcmp(n->s, "++") ? 1 : -1, 0, &nv)) != RS_OK) return st;
+        } else if (m->preview && rr_own_view(old)) { /* src/shl2d_02.c:131 rec ++ */
+            if ((st = rr_own_view_move(m, old, !strcmp(n->s, "++") ? 1 : -1, &nv)) != RS_OK) return st;
         } else nv = old.kind == CV_INT ? calc_int(util_add(old.u.i, !strcmp(n->s, "++") ? 1 : -1)) : calc_none();
         if ((st = rr_store(m, n->a, nv, vars, fn)) != RS_OK) return st;
         *out = n->kind == RX_PRE ? nv : old;

@@ -82,6 +82,9 @@ RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVa
 /* view->name[idx] (idx -1: view->name) read, and stored through the own members at its bytes. */
 RrStatus rr_own_view_elem(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal *out);
 RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal v);
+/* view + k: the struct k on in the own area (rec ++, rec[k]); *dst = *src copies every member. */
+RrStatus rr_own_view_move(RrMachine *m, CalcVal view, int64_t k, CalcVal *out);
+RrStatus rr_own_view_copy(RrMachine *m, CalcVal dst, CalcVal src);
 /* v is a pointer to a member of a live effect's own area (RX_ADDR of &lw->member makes it). */
 bool rr_lw_ptr(CalcVal v);
 /* p[k] of such a pointer, read and stored: the own member k elements past p's member in the file's struct layout. */

@@ -559,6 +559,49 @@ bool rr_own_view(CalcVal v)
            !strcmp(v.u.opaque->label, "own_view");
 }
 
+/* The size of a struct of the file as the compiler lays it out: the end of its last member, rounded up to the
+ * alignment of its widest member (at most 4, as rrx_layout aligns them). */
+static int64_t lay_size(const RrLayout *l)
+{
+    int64_t end = 0, al = 1;
+    for (size_t i = 0; i < l->n; i++) {
+        const RrLayMember *c = &l->m[i];
+        int64_t a = c->size < 4 ? c->size : 4;
+        if (c->off + c->size * c->count > end) end = c->off + c->size * c->count;
+        if (a > al) al = a;
+    }
+    return (end + al - 1) / al * al;
+}
+
+/* The bytes of the own area: obj_mtx is a MATRIX of 0x40 bytes (include/pl_work.h:76-77, 088 to 0c8), or the own
+ * struct when that is larger; any other field holds the own struct only. */
+static int64_t own_field_size(const RrOpaque *o)
+{
+    int64_t s = lay_size(o->own_lay);
+    return !strcmp(o->member, "obj_mtx") && s < 0x40 ? 0x40 : s;
+}
+
+/* The own member holding the byte at off of the own area, the key of its element there and that element's first byte.
+ * The area holds records of the own struct one after another as far as the field goes (src/shl2d_02.c:8-14: four
+ * SHL2D_02_REC of 16 bytes in obj_mtx); an element of record r after the first is keyed "name[rec r]". */
+static const RrLayMember *own_at(const RrOpaque *o, int64_t off, StrBuf *key, int64_t *start)
+{
+    int64_t s = lay_size(o->own_lay);
+    if (off < 0 || s <= 0 || off >= own_field_size(o)) return NULL;
+    int64_t r = off / s, in = off % s;
+    for (size_t i = 0; i < o->own_lay->n; i++) {
+        const RrLayMember *c = &o->own_lay->m[i];
+        if (in < c->off || in >= c->off + c->size * c->count) continue;
+        int64_t k = (in - c->off) / c->size;
+        if (c->count > 1) sb_printf(key, "%s[%d]", c->name, (int)k);
+        else sb_printf(key, "%s", c->name);
+        if (r > 0) sb_printf(key, "[rec %d]", (int)r);
+        *start = r * s + c->off + k * c->size;
+        return c;
+    }
+    return NULL;
+}
+
 /* The bytes [off, off + size) of the own area, little-endian as the SH-4 stores them, from its integer members (an
  * element never written reads 0: src/hit_work.c:92 clears the work). false when a byte is not in an integer member
  * or its member's value is not held. */
@@ -567,17 +610,15 @@ static bool own_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t size
     uint32_t v = 0;
     RrLocal *l = routine_run_local_new(m->arena, o->owner);
     for (int64_t b = 0; b < size; b++) {
-        const RrLayMember *om = NULL;
-        for (size_t i = 0; i < o->own_lay->n && !om; i++) {
-            const RrLayMember *c = &o->own_lay->m[i];
-            if (off + b >= c->off && off + b < c->off + c->size * c->count) om = c;
-        }
-        if (!om || om->kind != LAY_INT) return false;
-        int64_t k = (off + b - om->off) / om->size, j = (off + b - om->off) % om->size;
         StrBuf key;
+        int64_t start;
         sb_init(&key);
-        if (om->count > 1) sb_printf(&key, "%s[%d]", om->name, (int)k);
-        else sb_printf(&key, "%s", om->name);
+        const RrLayMember *om = own_at(o, off + b, &key, &start);
+        if (!om || om->kind != LAY_INT) {
+            sb_free(&key);
+            return false;
+        }
+        int64_t j = off + b - start;
         CalcVal e = routine_run_local_get(l, calc_sym(key.s));
         sb_free(&key);
         if (e.kind != CV_INT) return false;
@@ -591,19 +632,18 @@ static bool own_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t size
 static bool own_float(RrMachine *m, const RrOpaque *o, int64_t off, CalcVal *out)
 {
     RrLocal *l = routine_run_local_new(m->arena, o->owner);
-    for (size_t i = 0; i < o->own_lay->n; i++) {
-        const RrLayMember *c = &o->own_lay->m[i];
-        if (c->kind != LAY_FLOAT || off < c->off || off >= c->off + 4 * c->count || (off - c->off) % 4) continue;
-        StrBuf key;
-        sb_init(&key);
-        if (c->count > 1) sb_printf(&key, "%s[%d]", c->name, (int)((off - c->off) / 4));
-        else sb_printf(&key, "%s", c->name);
+    StrBuf key;
+    int64_t start;
+    sb_init(&key);
+    const RrLayMember *om = own_at(o, off, &key, &start);
+    if (om && om->kind == LAY_FLOAT && start == off) {
         CalcVal v = routine_run_local_get(l, calc_sym(key.s));
         sb_free(&key);
         if (v.kind != CV_F32) return false;
         *out = v;
         return true;
     }
+    sb_free(&key);
     uint32_t bits;
     if (!own_bytes(m, o, off, 4, &bits)) return false;
     float f;
@@ -622,7 +662,22 @@ static RrStatus own_view_at(const RrOpaque *o, const char *name, int64_t idx, co
     if (idx < 0 && vm->count != 1) return rr_unknown("an array of a struct over a work's own area used whole: %s", name);
     if (idx >= vm->count) return rr_unknown("an index past the array of a struct over a work's own area: %s", name);
     *vm_out = vm;
-    *off = vm->off + (idx < 0 ? 0 : idx) * vm->size;
+    *off = o->row + vm->off + (idx < 0 ? 0 : idx) * vm->size; /* row: the struct's byte offset in the area */
+    return RS_OK;
+}
+
+/* view + k of a pointer to a struct over a work's own area (src/shl2d_02.c:131,154 rec ++, :155 rec[1]): the struct k
+ * on. As C allows, it may point one past the area's end, where it reads nothing. */
+RrStatus rr_own_view_move(RrMachine *m, CalcVal view, int64_t k, CalcVal *out)
+{
+    const RrOpaque *o = view.u.opaque;
+    int64_t row = o->row + k * lay_size(o->lay);
+    if (row < 0 || row > own_field_size(o))
+        return rr_unknown("a struct pointer moved outside a work's own area: %s", o->member);
+    RrOpaque *n = routine_run_opaque_new(m->arena, o->label);
+    *n = *o;
+    n->row = row;
+    *out = routine_run_val_opaque(n);
     return RS_OK;
 }
 
@@ -662,19 +717,6 @@ RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVa
     return rr_own_view_elem(m, view, name, -1, out);
 }
 
-/* The own member that holds the byte at off, and the key of its element there. */
-static const RrLayMember *own_member_at(const RrOpaque *o, int64_t off, StrBuf *key)
-{
-    for (size_t i = 0; i < o->own_lay->n; i++) {
-        const RrLayMember *c = &o->own_lay->m[i];
-        if (off < c->off || off >= c->off + c->size * c->count) continue;
-        if (c->count > 1) sb_printf(key, "%s[%d]", c->name, (int)((off - c->off) / c->size));
-        else sb_printf(key, "%s", c->name);
-        return c;
-    }
-    return NULL;
-}
-
 /* Store bits (or an unknown value, known false) in the bytes [off, off + size) of the own area's integer members. An
  * element the store covers only in part keeps its other bytes, which must then be held. */
 static bool own_put_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t size, uint32_t bits, bool known)
@@ -682,13 +724,13 @@ static bool own_put_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t 
     RrLocal *l = routine_run_local_new(m->arena, o->owner);
     for (int64_t b = 0; b < size;) {
         StrBuf key;
+        int64_t start; /* the element's first byte */
         sb_init(&key);
-        const RrLayMember *om = own_member_at(o, off + b, &key);
+        const RrLayMember *om = own_at(o, off + b, &key, &start);
         if (!om || om->kind != LAY_INT) {
             sb_free(&key);
             return false;
         }
-        int64_t start = om->off + (off + b - om->off) / om->size * om->size; /* the element's first byte */
         CalcSym k = calc_sym(key.s);
         sb_free(&key);
         bool whole = start >= off && start + om->size <= off + size;
@@ -711,9 +753,10 @@ static bool own_put_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t 
 static bool own_put_float(RrMachine *m, const RrOpaque *o, int64_t off, CalcVal v)
 {
     StrBuf key;
+    int64_t start;
     sb_init(&key);
-    const RrLayMember *om = own_member_at(o, off, &key);
-    if (om && om->kind == LAY_FLOAT && (off - om->off) % 4 == 0) {
+    const RrLayMember *om = own_at(o, off, &key, &start);
+    if (om && om->kind == LAY_FLOAT && start == off) {
         if (v.kind == CV_INT) v = calc_f32((float)v.u.i);
         if (v.kind == CV_DBL) v = calc_f32((float)v.u.d);
         calc_map_set(o->owner->local, calc_sym(key.s), v.kind == CV_F32 ? v : calc_none());
@@ -755,6 +798,27 @@ RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t i
         return rr_unknown("a pointer store over a work's own area: %s", name);
     }
     return ok ? RS_OK : rr_unknown("a store over a work's own area the run does not lay out: %s", name);
+}
+
+/* *dst = *src of two pointers to the same struct over own areas (src/shl2d_02.c:155 *rec = rec[1]): every member
+ * element is copied, and one the run does not hold is not held in dst either. */
+RrStatus rr_own_view_copy(RrMachine *m, CalcVal dst, CalcVal src)
+{
+    const RrLayout *lay = dst.u.opaque->lay;
+    if (src.u.opaque->lay != lay) return rr_unknown("a struct copy between different structs over a work's own area");
+    for (size_t i = 0; i < lay->n; i++) {
+        const RrLayMember *c = &lay->m[i];
+        if (c->kind == LAY_PTR) return rr_unknown("a struct copy of a pointer member over a work's own area: %s", c->name);
+        for (int64_t e = 0; e < c->count; e++) {
+            int64_t idx = c->count > 1 ? e : -1;
+            CalcVal v;
+            RrStatus st = rr_own_view_elem(m, src, c->name, idx, &v);
+            if (st == RS_UNKNOWN && c->kind != LAY_VEC3) v = calc_none();
+            else if (st != RS_OK) return st;
+            if ((st = rr_own_view_set(m, dst, c->name, idx, v)) != RS_OK) return st;
+        }
+    }
+    return RS_OK;
 }
 
 /* int_tables as C reads them, for a preview: a table declared [A][B] whose initializer lists A * B values without

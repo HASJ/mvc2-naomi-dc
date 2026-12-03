@@ -788,7 +788,7 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
     RrStatus st;
     Fe e;
     CalcMap *vars;
-    if (!(i >= 0 && i < (int64_t)t->items.n)) return rr_unknown("an index past the end of the float table %s", t->name);
+    if (!(i >= 0 && i < (int64_t)t->items.n)) return rr_unknown("an index past the end of the float table %s: %lld of %zu", t->name, (long long)i, t->items.n);
     if (t->values && calc_intmap_get(t->values, i, &v) && v.kind != CV_NONE) {
         *out = v;
         return RS_OK;
@@ -884,7 +884,7 @@ RrStatus rrf_struct_member(RrMachine *m, const RrfRef *s, const char *name, Calc
 RrStatus rrf_element(RrMachine *m, RrfTable *t, int64_t off, CalcVal *out)
 {
     if (t->has_members) {
-        if (!(off >= 0 && off < (int64_t)t->items.n)) return rr_unknown("an index past the end of the float table %s", t->name);
+        if (!(off >= 0 && off < (int64_t)t->items.n)) return rr_unknown("an index past the end of the float table %s: %lld of %zu", t->name, (long long)off, t->items.n);
         *out = rrf_val_fstruct(rrf_ref_new(m->arena, t, off, 0, NULL));
         return RS_OK;
     }
@@ -957,6 +957,7 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
     int64_t i = 0;
     RrStatus st = fe_int(iv, &i);
     if (st != RS_OK) return st;
+    if (e->m->preview && rr_own_view(base)) return rr_own_view_move(e->m, base, i, out); /* src/shl2d_02.c:155 rec[1] */
     if (base.kind == CV_SCRATCH && base.u.scratch->vec_array[0]) {
         if (i < 0 || i >= 2) return rr_unknown("automatic vector index out of bounds");
         *out = routine_run_val_scratch(base.u.scratch->vec_array[i]);
@@ -975,7 +976,7 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
-        if (!(i >= 0 && i < r->dims[0])) return rr_unknown("an index past the end of the float table %s", r->tab_name);
+        if (!(i >= 0 && i < r->dims[0])) return rr_unknown("an index past the end of the float table %s: %lld of %lld", r->tab_name, (long long)i, (long long)r->dims[0]);
         for (int d = 1; d < r->ndims; d++) inner = util_mul(inner, r->dims[d]);
         off = util_add(r->off, util_mul(util_mul(i, inner), rrf_stride(r->tab)));
         if (r->ndims > 1) {
@@ -2244,6 +2245,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             }
         }
         if ((st = fe_ev(e, n->a, &base)) != RS_OK || (st = fe_ev(e, n->b, &iv)) != RS_OK) return st;
+        if (iv.kind == CV_NONE && n->tb && !rr_lw_ptr(base)) /* name the index (src/shl17_00.c:281 beam_lv[0]) */
+            return rr_unknown("a float table index the run does not hold: %s", n->tb);
         return fe_index(e, base, iv, out);
     }
     case RX_DEREF: {
@@ -2363,6 +2366,9 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = fe_ev(e, n->a, &old)) != RS_OK) return st;
         if (old.kind == CV_FPTR) {
             if ((st = fe_move_pointer(m, old.u.fref, inc ? 1 : -1, false, &nw)) != RS_OK) return st;
+        }
+        else if (m->preview && rr_own_view(old)) { /* src/shl2d_02.c:131 rec ++ */
+            if ((st = rr_own_view_move(m, old, inc ? 1 : -1, &nw)) != RS_OK) return st;
         }
         else if (old.kind == CV_NONE) nw = calc_none();
         else if ((st = rrf_arith(inc ? "+" : "-", old, calc_int(1), &nw)) != RS_OK) return st;

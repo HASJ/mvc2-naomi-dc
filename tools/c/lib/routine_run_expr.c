@@ -454,11 +454,14 @@ static const RrExpr *p_postfix(Parser *p)
             VEC_FREE(&args);
             e = x;
         } else if (take1(p, "[")) {
+            size_t from = p->i;
             const RrExpr *idx = p_comma(p);
+            const char *text = span_text(p, from, p->i);
             if (!idx || !need(p, "]")) return NULL;
             x = node(RX_IDX);
             x->a = e;
             x->b = idx;
+            x->tb = text; /* the index's own text, for a reason */
             e = x;
         } else if (is_op(peek(p, 0), "->") || is_op(peek(p, 0), ".")) {
             bool arrow = is_op(peek(p, 0), "->");

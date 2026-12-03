@@ -802,6 +802,29 @@ static void test_stays_lost_12(const StRows *g)
     test_lost_names(g, "Hypers", "Plasma Field", "shl12_00", "a static the run does not hold: shl12_00_time");
 }
 
+/* Rowan, group 3: records over a work's own area. Shuma-Gorath's after-images keep four SHL2D_02_REC in obj_mtx and
+ * walk them with rec ++ (src/shl2d_02.c:8-14,126-137); the first is then lost where pl_char_set2 asks for frame
+ * cg_flag1 = 1 of animation 21:6, whose one row is followed by its CG_NEXT word (data/char_2d.c:1773-1776). */
+static void test_records_2d(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a write through a pointer the run does not hold");
+    test_lost_names(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a frame past the end of animation 21:6: 1");
+}
+/* Character 0x17's assist Viper Beam: an assist never runs beam_lv_ck past team_no (src/s_pl17.c:1811-1813) nor the
+ * command checks that clear beam_lv (:142,188), so the head's index is what an earlier beam left. */
+static void test_stays_lost_17_assist(const StRows *g)
+{
+    test_lost_names(g, "Assists", "Viper Beam (L)", "shl17_00",
+                    "a float table index the run does not hold: PL17_LW( ew->master_w )->beam_lv[0]");
+}
+/* Captain Commando's Captain Sword: the first chain work reads shl38_02_head_tbl at dir 0xff, both its and the head's
+ * dir from their init (src/shl38_02.c:45,103,350,363), past the table's 36 values. */
+static void test_stays_lost_38(const StRows *g)
+{
+    test_lost_names(g, "Hypers", "Captain Sword", "shl38_02",
+                    "an index past the end of the float table shl38_02_head_tbl: 510 of 36");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -845,6 +868,12 @@ void suite_shot_tracks(void)
     test_quake_04();
     test_screen_06_14();
     test_floats_g4();
+    if (rows_open(&p2, 0x2d)) test_records_2d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_stays_lost_17_assist(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_stays_lost_38(&p2);
+    rows_close(&p2);
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);
