@@ -684,6 +684,9 @@ bool pl_dat_render_sprite_indexed(PlDatArchive *a, int64_t spr_no, PlIndexed *ou
                 int sx = p->flip_h ? (p->w - 1 - dx) : dx;
                 unsigned cidx = p->idx[src_row + (size_t)sx];
                 if (cidx == 0) continue;
+                /* The first part of the list wins an overlap, as in the game: sprite_put (src/sprite.c) draws every part at one z with
+                 * spr_attr 0x400 or 0x1400, depth RD_GREATER (ports/port/nl/nl_sprite.c), so a later part fails the test. */
+                if (buf[dst_row + (size_t)((p->x0 - ps.min_x) + dx)]) continue;
                 buf[dst_row + (size_t)((p->x0 - ps.min_x) + dx)] = (bank << 4) | cidx;
             }
         }
@@ -736,6 +739,8 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
                 c = pal->c[cidx];
                 if (c.a == 0) continue;
                 d4 = (dst_row + (size_t)((p->x0 - min_x) + dx)) * 4;
+                /* the first part wins an overlap (see pl_dat_render_sprite_indexed) */
+                if (buf[d4 + 3]) continue;
                 buf[d4] = c.r;
                 buf[d4 + 1] = c.g;
                 buf[d4 + 2] = c.b;
