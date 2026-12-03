@@ -293,7 +293,14 @@ typedef struct RrScratch {
     CalcVal xyz[3];
     struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
 } RrScratch;
-typedef struct RrOpaque { CalcSym label; int64_t row; } RrOpaque; /* one per construction; row is -1 unless a bounded animation identity */
+typedef struct RrOpaque {
+    CalcSym label;
+    int64_t row;    /* -1 unless a bounded animation identity */
+    RrWork *owner;  /* label "lw_member": the own area (EF_WK( w )->work) of a live effect whose member it points at;
+                     * label "field_view": the work whose field it points into */
+    CalcSym member; /* label "lw_member" or "field_view": that member or field */
+    int64_t width;  /* label "field_view": the ROUTINE_RUN_WIDTH of the element it reads; row is its byte offset in the field */
+} RrOpaque; /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
     CalcSet *written;

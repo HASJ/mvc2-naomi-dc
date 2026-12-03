@@ -426,6 +426,15 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
     if (fx->preview_released_line == stem) fx->preview_released_line = NULL;
 
     f = routine_run_effects_file(stem);
+    if (m->preview && (!f || !smap_get(f->funcs, name, NULL))) {
+        /* A set routine kept in another of the character's effect files (pls06_01.c defines shl06_01_set2):
+         * its works are that file's. */
+        const RrxFile *home = routine_run_effects_func_home(name);
+        if (home) {
+            f = home;
+            stem = home->stem;
+        }
+    }
     has_type = routine_run_shot_type_of(stem, args, n, &stype);
     {
         RrxSpawned rec = {m->tick, stem, has_type, stype, false};

@@ -2,7 +2,9 @@
  * preview's tick clock, and the fighter's position after each pass. Ryu's Shinkuu Hadouken (a hyper with a flash in the
  * middle) has shots; his first modeled normal has none. Shots that outlive the move go on in the tail; Hyper Grav,
  * which has its own tail, does not get the general one. With the fighter at its round-start x, the
- * Shinkuu Hadouken beam has a horizontal position on every tick. */
+ * Shinkuu Hadouken beam has a horizontal position on every tick. Cyclops's beams (Super Optic Blast, Optic Sweep,
+ * Mega Optic Blast) and Morrigan's Finishing Shower each have a shot followed to its free with its animation rows, and
+ * none of their shots is lost for a reason the runner now models. */
 #include "move_preview.h"
 #include "routine_run_effects.h"
 #include "editor_data.h"
@@ -169,8 +171,60 @@ static void test_normal(const StRows *g)
     CHECK(found);
 }
 
+/* A move's tracks of the files stem_prefix names: at least one is followed to its free with an animation row on every
+ * tick, and none is lost for any of the reasons in gone (substrings, NULL-terminated), which the run now models. */
+static void test_followed(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                          const char *const *gone)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    bool freed = false;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        for (const char *const *r = gone; *r; r++)
+            if (s->why && strstr(s->why, *r)) {
+                fprintf(stderr, "shot_tracks: %s %s: %s lost: %s\n", category, label, s->stem, s->why);
+                CHECK(false);
+            }
+        if (s->end != RR_SHOT_FREED || !s->ticks.n) continue;
+        bool rows = true;
+        for (size_t k = 0; k < s->ticks.n; k++) rows = rows && s->ticks.v[k].row >= 0;
+        freed = freed || rows;
+    }
+    if (!freed) fprintf(stderr, "shot_tracks: %s %s: no %s track freed with its rows\n", category, label, stem_prefix);
+    CHECK(freed);
+    move_preview_free(&p);
+}
+
+/* Cyclops's beams (shl06_01, whose set2 routine is in pls06_01.c, and shl06_02) and Morrigan's Finishing Shower
+ * (shl03_01): the losses the runner models now do not come back. */
+static void test_cyclops(const StRows *g)
+{
+    static const char *const beam[] = {"beam_st", "a dereference the run does not read", "SHL06_01_LW",
+                                       "argument the run does not hold: row", NULL};
+    test_followed(g, "Hypers", "Super Optic Blast", "shl06_01", beam);
+    test_followed(g, "Specials", "Optic Sweep", "shl06_01", beam);
+    test_followed(g, "Hypers", "Mega Optic Blast", "shl06_02", beam);
+}
+
+static void test_morrigan(const StRows *g)
+{
+    static const char *const shower[] = {"BODY_SIZE_SET", "ef_char_set", NULL};
+    test_followed(g, "Hypers", "Finishing Shower", "shl03_01", shower);
+}
+
 void suite_shot_tracks(void)
 {
+    StRows cyclops;
+    if (rows_open(&cyclops, 0x06)) test_cyclops(&cyclops);
+    rows_close(&cyclops);
+    StRows morrigan;
+    if (rows_open(&morrigan, 0x03)) test_morrigan(&morrigan);
+    rows_close(&morrigan);
     StRows ryu;
     if (rows_open(&ryu, 0x00)) {
         test_shinkuu(&ryu);

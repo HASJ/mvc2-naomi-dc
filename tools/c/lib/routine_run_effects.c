@@ -13,6 +13,7 @@
 #include "routine_run.h"
 #include "routine_run_effects.h"
 #include "routine_run_float.h"
+#include "routine_run_priv.h"
 
 static const int WALK_FREE[] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST, RRX_W_DM};
 
@@ -182,6 +183,151 @@ bool routine_run_effects_anchored(const char *text)
     return ok;
 }
 
+/* ---- the preview's tables ---- */
+
+static CItem citem_copy(const CItem *src)
+{
+    CItem c = *src;
+    c.text = src->text ? util_xstrdup(src->text) : NULL;
+    c.items = NULL;
+    if (src->n) {
+        c.items = util_xcalloc(src->n, sizeof *c.items);
+        for (size_t i = 0; i < src->n; i++) c.items[i] = citem_copy(&src->items[i]);
+    }
+    return c;
+}
+
+static void citem_set_width(CItem *item, unsigned bits, bool is_unsigned)
+{
+    if (item->text) return;
+    item->pointer_bits = bits;
+    item->pointer_unsigned = is_unsigned;
+    for (size_t i = 0; i < item->n; i++) citem_set_width(&item->items[i], bits, is_unsigned);
+}
+
+static bool int_type_width(const char *ty, unsigned *bits, bool *is_unsigned)
+{
+    *is_unsigned = ty[0] == 'U';
+    if (!strcmp(ty, "Sint8") || !strcmp(ty, "Uint8")) *bits = 8;
+    else if (!strcmp(ty, "Sint16") || !strcmp(ty, "Uint16")) *bits = 16;
+    else if (!strcmp(ty, "Sint32") || !strcmp(ty, "Uint32")) *bits = 32;
+    else return false;
+    return true;
+}
+
+/* int_tables as C reads them, for a preview: a table declared [A][B] whose initializer lists A * B values without
+ * inner braces (shl06_01.c: shl06_01_pos_tbl[16][2]) is nested into A rows of B; a table of pointers whose
+ * entries are each a table of the file or a row of one (shl06_01_ofs_b_tbl[16] = { shl06_01_ofs_b[0], ... }) holds
+ * copies of those rows. Any other shape stays as int_tables has it, or absent. */
+static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *text)
+{
+    static const char *types = "(Uint8|Uint16|Uint32|Sint8|Sint16|Sint32)";
+    StrBuf pat;
+    PyReIter *it;
+    PyReMatch *m;
+    size_t ti = 0;
+    const char *tk;
+    SmapVal tv;
+    smap_init(out);
+    while (smap_next(tables, &ti, &tk, &tv)) {
+        CItem *c = util_xmalloc(sizeof *c);
+        *c = citem_copy(tv.p);
+        smap_set(out, tk, smap_val_p(c));
+    }
+    sb_init(&pat);
+    sb_printf(&pat, "(?:static\\s+)?(?:const\\s+)?%s\\s+(\\w+)\\s*\\[\\s*(\\d+)\\s*\\]\\s*\\[\\s*(\\d+)\\s*\\]\\s*=\\s*\\{", types);
+    it = pyre_finditer(pyre_cached(pat.s, 0), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *name = pyre_m_group(m, 2), *sa = pyre_m_group(m, 3), *sb = pyre_m_group(m, 4);
+        size_t a = strtoul(sa, NULL, 10), b = strtoul(sb, NULL, 10);
+        SmapVal cv;
+        if (a && b && smap_get(out, name, &cv)) {
+            CItem *c = cv.p;
+            bool flat = c->n == a * b;
+            for (size_t i = 0; flat && i < c->n; i++) flat = c->items[i].text != NULL;
+            if (flat) {
+                CItem *rows = util_xcalloc(a, sizeof *rows);
+                for (size_t r = 0; r < a; r++) {
+                    rows[r].items = util_xcalloc(b, sizeof *rows[r].items);
+                    rows[r].n = b;
+                    rows[r].pointer_bits = c->pointer_bits;
+                    rows[r].pointer_unsigned = c->pointer_unsigned;
+                    for (size_t k = 0; k < b; k++) rows[r].items[k] = c->items[r * b + k];
+                }
+                free(c->items);
+                c->items = rows;
+                c->n = a;
+            }
+        }
+        free(name);
+        free(sa);
+        free(sb);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    sb_clear(&pat);
+    sb_printf(&pat, "(?:static\\s+)?(?:const\\s+)?%s\\s*\\*\\s*(\\w+)\\s*\\[\\s*(\\d*)\\s*\\]\\s*=\\s*\\{", types);
+    it = pyre_finditer(pyre_cached(pat.s, 0), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        int64_t start = pyre_m_end(m, 0) - 1;
+        int64_t end = csrc_match_brace(text, start);
+        char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *size = pyre_m_group(m, 3);
+        unsigned bits = 0;
+        bool uns = false;
+        if (end > start && int_type_width(ty, &bits, &uns) && !smap_get(out, name, NULL)) {
+            char *body = util_xstrndup(text + start + 1, (size_t)(end - start - 1));
+            CItem list = csrc_brace_items(body);
+            bool ok = list.n > 0 && (!size[0] || list.n == strtoul(size, NULL, 10));
+            CItem *rows = ok ? util_xcalloc(list.n, sizeof *rows) : NULL;
+            for (size_t i = 0; ok && i < list.n; i++) {
+                PyReMatch *e = list.items[i].text
+                    ? pyre_fullmatch(pyre_cached("\\s*(\\w+)\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*", 0), list.items[i].text, 0, PYRE_END)
+                    : NULL;
+                ok = false;
+                if (e) {
+                    char *tn = pyre_m_group(e, 1);
+                    SmapVal rv;
+                    if (smap_get(out, tn, &rv)) {
+                        const CItem *src = rv.p;
+                        if (pyre_m_start(e, 2) >= 0) {
+                            char *ix = pyre_m_group(e, 2);
+                            size_t k = strtoul(ix, NULL, 10);
+                            free(ix);
+                            if (k < src->n && !src->items[k].text) src = &src->items[k];
+                            else src = NULL;
+                        }
+                        if (src && !src->text && src->pointer_bits == bits && src->pointer_unsigned == uns) {
+                            rows[i] = citem_copy(src);
+                            ok = true;
+                        }
+                    }
+                    free(tn);
+                    pyre_match_free(e);
+                }
+                if (!ok)
+                    for (size_t j = 0; j < i; j++) csrc_item_free(&rows[j]);
+            }
+            if (ok) {
+                CItem *c = util_xcalloc(1, sizeof *c);
+                c->items = rows;
+                c->n = list.n;
+                citem_set_width(c, bits, uns);
+                smap_set(out, name, smap_val_p(c));
+            } else {
+                free(rows);
+            }
+            csrc_item_free(&list);
+            free(body);
+        }
+        free(ty);
+        free(name);
+        free(size);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    sb_free(&pat);
+}
+
 /* ---- _file ---- */
 
 static StrMap files_cache;
@@ -273,6 +419,7 @@ const RrxFile *routine_run_effects_file(const char *stem)
 
     f->anchored = routine_run_effects_anchored(text);
     f->int_tables = csrc_parse_int_tables(text);
+    rrx_preview_tables(&f->int_tables_pv, &f->int_tables, text);
 
     f->lw_macros = calc_set_new();
     collect_lw_macros(f->lw_macros, text);
@@ -304,6 +451,57 @@ const RrxFile *routine_run_effects_file(const char *stem)
     f->stripped = text;
     smap_set(&files_cache, stem, smap_val_p(f));
     return f;
+}
+
+/* ---- func_home ---- */
+
+static StrMap home_cache;
+static bool home_init;
+static bool ends_with_c(const char *s);
+
+static bool head_is_static(const char *head)
+{
+    while (*head == ' ' || *head == '\t') head++;
+    return !strncmp(head, "static", 6) && !isalnum((unsigned char)head[6]) && head[6] != '_';
+}
+
+const RrxFile *routine_run_effects_func_home(const char *name)
+{
+    SmapVal sv;
+    const RrxFile *home = NULL;
+    char cid[3];
+    if (!home_init) {
+        smap_init(&home_cache);
+        home_init = true;
+    }
+    if (smap_get(&home_cache, name, &sv)) return sv.p;
+    if (strlen(name) > 5 && (!strncmp(name, "shl", 3) || !strncmp(name, "pls", 3) || !strncmp(name, "SHL", 3) ||
+                             !strncmp(name, "PLS", 3)) &&
+        isxdigit((unsigned char)name[3]) && isxdigit((unsigned char)name[4])) {
+        char *srcdir = util_path_join(calc_root(), "src");
+        StrList files = util_list_dir(srcdir, "*.c");
+        cid[0] = (char)tolower((unsigned char)name[3]);
+        cid[1] = (char)tolower((unsigned char)name[4]);
+        cid[2] = 0;
+        for (size_t i = 0; i < files.n && !home; i++) {
+            const char *fname = files.v[i];
+            size_t len = strlen(fname);
+            char *stem;
+            const RrxFile *f;
+            SmapVal fv;
+            if (len < 8 || !ends_with_c(fname) || (strncmp(fname, "shl", 3) && strncmp(fname, "pls", 3)) ||
+                fname[3] != cid[0] || fname[4] != cid[1] || fname[5] != '_')
+                continue;
+            stem = util_xstrndup(fname, len - 2);
+            f = routine_run_effects_file(stem);
+            free(stem);
+            if (f && smap_get(f->funcs, name, &fv) && !head_is_static(((const CFunc *)fv.p)->head)) home = f;
+        }
+        strlist_free(&files);
+        free(srcdir);
+    }
+    smap_set(&home_cache, name, smap_val_p((void *)home));
+    return home;
 }
 
 /* ---- const_writes ---- */
@@ -428,9 +626,56 @@ static bool ends_with_c(const char *s)
     return n >= 2 && s[n - 2] == '.' && (s[n - 1] == 'c' || s[n - 1] == 'C');
 }
 
-const StrMap *routine_run_effects_lw_writers(int char_id)
+/* The identifiers the file declares as pointers to a *_LOCAL_W type other than the fighter's (fighter_type,
+ * "PL06_LOCAL_W") and never as anything else that holds a pointer: a parameter or variable `SHL06_01_LOCAL_W *lw`. */
+static CalcSet *other_local_ptrs(const char *stripped, const char *fighter_type)
 {
-    char key[32], tag[16], own[32];
+    CalcSet *other = calc_set_new(), *mixed = calc_set_new(), *out = calc_set_new();
+    PyReIter *it = pyre_finditer(pyre_cached("\\b(\\w+)\\s*\\*\\s*(\\w+)\\s*[,;=)\\[]", 0), stripped, 0, PYRE_END);
+    PyReMatch *m;
+    size_t si = 0;
+    CalcSym s;
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *ty = pyre_m_group(m, 1), *id = pyre_m_group(m, 2);
+        size_t n = strlen(ty);
+        bool local = n > 8 && !strcmp(ty + n - 8, "_LOCAL_W") && strcmp(ty, fighter_type);
+        calc_set_add(local ? other : mixed, calc_sym(id));
+        free(ty);
+        free(id);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    while (calc_set_next(other, &si, &s))
+        if (!calc_set_has(mixed, s)) calc_set_add(out, s);
+    calc_set_free(other);
+    calc_set_free(mixed);
+    return out;
+}
+
+/* The identifier a member write goes through: the word before the match's "->" (groups 1 and 3 of
+ * routine_run_foreign_write_re) or after its ++/-- (group 2); NULL when it is not a plain identifier. */
+static char *write_base(const char *text, const PyReMatch *m, int group)
+{
+    const char *a, *b;
+    if (group == 2) {
+        a = text + pyre_m_start(m, 0);
+        while (*a == '+' || *a == '-' || isspace((unsigned char)*a)) a++;
+        b = a;
+        while (isalnum((unsigned char)*b) || *b == '_') b++;
+    } else {
+        b = text + pyre_m_start(m, 0);
+        while (b > text && isspace((unsigned char)b[-1])) b--;
+        a = b;
+        while (a > text && (isalnum((unsigned char)a[-1]) || a[-1] == '_')) a--;
+        if (a > text && (a[-1] == '.' || a[-1] == '>')) return NULL; /* a->b->member: not a plain identifier */
+    }
+    if (a == b || isdigit((unsigned char)*a)) return NULL;
+    return util_xstrndup(a, (size_t)(b - a));
+}
+
+const StrMap *routine_run_effects_lw_writers(int char_id, bool typed)
+{
+    char key[32], tag[16], own[32], ftype[32];
     SmapVal sv;
     StrMap *hit;
     char *srcdir;
@@ -440,18 +685,20 @@ const StrMap *routine_run_effects_lw_writers(int char_id)
         smap_init(&lw_writers_cache);
         lw_writers_init = true;
     }
-    snprintf(key, sizeof key, "%d", char_id);
+    snprintf(key, sizeof key, "%d%s", char_id, typed ? "t" : "");
     if (smap_get(&lw_writers_cache, key, &sv)) return sv.p;
 
     hit = util_xmalloc(sizeof *hit);
     smap_init(hit);
     snprintf(tag, sizeof tag, "PL%02X_L", (unsigned)(char_id & 0xFF));
     snprintf(own, sizeof own, "s_pl%02x.c", (unsigned)(char_id & 0xFF));
+    snprintf(ftype, sizeof ftype, "PL%02X_LOCAL_W", (unsigned)(char_id & 0xFF));
     srcdir = util_path_join(calc_root(), "src");
     files = util_list_dir(srcdir, "*.c");
     for (size_t i = 0; i < files.n; i++) {
         const char *fname = files.v[i];
         char *fpath, *raw, *stripped;
+        CalcSet *others;
         PyReIter *it;
         PyReMatch *m;
         CalcSym stem;
@@ -467,12 +714,15 @@ const StrMap *routine_run_effects_lw_writers(int char_id)
         stripped = csrc_strip_comments(raw);
         free(raw);
         stem = calc_sym_n(fname, strlen(fname) - 2);
+        others = typed ? other_local_ptrs(stripped, ftype) : NULL;
         it = pyre_finditer(routine_run_foreign_write_re(), stripped, 0, PYRE_END);
         while ((m = pyre_iter_next(it)) != NULL) {
             char *member = NULL;
             for (int g = 1; g <= m->ngroups; g++) {
                 if (pyre_m_start(m, g) >= 0) {
-                    member = pyre_m_group(m, g);
+                    char *base = others ? write_base(stripped, m, g) : NULL;
+                    if (!base || !calc_set_has(others, calc_sym(base))) member = pyre_m_group(m, g);
+                    free(base);
                     break;
                 }
             }
@@ -490,6 +740,7 @@ const StrMap *routine_run_effects_lw_writers(int char_id)
             }
             pyre_match_free(m);
         }
+        if (others) calc_set_free(others);
         pyre_iter_free(it);
         free(stripped);
     }
@@ -735,6 +986,52 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
         *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
         return RS_OK;
     }
+    /* NAME( w ) of a file macro `#define NAME( w ) ( ( T * )&( w )->field )` (shl06_00.c:9 SHL06_00_FLASH, pls0d_00.c:8
+     * PLS0D_00_ANIM): a T pointer into that work field, read and written through its bytes (routine_run_field_view). */
+    if (m->preview && m->fx && m->fx->cur_file && m->fx->cur_file->stripped && n == 1 && routine_run_is_work(args[0])) {
+        StrBuf pat;
+        PyReMatch *dm;
+        sb_init(&pat);
+        sb_printf(&pat, "^[ \\t]*#[ \\t]*define[ \\t]+%s[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*\\([ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\*[ \\t]*\\)"
+                        "[ \\t]*&[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*->[ \\t]*(\\w+)[ \\t]*\\)[ \\t]*$", name);
+        dm = pyre_search(pyre_cached(pat.s, PYRE_M), m->fx->cur_file->stripped, 0, PYRE_END);
+        sb_free(&pat);
+        if (dm) {
+            char *param = pyre_m_group(dm, 1), *ty = pyre_m_group(dm, 2), *use = pyre_m_group(dm, 3), *field = pyre_m_group(dm, 4);
+            unsigned bits = 0;
+            bool uns = false;
+            SmapVal fw;
+            bool ok = !strcmp(param, use) && int_type_width(ty, &bits, &uns) &&
+                      smap_get(rr_header_types("pl_work.h"), field, &fw) &&
+                      bits <= (unsigned)routine_run_width_bits(fw.i);
+            if (ok) {
+                RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("field_view"));
+                o->owner = args[0].u.work;
+                o->member = calc_sym(field);
+                o->row = 0;
+                o->width = ROUTINE_RUN_WIDTH(bits, !uns);
+                *out = routine_run_val_opaque(o);
+                *taken = true;
+            }
+            free(param);
+            free(ty);
+            free(use);
+            free(field);
+            pyre_match_free(dm);
+            if (ok) return RS_OK;
+        }
+    }
+    /* A routine of another of the character's effect files, called from an effect's code (shl06_00_move calls
+     * shl06_01_flash, defined in shl06_01.c): it runs in its own file. Set routines go through the spawn path. */
+    if (m->preview && m->fx && m->fx->cur_file) {
+        PyReMatch *sm = pyre_match(rr_spawn_re(), name, 0, PYRE_END);
+        const RrxFile *home = sm ? NULL : routine_run_effects_func_home(name);
+        pyre_match_free(sm);
+        if (home && home != m->fx->cur_file) {
+            *taken = true;
+            return rrx_in_file_call(m, m->fx, home, m->fighter, name, args, n, out);
+        }
+    }
     return RS_OK;
 }
 
@@ -851,7 +1148,7 @@ RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *wor
     m->funcs = f->funcs;
     m->statics = statics;
     m->consts = consts;
-    m->int_tables = &f->int_tables;
+    m->int_tables = m->preview ? &f->int_tables_pv : &f->int_tables;
     fx->cur_file = f;
     StrMap web_tables;
     /* shl30_03.c:40 declares shl30_01_circle extern; shl30_01.c:73 defines it. */
@@ -859,7 +1156,7 @@ RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *wor
     bool web_import = m->preview && (!strcmp(f->stem,"pls0c_04") || circle_import);
     if (web_import) {
         const RrxFile *shared = routine_run_effects_file(circle_import ? "shl30_01" : "pls0c_02");
-        smap_copy(&web_tables,&f->int_tables);
+        smap_copy(&web_tables,m->int_tables);
         const char *names[] = {"pls0c_02_ofs","pls0c_02_char_tbl","shl30_01_circle"};
         for (size_t i=0;shared && i<sizeof names/sizeof *names;i++)
             if (smap_get(&shared->int_tables,names[i],&sv))
@@ -942,7 +1239,7 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
     pending_free(m->pending);
     m->pending = pending;
 
-    writers = routine_run_effects_lw_writers((int)m->data->char_id);
+    writers = routine_run_effects_lw_writers((int)m->data->char_id, m->preview);
     followed = calc_set_new();
     spawned = calc_set_new();
     for (size_t i = 0; i < fx->spawned.n; i++) {

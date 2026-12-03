@@ -911,9 +911,8 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = routine_run_val_work(next);
             return RS_OK;
         }
+        /* hit_work.c:98-155: a live work's neighbours in its list are the run's own links. */
         if (m->preview && w->fx && w->fx->linked &&
-            (!strcmp(w->fx->stem,"pls0e_01") || !strcmp(w->fx->stem,"pls0c_04") ||
-             (m->data->char_id == 0x30 && (!strcmp(w->fx->stem,"shl30_03") || !strcmp(w->fx->stem,"shl30_01")))) &&
             (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
             RrWork *neighbor = !strcmp(name,"before_w") ? w->fx->before : w->fx->behind;
             *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
@@ -963,6 +962,84 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         return routine_run_obj_get(m, obj, name, out);
     }
     return rr_unknown("a field of a pointer the run does not hold");
+}
+
+/* Whether own is the own area (EF_WK( w )->work) of a live effect work of the run. */
+static bool rr_fx_own_live(const RrMachine *m, const RrWork *own)
+{
+    for (int k = 0; k <= RRX_W_DM; k++)
+        for (RrWork *w = m->fx->top[k]; w; w = w->fx->behind)
+            if (w->fx->linked && w->fx->own == own) return true;
+    return false;
+}
+
+/* A pointer to a member of a live effect's own area (RX_ADDR makes it). */
+static bool rr_lw_member(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->owner && v.u.opaque->member &&
+           !strcmp(v.u.opaque->label, "lw_member");
+}
+
+static bool rr_field_view(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->owner && v.u.opaque->member &&
+           !strcmp(v.u.opaque->label, "field_view");
+}
+
+/* The base of base[k] that may be a field view: a variable holding one, or a call of an upper-case macro
+ * (SHL06_00_FLASH( ew )[0], shl06_00.c:145). */
+static bool rr_view_base(const RrExpr *e, CalcMap *vars)
+{
+    CalcVal v;
+    if (e->kind == RX_ID) return calc_map_get(vars, e->s, &v) && rr_field_view(v);
+    if (e->kind != RX_CALL || e->a->kind != RX_ID) return false;
+    for (const char *p = e->a->s; *p; p++)
+        if (islower((unsigned char)*p)) return false;
+    return true;
+}
+
+/* Element k of a field view (routine_run_effects.c: NAME( w ) of `( ( T * )&( w )->field )`): its byte offset in the
+ * field, which must hold it whole; the target is little-endian, as BODY_SIZE_SET's bytes are (include/pl_work.h). */
+static RrStatus rr_field_view_at(const RrOpaque *o, int64_t k, int *shift, int *bits, int *field_bits)
+{
+    SmapVal fw;
+    int64_t off;
+    *bits = routine_run_width_bits(o->width);
+    if (!smap_get(rr_header_types("pl_work.h"), o->member, &fw)) return rr_unknown("a field view of an unknown field");
+    *field_bits = routine_run_width_bits(fw.i);
+    off = o->row + k * (*bits / 8);
+    if (off < 0 || (off + *bits / 8) * 8 > *field_bits) return rr_unknown("a field view outside its field");
+    *shift = (int)off * 8;
+    return RS_OK;
+}
+
+static RrStatus rr_field_view_get(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal *out)
+{
+    int shift, bits, fbits;
+    CalcVal fv;
+    RrStatus st;
+    if ((st = rr_field_view_at(o, k, &shift, &bits, &fbits)) != RS_OK) return st;
+    if ((st = routine_run_read(m, routine_run_val_work(o->owner), o->member, &fv)) != RS_OK) return st;
+    if (fv.kind != CV_INT) return rr_unknown("a field view of a field the run does not hold: %s", o->member);
+    *out = calc_int(routine_run_wrap((int64_t)((uint64_t)fv.u.i >> shift), bits, routine_run_width_signed(o->width)));
+    return RS_OK;
+}
+
+static RrStatus rr_field_view_set(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal v)
+{
+    int shift, bits, fbits;
+    CalcVal fv;
+    RrStatus st;
+    uint64_t mask;
+    if ((st = rr_field_view_at(o, k, &shift, &bits, &fbits)) != RS_OK) return st;
+    if ((st = routine_run_read(m, routine_run_val_work(o->owner), o->member, &fv)) != RS_OK) return st;
+    if (fv.kind != CV_INT || v.kind != CV_INT) {
+        /* the other bytes of the field are lost with the unknown write */
+        return routine_run_work_set(m, o->owner, o->member, calc_none());
+    }
+    mask = (bits >= 64 ? ~(uint64_t)0 : (((uint64_t)1 << bits) - 1)) << shift;
+    return routine_run_work_set(m, o->owner, o->member,
+                                calc_int((int64_t)(((uint64_t)fv.u.i & ~mask) | (((uint64_t)v.u.i << shift) & mask))));
 }
 
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
@@ -1067,6 +1144,15 @@ RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
                 return RS_OK;
             }
         return rr_unknown("Soul Gem owner overlay is not live");
+    }
+    /* A pointer member of a live effect's own area (its obj_flag or obj_mtx overlay, such as SHL06_01_LOCAL_W's
+     * parent): it keeps the work the code stores, when that work is the fighter or a live effect work. */
+    if (m->preview && m->fx && obj.kind == CV_LOCAL && v.kind == CV_WORK &&
+        (v.u.work == m->fighter || (v.u.work->fx && v.u.work->fx->linked)) &&
+        !(obj.u.local->work->ltypes && smap_get(obj.u.local->work->ltypes, name, NULL)) &&
+        !strchr(name, '[') && !strchr(name, '.') && rr_fx_own_live(m, obj.u.local->work)) {
+        calc_map_set(obj.u.local->work->local, name, v);
+        return RS_OK;
     }
     if (obj.kind == CV_LOCAL || routine_run_is_scratch(obj) || routine_run_is_vssys(obj)) {
         return routine_run_obj_set(m, obj, name, v);
@@ -1547,6 +1633,22 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
         routine_run_local_set(&l,calc_sym("char_no"),calc_int(routine_run_wrap(v.u.i,16,false)));
         return RS_OK;
     }
+    if (m->preview && target->kind == RX_DEREF && target->a->kind == RX_ID) {
+        if ((st = routine_run_ev(m, target->a, vars, fn, &obj)) != RS_OK) return st;
+        if (rr_lw_member(obj))
+            return routine_run_write(m, routine_run_val_local(routine_run_local_new(m->arena, obj.u.opaque->owner)),
+                                     obj.u.opaque->member, v);
+        if (rr_field_view(obj)) return rr_field_view_set(m, obj.u.opaque, 0, v);
+    }
+    if (m->preview && target->kind == RX_IDX && rr_view_base(target->a, vars)) {
+        CalcVal idx;
+        if ((st = routine_run_ev(m, target->a, vars, fn, &obj)) != RS_OK) return st;
+        if (rr_field_view(obj)) {
+            if ((st = routine_run_ev(m, target->b, vars, fn, &idx)) != RS_OK) return st;
+            if (idx.kind != CV_INT) return rr_unknown("a field view with an unknown index");
+            return rr_field_view_set(m, obj.u.opaque, idx.u.i, v);
+        }
+    }
     if ((st = routine_run_key(m, target, vars, fn, &obj, &name)) != RS_OK) return st;
     return routine_run_write(m, obj, name, v);
 }
@@ -1660,6 +1762,9 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
              (m->data->char_id == 0x36 && m->preview_wall_target && m->entry &&
               !strcmp(m->entry,"sp_soul") && !strcmp(m->cur_func,"shl36_04_move")) ||
              (m->preview_heal_partner && !strcmp(m->cur_func,"heal_init")) ||
+             /* shl06_02.c:218,247,319,338: the clock only picks which of two rows (and of two frame boxes) the
+              * Mega Optic Blast beam shows this frame; nothing reads it back. */
+             (m->data->char_id == 0x06 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl06_02")) ||
              /* s_pl14.c:enou_rush 2381-2383: the clock only picks the rush's colour
               * entry and gates one dust_set; neither is read back by the move. */
              (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush")) ||
@@ -1784,6 +1889,10 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &base)) != RS_OK) return st;
         if ((st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
+        if (m->preview && rr_field_view(base)) {
+            if (iv.kind != CV_INT) return rr_unknown("a field view with an unknown index");
+            return rr_field_view_get(m, base.u.opaque, iv.u.i, out);
+        }
         /* shl30_01_init takes the first row and advances by level*4
          * over the contiguous Sint16 offset records. Restrict the
          * flattened extent to the two named arrays and their actual shape. */
@@ -1941,6 +2050,35 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             if ((st = routine_run_ev(m, inner->a, vars, fn, &v)) != RS_OK) return st;
             if (rr_coil_timer_addr(m, v, out)) return RS_OK;
         }
+        /* &view[k] of a field view: a pointer k elements further into the same field */
+        if (m->preview && inner->kind == RX_IDX && rr_view_base(inner->a, vars)) {
+            CalcVal base, index;
+            if ((st = routine_run_ev(m, inner->a, vars, fn, &base)) != RS_OK) return st;
+            if (rr_field_view(base)) {
+                RrOpaque *o;
+                if ((st = routine_run_ev(m, inner->b, vars, fn, &index)) != RS_OK) return st;
+                if (index.kind != CV_INT) return rr_unknown("a field view with an unknown index");
+                o = routine_run_opaque_new(m->arena, base.u.opaque->label);
+                *o = *base.u.opaque;
+                o->row += index.u.i * (routine_run_width_bits(o->width) / 8);
+                *out = routine_run_val_opaque(o);
+                return RS_OK;
+            }
+        }
+        /* &lw->member of a live effect's own area (shl06_01.c:264 passes &lw->flash_timer): read and written
+         * through * only (rr_lw_member). */
+        if (m->preview && m->fx && inner->kind == RX_MEM) {
+            CalcVal obj;
+            CalcSym key;
+            if ((st = routine_run_key(m, inner, vars, fn, &obj, &key)) != RS_OK) return st;
+            if (obj.kind == CV_LOCAL && !strchr(key, '[') && rr_fx_own_live(m, obj.u.local->work)) {
+                RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("lw_member"));
+                o->owner = obj.u.local->work;
+                o->member = key;
+                *out = routine_run_val_opaque(o);
+                return RS_OK;
+            }
+        }
         if (inner->kind == RX_IDX && inner->a->kind == RX_MEM && !strcmp(inner->a->s, "tlocal") &&
             inner->b->kind == RX_NUM && inner->b->num == 0) {
             return routine_run_ev(m, inner->a, vars, fn, out);
@@ -1984,6 +2122,12 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && v.kind == CV_TBL && v.u.tbl->kind == 'p')
             return rr_index(m, v, calc_int(0), out);
         if (m->preview_coil && rr_coil_timer_deref(m, v, out)) return RS_OK; /* routine_run_coil.c */
+        if (rr_lw_member(v)) {
+            RrLocal l = {v.u.opaque->owner};
+            *out = routine_run_local_get(&l, v.u.opaque->member);
+            return RS_OK;
+        }
+        if (rr_field_view(v)) return rr_field_view_get(m, v.u.opaque, 0, out);
         return rr_unknown("a dereference the run does not read");
     }
     case RX_ASSIGN: return rr_assign(m, n, vars, fn, out);
@@ -2888,6 +3032,39 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         if (st == RS_OK) *out = calc_int(end);
         return st;
     }
+    /* pl_char.c:17-40 ef_char_set, 46-72 ef_char_set2, 76-90 ef_char_move on any live effect work of a preview: the
+     * effect's short EF_CHAR_DATA rows of group:no, stepped with the same signed byte counter and END loop as
+     * pl_char_*. A group:no without a short row, or a value the run does not hold, stays unknown. */
+    if (m->preview && m->fx && m->fx->cur_file &&
+        (!strcmp(name,"ef_char_set") || !strcmp(name,"ef_char_set2") || !strcmp(name,"ef_char_move"))) {
+        bool set = strcmp(name,"ef_char_move") != 0, set2 = !strcmp(name,"ef_char_set2");
+        if (n != (set2 ? 4u : set ? 3u : 1u) || args[0].kind != CV_WORK ||
+            !args[0].u.work->fx || !args[0].u.work->fx->linked)
+            return rr_unknown("%s of a work the run does not hold", name);
+        RrWork *ew = args[0].u.work;
+        if (set) {
+            int64_t idx, frame = set2 ? (args[3].kind == CV_INT ? args[3].u.i : -1) : 0;
+            if (args[1].kind != CV_INT || args[2].kind != CV_INT || frame < 0)
+                return rr_unknown("an argument the run does not hold: %s", name);
+            /* the parameters are Uint8 (include/ef_char.h:22) */
+            int64_t grp = args[1].u.i & 255, no = args[2].u.i & 255;
+            if (!frame_data_map_get(&m->data->start,frame_data_ga_key(grp,no),&idx) ||
+                idx < 0 || (uint64_t)idx >= m->data->rows.n ||
+                (uint64_t)frame >= m->data->rows.n-(uint64_t)idx || !m->data->rows.v[idx+frame].is_ef)
+                return rr_unknown("%s of %lld:%lld, which has no short effect row", name, (long long)grp, (long long)no);
+            size_t saved = m->states.n;
+            RrStatus st = rr_char_set(m,ew,grp,no,frame);
+            m->states.n = saved;
+            *out = calc_none();
+            return st;
+        }
+        if (ew->cur < 0 || (uint64_t)ew->cur >= m->data->rows.n || !m->data->rows.v[ew->cur].is_ef)
+            return rr_unknown("ef_char_move of a work with no short effect row");
+        int64_t end;
+        RrStatus st = rr_char_move(m,ew,&end);
+        if (st == RS_OK) *out = calc_int(end);
+        return st;
+    }
     if (m->preview_corner_whiff && m->preview_fresh_main && m->data->char_id == 0x3a &&
         m->entry && !strcmp(m->entry,"sp_king") && m->cur_func && !strcmp(m->cur_func,"sp_king") &&
         !strcmp(name,"combo_reset")) {
@@ -3120,17 +3297,15 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     }
     /* s_pl1c.c/s_pl1d.c: color_set only writes the palette through
      * ef_color_set, unlike color_start/color_move which control timing. */
-    /* BODY_SIZE_SET writes four adjacent unsigned byte extents, in
-     * little-endian order (include/pl_work.h). */
+    /* BODY_SIZE_SET( w, l ) is *( Uint32 * )&( w )->size_top = ( l ) (include/pl_work.h:653): four adjacent unsigned
+     * byte extents, size_top to size_back, in little-endian order; an unknown l leaves all four unknown. */
     if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "BODY_SIZE_SET") &&
-        n == 2 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
-        args[1].kind == CV_INT &&
-        (!strcmp(m->fx->cur_file->stem, "shl34_00") ||
-         !strcmp(m->fx->cur_file->stem, "shl03_02"))) {
+        n == 2 && routine_run_is_work(args[0]) && args[0].u.work->fx) {
         static const char *const fields[] = {"size_top","size_bottom","size_front","size_back"};
         for (unsigned i = 0; i < 4; i++) {
             RrStatus st = routine_run_work_set(m, args[0].u.work, calc_sym(fields[i]),
-                                               calc_int(((uint32_t)args[1].u.i >> (i*8)) & 255));
+                                               args[1].kind == CV_INT
+                                               ? calc_int(((uint32_t)args[1].u.i >> (i*8)) & 255) : calc_none());
             if (st != RS_OK) return st;
         }
         *out = calc_none();

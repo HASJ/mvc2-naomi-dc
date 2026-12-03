@@ -559,6 +559,12 @@ static void rr_note_countdown(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
+    /* A shot that cuts its fighter's animation counter (shl38_02.c:258 pl_w->cg_ctr = 2, shl2a_01.c:114 from Rnd())
+     * would move the end of the fighter's own timeline, which a preview reports from the fighter's code alone: the
+     * shot is lost at that write and the fighter keeps its counter. */
+    if (m->preview && w == m->fighter && !strcmp(name, "cg_ctr") && m->fx && m->fx_ops && m->fx_ops->in_effect(m))
+        return rr_unknown("a shot's write of the fighter's animation counter (cg_ctr), which the preview keeps to "
+                          "the fighter's code");
     rr_note_countdown(m, w, name, v);
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
     if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released) {
@@ -628,6 +634,9 @@ RrOpaque *routine_run_opaque_new(CalcArena *a, CalcSym label)
     RrOpaque *o = calc_arena_alloc(a, sizeof *o);
     o->label = label;
     o->row = -1;
+    o->owner = NULL;
+    o->member = NULL;
+    o->width = 0;
     return o;
 }
 

@@ -59,6 +59,8 @@ typedef struct RrxFile {
     StrMap defines;         /* name -> int64_t */
     bool anchored;
     StrMap int_tables;      /* name -> CItem * */
+    StrMap int_tables_pv;   /* a preview's view of int_tables (rrx_preview_tables): flat two-dimensional tables nested, and
+                             * the pointer tables whose entries name such rows or tables */
     CalcSet *lw_macros;     /* SHLxx_yy_LW / PLSxx_yy_LW macros */
     char *stripped;         /* comment-stripped src/<stem>.c text */
 } RrxFile;
@@ -120,11 +122,16 @@ const StrMap *routine_run_effects_hit_work_defines(void);
 const RrxFile *routine_run_effects_file(const char *stem);
 /* anchored(text): whether a file's works stand at master->pos.x plus a bounded DOT_X offset. */
 bool routine_run_effects_anchored(const char *text);
+/* func_home(name): the effect file (src/shlXX_*.c or src/plsXX_*.c, XX the character of the name) that defines the
+ * routine name and does not make it static, or NULL. Cached for the process. */
+const RrxFile *routine_run_effects_func_home(const char *name);
 /* const_writes(stem, member): unique integer constants written to `->member`, or NULL when any write is non-const
  * or stem is missing. Cached for the process. */
 const IntVec *routine_run_effects_const_writes(const char *stem, const char *member);
-/* lw_writers(char_id): fighter local-work member -> CalcSet * of writer stems. Cached for the process. */
-const StrMap *routine_run_effects_lw_writers(int char_id);
+/* lw_writers(char_id, typed): fighter local-work member -> CalcSet * of writer stems. Cached for the process. With
+ * typed, a write through a pointer the file declares only as another *_LOCAL_W type (shl06_01.c: SHL06_01_LOCAL_W *lw)
+ * is that work's own local, not the fighter's, and does not count. */
+const StrMap *routine_run_effects_lw_writers(int char_id, bool typed);
 
 /* ---- internal helpers shared between routine_run_effects.c and routine_run_effects_walk.c ---- */
 
