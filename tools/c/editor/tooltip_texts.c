@@ -1185,25 +1185,42 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
     },
     {
         "proj_appears",
-        "When the shot appears: the steps of the move whose frame has the spawn flag (0x80), and the tick the whole-move "
-        "preview made the shot on, while a preview of this move is open or was opened.",
+        "When the shot appears: the steps of the move whose frame has the spawn flag (0x80), the code that sets the "
+        "shot, and the tick the move's preview made it on. The tab builds that preview once when it is shown for the "
+        "move (or reads the open Preview whole move window of the move).",
     },
     {
         "proj_anim",
-        "The shot's animation states (its fx rows), each with its steps and their ticks.",
+        "The shot's animation states, each with its steps and their ticks: its fx rows, then the states the move's "
+        "preview showed the shot in, with the steps it showed (\"seen in the preview\" when the shot has fx rows too). "
+        "Without a preview of the shot: the states its code sets with pl_char_set and two numbers; a computed number is "
+        "named with its line, without frames.",
     },
     {
         "proj_boxes",
-        "The attack boxes of the shot's frames: each step that has one, with its HitBox as the Boxes panel shows it.",
+        "The attack boxes of the shot's frames, with their HitBox as the Boxes panel shows it: each step of its fx "
+        "states (and of the states its code sets with two numbers) that has one, and each step the preview showed of "
+        "the other states.",
     },
     {
         "proj_props",
-        "The attack row the shot's states use, and the fields of its fighter (master_w) that the shot's code writes, "
-        "each with the file and line that writes it.",
+        "The attack row the shot's states use, the rows its code sets in ew->atck_no (a computed one named with its "
+        "line), and the fields of its fighter (master_w) that the shot's code writes, each with the file and line that "
+        "writes it.",
     },
     {
         "proj_goto",
         "Selects the shot's fx row in the move tree, where the shot is edited.",
+    },
+    {
+        "proj_goto_other",
+        "The move's entry has no fx row of this shot: selects a row of the move tree, under another entry, that plays "
+        "one of the shot's states (found from the move's preview or from the shot's code).",
+    },
+    {
+        "proj_goto_off",
+        "Off: no row of the move tree plays this shot. The move's entry has no fx row of it, and no state the move's "
+        "preview showed it in (or its code sets with two numbers) has a row anywhere in the tree.",
     },
     {
         "proj_show",
@@ -1241,7 +1258,8 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "whiff_L", "whiff_M", "whiff_H", "whiff_Ex", "assist_move", "assist_move_2", "assist_type", "assist_offset_label",
     "assist_jump", "thc_move", "thc_move_2", "thc_jump", "counter_move", "counter_move_2", "counter_note",
     "assist_props", "timer_title", "timer_row", "timer_unit", "timer_unpatchable",
-    "proj_block", "proj_appears", "proj_anim", "proj_boxes", "proj_props", "proj_goto", "proj_show",
+    "proj_block", "proj_appears", "proj_anim", "proj_boxes", "proj_props", "proj_goto", "proj_goto_other",
+    "proj_goto_off", "proj_show",
 };
 const size_t TOOLTIP_N_FIELDS = sizeof TOOLTIP_FIELD_KEYS / sizeof *TOOLTIP_FIELD_KEYS;
 

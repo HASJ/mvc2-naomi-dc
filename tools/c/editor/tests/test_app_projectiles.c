@@ -248,7 +248,7 @@ static void test_show_with_the_move_opens_the_preview_and_gives_the_spawn_ticks(
     KeptUi kept = keep_ui(app);
     CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
     char *before = tab_text(app);
-    CHECK(strstr(before, "Spawn tick: open Preview whole move") != NULL);
+    CHECK(strstr(before, "Spawn tick: not known (the move's preview is built while this tab is shown)") != NULL);
     char *show = block_button(app, "Show with the move");
     CHECK(show != NULL);
     char *with = NULL;
@@ -266,7 +266,7 @@ static void test_show_with_the_move_opens_the_preview_and_gives_the_spawn_ticks(
         for (size_t i = 0; i < top.n; i++) CHECK_STR_EQ(R("wm", "state", top.v[i]), "withdrawn");
         strlist_free(&top);
         with = tab_text(app);
-        CHECK(strstr(with, "Spawn tick: open Preview whole move") == NULL);
+        CHECK(strstr(with, "is built while this tab is shown") == NULL);
         CHECK(strstr(with, "[preview ticks, 1 = the move's first]") != NULL);
         app_close_move_preview(app);
         CHECK_INT_EQ(app_move_preview_total(app), 0);
@@ -285,8 +285,226 @@ static void test_show_with_the_move_opens_the_preview_and_gives_the_spawn_ticks(
     app_test_shared_end();
 }
 
+/* Selects the Projectiles tab as a click does: the notebook's <<NotebookTabChanged>> runs. */
+static void show_tab(App *app)
+{
+    Tkc *tk = app->tk;
+    CHECK(app->proj_tab != NULL);
+    if (!app->proj_tab) return;
+    TKC(tk, app->insp, "select", app->proj_tab);
+    tkc_update(tk);
+}
+
+/* The block whose title names this stem, malloc'ed, or NULL. */
+static char *block_of(App *app, const char *stem)
+{
+    Tkc *tk = app->tk;
+    StrList b = blocks(app);
+    char *found = NULL;
+    for (size_t i = 0; i < b.n && !found; i++)
+        if (strstr(R(b.v[i], "cget", "-text"), stem)) found = util_xstrdup(b.v[i]);
+    strlist_free(&b);
+    return found;
+}
+
+/* The text of the block's line that starts with `head` ("Animation:", "Hitboxes:", "Attack row:", ...), malloc'ed;
+ * the appears line holds "Spawn flag", "Set by" and "Spawn tick" on its lines. NULL when absent. */
+static char *part_of(App *app, const char *block, const char *head)
+{
+    Tkc *tk = app->tk;
+    StrList all = {0};
+    walk(tk, block, &all);
+    char *found = NULL;
+    for (size_t i = 0; i < all.n && !found; i++) {
+        if (!TKC_TRY(tk, "winfo", "class", all.v[i]) || strcmp(tkc_result(tk), "TLabel")) continue;
+        TKC(tk, all.v[i], "cget", "-text");
+        const char *t = tkc_result(tk);
+        const char *at = strstr(t, head);
+        if (at && (at == t || at[-1] == '\n')) found = util_xstrdup(t);
+    }
+    strlist_free(&all);
+    return found;
+}
+
+/* The beam of Shinkuu Hadouken (shl00_01) has no fx row: its animation, boxes and attack row come from the move's
+ * preview, which the tab builds when it is shown, without the preview window. The tab's text is written to
+ * test_tmp()/app_projectiles_shinkuu_tab.txt and the build time to the report. */
+static void test_a_shot_without_fx_rows_is_shown_from_the_preview(void)
+{
+    App *app = app_test_shared_get(0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    KeptUi kept = keep_ui(app);
+    CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
+    int builds = app_projectiles_preview_builds(app);
+    show_tab(app);
+    CHECK_INT_EQ(app_projectiles_preview_builds(app), builds + 1);
+    CHECK_INT_EQ(app_move_preview_total(app), 0); /* the preview window stays closed */
+    char *beam = block_of(app, "shl00_01");
+    CHECK(beam != NULL);
+    if (beam) {
+        char *anim = part_of(app, beam, "Animation:");
+        CHECK(anim != NULL);
+        if (anim) {
+            CHECK(strstr(anim, "\n  25:") != NULL);
+            CHECK(strstr(anim, "not known") == NULL);
+        }
+        char *boxes = part_of(app, beam, "Hitboxes:");
+        CHECK(boxes != NULL);
+        if (boxes) {
+            CHECK(strstr(boxes, "HitBox ID") != NULL);
+            CHECK(strstr(boxes, "not known") == NULL);
+            CHECK(strstr(boxes, "none") == NULL);
+        }
+        char *props = part_of(app, beam, "Attack row:");
+        CHECK(props != NULL);
+        if (props) CHECK(strstr(props, "pl00_at_shinkuu_beam") != NULL);
+        char *appears = part_of(app, beam, "Spawn tick:");
+        CHECK(appears != NULL);
+        if (appears) {
+            const char *t = strstr(appears, "Spawn tick: ");
+            CHECK(t && t[12] >= '1' && t[12] <= '9');
+        }
+        free(anim);
+        free(boxes);
+        free(props);
+        free(appears);
+        free(beam);
+    }
+    /* shown again: the kept preview, no second build */
+    TKC(tk, app->insp, "select", "0");
+    tkc_update(tk);
+    show_tab(app);
+    CHECK_INT_EQ(app_projectiles_preview_builds(app), builds + 1);
+    char *text = tab_text(app);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/app_projectiles_shinkuu_tab.txt", test_tmp());
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fprintf(f, "%s", text);
+        fclose(f);
+    }
+    fprintf(stderr, "---- app_projectiles: the tab of Shinkuu Hadouken, shown ----\n%s---- end ----\n", text);
+    free(text);
+    fprintf(stderr, "app_projectiles: the tab's preview of Shinkuu Hadouken took %.3f s\n",
+            app_projectiles_preview_secs(app));
+    /* Go to shot of the beam: on, it selects a tree row of group 25; off, it says why in its tooltip */
+    beam = block_of(app, "shl00_01");
+    char *go = beam ? find_text(tk, beam, "TButton", "Go to shot") : NULL;
+    CHECK(go != NULL);
+    if (go) {
+        CHECK(tooltip_has(app->tips, go));
+        bool off = TKC_TRY(tk, go, "instate", "disabled") && !strcmp(tkc_result(tk), "1");
+        fprintf(stderr, "app_projectiles: the beam's Go to shot is %s\n", off ? "off" : "on");
+        if (!off) {
+            TKC(tk, go, "invoke");
+            const SgEntry *e = NULL;
+            const SgItem *it = NULL;
+            CHECK(move_tree_view_selected(app->move_tree, &e, &it));
+            CHECK(it != NULL && !strcmp(it->kind, "anim") && it->ref[0] == 25);
+        }
+        free(go);
+    }
+    free(beam);
+    restore_ui(app, &kept);
+    app_test_shared_end();
+}
+
+/* Not a check: over every move of Ryu with shots, the shots without an fx row under their move (an Animation part
+ * with no fx state line), counted from the tab's widgets with the tab hidden. Written to the report. */
+static void report_ryu_shots_without_fx_rows(void)
+{
+    App *app = app_test_shared_get(0x00);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    KeptUi kept = keep_ui(app);
+    TKC(tk, app->insp, "select", "0");
+    size_t moves = 0, shots = 0, no_fx = 0;
+    StrList stems = {0}, stems_no_fx = {0};
+    StrBuf list;
+    sb_init(&list);
+    for (size_t i = 0; i < app->move_dd.n; i++) {
+        const AppMoveDdRow *r = &app->move_dd.v[i];
+        if (strcmp(r->kind, "move") || !r->em) continue;
+        /* the selection rebuilds move_dd: r is not used after it */
+        char *label = util_xstrdup(r->em->label ? r->em->label : "?");
+        choice_model_set_current(&app->cb_move, (int)i);
+        app_on_move_selected(app);
+        StrList b = blocks(app);
+        if (b.n) moves++;
+        for (size_t k = 0; k < b.n; k++) {
+            char *title = util_xstrdup(R(b.v[k], "cget", "-text"));
+            char *anim = part_of(app, b.v[k], "Animation:");
+            size_t fx_lines = 0;
+            for (const char *q = anim ? strstr(anim, "\n  ") : NULL; q; q = strstr(q + 1, "\n  ")) {
+                const char *end = strchr(q + 1, '\n');
+                size_t len = end ? (size_t)(end - q) : strlen(q);
+                char *ln = util_xstrndup(q, len);
+                if (!strstr(ln, "; set by ") && !strstr(ln, "the number is computed") && !strstr(ln, "rows of the preview"))
+                    fx_lines++;
+                free(ln);
+            }
+            shots++;
+            char stem[16] = "";
+            const char *at = strstr(title, "shl") ? strstr(title, "shl") : strstr(title, "pls");
+            if (at) snprintf(stem, sizeof stem, "%.8s", at);
+            bool have = false;
+            for (size_t j = 0; j < stems.n && !have; j++) have = !strcmp(stems.v[j], stem);
+            if (!have && stem[0]) strlist_push(&stems, stem);
+            if (!fx_lines) {
+                no_fx++;
+                sb_printf(&list, "  %s: %s\n", label, title);
+                have = false;
+                for (size_t j = 0; j < stems_no_fx.n && !have; j++) have = !strcmp(stems_no_fx.v[j], stem);
+                if (!have && stem[0]) strlist_push(&stems_no_fx, stem);
+            }
+            free(title);
+            free(anim);
+        }
+        strlist_free(&b);
+        free(label);
+    }
+    fprintf(stderr,
+            "app_projectiles: Ryu: %zu moves with shots, %zu (move, shot) blocks, %zu of them without an fx row under "
+            "their move; %zu shot files, %zu of them without an fx row under some move\n%s",
+            moves, shots, no_fx, stems.n, stems_no_fx.n, list.s ? list.s : "");
+    sb_free(&list);
+    strlist_free(&stems);
+    strlist_free(&stems_no_fx);
+    restore_ui(app, &kept);
+    app_test_shared_end();
+}
+
+/* While the Projectiles tab is not the selected one, picking moves builds no preview. */
+static void test_no_preview_is_built_while_the_tab_is_hidden(void)
+{
+    App *app = app_test_shared_get(0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    KeptUi kept = keep_ui(app);
+    CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
+    TKC(tk, app->insp, "select", "1");
+    tkc_update(tk);
+    int builds = app_projectiles_preview_builds(app);
+    CHECK(pick(app, "Normals", NULL) != NULL);
+    tkc_update(tk);
+    CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
+    tkc_update(tk);
+    CHECK(app->proj_tab != NULL);
+    CHECK(strcmp(R(app->insp, "select"), app->proj_tab ? app->proj_tab : "") != 0);
+    CHECK_INT_EQ(app_projectiles_preview_builds(app), builds);
+    CHECK_INT_EQ(app_move_preview_total(app), 0);
+    restore_ui(app, &kept);
+    app_test_shared_end();
+}
+
 void suite_app_projectiles(void)
 {
+    test_a_shot_without_fx_rows_is_shown_from_the_preview();
+    test_no_preview_is_built_while_the_tab_is_hidden();
+    report_ryu_shots_without_fx_rows();
     test_the_tab_follows_the_shots_of_the_selected_move();
     test_go_to_shot_selects_an_fx_row();
     test_nothing_in_the_tab_is_editable_and_every_part_has_a_tooltip();

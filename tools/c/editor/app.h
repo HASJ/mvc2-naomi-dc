@@ -492,6 +492,10 @@ void app_inspector_free(App *app);
  * rebuilds its blocks when the move changed, when the tab is the selected one, or when force is true. */
 void app_refresh_projectiles(App *app, bool force);
 void app_projectiles_free(App *app);
+/* The previews the tab built for itself so far (it builds one, once per move, only while it is the selected tab and
+ * no "Preview whole move" window shows the move), and how long the last one took in seconds. For the tests. */
+int app_projectiles_preview_builds(const App *app);
+double app_projectiles_preview_secs(const App *app);
 
 /* ---- app_hit_data.c, stage 4: the HitData fields (app.py:3968-4250) ---- */
 

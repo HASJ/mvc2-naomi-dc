@@ -8,8 +8,11 @@
  *     functions belong to (SgItem.funcs, else the catalog state's funcs, else ActionEntry.routine_hints).
  * One read-only block per shot: its name, when it appears, its animation, its attack boxes, its properties, and the
  * buttons "Go to shot" and "Show with the move". Every value comes from data the editor or the libraries already hold;
- * what is not known says so. The spawn tick comes from the open "Preview whole move" window of the move (it is never
- * built here): app_open_move_preview refreshes the tab when it opens one. */
+ * what is not known says so. The spawn ticks come from the move's preview: the open "Preview whole move" window's when
+ * it shows the move (app_open_move_preview refreshes the tab when it opens one), else the tab's own, built once while
+ * the tab is the selected one and kept until the move, the character or the loaded data changes. A shot without fx
+ * row takes its states from that preview's tracks of its file, else from the pl_char_set calls of its file with two
+ * number literals; its attack row also from the "ew->atck_no = X ;" lines of its file. */
 #include "app.h"
 
 #include <ctype.h>
@@ -17,11 +20,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <windows.h>
+
 #include "csrc.h"
 #include "routine_run.h"
 
 enum { PROJ_FRAME_TYPE_SPAWN = 0x80, /* the spawn flag of a frame's ftype (app_dock.c, app.py:181) */
        PROJ_MAX_TRACKS = 6 };        /* preview spawn ticks listed per shot */
+
+/* A row a shot showed in the preview, as a step of a state: the row, the state, the 1-based step in the state's
+ * frames (app_anim_frames) and the frame box the run read on it. */
+typedef struct {
+    int32_t row, box_no;
+    int64_t group, anim;
+    int step;
+    int owners; /* the states that hold this row on this step (several when states share their rows) */
+} ProjSeen;
+typedef VEC(ProjSeen) ProjSeenVec;
+
+/* A pl_char_set call of the shot's file: (group, anim) when both are number literals, else anim_lit is false. */
+typedef struct {
+    int64_t group, anim;
+    bool anim_lit;
+    int line;
+} ProjSrcSet;
 
 /* One block: a shot, the places of the move's code that set it, and the fx states of the entry it plays. */
 typedef struct {
@@ -30,6 +52,16 @@ typedef struct {
     StrList calls;   /* "shinkuu_init (s_pl00.c:1563)" */
     SgRefVec states; /* the fx states, in the entry's order */
     char *entry_key; /* the tree entry's key, for Go to shot */
+    /* filled while the block is built */
+    bool tracked;          /* the preview made works of this file */
+    ProjSeenVec seen;      /* the rows its works showed, in the order the preview first showed them */
+    IntVec unmapped;       /* rows no state's frames match */
+    size_t ticks_no_row;   /* ticks of its works with no animation set */
+    size_t kept_fighter_row; /* works that kept the fighter's row they were copied from all their life */
+    VEC(ProjSrcSet) src;   /* the pl_char_set calls of its file (source 2) */
+    SgRefVec extra;        /* the states found by the preview or the source that are not fx states, in order */
+    char *goto_entry;      /* Go to shot for a shot without fx row: a tree row of one of extra's states */
+    int64_t goto_ref[2];
 } ProjShot;
 typedef VEC(ProjShot *) ProjShots;
 
@@ -44,6 +76,20 @@ typedef struct AppProjectiles {
     bool have_funcs;
     int src_char;
     const void *src_tree;
+    /* the tab's own preview of the move, built once while the tab is the selected one (model_tried), kept until the
+     * move, the character or the loaded data changes (model_sig) */
+    MovePreview model;
+    bool model_tried, model_ok;
+    char *model_why; /* the refusal of a build that did not model the move */
+    char *model_sig;
+    int builds;        /* the builds made, for the tests */
+    double build_secs; /* how long the last build took */
+    /* the row table the tab's preview ran on (frame_data_from_char_data of the loaded data): a track's rows index it */
+    FdPlDatCharData model_data;
+    /* while the blocks are built: the preview they read (the open window's or the tab's own) and its row table, both
+     * NULL for none */
+    const MovePreview *cur_model;
+    const FdPlDatCharData *cur_data;
 } AppProjectiles;
 
 static void shot_free(ProjShot *s)
@@ -53,6 +99,11 @@ static void shot_free(ProjShot *s)
     strlist_free(&s->calls);
     VEC_FREE(&s->states);
     free(s->entry_key);
+    VEC_FREE(&s->seen);
+    VEC_FREE(&s->unmapped);
+    VEC_FREE(&s->src);
+    VEC_FREE(&s->extra);
+    free(s->goto_entry);
     free(s);
 }
 
@@ -251,16 +302,356 @@ static const SgItem *fx_item(const SgEntry *e, int64_t group, int64_t anim)
     return NULL;
 }
 
+/* ---- the move's preview ---- */
+
+static double wall_secs(void)
+{
+    LARGE_INTEGER f, c;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (double)c.QuadPart / (double)f.QuadPart;
+}
+
+static void model_drop(AppProjectiles *p)
+{
+    if (p->model_tried) {
+        move_preview_free(&p->model);
+        frame_data_free(&p->model_data);
+    }
+    memset(&p->model, 0, sizeof p->model);
+    memset(&p->model_data, 0, sizeof p->model_data);
+    p->model_tried = p->model_ok = false;
+    free(p->model_why);
+    p->model_why = NULL;
+    free(p->model_sig);
+    p->model_sig = NULL;
+}
+
+/* What the tab's own preview depends on: the character, its loaded data (a load makes a new tree), the move and the
+ * staged source edits. */
+static char *model_signature(const App *app)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    sb_printf(&sb, "%d|%p|%p|%p|%zu", app->char_id, (const void *)app->char_data, (const void *)app->sg_tree,
+              (const void *)app->current_editor_move, app->src_stage ? app->src_stage->ops.n : (size_t)0);
+    return sb_take(&sb);
+}
+
+/* The preview the blocks read: the open "Preview whole move" window's when it shows this move, else the tab's own,
+ * which is built here only when build is true (the tab is the selected one) and then kept. *data is the row table the
+ * preview ran on; the caller frees *tmp when it is set (the window's preview: a fresh table of the same data). NULL
+ * when there is none; *why then says why when it is known. */
+static const MovePreview *tab_model(App *app, bool build, const FdPlDatCharData **data, FdPlDatCharData **tmp,
+                                    const char **why)
+{
+    AppProjectiles *p = state(app);
+    const EdMove *em = app->current_editor_move;
+    *data = NULL;
+    *tmp = NULL;
+    *why = NULL;
+    char *sig = model_signature(app);
+    if (p->model_sig && strcmp(p->model_sig, sig)) model_drop(p);
+    const MovePreview *win = app_move_preview_model_of(app, em);
+    if (win && app->char_data) {
+        free(sig);
+        *tmp = util_xcalloc(1, sizeof **tmp);
+        frame_data_from_char_data(app->char_id, app->char_data, *tmp);
+        *data = *tmp;
+        return win;
+    }
+    if (p->model_tried) {
+        free(sig);
+        *why = p->model_why;
+        if (!p->model_ok) return NULL;
+        *data = &p->model_data;
+        return &p->model;
+    }
+    if (!build || !app->char_data || !em || (!em->row && !em->assist)) {
+        free(sig);
+        return NULL;
+    }
+    p->model_sig = sig;
+    p->model_tried = true;
+    p->builds++;
+    frame_data_from_char_data(app->char_id, app->char_data, &p->model_data);
+    char *reason = NULL;
+    const char *source = app->src_stage && app->src_stage->ops.n ? app->src_stage->mirror : app->repo_root;
+    double t0 = wall_secs();
+    MovePreviewStatus st =
+        move_preview_build_editor_status(app->repo_root, source, &p->model_data, em, &p->model, &reason);
+    p->build_secs = wall_secs() - t0;
+    p->model_ok = st == MOVE_PREVIEW_MODELED;
+    if (!p->model_ok) {
+        p->model_why = reason ? reason : util_xstrdup(st == MOVE_PREVIEW_MISSING_RECIPE    ? "no animation recipe"
+                                                      : st == MOVE_PREVIEW_CONTEXT_REQUIRED ? "move context required"
+                                                                                            : "runtime path unavailable");
+        *why = p->model_why;
+        return NULL;
+    }
+    free(reason);
+    *data = &p->model_data;
+    return &p->model;
+}
+
+/* ---- the shot's states without fx row: from the preview's rows, else from its source ---- */
+
+static bool frame_same(const CGFrame *a, const CGFrame *b)
+{
+    return a->spr == b->spr && a->box == b->box && a->ctr == b->ctr && a->end == b->end && a->ftype == b->ftype;
+}
+
+/* The states that show `row` of d, each with its step: a state's frames are its rows from its first one, on through
+ * each END's jump (d->loop) until a jump comes back to a row already walked, as the editor chains a state's sequences
+ * (app_anim_frames). A state counts only when its frame in the editor on that step is the row's frame (sprite, box,
+ * ticks, end, type). When some states hold the row before any jump, only those count. Appended to out. */
+static void row_owners(App *app, const FdPlDatCharData *d, int32_t row, ProjSeenVec *out)
+{
+    ProjSeenVec direct = {0}, jumped = {0};
+    IntVec walked = {0};
+    for (size_t i = 0; i < d->start.n; i++) {
+        int64_t key = d->start.ent[i].key, r = d->start.ent[i].val;
+        int64_t g = (int64_t)((uint64_t)key >> 32), a = (int64_t)((uint64_t)key & 0xffffffffu);
+        bool jump = false;
+        walked.n = 0;
+        for (size_t step = 1; r >= 0 && (uint64_t)r < d->rows.n && step <= d->rows.n; step++) {
+            if (r == row) {
+                ProjSeen sn = {row, -1, g, a, (int)step, 0};
+                VEC_PUSH(jump ? &jumped : &direct, sn);
+                break;
+            }
+            VEC_PUSH(&walked, r);
+            if (!(d->rows.v[r].end & 0x80)) {
+                r++;
+                continue;
+            }
+            int64_t j = -1;
+            if (!frame_data_map_get(&d->loop, r, &j) || j < 0) break;
+            bool back = false;
+            for (size_t k = 0; k < walked.n && !back; k++) back = walked.v[k] == j;
+            if (back) break;
+            r = j;
+            jump = true;
+        }
+    }
+    ProjSeenVec *pick = direct.n ? &direct : &jumped;
+    for (size_t i = 0; i < pick->n; i++) {
+        ProjSeen *sn = &pick->v[i];
+        size_t nf = 0;
+        CGFrame **frs = app_anim_frames(app, sn->group, sn->anim, &nf);
+        bool same = (size_t)sn->step <= nf && frame_same(frs[sn->step - 1], &d->rows.v[row]);
+        free(frs);
+        if (same) VEC_PUSH(out, *sn);
+    }
+    VEC_FREE(&direct);
+    VEC_FREE(&jumped);
+    VEC_FREE(&walked);
+}
+
+static bool ref_in(const SgRefVec *v, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (v->v[i].group == group && v->v[i].anim == anim) return true;
+    return false;
+}
+
+static void ref_add(SgRefVec *v, int64_t group, int64_t anim)
+{
+    if (ref_in(v, group, anim)) return;
+    SgRef r = {group, anim};
+    VEC_PUSH(v, r);
+}
+
+/* Source 1: the rows the preview's works of the shot's file showed, as states and steps. */
+static void seen_from_preview(App *app, ProjShot *s, const MovePreview *m, const FdPlDatCharData *d)
+{
+    IntVec rows = {0};
+    for (size_t i = 0; i < m->shots.n; i++) {
+        const MovePreviewShot *t = &m->shots.v[i];
+        if (!t->stem || strcmp(t->stem, s->stem)) continue;
+        s->tracked = true;
+        /* A new work holds the row of the fighter it is copied from until its own code sets an animation (a part that
+         * never draws may keep it all its life): when the work's first row is the fighter's row on that tick, that
+         * row is not the shot's while the work keeps it. */
+        bool own_row = false;
+        int32_t copied = -1;
+        for (size_t k = 0; k < t->ticks.n; k++) {
+            const MovePreviewShotTick *q = &t->ticks.v[k];
+            if (q->row < 0 || (uint64_t)q->row >= d->rows.n) {
+                s->ticks_no_row++;
+                continue;
+            }
+            if (!own_row && copied < 0) {
+                const MovePreviewSpan *f = move_preview_at(m, q->tick);
+                if (f && f->row == q->row) copied = q->row;
+            }
+            if (!own_row && q->row == copied) continue;
+            own_row = true;
+            bool have = false;
+            for (size_t j = 0; j < rows.n && !have; j++) have = rows.v[j] == q->row;
+            if (have) continue;
+            VEC_PUSH(&rows, q->row);
+            ProjSeenVec own = {0};
+            row_owners(app, d, q->row, &own);
+            if (!own.n) VEC_PUSH(&s->unmapped, q->row);
+            for (size_t o = 0; o < own.n; o++) {
+                own.v[o].box_no = q->box_no;
+                own.v[o].owners = (int)own.n;
+                VEC_PUSH(&s->seen, own.v[o]);
+            }
+            VEC_FREE(&own);
+        }
+        if (!own_row && copied >= 0) s->kept_fighter_row++;
+    }
+    VEC_FREE(&rows);
+}
+
+static bool number_literal(const char *text, int64_t *out)
+{
+    while (isspace((unsigned char)*text)) text++;
+    if (!isdigit((unsigned char)*text)) return false;
+    char *end = NULL;
+    long long v = strtoll(text, &end, 0);
+    while (end && (isspace((unsigned char)*end) || *end == 'u' || *end == 'U' || *end == 'l' || *end == 'L')) end++;
+    if (!end || *end) return false;
+    *out = v;
+    return true;
+}
+
+/* The arguments of the call whose "(" is at open, up to its ")": malloc'ed copies; false without a closing ")". */
+static bool call_args(const char *open, StrList *args)
+{
+    int depth = 0;
+    const char *q = open;
+    for (; *q; q++) {
+        if (*q == '(') depth++;
+        else if (*q == ')' && !--depth) break;
+    }
+    if (!*q) return false;
+    char *inner = util_xstrndup(open + 1, (size_t)(q - open - 1));
+    *args = c_data_split_top_level_commas(inner);
+    free(inner);
+    return true;
+}
+
+/* Calls of `name` in one line (not preceded by a name character, followed by "("): the "(" of each, in order. */
+static const char *find_call(const char *text, const char *name, const char *from)
+{
+    size_t n = strlen(name);
+    for (const char *q = strstr(from, name); q; q = strstr(q + 1, name)) {
+        if (q > text && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
+        const char *r = q + n;
+        if (isalnum((unsigned char)*r) || *r == '_') continue;
+        while (*r == ' ' || *r == '\t') r++;
+        if (*r == '(') return r;
+    }
+    return NULL;
+}
+
+/* Source 2: the pl_char_set( ew, G, A ) calls of the shot's file with G a number literal. */
+static void src_sets(ProjShot *s)
+{
+    const RrShotSrc *src = s->stem ? routine_run_shot_src(s->stem) : NULL;
+    size_t it = 0;
+    const char *name;
+    SmapVal v;
+    while (src && smap_next(&src->funcs, &it, &name, &v)) {
+        const CFunc *f = v.p;
+        for (size_t l = 0; f && l < f->lines.n; l++) {
+            const CLine *ln = &f->lines.v[l];
+            for (const char *open = find_call(ln->text, "pl_char_set", ln->text); open;
+                 open = find_call(ln->text, "pl_char_set", open)) {
+                StrList args = {0};
+                if (!call_args(open, &args)) break;
+                int64_t g = 0, a = 0;
+                if (args.n == 3 && number_literal(args.v[1], &g)) {
+                    ProjSrcSet set = {g, 0, number_literal(args.v[2], &a), (int)ln->line};
+                    set.anim = set.anim_lit ? a : 0;
+                    bool have = false;
+                    for (size_t k = 0; k < s->src.n && !have; k++)
+                        have = s->src.v[k].group == set.group && s->src.v[k].anim_lit == set.anim_lit &&
+                               (set.anim_lit ? s->src.v[k].anim == set.anim : s->src.v[k].line == set.line);
+                    if (!have) VEC_PUSH(&s->src, set);
+                }
+                strlist_free(&args);
+            }
+        }
+    }
+}
+
+/* The first "anim" row of the tree with this state, its entry in *entry; NULL when the tree has none. */
+static const SgItem *tree_row(const App *app, int64_t group, int64_t anim, const SgEntry **entry)
+{
+    const SgTree *t = app->sg_tree;
+    for (size_t f = 0; t && f < t->folders.n; f++) {
+        const SgFolder *fo = t->folders.v[f];
+        for (size_t i = 0; i < fo->entries.n; i++) {
+            const SgEntry *e = fo->entries.v[i];
+            for (size_t k = 0; k < e->items.n; k++) {
+                const SgItem *it = e->items.v[k];
+                if (strcmp(it->kind, "anim") || it->ref[0] != group || it->ref[1] != anim) continue;
+                *entry = e;
+                return it;
+            }
+        }
+    }
+    return NULL;
+}
+
+/* What the block shows besides the fx states: the preview's states (source 1), else the source's (source 2), and the
+ * tree row Go to shot takes for a shot without fx row. */
+static void shot_resolve(App *app, ProjShot *s, const MovePreview *m, const FdPlDatCharData *d)
+{
+    s->tracked = false;
+    s->seen.n = s->unmapped.n = s->src.n = s->extra.n = 0;
+    s->ticks_no_row = s->kept_fighter_row = 0;
+    free(s->goto_entry);
+    s->goto_entry = NULL;
+    if (!s->stem) return;
+    if (m && d) seen_from_preview(app, s, m, d);
+    if (s->tracked) {
+        for (size_t i = 0; i < s->seen.n; i++)
+            if (!ref_in(&s->states, s->seen.v[i].group, s->seen.v[i].anim))
+                ref_add(&s->extra, s->seen.v[i].group, s->seen.v[i].anim);
+    } else {
+        src_sets(s);
+        for (size_t i = 0; i < s->src.n; i++)
+            if (s->src.v[i].anim_lit && !ref_in(&s->states, s->src.v[i].group, s->src.v[i].anim))
+                ref_add(&s->extra, s->src.v[i].group, s->src.v[i].anim);
+    }
+    for (size_t i = 0; !s->states.n && !s->goto_entry && i < s->extra.n; i++) {
+        const SgEntry *e = NULL;
+        const SgItem *it = tree_row(app, s->extra.v[i].group, s->extra.v[i].anim, &e);
+        if (!it) continue;
+        s->goto_entry = util_xstrdup(e->key ? e->key : "");
+        s->goto_ref[0] = it->ref[0];
+        s->goto_ref[1] = it->ref[1];
+    }
+}
+
+int app_projectiles_preview_builds(const App *app) { return app->proj ? app->proj->builds : 0; }
+double app_projectiles_preview_secs(const App *app) { return app->proj ? app->proj->build_secs : 0.0; }
+
 /* ---- the buttons ---- */
 
 static void go_to_shot(void *ctx)
 {
     ProjShot *s = ctx;
     App *app = s->app;
-    if (!app->move_tree || !s->states.n) return;
+    if (!app->move_tree || (!s->states.n && !s->goto_entry)) return;
     /* the tree may have been rebuilt since the block was: look the entry and the row up again */
-    const SgEntry *e = app_tree_entry_by_key(app, s->entry_key);
-    const SgItem *it = fx_item(e, s->states.v[0].group, s->states.v[0].anim);
+    const SgEntry *e = NULL;
+    const SgItem *it = NULL;
+    if (s->states.n) {
+        e = app_tree_entry_by_key(app, s->entry_key);
+        it = fx_item(e, s->states.v[0].group, s->states.v[0].anim);
+    } else {
+        e = app_tree_entry_by_key(app, s->goto_entry);
+        for (size_t i = 0; e && !it && i < e->items.n; i++) {
+            const SgItem *x = e->items.v[i];
+            if (!strcmp(x->kind, "anim") && x->ref[0] == s->goto_ref[0] && x->ref[1] == s->goto_ref[1]) it = x;
+        }
+    }
     if (!e || !it) {
         app_set_status(app, "Go to shot: the move tree no longer lists this shot.");
         return;
@@ -342,11 +733,14 @@ static char *appears_text(App *app, const ProjShot *s, const SgEntry *e)
     }
     sb_puts(&sb, "\nSpawn tick: ");
     const EdMove *em = app->current_editor_move;
-    const MovePreview *model = app_move_preview_model_of(app, em);
+    const AppProjectiles *p = app->proj;
+    const MovePreview *model = p ? p->cur_model : NULL;
     if (!em || (!em->row && !em->assist)) {
         sb_puts(&sb, "not known (Preview whole move does not take this move)");
+    } else if (!model && p && p->model_tried && p->model_why) {
+        sb_printf(&sb, "not known (the move's preview does not model it: %s)", p->model_why);
     } else if (!model) {
-        sb_puts(&sb, "open Preview whole move");
+        sb_puts(&sb, "not known (the move's preview is built while this tab is shown)");
     } else if (!s->stem) {
         sb_puts(&sb, "not known (no shot file is tied to this state)");
     } else {
@@ -393,14 +787,97 @@ static char *appears_text(App *app, const ProjShot *s, const SgEntry *e)
     return sb_take(&sb);
 }
 
-/* 3. Animation: the shot's states with their steps and ticks. */
+/* Why a shot has no state to show: no fx row, and neither source gave one. Malloc'ed. */
+static char *no_state_reason(const App *app, const ProjShot *s)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    const AppProjectiles *p = app->proj;
+    if (!s->stem) {
+        sb_puts(&sb, "no fx row of the move tree is tied to this shot");
+    } else if (s->tracked && s->unmapped.n) {
+        sb_printf(&sb, "no fx row of the move tree is tied to %s, and no state's frames match the rows its works showed "
+                       "in the preview:", s->stem);
+        for (size_t i = 0; i < s->unmapped.n; i++) sb_printf(&sb, " %lld", (long long)s->unmapped.v[i]);
+    } else if (s->tracked) {
+        sb_printf(&sb, "no fx row of the move tree is tied to %s, and its works set no animation in the preview",
+                  s->stem);
+    } else {
+        sb_printf(&sb, "no fx row of the move tree is tied to %s; ", s->stem);
+        if (p && p->cur_model) sb_puts(&sb, "the move's preview made no work of it");
+        else if (p && p->model_tried && p->model_why) sb_printf(&sb, "the move's preview does not model it (%s)", p->model_why);
+        else sb_puts(&sb, "the move's preview is not built");
+        sb_printf(&sb, "; %s.c sets no state with two numbers", s->stem);
+    }
+    return sb_take(&sb);
+}
+
+/* The steps the preview showed of (group, anim), "1-3, 5", into sb; *shared is set when some of them are also another
+ * state's rows. False when it showed none. */
+static bool seen_steps(const ProjShot *s, int64_t group, int64_t anim, StrBuf *sb, bool *shared)
+{
+    IntVec steps = {0};
+    *shared = false;
+    for (size_t i = 0; i < s->seen.n; i++) {
+        const ProjSeen *sn = &s->seen.v[i];
+        if (sn->group != group || sn->anim != anim) continue;
+        *shared = *shared || sn->owners > 1;
+        bool have = false;
+        for (size_t k = 0; k < steps.n && !have; k++) have = steps.v[k] == sn->step;
+        if (!have) VEC_PUSH(&steps, sn->step);
+    }
+    for (size_t i = 1; i < steps.n; i++) /* insertion sort: a handful of steps */
+        for (size_t k = i; k > 0 && steps.v[k - 1] > steps.v[k]; k--) {
+            int64_t t = steps.v[k];
+            steps.v[k] = steps.v[k - 1];
+            steps.v[k - 1] = t;
+        }
+    for (size_t i = 0; i < steps.n;) {
+        size_t j = i;
+        while (j + 1 < steps.n && steps.v[j + 1] == steps.v[j] + 1) j++;
+        sb_printf(sb, "%s%lld", i ? ", " : "", (long long)steps.v[i]);
+        if (j > i) sb_printf(sb, "-%lld", (long long)steps.v[j]);
+        i = j + 1;
+    }
+    bool any = steps.n > 0;
+    VEC_FREE(&steps);
+    return any;
+}
+
+/* The name of a state as the tree shows it (its first row anywhere), else the action's label, else "". */
+static const char *state_name(const App *app, int64_t group, int64_t anim)
+{
+    const SgEntry *e = NULL;
+    const SgItem *it = tree_row(app, group, anim, &e);
+    if (it && it->name) return it->name;
+    const ActionEntry *act = find_action(app, group, anim);
+    return act && act->display_label ? act->display_label : "";
+}
+
+/* The source line of a literal state: "pl_char_set (shl00_01.c:175)", into sb. */
+static void src_line_of(const ProjShot *s, int64_t group, int64_t anim, StrBuf *sb)
+{
+    for (size_t i = 0; i < s->src.n; i++)
+        if (s->src.v[i].anim_lit && s->src.v[i].group == group && s->src.v[i].anim == anim) {
+            sb_printf(sb, "pl_char_set (%s.c:%d)", s->stem, s->src.v[i].line);
+            return;
+        }
+}
+
+/* 3. Animation: the shot's states with their steps and ticks: its fx states, then the states the preview showed it
+ * in (or, without a preview of its works, those its file sets with two numbers). */
 static char *anim_text(App *app, const ProjShot *s, const SgEntry *e)
 {
     StrBuf sb;
     sb_init(&sb);
     sb_puts(&sb, "Animation:");
-    if (!s->states.n)
-        sb_printf(&sb, " not known (no fx row of the move tree is tied to %s)", s->stem ? s->stem : "this shot");
+    size_t computed = 0;
+    for (size_t i = 0; !s->tracked && i < s->src.n; i++) computed += !s->src.v[i].anim_lit;
+    if (!s->states.n && !s->extra.n && !computed) {
+        char *why = no_state_reason(app, s);
+        sb_printf(&sb, " not known (%s)", why);
+        free(why);
+    }
     for (size_t i = 0; i < s->states.n; i++) {
         const SgRef *r = &s->states.v[i];
         const SgItem *it = fx_item(e, r->group, r->anim);
@@ -413,42 +890,135 @@ static char *anim_text(App *app, const ProjShot *s, const SgEntry *e)
         if (nf) sb_printf(&sb, "%zu steps, %lldF", nf, (long long)ticks);
         else sb_puts(&sb, "not known (the character has no animation for this state)");
     }
+    for (size_t i = 0; i < s->extra.n; i++) {
+        const SgRef *r = &s->extra.v[i];
+        size_t nf = 0;
+        CGFrame **frs = app_anim_frames(app, r->group, r->anim, &nf);
+        int64_t ticks = 0;
+        for (size_t f = 0; f < nf; f++) ticks += app_frame_dur(app, frs[f]);
+        free(frs);
+        sb_printf(&sb, "\n  %lld:%02lld %s: ", (long long)r->group, (long long)r->anim, state_name(app, r->group, r->anim));
+        if (nf) sb_printf(&sb, "%zu steps, %lldF", nf, (long long)ticks);
+        else sb_puts(&sb, "not known (the character has no animation for this state)");
+        if (s->tracked) {
+            bool shared = false;
+            sb_puts(&sb, "; the preview showed step ");
+            seen_steps(s, r->group, r->anim, &sb, &shared);
+            if (shared) sb_puts(&sb, " (another state has the same rows)");
+        } else {
+            sb_puts(&sb, "; set by ");
+            src_line_of(s, r->group, r->anim, &sb);
+        }
+        if (s->states.n) sb_puts(&sb, s->tracked ? " (seen in the preview)" : " (set in its code)");
+    }
+    for (size_t i = 0; !s->tracked && i < s->src.n; i++)
+        if (!s->src.v[i].anim_lit)
+            sb_printf(&sb, "\n  an animation of group %lld, the number is computed (%s.c:%d)",
+                      (long long)s->src.v[i].group, s->stem, s->src.v[i].line);
+    if (s->tracked && s->unmapped.n && s->extra.n) {
+        sb_puts(&sb, "\n  rows of the preview no state's frames match:");
+        for (size_t i = 0; i < s->unmapped.n; i++) sb_printf(&sb, " %lld", (long long)s->unmapped.v[i]);
+    }
+    if (s->kept_fighter_row)
+        sb_printf(&sb, "\n  %zu work%s of it set no animation of its own in the preview (kept the fighter's row it was "
+                       "made from)", s->kept_fighter_row, s->kept_fighter_row == 1 ? "" : "s");
     return sb_take(&sb);
 }
 
-/* 4. Hitboxes: every step of the shot's states with an attack box, as the Boxes panel shows the box. */
+/* The frame box the preview read on (group, anim, step), or -1 when it did not show that step. */
+static int32_t seen_box(const ProjShot *s, int64_t group, int64_t anim, size_t step)
+{
+    for (size_t i = 0; i < s->seen.n; i++)
+        if (s->seen.v[i].group == group && s->seen.v[i].anim == anim && (size_t)s->seen.v[i].step == step)
+            return s->seen.v[i].box_no;
+    return -1;
+}
+
+/* One attack box line of a state's step without its state: " step 1, FrameBox#88, Attack Box 1: HitBox ID 98 ...". */
+typedef struct {
+    SgRef ref;
+    char *rest;
+} ProjBoxLine;
+typedef VEC(ProjBoxLine) ProjBoxLines;
+
+/* The attack boxes of the steps of one state, as the Boxes panel shows them; only the steps the preview showed when
+ * only_seen. Appended to out. */
+static void state_boxes(App *app, const ProjShot *s, const SgRef *r, bool only_seen, const char *mark, ProjBoxLines *out)
+{
+    size_t nf = 0;
+    CGFrame **frs = app_anim_frames(app, r->group, r->anim, &nf);
+    for (size_t f = 0; f < nf; f++) {
+        int32_t run_box = seen_box(s, r->group, r->anim, f + 1);
+        if (only_seen && run_box < 0) continue;
+        FrameBox *fb = app_get_frame_box(app, frs[f]->box);
+        if (!app_has_attack_hitbox(fb)) continue;
+        FrameBox copy = *fb; /* app_get_frame_box may hand out a scratch row the next call clears */
+        for (size_t slot = 0; slot < 2; slot++) {
+            HitBox *hb = NULL;
+            int64_t idx = app_resolve_box_for_slot(app, &copy, APP_BOX_SLOT_ORDER[slot], &hb);
+            if (idx <= 0) continue;
+            StrBuf sb;
+            sb_init(&sb);
+            sb_printf(&sb, " step %zu, FrameBox#%lld, %s: HitBox ID %lld", f + 1, (long long)frs[f]->box,
+                      APP_BOX_COLORS[slot].label, (long long)idx);
+            if (hb)
+                sb_printf(&sb, "  X %lld  Half-W %lld  Y %lld  Half-H %lld", (long long)hb->x, (long long)hb->w,
+                          (long long)hb->y, (long long)hb->h);
+            else
+                sb_puts(&sb, "  (not known: no such row in the hit box table)");
+            if (only_seen && run_box != frs[f]->box)
+                sb_printf(&sb, " (the preview's run read FrameBox#%lld on this step)", (long long)run_box);
+            if (mark) sb_puts(&sb, mark);
+            ProjBoxLine bl = {*r, sb_take(&sb)};
+            VEC_PUSH(out, bl);
+        }
+    }
+    free(frs);
+}
+
+/* The lines into sb: one per line of a state when merge is false, else one per text with the states that have it
+ * ("25:00, 25:03 step 1, ..."), in the order of their first. Frees the lines. */
+static void put_box_lines(ProjBoxLines *v, bool merge, StrBuf *sb)
+{
+    for (size_t i = 0; i < v->n; i++) {
+        if (!v->v[i].rest) continue;
+        sb_printf(sb, "\n  %lld:%02lld", (long long)v->v[i].ref.group, (long long)v->v[i].ref.anim);
+        for (size_t j = i + 1; merge && j < v->n; j++) {
+            if (!v->v[j].rest || strcmp(v->v[j].rest, v->v[i].rest)) continue;
+            sb_printf(sb, ", %lld:%02lld", (long long)v->v[j].ref.group, (long long)v->v[j].ref.anim);
+            free(v->v[j].rest);
+            v->v[j].rest = NULL;
+        }
+        sb_puts(sb, v->v[i].rest);
+        free(v->v[i].rest);
+        v->v[i].rest = NULL;
+    }
+    VEC_FREE(v);
+}
+
+/* 4. Hitboxes: every step of the shot's states with an attack box, as the Boxes panel shows the box: all steps of
+ * its fx states and of the states its code sets with two numbers, the steps the preview showed of the others (the
+ * states whose box is the same on one line). */
 static char *boxes_text(App *app, const ProjShot *s)
 {
     StrBuf sb;
     sb_init(&sb);
     sb_puts(&sb, "Hitboxes:");
-    size_t n = 0;
-    for (size_t i = 0; i < s->states.n; i++) {
-        const SgRef *r = &s->states.v[i];
-        size_t nf = 0;
-        CGFrame **frs = app_anim_frames(app, r->group, r->anim, &nf);
-        for (size_t f = 0; f < nf; f++) {
-            FrameBox *fb = app_get_frame_box(app, frs[f]->box);
-            if (!app_has_attack_hitbox(fb)) continue;
-            FrameBox copy = *fb; /* app_get_frame_box may hand out a scratch row the next call clears */
-            for (size_t slot = 0; slot < 2; slot++) {
-                HitBox *hb = NULL;
-                int64_t idx = app_resolve_box_for_slot(app, &copy, APP_BOX_SLOT_ORDER[slot], &hb);
-                if (idx <= 0) continue;
-                n++;
-                sb_printf(&sb, "\n  %lld:%02lld step %zu, FrameBox#%lld, %s: HitBox ID %lld", (long long)r->group,
-                          (long long)r->anim, f + 1, (long long)frs[f]->box, APP_BOX_COLORS[slot].label, (long long)idx);
-                if (hb)
-                    sb_printf(&sb, "  X %lld  Half-W %lld  Y %lld  Half-H %lld", (long long)hb->x, (long long)hb->w,
-                              (long long)hb->y, (long long)hb->h);
-                else
-                    sb_puts(&sb, "  (not known: no such row in the hit box table)");
-            }
-        }
-        free(frs);
+    ProjBoxLines fx = {0}, extra = {0};
+    for (size_t i = 0; i < s->states.n; i++) state_boxes(app, s, &s->states.v[i], false, NULL, &fx);
+    const char *mark = !s->states.n ? NULL : s->tracked ? " (seen in the preview)" : " (set in its code)";
+    for (size_t i = 0; i < s->extra.n; i++) state_boxes(app, s, &s->extra.v[i], s->tracked, mark, &extra);
+    size_t n = fx.n + extra.n;
+    put_box_lines(&fx, false, &sb);
+    put_box_lines(&extra, true, &sb);
+    if (!s->states.n && !s->extra.n) {
+        char *why = no_state_reason(app, s);
+        sb_printf(&sb, " not known (%s, so no frames)", why);
+        free(why);
+    } else if (!n) {
+        sb_puts(&sb, s->tracked && !s->states.n ? " none (no step the preview showed has an attack box)"
+                                                : " none (no step of its states has an attack box)");
     }
-    if (!s->states.n) sb_puts(&sb, " not known (the shot has no fx row, so no frames)");
-    else if (!n) sb_puts(&sb, " none (no step of its states has an attack box)");
     return sb_take(&sb);
 }
 
@@ -463,26 +1033,96 @@ static void append_atck(App *app, StrBuf *sb, int64_t row)
     }
 }
 
+/* The "ew->atck_no = X ;" lines of the shot's file, into sb as "pl00_at_shinkuu_beam 37 (damage 6) (shl00_01.c:314)"
+ * for a constant X (a number, or an attack row name), "computed (shl00_01.c:352)" else. The count of each in *n_const
+ * and *n_computed. */
+static void code_atck(App *app, const ProjShot *s, StrBuf *sb, size_t *n_const, size_t *n_computed)
+{
+    *n_const = *n_computed = 0;
+    const RrShotSrc *src = s->stem ? routine_run_shot_src(s->stem) : NULL;
+    size_t it = 0;
+    const char *fname;
+    SmapVal v;
+    StrList done = {0};
+    while (src && smap_next(&src->funcs, &it, &fname, &v)) {
+        const CFunc *f = v.p;
+        for (size_t l = 0; f && l < f->lines.n; l++) {
+            const CLine *ln = &f->lines.v[l];
+            for (const char *q = strstr(ln->text, "ew->atck_no"); q; q = strstr(q + 1, "ew->atck_no")) {
+                if (q > ln->text && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
+                const char *r = q + 11;
+                while (*r == ' ' || *r == '\t') r++;
+                if (*r != '=' || r[1] == '=') continue;
+                r++;
+                const char *semi = strchr(r, ';');
+                if (!semi) continue;
+                char *rhs = util_xstrndup(r, (size_t)(semi - r));
+                char *a = rhs, *z = rhs + strlen(rhs);
+                while (*a && isspace((unsigned char)*a)) a++;
+                while (z > a && isspace((unsigned char)z[-1])) *--z = '\0';
+                char where[64];
+                snprintf(where, sizeof where, "%s.c:%lld", s->stem, (long long)ln->line);
+                if (strlist_contains(&done, where)) {
+                    free(rhs);
+                    continue;
+                }
+                strlist_push(&done, where);
+                int64_t row = -1;
+                bool constant = number_literal(a, &row);
+                /* a name of the character's attack rows: atck_names holds "NAME" or "NAME: comment" */
+                size_t la = strlen(a);
+                for (size_t k = 0; !constant && la && app->char_data && k < app->char_data->atck_names.n; k++) {
+                    const char *nm = app->char_data->atck_names.v[k].val;
+                    if (nm && !strncmp(nm, a, la) && (!nm[la] || nm[la] == ':')) {
+                        row = app->char_data->atck_names.v[k].key;
+                        constant = true;
+                    }
+                }
+                sb_puts(sb, *n_const + *n_computed ? ", " : "");
+                if (constant) {
+                    append_atck(app, sb, row);
+                    sb_printf(sb, " (%s)", where);
+                    (*n_const)++;
+                } else {
+                    sb_printf(sb, "computed (%s)", where);
+                    (*n_computed)++;
+                }
+                free(rhs);
+            }
+        }
+    }
+    strlist_free(&done);
+}
+
 /* 5. Properties: the attack row and the fields the set routine writes. */
 static char *props_text(App *app, const ProjShot *s)
 {
     StrBuf sb;
     sb_init(&sb);
     IntVec rows = {0};
-    for (size_t i = 0; i < s->states.n; i++) {
-        const ActionEntry *act = find_action(app, s->states.v[i].group, s->states.v[i].anim);
-        for (size_t k = 0; act && k < act->atck_candidates.n; k++) {
-            bool have = false;
-            for (size_t j = 0; j < rows.n && !have; j++) have = rows.v[j] == act->atck_candidates.v[k];
-            if (!have) VEC_PUSH(&rows, act->atck_candidates.v[k]);
+    for (size_t pass = 0; pass < 2; pass++) {
+        const SgRefVec *refs = pass ? &s->extra : &s->states;
+        for (size_t i = 0; i < refs->n; i++) {
+            const ActionEntry *act = find_action(app, refs->v[i].group, refs->v[i].anim);
+            for (size_t k = 0; act && k < act->atck_candidates.n; k++) {
+                bool have = false;
+                for (size_t j = 0; j < rows.n && !have; j++) have = rows.v[j] == act->atck_candidates.v[k];
+                if (!have) VEC_PUSH(&rows, act->atck_candidates.v[k]);
+            }
         }
     }
+    StrBuf code;
+    sb_init(&code);
+    size_t n_const = 0, n_computed = 0;
+    code_atck(app, s, &code, &n_const, &n_computed);
     if (rows.n) {
         sb_puts(&sb, "Attack row: ");
         for (size_t j = 0; j < rows.n; j++) {
             if (j) sb_puts(&sb, ", ");
             append_atck(app, &sb, rows.v[j]);
         }
+    } else if (n_const) {
+        sb_printf(&sb, "Attack row: set by its code: %s", code.s);
     } else {
         /* the move's own projectile hits, from the catalog: which shot uses which is not known */
         size_t n = 0;
@@ -492,8 +1132,12 @@ static char *props_text(App *app, const ProjShot *s)
             sb_puts(&sb, n++ ? ", " : "Attack row: not known for this shot; the move's projectile rows: ");
             append_atck(app, &sb, h->atck_no);
         }
-        if (!n) sb_puts(&sb, "Attack row: not known (no attack row is tied to the shot's states or the move's projectiles)");
+        if (!n)
+            sb_printf(&sb, "Attack row: not known (no attack row is tied to the shot's states or the move's projectiles%s)",
+                      n_computed ? ", and its code computes the row" : s->stem ? ", and its code sets none" : "");
     }
+    if ((n_const + n_computed) && (rows.n || !n_const)) sb_printf(&sb, "\n  set by its code: %s", code.s);
+    sb_free(&code);
     VEC_FREE(&rows);
     sb_puts(&sb, "\nFields it writes on its fighter (master_w):");
     if (!s->stem) {
@@ -523,6 +1167,8 @@ static void build_block(App *app, const char *parent, ProjShot *s, const SgEntry
     TKC(tk, "pack", box, "-fill", "x", "-padx", "4", "-pady", "3");
     tip(app, box, "proj_block");
 
+    const AppProjectiles *p = app->proj;
+    shot_resolve(app, s, p ? p->cur_model : NULL, p ? p->cur_data : NULL);
     text = appears_text(app, s, e);
     line(app, box, text, "proj_appears", "0");
     free(text);
@@ -541,8 +1187,12 @@ static void build_block(App *app, const char *parent, ProjShot *s, const SgEntry
     const char *go = tkc_path(tk, bar, "go");
     TKC(tk, "ttk::button", go, "-text", "Go to shot", "-command", tkc_command(tk, go, go_to_shot, s));
     TKC(tk, "pack", go, "-side", "left", "-padx", "0 6");
-    tip(app, go, "proj_goto");
-    if (!s->states.n) TKC(tk, go, "state", "disabled"); /* no fx row to go to */
+    if (s->states.n || s->goto_entry) {
+        tip(app, go, s->states.n ? "proj_goto" : "proj_goto_other");
+    } else { /* no row of the tree to go to */
+        TKC(tk, go, "state", "disabled");
+        tip(app, go, "proj_goto_off");
+    }
     const char *show = tkc_path(tk, bar, "show");
     TKC(tk, "ttk::button", show, "-text", "Show with the move", "-command", tkc_command(tk, show, show_with_move, s));
     TKC(tk, "pack", show, "-side", "left");
@@ -618,6 +1268,11 @@ void app_refresh_projectiles(App *app, bool force)
 {
     if (!app->insp) return;
     Tkc *tk = app->tk;
+    if (app->proj && app->proj->model_sig) { /* the tab's preview is of another move or data: it goes */
+        char *sig = model_signature(app);
+        if (strcmp(sig, app->proj->model_sig)) model_drop(app->proj);
+        free(sig);
+    }
     const SgEntry *e = NULL;
     ProjShots shots = collect(app, &e);
     if (!shots.n) {
@@ -646,7 +1301,16 @@ void app_refresh_projectiles(App *app, bool force)
     p->shots = shots;
     free(p->key);
     p->key = key;
+    FdPlDatCharData *tmp = NULL;
+    const char *why = NULL;
+    p->cur_model = tab_model(app, tab_selected(app), &p->cur_data, &tmp, &why);
     for (size_t i = 0; i < p->shots.n; i++) build_block(app, p->body, p->shots.v[i], e);
+    p->cur_model = NULL;
+    p->cur_data = NULL;
+    if (tmp) {
+        frame_data_free(tmp);
+        free(tmp);
+    }
 }
 
 void app_projectiles_free(App *app)
@@ -657,6 +1321,7 @@ void app_projectiles_free(App *app)
     VEC_FREE(&p->shots);
     free(p->key);
     if (p->have_funcs) csrc_funcs_free(&p->funcs);
+    model_drop(p);
     free(p);
     app->proj = NULL;
 }
