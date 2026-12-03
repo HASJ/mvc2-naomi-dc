@@ -1303,6 +1303,28 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             st = rr_unknown("assist entry did not select the catalog's special and level");
         if (st == RS_MOVE_END) st = rr_unknown("assist selection ended before the attack");
     }
+    RrStartAnchor anchor = RR_ANCHOR_NOT_ASKED;
+    if (st == RS_OK && opts.preview && opts.preview_anchor_start) {
+        /* The shots run (move_preview.c): the attacker stands at its round-start position (pl_data_tbl.c:150-152,
+         * pl_sub.c:305-307), as the round-start block above does. Only a float the run does not hold is set. */
+        CalcVal dir = routine_run_work_get(m->fighter, calc_sym("pl_dir"));
+        if (calc_set_has(m->fighter->poisoned, calc_sym("pos.x")) || calc_set_has(m->fighter->poisoned, calc_sym("pos")))
+            anchor = RR_ANCHOR_X_POISONED;
+        else if (rrf_fget(m, m->fighter, "pos.x").kind != CV_NONE) anchor = RR_ANCHOR_X_HELD;
+        else if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1)) anchor = RR_ANCHOR_NO_FACING;
+        else {
+            anchor = RR_ANCHOR_SET;
+            st = rrf_fset(m, m->fighter, "pos.x", calc_f32((dir.u.i ? -128.0f : 128.0f) * 1.6666666f));
+            /* A grounded start stands still on the ground; never for a jump, a wall action or the coil. */
+            if (!opts.airborne && !opts.preview_jump && !opts.preview_wall_action && !opts.preview_coil) {
+                const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
+                for (size_t i = 0; i < sizeof fields / sizeof *fields && st == RS_OK; i++)
+                    if (!calc_set_has(m->fighter->poisoned, calc_sym(fields[i])) &&
+                        rrf_fget(m, m->fighter, fields[i]).kind == CV_NONE)
+                        st = rrf_fset(m, m->fighter, fields[i], calc_f32(0.0f));
+            }
+        }
+    }
     if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.preview ? opts.normal_init : NULL,
                                        opts.preview ? opts.preview_range : 0, opts.preview_wall_action,
                                        &opts, opts.limit, &total);
@@ -1329,6 +1351,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
 
     out->total = total;
+    out->start_anchor = anchor;
     for (size_t i = 0; i < m->states.n; i++) VEC_PUSH(&out->states, m->states.v[i]);
     for (size_t i = 0; i < m->ticks.n && (int32_t)i < total; i++) {
         RrRunTick rt = m->ticks.v[i];

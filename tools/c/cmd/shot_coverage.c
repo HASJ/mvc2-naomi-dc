@@ -4,12 +4,19 @@
  *
  * For each character (ID in hex; without one, every character but Abyss, 18, 19 and 1a) it builds the preview of every
  * editor move and writes DIR/shot_coverage_<id>.txt, tab-separated, one record per line:
- *   M  category  label  input  total  tail  shots          a modeled move with at least one shot
+ *   M  category  label  input  total  tail  shots  anchor  anchor_why
+ *                                                           a modeled move with at least one shot
  *   S  stem  set_func  first_tick  last_tick  alive  x_known  y_known  both_known  end  why
  *                                                           one per shot, under its move
  *   U  category  label  input  status  reason              a move not modeled with a state played by an effect
  *   T  modeled_moves  moves_with_shots  unmodeled_moves_with_fx  shots  alive  both_known  freed  left_screen  lost  cut
- *      open                                                 the character's totals, last line
+ *      open  anchored  differs  x_known                     the character's totals, last line
+ * anchor (MovePreview.shots_anchor) says where the shots' positions come from: "anchored", a second run with the
+ * fighter at its round-start x that plays the same move; "differs", that run failed or played another move, so the
+ * ordinary run's; "plain", the ordinary run's, because the fighter's x was already known or the runner did not anchor.
+ * anchor_why is MovePreview.shots_anchor_why ("-" when none): the reason of "differs" ("total differs", "states
+ * differ", "ticks differ", "freeze ticks differ", or the anchored run's own failure), and for "plain" "x known",
+ * "x held", "no facing" or "x unknowable". In T, anchored and differs count moves, x_known the shot ticks with x known.
  * Each T line, with the id in front, goes to standard output and to DIR/summary.txt. DIR defaults to
  * tools/c/build/shot_coverage under the repository root. */
 #include <stdio.h>
@@ -25,7 +32,7 @@
 #include "util.h"
 
 typedef struct {
-    long modeled, with_shots, unmodeled_fx, shots, alive, both, freed, left, lost, cut, open;
+    long modeled, with_shots, unmodeled_fx, shots, alive, both, freed, left, lost, cut, open, anchored, differs, x_known;
 } Totals;
 
 static const char *end_name(RrShotEnd e)
@@ -38,6 +45,15 @@ static const char *end_name(RrShotEnd e)
     case RR_SHOT_CUT: return "cut";
     }
     return "?";
+}
+
+static const char *anchor_name(int a)
+{
+    switch (a) {
+    case MOVE_PREVIEW_SHOTS_ANCHORED: return "anchored";
+    case MOVE_PREVIEW_SHOTS_DIFFERS: return "differs";
+    }
+    return "plain";
 }
 
 static const char *status_name(MovePreviewStatus s)
@@ -87,6 +103,7 @@ static void count_shot(FILE *f, const MovePreviewShot *s, Totals *t)
     t->shots++;
     t->alive += (long)s->ticks.n;
     t->both += both;
+    t->x_known += x;
     switch (s->end) {
     case RR_SHOT_OPEN: t->open++; break;
     case RR_SHOT_FREED: t->freed++; break;
@@ -98,8 +115,9 @@ static void count_shot(FILE *f, const MovePreviewShot *s, Totals *t)
 
 static void totals_line(FILE *f, const Totals *t)
 {
-    fprintf(f, "T\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\n", t->modeled, t->with_shots, t->unmodeled_fx,
-            t->shots, t->alive, t->both, t->freed, t->left, t->lost, t->cut, t->open);
+    fprintf(f, "T\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\t%ld\n", t->modeled, t->with_shots,
+            t->unmodeled_fx, t->shots, t->alive, t->both, t->freed, t->left, t->lost, t->cut, t->open, t->anchored,
+            t->differs, t->x_known);
 }
 
 /* One character: its report file and its totals. False when it cannot be loaded. */
@@ -141,7 +159,11 @@ static bool coverage(const char *root, int cid, const char *dir, Totals *t)
                 field(f, m->category);
                 field(f, m->label);
                 field(f, m->input);
-                fprintf(f, "\t%d\t%d\t%zu\n", p.total, p.tail, p.shots.n);
+                fprintf(f, "\t%d\t%d\t%zu\t%s", p.total, p.tail, p.shots.n, anchor_name(p.shots_anchor));
+                field(f, p.shots_anchor_why);
+                fputc('\n', f);
+                t->anchored += p.shots_anchor == MOVE_PREVIEW_SHOTS_ANCHORED;
+                t->differs += p.shots_anchor == MOVE_PREVIEW_SHOTS_DIFFERS;
                 for (size_t k = 0; k < p.shots.n; k++) count_shot(f, &p.shots.v[k], t);
             }
         } else if (has_effect_state(m)) {

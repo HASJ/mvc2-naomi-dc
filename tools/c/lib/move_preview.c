@@ -15,6 +15,8 @@ void move_preview_free(MovePreview *p)
     VEC_FREE(&p->shots);
     VEC_FREE(&p->fighter_pos);
     p->tail = 0;
+    p->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
+    p->shots_anchor_why = NULL;
     p->total = 0;
     p->separate_flash = 0;
     p->forward = false;
@@ -163,6 +165,93 @@ bad:
     free(starts);
     move_preview_free(out);
     return false;
+}
+
+static bool same_states(const RrRunStateVec *a, const RrRunStateVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const RrRunState *x = &a->v[i], *y = &b->v[i];
+        if (x->tick != y->tick || x->group != y->group || x->anim != y->anim || x->first_row != y->first_row ||
+            x->normal_continuation != y->normal_continuation) return false;
+    }
+    return true;
+}
+
+static bool same_ticks(const RrRunTickVec *a, const RrRunTickVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const RrRunTick *x = &a->v[i], *y = &b->v[i];
+        if (x->tick != y->tick || x->group != y->group || x->anim != y->anim || x->row != y->row ||
+            x->box_no != y->box_no) return false;
+    }
+    return true;
+}
+
+/* The shots run: when the ordinary run made shot tracks and does not know where the fighter stands, run the move
+ * once more with the fighter at its round-start x (RrRunOpts.preview_anchor_start) and take the shots, the fighter's
+ * positions and the tail from that run, only if it plays the same move (total, states, ticks and freeze ticks equal).
+ * Every other field of out stays the ordinary run's. */
+static void anchor_shots(const FdPlDatCharData *data, const GenState *states, size_t n_states, const PyJson *routines,
+                         const GenRunOpts *opts, const RrRoutineRun *run, MovePreview *out)
+{
+    out->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
+    out->shots_anchor_why = NULL;
+    if (!run->shot_tracks.n) return;
+    if (run->fighter_pos.n && run->fighter_pos.v[0].x_known) {
+        out->shots_anchor_why = calc_sym("x known");
+        return;
+    }
+    GenRunOpts o = *opts;
+    o.preview_anchor_start = true;
+    RrRoutineRun second = {0};
+    MovePreview tmp = {0};
+    size_t log_start = code_timing_unknown_log.n;
+    const char *why = NULL;
+    if (!gen_build_routine_run_of(data, states, n_states, routines, &o, &second)) {
+        why = "anchored run failed";
+        for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
+            const char *s = code_timing_unknown_log.v[i - 1].text;
+            if (util_startswith(s, "run:")) { why = s; break; }
+        }
+    } else if (second.start_anchor != RR_ANCHOR_SET) {
+        /* The runner did not move the fighter: this run is the ordinary one. */
+        out->shots_anchor_why = calc_sym(second.start_anchor == RR_ANCHOR_NO_FACING ? "no facing" :
+                                         second.start_anchor == RR_ANCHOR_X_POISONED ? "x unknowable" : "x held");
+    } else if (second.total != run->total) {
+        why = "total differs";
+    } else if (!same_states(&second.states, &run->states)) {
+        why = "states differ";
+    } else if (!same_ticks(&second.ticks, &run->ticks)) {
+        why = "ticks differ";
+    } else if (!same_ticks(&second.freeze_ticks, &run->freeze_ticks)) {
+        why = "freeze ticks differ";
+    } else if (!move_preview_from_run(data, &second, opts->freeze, &tmp)) {
+        why = "anchored preview failed";
+    } else {
+        for (size_t i = 0; i < out->shots.n; i++) VEC_FREE(&out->shots.v[i].ticks);
+        VEC_FREE(&out->shots);
+        VEC_FREE(&out->fighter_pos);
+        out->shots = tmp.shots;
+        out->fighter_pos = tmp.fighter_pos;
+        out->tail = tmp.tail;
+        tmp.shots.v = NULL; tmp.shots.n = tmp.shots.cap = 0;
+        tmp.fighter_pos.v = NULL; tmp.fighter_pos.n = tmp.fighter_pos.cap = 0;
+        out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
+    }
+    if (why) {
+        out->shots_anchor = MOVE_PREVIEW_SHOTS_DIFFERS;
+        out->shots_anchor_why = calc_sym(why);
+    }
+    move_preview_free(&tmp);
+    routine_run_result_free(&second);
+    /* The anchored run's diagnostics are not the move's. */
+    while (code_timing_unknown_log.n > log_start) {
+        CtLogLine *line = &code_timing_unknown_log.v[--code_timing_unknown_log.n];
+        free(line->name);
+        free(line->text);
+    }
 }
 
 const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick)
@@ -894,6 +983,7 @@ retry_scenarios:
     }
     if (ok) {
         ok = move_preview_from_run(data, &run, opts.freeze, out);
+        if (ok) anchor_shots(data, row->states.v, row->states.n, row->routines, &opts, &run, out);
         out->forward = ok && forward;
         out->neutral_jump = ok && neutral_jump;
         out->high_jump = ok && opts.preview_jump_min_height > 0;

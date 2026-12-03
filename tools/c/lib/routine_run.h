@@ -179,6 +179,15 @@ typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; } Rr
 typedef VEC(RrShotTrack) RrShotTrackVec;
 typedef VEC(RrPosTick) RrPosTickVec;
 
+/* What RrRunOpts.preview_anchor_start did in a run. */
+typedef enum RrStartAnchor {
+    RR_ANCHOR_NOT_ASKED = 0,
+    RR_ANCHOR_SET,      /* pos.x was put at the round-start x */
+    RR_ANCHOR_X_HELD,   /* the run already held pos.x after its setup */
+    RR_ANCHOR_NO_FACING, /* the fighter holds no pl_dir of 0 or 1 */
+    RR_ANCHOR_X_POISONED /* the run marks pos.x as a value it cannot hold */
+} RrStartAnchor;
+
 typedef struct RrRoutineRun {
     int32_t total; /* T: the last tick the move is busy */
     RrRunStateVec states;
@@ -205,6 +214,7 @@ typedef struct RrRoutineRun {
     RrCountdownVec countdowns;
     RrShotTrackVec shot_tracks; /* preview only: one per shot work the run made, in the order they were made */
     RrPosTickVec fighter_pos;   /* preview only: the fighter's position after each pass */
+    RrStartAnchor start_anchor; /* what preview_anchor_start did; RR_ANCHOR_NOT_ASKED without it */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -740,6 +750,10 @@ typedef struct RrRunOpts {
     unsigned preview_range; /* explicit normal-entry range scenario */
     unsigned preview_wall_action;
     bool preview_corner_whiff;
+    /* Preview only, for a move's shots: after the setup, a fighter with no pos.x is put at its round-start x
+     * (pl_data_tbl.c:150-152) by its pl_dir; a grounded one also gets ground_y, pos.y, spd and acc 0 where the
+     * run holds none. Nothing the run holds is overwritten. RrRoutineRun.start_anchor says what was done. */
+    bool preview_anchor_start;
     bool preview_zangief_mecha;
     bool preview_drill_cmd;
     unsigned preview_giant; /* En'Ou's giant, scoped scenario (see routine_run_run) */

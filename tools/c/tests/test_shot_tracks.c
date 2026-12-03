@@ -1,7 +1,8 @@
 /* Shot tracks (stage 1 of the projectiles view): the preview model of a move holds one track per shot it spawns, on the
  * preview's tick clock, and the fighter's position after each pass. Ryu's Shinkuu Hadouken (a hyper with a flash in the
  * middle) has shots; his first modeled normal has none. Shots that outlive the move go on in the tail; Hyper Grav,
- * which has its own tail, does not get the general one. */
+ * which has its own tail, does not get the general one. With the fighter at its round-start x, the
+ * Shinkuu Hadouken beam has a horizontal position on every tick. */
 #include "move_preview.h"
 #include "routine_run_effects.h"
 #include "editor_data.h"
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 void suite_shot_tracks(void);
 
@@ -103,6 +105,36 @@ static void test_shinkuu(const StRows *g)
     move_preview_free(&p);
 }
 
+/* (e) the anchored shots run: Shinkuu Hadouken's shots are placed from a fighter at its round-start x, the fighter's
+ * first position is that x (pl_data_tbl.c:150-152), and a projectile followed to its end has x on every tick. */
+static void test_anchor(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Hypers", "Shinkuu Hadouken");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    if (p.shots_anchor != MOVE_PREVIEW_SHOTS_ANCHORED)
+        fprintf(stderr, "shot_tracks: Shinkuu Hadouken anchor %d: %s\n", p.shots_anchor,
+                p.shots_anchor_why ? p.shots_anchor_why : "-");
+    CHECK_INT_EQ(p.shots_anchor, MOVE_PREVIEW_SHOTS_ANCHORED);
+    CHECK(p.fighter_pos.n >= 1);
+    if (p.fighter_pos.n) {
+        CHECK(p.fighter_pos.v[0].x_known);
+        CHECK(fabsf(fabsf(p.fighter_pos.v[0].x) - 128.0f * 1.6666666f) <= 0.01f);
+    }
+    bool whole = false;
+    for (size_t i = 0; i < p.shots.n && !whole; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, "shl00_", 6) || s->end == RR_SHOT_LOST || !s->ticks.n) continue;
+        bool all = true;
+        for (size_t k = 0; k < s->ticks.n; k++) all = all && s->ticks.v[k].x_known;
+        whole = all;
+    }
+    CHECK(whole);
+    move_preview_free(&p);
+}
+
 /* (d) Magneto's Hyper Grav has its own tail, so the general one must not run: no track carries its mark. */
 static void test_grav(const StRows *g)
 {
@@ -142,6 +174,7 @@ void suite_shot_tracks(void)
     StRows ryu;
     if (rows_open(&ryu, 0x00)) {
         test_shinkuu(&ryu);
+        test_anchor(&ryu);
         test_normal(&ryu);
     }
     rows_close(&ryu);

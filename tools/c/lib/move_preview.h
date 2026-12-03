@@ -30,6 +30,14 @@ typedef struct {
 } MovePreviewShot;
 typedef struct { int32_t tick; bool x_known, y_known; float x, y; } MovePreviewPos;
 
+/* Where the positions of a preview's shots come from (MovePreview.shots_anchor). */
+enum {
+    MOVE_PREVIEW_SHOTS_PLAIN = 0,    /* the ordinary run: no shots, the fighter's x already known, or the anchored run did
+                                      * not anchor (shots_anchor_why says why) */
+    MOVE_PREVIEW_SHOTS_ANCHORED = 1, /* a second run with the fighter at its round-start x (preview_anchor_start) */
+    MOVE_PREVIEW_SHOTS_DIFFERS = 2   /* the anchored run failed or played another move: the ordinary run; why in shots_anchor_why */
+};
+
 typedef struct {
     VEC(MovePreviewSpan) spans;
     int32_t total;
@@ -60,6 +68,10 @@ typedef struct {
     VEC(MovePreviewShot) shots;       /* one per shot the move spawns; ticks past total are the tail */
     VEC(MovePreviewPos) fighter_pos;  /* the fighter after each pass of the move, on the first preview tick of its call */
     int32_t tail;  /* preview ticks after total on which a shot is still alive; 0 without one */
+    /* shots, fighter_pos and tail come from the anchored run when shots_anchor is MOVE_PREVIEW_SHOTS_ANCHORED; every
+     * other field always comes from the ordinary run. why: interned, NULL when not tried. */
+    int shots_anchor;
+    const char *shots_anchor_why;
 } MovePreview;
 
 typedef enum {
