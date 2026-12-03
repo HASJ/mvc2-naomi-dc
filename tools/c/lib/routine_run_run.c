@@ -1295,6 +1295,14 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         const char *flags[] = {"wall_flag", "wall_ng_timer", "wall_wide_timer", "fly_flag"};
         for (size_t i = 0; i < sizeof flags / sizeof *flags && st == RS_OK; i++)
             st = routine_run_work_set(m, m->fighter, calc_sym(flags[i]), calc_int(0));
+        /* The corner run is a fresh entry too (preview_fresh_entry, checked above): only the fighter's place differs
+         * from the round-start one, and a walk to the corner (act_walk, src/pl_act.c) is common code that
+         * routine_run_round.c checks keeps its values. So the fighter's own state is its round-start one as in the
+         * ordinary run below, e.g. Berserker Barrage X, which never writes pl_w->type (sp_barrage_x to barrage_x_end,
+         * src/s_pl07.c:2340-2469; Bone Wolverine's sp_berserker_x to berserker_x_end, src/s_pl39.c:2306-2435), and
+         * whose shot reads it (shl07_00_init, src/shl07_00.c:64).
+         * Maximum Spider's route (routine_run_maximum.c) is left as the ordinary block leaves it. */
+        if (st == RS_OK && !m->maximum && (data->char_id < 0x18 || data->char_id > 0x1a)) rr_round_start_setup(m);
     }
     if (st == RS_OK && opts.preview_wall_action && opts.preview_wall_action != 3) {
         st = rrf_fset(m, m->fighter, "ground_y", calc_f32(0.0f));

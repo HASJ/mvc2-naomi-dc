@@ -5,7 +5,9 @@
  * and that only the fighter's own earlier actions change reads, in that preview, as its round-start value until the move
  * itself writes it; what the move writes afterwards is followed as usual. It stays after the move has ended too: only
  * the player's next input changes it (each entry's comment names the action), and a preview shows the move alone, with
- * no input after it (rrx_shot_tail, routine_run_effects_walk.c).
+ * no input after it (rrx_shot_tail, routine_run_effects_walk.c). The corner run (preview_corner_whiff, which also
+ * needs a fresh entry) uses the same state: only the fighter's place differs, and a walk there (act_walk) is common
+ * code checked below.
  *
  * Round start is pl_init (src/s_play.c:254) -> pl_work_set (src/pl_sub.c:291-323) -> pl_work_init
  * (src/pl_sub.c:329-409), which clears the character's tlocal (tlocal_clear, src/pl_sub.c:408,433-436) and starts the

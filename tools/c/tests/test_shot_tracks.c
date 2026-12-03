@@ -1068,6 +1068,15 @@ static void test_elm_anim_copy_11(const StRows *g)
     test_not_lost_on(g, "Specials", "Zombie Escape (LK)", "shl11_01", "CHAR_ANIM_COPY");
 }
 
+/* Cedar. Berserker Barrage X runs at the corner (preview_corner_whiff), a fresh entry that now gets the round-start
+ * state too: pl_w->type is 0 (src/pl_sub.c:297), the hyper never writes it (src/s_pl07.c:2340-2469,
+ * src/s_pl39.c:2306-2435), and every shot that carries the attack box (shl07_00_init, src/shl07_00.c:62-69) is
+ * followed until it is freed, with the hits and the trails. */
+static void test_cedar_barrage_x(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Berserker Barrage X", "shl07_00", 34);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1266,5 +1275,9 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x0b)) test_elm_member_array_0b(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x11)) test_elm_anim_copy_11(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x07)) test_cedar_barrage_x(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x39)) test_cedar_barrage_x(&p2);
     rows_close(&p2);
 }
