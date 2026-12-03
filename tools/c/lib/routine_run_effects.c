@@ -836,6 +836,65 @@ static size_t rrx_dim(const char *s)
     return n;
 }
 
+/* A table declared [A][B] whose A rows each list B values lies in memory as A * B values in a row; a pointer made
+ * from one of its rows walks on into the next rows (src/pls0e_00.c:14-20,117-120: ofs = pls0e_00_ofs_tbl[0],
+ * ofs += ( ( ew->dir & 15 ) - 1 ) * 8 + ...). Kept in out under NAME"[]" (no C name has brackets) as the A * B
+ * values, for that pointer only. c is NAME's table as out holds it; any other shape adds nothing. */
+static void rrx_flat_rows_add(StrMap *out, const char *name, const CItem *c, size_t a, size_t b)
+{
+    SmapVal cv;
+    bool whole = c->n == a && c->pointer_bits;
+    for (size_t r = 0; whole && r < a; r++) {
+        whole = !c->items[r].text && c->items[r].n == b;
+        for (size_t k = 0; whole && k < b; k++) whole = c->items[r].items[k].text != NULL;
+    }
+    if (whole) {
+        CItem *fl = util_xcalloc(1, sizeof *fl);
+        StrBuf key;
+        fl->items = util_xcalloc(a * b, sizeof *fl->items);
+        fl->n = a * b;
+        fl->pointer_bits = c->pointer_bits;
+        fl->pointer_unsigned = c->pointer_unsigned;
+        for (size_t r = 0; r < a; r++)
+            for (size_t k = 0; k < b; k++) fl->items[r * b + k] = citem_copy(&c->items[r].items[k]);
+        sb_init(&key);
+        sb_printf(&key, "%s[]", name);
+        if (smap_get(out, key.s, &cv)) {
+            csrc_item_free(cv.p);
+            free(cv.p);
+        }
+        smap_set(out, key.s, smap_val_p(fl));
+        sb_free(&key);
+    }
+}
+
+/* The same NAME"[]" rows for the tables a routine declares in its own body (rr_itables): a static table inside a
+ * function lies in memory the same way (src/shl28_01.c:105,161-166: ofs = shl28_01_ofs_tbl[0], ofs += 2 reads
+ * shl28_01_ofs_tbl[1][0] and [1][1]). Only tables with inner braces on every row are added; the routine's tables
+ * keep the shape csrc_parse_int_tables gives them. */
+void rrx_flat_local_tables(StrMap *tables, const char *text)
+{
+    static const char *types = "(Uint8|Uint16|Uint32|Sint8|Sint16|Sint32)";
+    StrBuf pat;
+    PyReIter *it;
+    PyReMatch *m;
+    sb_init(&pat);
+    sb_printf(&pat, "(?:static\\s+)?(?:const\\s+)?%s\\s+(\\w+)\\s*\\[([^\\]\\[]+)\\]\\s*\\[([^\\]\\[]+)\\]\\s*=\\s*\\{", types);
+    it = pyre_finditer(pyre_cached(pat.s, 0), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *name = pyre_m_group(m, 2), *sa = pyre_m_group(m, 3), *sb = pyre_m_group(m, 4);
+        size_t a = rrx_dim(sa), b = rrx_dim(sb);
+        SmapVal cv;
+        if (a && b && smap_get(tables, name, &cv)) rrx_flat_rows_add(tables, name, cv.p, a, b);
+        free(name);
+        free(sa);
+        free(sb);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    sb_free(&pat);
+}
+
 static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *text)
 {
     static const char *types = "(Uint8|Uint16|Uint32|Sint8|Sint16|Sint32)";
@@ -875,33 +934,7 @@ static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *te
                 c->items = rows;
                 c->n = a;
             }
-            /* A table declared [A][B] whose A rows each list B values lies in memory as A * B values in a row; a
-             * pointer made from one of its rows walks on into the next rows (src/pls0e_00.c:14-20,117-120:
-             * ofs = pls0e_00_ofs_tbl[0], ofs += ( ( ew->dir & 15 ) - 1 ) * 8 + ...). Kept under NAME"[]" (no C name
-             * has brackets) as the A * B values, for that pointer only. */
-            bool whole = c->n == a && c->pointer_bits;
-            for (size_t r = 0; whole && r < a; r++) {
-                whole = !c->items[r].text && c->items[r].n == b;
-                for (size_t k = 0; whole && k < b; k++) whole = c->items[r].items[k].text != NULL;
-            }
-            if (whole) {
-                CItem *fl = util_xcalloc(1, sizeof *fl);
-                StrBuf key;
-                fl->items = util_xcalloc(a * b, sizeof *fl->items);
-                fl->n = a * b;
-                fl->pointer_bits = c->pointer_bits;
-                fl->pointer_unsigned = c->pointer_unsigned;
-                for (size_t r = 0; r < a; r++)
-                    for (size_t k = 0; k < b; k++) fl->items[r * b + k] = citem_copy(&c->items[r].items[k]);
-                sb_init(&key);
-                sb_printf(&key, "%s[]", name);
-                if (smap_get(out, key.s, &cv)) {
-                    csrc_item_free(cv.p);
-                    free(cv.p);
-                }
-                smap_set(out, key.s, smap_val_p(fl));
-                sb_free(&key);
-            }
+            rrx_flat_rows_add(out, name, c, a, b);
         }
         free(name);
         free(sa);
@@ -2076,6 +2109,55 @@ bool rrx_stopped(const RrMachine *m)
 int64_t rrx_preview_clock(const RrMachine *m)
 {
     return (int64_t)m->tick - 1 + (int64_t)m->freeze_ticks.n + (m->fx && m->fx->in_freeze ? 1 : 0);
+}
+
+/* The still opponent's hit_stop as a shot reads it (src/shl35_02.c:434,456 `!em_w->hit_stop`), in an ordinary preview,
+ * where the run lands no hit of the move or of its shots (a shot's hit_flag reads 0, rrx_work_engine_read; the
+ * fighter's hit_stop is 0 in rrx_frame).
+ *
+ * Round start clears it (src/pl_sub.c:329,357 pl_work_init, from pl_work_set at src/pl_sub.c:323 and src/s_play.c).
+ * Its writers are a hit or a clash landing on it (src/hit.c:196-212,441-442, src/pl_dmg.c), a throw (src/pl_act.c,
+ * src/pl_main.c), a tag (src/pl_com.c:850) and the end of a hyper's flash: hyper_ef_nml_move gives every member of the
+ * other side with be_flag set and not caught 10 (src/hyper_ef.c:84-89); the point has be_flag set from pl_init
+ * (src/pl_sub.c:171), and the still opponent stands (routine_1 PL_NORM). Without a hit, throw or tag, only the flash
+ * writes it. The run's one flash is pl_hyper_start with team_type 0 (rr_c_hyper_start), so pl_hyper_flash makes
+ * hyper_ef type 0 (src/pl_sub.c:1396-1420,1438) and hyper_stop_set stops the game on the same frame
+ * (src/pl_sub.c:1447,1568-1571).
+ *
+ * Its frames: on the flash frame G the players move first and the W_PLS_ST list runs after them with the game stopped
+ * (src/all_move.c:17-31), so hyper_ef_nml_init gives timer0 44 on frame G (src/hyper_ef.c:68-72; G + 1 at the latest),
+ * its 45th move after that (timer0 down past 0) gives the 10 on frame G + 45 (G + 46 at the latest), before the shot
+ * lists of that frame run; on each later frame the opponent's pl_move_fight takes 1 off (src/pl_main.c:261-262) before
+ * the shots run (src/all_move.c:18-25): player_move runs it, as its be_flag is set, its target (the fighter)
+ * hyper_stop_flag was cleared with the flash's end (src/hyper_ef.c:99, src/pl_sub.c:1581-1583) and the game is no longer
+ * stopped (src/all_move.c:59-72, src/pl_main.c:158-172). So a shot reads 0 up to frame G + 44 and from frame G + 56 on;
+ * between, it reads 10 down to 1 on frames whose place the run does not hold to the frame: unknown. If the flash
+ * ends earlier (the stop cleared by pl_hyper_stop_ck, src/pl_sub.c:1593-1599, or no work for hyper_ef), hyper_ef_nml_move
+ * gives nothing (src/hyper_ef.c:79-82) and it stays 0: the same reads.
+ *
+ * What would make it false: a hit landing on the opponent (the whiff premise), a second flash (refused by
+ * rr_c_hyper_start), a slow-motion frame (vs_sys_work.slow_bit, src/pl_team.c:192) or a frame the opponent's
+ * player_move skips, none of which an ordinary preview has. Frames are rrx_preview_clock's, from the move's first. */
+RrStatus rrx_still_rival_hit_stop(const RrMachine *m, CalcVal *out)
+{
+    *out = calc_none();
+    if (!m->preview || m->maximum || m->preview_coil || m->preview_throw_target || m->grav || m->bee ||
+        m->preview_combo_target || m->preview_wall_target || m->preview_hop_target)
+        return rr_unknown("the opponent's hit stop outside an ordinary preview");
+    if (m->flash_tick.kind == CV_NONE) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    if (m->flash_tick.kind != CV_INT) return rr_unknown("the opponent's hit stop after a flash the run does not hold");
+    /* the flash frame G: the flash pass of tick flash_tick, before any frame of the stop (one flash, so no freeze tick
+     * comes before it) */
+    int64_t since = rrx_preview_clock(m) - (m->flash_tick.u.i - 1);
+    if (since <= 44 || since >= 56) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    return rr_unknown("the opponent's hit stop %lld frames after the flash (10 from the flash's end, counted down)",
+                      (long long)since);
 }
 
 /* ---- _in_file, _sync_master, _refresh, _lose ---- */

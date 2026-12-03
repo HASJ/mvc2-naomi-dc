@@ -964,6 +964,10 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = routine_run_val_work(next);
             return RS_OK;
         }
+        /* the still opponent's hit stop, which no shot has written (rrx_still_rival_hit_stop) */
+        if (m->preview && w == m->preview_still_rival && !strcmp(name, "hit_stop") &&
+            !calc_map_get(w->fields, name, NULL))
+            return rrx_still_rival_hit_stop(m, out);
         *out = routine_run_work_get(w, name);
         return RS_OK;
     }
@@ -1408,6 +1412,7 @@ static const StrMap *rr_itables(RrMachine *m, const CFunc *fn)
     text = csrc_func_text(fn);
     hit = util_xmalloc(sizeof *hit);
     *hit = csrc_parse_int_tables(text);
+    rrx_flat_local_tables(hit, text); /* NAME"[]" keys: only the preview's row-pointer walk reads them */
     free(text);
     smap_set(&m->itabs, fn->name, smap_val_p(hit));
     return hit;
@@ -2485,13 +2490,17 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             return RS_OK;
         }
         if (m->preview && n->a->kind == RX_ID && iv.kind == CV_INT && base.kind == CV_TBL &&
-            base.u.tbl->kind == 'i' && m->int_tables) {
-            /* NAME[r] of a file table declared [A][B] with full rows: the row, which a pointer made from it may
-             * walk past (routine_run_effects.c rrx_preview_tables, src/pls0e_00.c:117-120) */
+            base.u.tbl->kind == 'i' && (m->int_tables || fn)) {
+            /* NAME[r] of a table declared [A][B] with full rows: the row, which a pointer made from it may walk
+             * past (routine_run_effects.c rrx_preview_tables, src/pls0e_00.c:117-120). The routine's own tables come
+             * first, as NAME resolves to them first (rr_itables in the RX_ID read above; rrx_flat_local_tables,
+             * src/shl28_01.c:105,161-166). */
             char key[160];
             SmapVal fv, tv;
+            const StrMap *tabs = fn ? rr_itables(m, fn) : NULL;
+            if (!tabs || !smap_get(tabs, n->a->s, NULL)) tabs = m->int_tables;
             snprintf(key, sizeof key, "%s[]", n->a->s);
-            if (smap_get(m->int_tables, key, &fv) && smap_get(m->int_tables, n->a->s, &tv) &&
+            if (tabs && smap_get(tabs, key, &fv) && smap_get(tabs, n->a->s, &tv) &&
                 tv.p == base.u.tbl->int_rows && base.u.tbl->int_rows->n &&
                 iv.u.i >= 0 && (uint64_t)iv.u.i < base.u.tbl->int_rows->n) {
                 const CItem *fl = fv.p;

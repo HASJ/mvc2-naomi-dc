@@ -1313,6 +1313,21 @@ static void test_rowan_main_const_2f(const StRows *g)
 {
     test_briar_ends(g, "Hypers", "Cho-Shuriken", "shl2f_00", RR_SHOT_FREED, 3, "elem");
 }
+/* A table a routine declares in its own body lies in memory row after row too: Cajun Explosion's parts take
+ * ofs = shl28_01_ofs_tbl[0], ofs += 2 for the part after a part (src/shl28_01.c:105,161-166), which reads row 1. All
+ * 37 shl28_01 tracks of the move are freed. */
+static void test_ivy_local_rows_28(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Cajun Explosion", "shl28_01", 37);
+}
+/* The still opponent's hit_stop (rrx_still_rival_hit_stop): 0 from round start, 10 at the flash's end, counted down
+ * by its own moves (src/hyper_ef.c:84-89, src/pl_main.c:261-262), so the bats that read it from frame 65 after the
+ * flash on (src/shl35_02.c:456) read 0 and fly on until they are freed. */
+static void test_ivy_still_rival_hit_stop_35(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Armageddon", "shl35_02", "em_w->hit_stop");
+    test_all_freed(g, "Hypers", "Armageddon", "shl35_02", 17);
+}
 
 void suite_shot_tracks(void)
 {
@@ -1587,5 +1602,9 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x31)) test_rowan_sword_31(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2f)) test_rowan_main_const_2f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x28)) test_ivy_local_rows_28(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_ivy_still_rival_hit_stop_35(&p2);
     rows_close(&p2);
 }

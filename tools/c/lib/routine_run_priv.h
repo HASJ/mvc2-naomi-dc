@@ -78,6 +78,15 @@ RrStatus rr_c_sp_catch_ck(const RrCall *self, RrMachine *m, RrWork *w, const Cal
 RrStatus rr_c_sp_ok_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 
+/* ---- routine_run_effects.c: the still opponent's hit_stop as a shot reads it (rrx_still_rival_hit_stop's comment) ---- */
+RrStatus rrx_still_rival_hit_stop(const RrMachine *m, CalcVal *out);
+
+/* ---- routine_run_effects.c: the tables a routine declares in its own body ---- */
+
+/* Adds NAME"[]" (the A * B values in a row) to tables, csrc_parse_int_tables of a routine's text, for each table the
+ * text declares [A][B] with all A rows of B values: the values a pointer made from one of its rows walks on into. */
+void rrx_flat_local_tables(StrMap *tables, const char *text);
+
 /* ---- routine_run_effects.c: a file's struct laid over another work's own area ---- */
 
 /* v is an "own_view" (rrx_ops_lw_local makes it for `( ( T * )&( w )->obj_mtx )` of a live effect w). */
