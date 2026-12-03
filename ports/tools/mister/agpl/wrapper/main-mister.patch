@@ -286,7 +286,7 @@ index 97c9b1d..5a842de 100644
  
  extern char joy_bnames[NUMBUTTONS][32];
 diff --git a/menu.cpp b/menu.cpp
-index a8d8bd8..c2398cf 100644
+index a8d8bd8..c58928a 100644
 --- a/menu.cpp
 +++ b/menu.cpp
 @@ -166,6 +166,10 @@ enum MENU
@@ -364,7 +364,7 @@ index a8d8bd8..c2398cf 100644
  
  				if (cfg.osd_lock[0] && !cfg.osd_lock_time)
  				{
-@@ -3437,6 +3464,73 @@ void HandleUI(void)
+@@ -3437,6 +3464,75 @@ void HandleUI(void)
  		}
  		break;
  
@@ -405,6 +405,8 @@ index a8d8bd8..c2398cf 100644
 +			if (!adjvisible) break;
 +			firstmenu += adjvisible;
 +		}
++		// raw: up and down are the page's, not the standard menu's move to its back entry
++		if (extra_raw) menumask = 0;
 +	}
 +	break;
 +
