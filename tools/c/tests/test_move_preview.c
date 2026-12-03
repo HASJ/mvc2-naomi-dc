@@ -25,10 +25,33 @@ static void test_spans(void)
     RrRunTick hold = {2,22,0,0,0};
     VEC_PUSH(&run.freeze_ticks, hold);
     VEC_PUSH(&run.freeze_ticks, hold);
+    RrCountdown timer = {.field = "timer0", .value = 4, .steps = 2, .set_tick = 1, .end_tick = 2,
+                         .ends_routine = true};
+    VEC_PUSH(&run.countdowns, timer);
+    timer.field = "timer1";
+    timer.ends_routine = false;
+    VEC_PUSH(&run.countdowns, timer);
+    timer.field = "timer2";
+    timer.set_tick = 3;
+    timer.end_tick = 6; /* exit call just beyond the displayed run */
+    VEC_PUSH(&run.countdowns, timer);
     MovePreview p = {0};
     CHECK(move_preview_from_run(&data, &run, 2, &p));
     CHECK_INT_EQ(p.total, 7);
     CHECK_INT_EQ(p.spans.n, 4);
+    CHECK_INT_EQ(p.countdowns.n, 2);
+    if (p.countdowns.n == 2) {
+        const MovePreviewCountdown *first = &p.countdowns.v[0], *last = &p.countdowns.v[1];
+        CHECK_STR_EQ(first->field, "timer0");
+        CHECK_INT_EQ(first->first_tick, 0);
+        CHECK_INT_EQ(first->last_tick, 3);
+        CHECK_INT_EQ(first->group, 22);
+        CHECK_INT_EQ(first->anim, 0);
+        CHECK_STR_EQ(last->field, "timer2");
+        CHECK_INT_EQ(last->first_tick, 4);
+        CHECK_INT_EQ(last->last_tick, 6);
+        CHECK_INT_EQ(last->anim, 1);
+    }
     if (p.spans.n == 4) {
         CHECK_INT_EQ(p.spans.v[0].duration, 4);
         CHECK_INT_EQ(p.spans.v[1].first_tick, 4);
@@ -88,6 +111,30 @@ static void test_refusal_categories(void)
     gen_row_free(&row);
 }
 
+static void check_legion_countdowns(const MovePreview *p, int added)
+{
+    CHECK_INT_EQ(p->countdowns.n, 2);
+    if (p->countdowns.n != 2) return;
+    const MovePreviewCountdown *first = &p->countdowns.v[0], *last = &p->countdowns.v[1];
+    CHECK_STR_EQ(first->field, "timer0");
+    CHECK_STR_EQ(first->file, "s_pl05.c");
+    CHECK_STR_EQ(first->set_func, "legion_wait");
+    CHECK_STR_EQ(first->end_func, "legion_move");
+    CHECK_INT_EQ(first->value, 48 + added);
+    CHECK_INT_EQ(first->set_line, 2850);
+    CHECK_INT_EQ(first->end_line, 2866);
+    CHECK_STR_EQ(last->field, "timer0");
+    CHECK_STR_EQ(last->file, "s_pl05.c");
+    CHECK_STR_EQ(last->set_func, "legion_move");
+    CHECK_STR_EQ(last->end_func, "legion_keep");
+    CHECK_INT_EQ(last->value, 8 + added);
+    CHECK_INT_EQ(last->set_line, 2872);
+    CHECK_INT_EQ(last->end_line, 2885);
+    CHECK_INT_EQ(first->last_tick, last->first_tick);
+    CHECK_INT_EQ(last->group, 22);
+    CHECK_INT_EQ(last->anim, 0);
+}
+
 static void test_real(int id, const char *key, int want, bool forward)
 {
     CharSourceData cd = {0};
@@ -118,9 +165,26 @@ static void test_real(int id, const char *key, int want, bool forward)
         if (reason) fprintf(stderr, "%s: %s\n", key, reason);
         CHECK(ok);
         if (ok) {
-            CHECK_INT_EQ(p.total, want);
+            if (want) {
+                CHECK_INT_EQ(p.total, want);
+                CHECK_INT_EQ(p.forward, forward);
+            }
+            if (id == 0x05) check_legion_countdowns(&p, 0);
+            if (!strcmp(key, "sp_neckbreaker") || !strcmp(key, "sp_charge")) {
+                bool neckbreaker = id == 0x06;
+                CHECK_INT_EQ(p.countdowns.n, 1);
+                if (p.countdowns.n == 1) {
+                    const MovePreviewCountdown *c = &p.countdowns.v[0];
+                    CHECK_STR_EQ(c->field, "timer0");
+                    CHECK_STR_EQ(c->file, neckbreaker ? "s_pl06.c" : "s_pl0d.c");
+                    CHECK_STR_EQ(c->set_func, neckbreaker ? "grab_init" : "charge_g_start");
+                    CHECK_STR_EQ(c->end_func, neckbreaker ? "grab_run" : "charge_g_move");
+                    CHECK_INT_EQ(c->value, neckbreaker ? 28 : 16);
+                    CHECK_INT_EQ(c->set_line, neckbreaker ? 1716 : 1165);
+                    CHECK_INT_EQ(c->end_line, neckbreaker ? 1733 : 1189);
+                }
+            }
             CHECK_INT_EQ(p.separate_flash, 0);
-            CHECK_INT_EQ(p.forward, forward);
             if (id == 0x00 && !strcmp(key, "norm_jlp")) CHECK(p.neutral_jump);
             bool held = false, changed_state = false;
             for (size_t j = 0; j < p.spans.n; j++) {
@@ -130,7 +194,7 @@ static void test_real(int id, const char *key, int want, bool forward)
                 CHECK(move_preview_at(&p, s->first_tick) == s);
                 CHECK(move_preview_at(&p, s->first_tick + s->duration - 1) == s);
             }
-            if (id != 0x00) {
+            if (want && id != 0x00) {
                 CHECK(held);
                 CHECK(changed_state);
             }
@@ -159,7 +223,10 @@ static void test_real(int id, const char *key, int want, bool forward)
                 bool changed = move_preview_build(test_root(), stage.mirror, &data, m->row, &p, &reason);
                 if (reason) fprintf(stderr, "staged %s: %s\n", key, reason);
                 CHECK(changed);
-                if (changed) CHECK_INT_EQ(p.total, want + 20);
+                if (changed) {
+                    CHECK_INT_EQ(p.total, want + 20);
+                    check_legion_countdowns(&p, 10);
+                }
                 free(reason);
                 move_preview_free(&p);
                 src_stage_close(&stage);
@@ -606,6 +673,8 @@ void suite_move_preview(void)
     test_real(0x00, "norm_5lp", 14, false);
     test_real(0x00, "norm_jlp", 19, false);
     test_real(0x05, "sp_legion", 114, false);
+    test_real(0x06, "sp_neckbreaker", 0, false);
+    test_real(0x0d, "sp_charge", 55, false);
     test_real(0x0d, "sp_crush", 194, true);
     test_wall_punch();
     test_wall_followups();

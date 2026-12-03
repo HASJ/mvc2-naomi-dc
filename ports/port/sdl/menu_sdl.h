@@ -29,4 +29,12 @@ int  menu_dummy_bottom(int subpage);                      /* bottom pixel row of
 int  menu_check_layout(void);                             /* 1 when page 0..2 and all page 3 subpages fit <= 480 */
 int  menu_headless_action(const char* name);              /* headless UI capture actions (MVC2_TRAINING_KEYS) */
 
+/* the game's training menu's page of F1's training options (src/pl_sw.c training_menu_5, which keeps the tab and
+   row in training_work and reads the pad): tab 0 is page 2 (displays), tabs 1..3 page 3's subpages; row 0 is the
+   tab row. Through the training API's menu_page (ABI 7). */
+void menu_game_poll(void);                                /* each frame: its rows to the game, its keys acted on */
+int  menu_game_shown(void);                               /* 1 while the game shows it (or its first page) */
+int  menu_game_page_up(void);                             /* 1 while the game shows it */
+void menu_game_draw(uint32_t* argb, int w, int h);        /* on the training HUD layer (training_displays.c) */
+
 #endif

@@ -24,7 +24,7 @@ MOVE	NORM	Jump LP	j.LP	5	10	5	-3	-4	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	2	11	+18	+13	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	8	4	16	+16	+11	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	5	8	6	+11	+10	M	Overhead
-MOVE	NORM	Jump MK	j.MK	7	2	12	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	7	2	12	-	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	11	11	+16	+11	M	Overhead,AirFin
 MOVE	CMD	Forward Heavy Punch	6+HP	13	4	20	+1	-6	M	Calc:Blk
 MOVE	CMD	Forward HK (slide)	6+HK	10	8	11	+6	-1	M	

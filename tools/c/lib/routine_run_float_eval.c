@@ -24,6 +24,7 @@ static bool is_flt(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
 static bool is_vec3(const char *name) { return !strcmp(name, "pos") || !strcmp(name, "spd") || !strcmp(name, "acc"); }
 static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 {
+    if (m->preview && m->fx && m->fx->cur_file) return true;
     return m->preview && fn &&
         ((m->data->char_id == 0x15 && (!strcmp(fn->name,"midori_start") ||
            (m->preview_corner_whiff && !strcmp(fn->name,"shl15_02_init")))) ||
@@ -64,6 +65,7 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
+    if (m->preview && m->fx && m->fx->cur_file) return true;
     if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36 ||
         m->preview_heal_partner || (m->data->char_id == 0x2c && m->grav))
         return preview_vector_copy(m,fn);
@@ -235,234 +237,124 @@ typedef struct {
 
 /* Parse reviewed effect table declarations and initializers, retaining
  * the source fields and widths. RR_INT_STRUCT adapts them to the parser. */
-static StrMap effect_int_struct(const RrxFile *effect, const CFunc *fn, const char *body)
+/* Cached file-level scalar structs (including included plXX_def.h headers) and Float/struct tables of one effect file.
+ * Keyed by stem + stripped source so editor-staged source edits invalidate automatically. */
+typedef struct {
+    StrMap structs;     /* struct typedef name -> RrfStructDef * */
+    StrMap tables;      /* table name -> RrfTableList * */
+    StrMap anon_tables; /* anonymous struct table name -> RrfTableList * */
+    CalcSet *used_types;/* struct typedef names that have at least one table in this file */
+} RrfEffectFileCache;
+
+static const RrfEffectFileCache *rrf_effect_file_cache(const RrxFile *effect)
 {
-    StrMap result, structs;
-    smap_init(&result);
-    if (!effect || !fn) return result;
-    const bool silhouette = !strcmp(effect->stem,"shl03_02") && !strcmp(fn->name,"shl03_02_init");
-    const bool rocket = !strcmp(effect->stem,"shl34_00") && !strcmp(fn->name,"shl34_00_punch_init");
-    const bool shield = !strcmp(effect->stem,"shl0b_00") && !strcmp(fn->name,"shl0b_00_hit_set");
-    const bool beat = !strcmp(effect->stem,"shl1c_08") && !strcmp(fn->name,"shl1c_08_init");
-    const bool rocket_trail = !strcmp(effect->stem,"shl34_00") &&
-        (!strcmp(fn->name,"shl34_00_link_init") || !strcmp(fn->name,"shl34_00_trail_move"));
-    const bool tenchi_part = !strcmp(effect->stem,"shl14_01") && !strcmp(fn->name,"shl14_01_fall");
-    const bool illusion = !strcmp(effect->stem,"shl04_05") &&
-        (!strcmp(fn->name,"shl04_05_move_set") || !strcmp(fn->name,"shl04_05_strike") || !strcmp(fn->name,"shl04_05_back"));
-    if (!silhouette && !rocket && !shield && !rocket_trail && !beat && !tenchi_part && !illusion) return result;
-    if (illusion) {
-        /* shl04_05.c:10-41: immutable mixed Float/Sint32/Uint8 rows. */
-        PyReMatch *decl=pyre_search(pyre_cached("typedef\\s+struct\\s+SHL04_05_MOVE\\s*\\{\\s*Float\\s+x\\s*,\\s*y\\s*;\\s*Sint32\\s+rot\\s*;\\s*Uint8\\s+char_no\\s*;\\s*Uint8\\s+atck_no\\s*;\\s*Uint8\\s+unk_e\\s*;\\s*Uint8\\s+time\\s*;\\s*\\}\\s*SHL04_05_MOVE\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!decl) return result;
-        pyre_match_free(decl);
-        PyReMatch *table=pyre_search(pyre_cached("static\\s+SHL04_05_MOVE\\s+(shl04_05_move_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!table) return result;
-        char *initializer=pyre_m_group(table,1);
-        pyre_match_free(table);
-        StrList names={0};
-        const char *fields[]={"x","y","rot","char_no","atck_no","unk_e","time"};
-        for(size_t i=0;i<sizeof fields/sizeof *fields;i++) strlist_push(&names,fields[i]);
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        StrBuf declaration;
-        sb_init(&declaration);
-        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
-        result=rrf_tables_in(declaration.s,&structs);
-        sb_free(&declaration);
-        smap_free(&structs);
-        strlist_free(&names);
-        free(initializer);
-        return result;
+    static StrMap ecache;
+    static bool einit;
+    if (!effect || !effect->stripped) return NULL;
+    if (!einit) { smap_init(&ecache); einit = true; }
+    StrBuf key;
+    sb_init(&key);
+    sb_printf(&key, "%s\x01%s", effect->stem ? effect->stem : "", effect->stripped);
+    SmapVal hv;
+    if (smap_get(&ecache, key.s, &hv)) {
+        sb_free(&key);
+        return hv.p;
     }
-    if (tenchi_part) {
-        /* shl14_01.c:9-12,18-24: a part's offset on the head, Sint16 x and y per part number. */
-        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL14_01_DATA\\s*\\{\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*\\}\\s*SHL14_01_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!decl) return result;
-        pyre_match_free(decl);
-        PyReMatch *table = pyre_search(pyre_cached("const\\s+SHL14_01_DATA\\s+(shl14_01_tbl\\s*\\[\\s*15\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!table) return result;
-        char *initializer = pyre_m_group(table,1);
-        pyre_match_free(table);
-        StrList names = {0};
-        strlist_push(&names,"x");
-        strlist_push(&names,"y");
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        StrBuf declaration;
-        sb_init(&declaration);
-        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
-        result = rrf_tables_in(declaration.s,&structs);
-        SmapVal value;
-        if (smap_get(&result,"shl14_01_tbl",&value)) {
-            RrfTableList *list = value.p;
-            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
+    RrfEffectFileCache *ec = util_xcalloc(1, sizeof *ec);
+    smap_init(&ec->structs);
+    ec->used_types = calc_set_new();
+
+    /* Collect scalar struct typedefs from any included character header (e.g. include/pl1c_def.h for PL1C_SHOT_DATA). */
+    PyReIter *inc_it = pyre_finditer(pyre_cached("#\\s*include\\s*\"(pl[0-9a-f]{2}_def\\.h)\"", 0),
+                                     effect->stripped, 0, PYRE_END);
+    PyReMatch *im;
+    while ((im = pyre_iter_next(inc_it))) {
+        char *hdr = pyre_m_group(im, 1);
+        char rel[64];
+        snprintf(rel, sizeof rel, "include/%s", hdr);
+        char *path = util_path_join(calc_root(), rel);
+        char *raw = util_read_text(path);
+        free(path);
+        free(hdr);
+        if (raw) {
+            char *hs = csrc_strip_comments(raw);
+            StrMap hstructs = rrf_typed_structs(hs);
+            size_t it = 0; const char *k; SmapVal v;
+            while (smap_next(&hstructs, &it, &k, &v)) {
+                SmapVal old;
+                if (smap_get(&ec->structs, k, &old)) {
+                    RrfStructDef *od = old.p;
+                    strlist_free(&od->members); free(od->types); free(od);
+                }
+                smap_set(&ec->structs, k, v);
+            }
+            smap_free(&hstructs);
+            free(hs);
+            free(raw);
         }
-        sb_free(&declaration);
-        smap_free(&structs);
-        strlist_free(&names);
-        free(initializer);
-        return result;
+        pyre_match_free(im);
     }
-    if (beat) {
-        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL1C_08_DATA\\s*\\{\\s*Sint8\\s+order\\s*;\\s*Uint8\\s+char_no\\s*;\\s*\\}\\s*SHL1C_08_DATA\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!decl) return result;
-        pyre_match_free(decl);
-        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL1C_08_DATA\\s+(shl1c_08_data\\s*\\[5\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!table) return result;
-        char *initializer = pyre_m_group(table,1);
-        pyre_match_free(table);
-        StrList names = {0};
-        strlist_push(&names,"order");
-        strlist_push(&names,"char_no");
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        StrBuf declaration;
-        sb_init(&declaration);
-        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
-        result = rrf_tables_in(declaration.s,&structs);
-        SmapVal value;
-        if (smap_get(&result,"shl1c_08_data",&value)) {
-            RrfTableList *list = value.p;
-            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 8;
+    pyre_iter_free(inc_it);
+
+    /* Merge scalar struct typedefs declared in the effect file itself. */
+    {
+        StrMap own = rrf_typed_structs(effect->stripped);
+        size_t it = 0; const char *k; SmapVal v;
+        while (smap_next(&own, &it, &k, &v)) {
+            SmapVal old;
+            if (smap_get(&ec->structs, k, &old)) {
+                RrfStructDef *od = old.p;
+                strlist_free(&od->members); free(od->types); free(od);
+            }
+            smap_set(&ec->structs, k, v);
         }
-        sb_free(&declaration);
-        smap_free(&structs);
-        strlist_free(&names);
-        free(initializer);
-        return result;
+        smap_free(&own);
     }
-    if (shield) {
-        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL0B_00_HIT\\s*\\{\\s*Uint8\\s+atck_no\\s*;\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*Sint16\\s+spd_x\\s*,\\s*spd_y\\s*;\\s*\\}\\s*SHL0B_00_HIT\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!decl) return result;
-        pyre_match_free(decl);
-        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL0B_00_HIT\\s+(shl0b_00_hit_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!table) return result;
-        char *initializer = pyre_m_group(table,1);
-        pyre_match_free(table);
-        StrList names = {0};
-        const char *fields[] = {"atck_no","x","y","spd_x","spd_y"};
-        for (size_t i = 0; i < sizeof fields / sizeof *fields; ++i) strlist_push(&names,fields[i]);
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        StrBuf declaration;
-        sb_init(&declaration);
-        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
-        result = rrf_tables_in(declaration.s,&structs);
-        SmapVal value;
-        if (smap_get(&result,"shl0b_00_hit_tbl",&value)) {
-            RrfTableList *list = value.p;
-            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
+
+    /* Record which struct typedef names actually back a table in this file (keeps *_LOCAL_W overlays separate). */
+    {
+        PyReIter *tit = pyre_finditer(
+            pyre_cached("(?:\\bstatic\\s+|\\bSD\\s+)?(?:\\bconst\\s+)?\\b([A-Z_][A-Z0-9_]*)\\s+\\w+\\s*(?:\\[[^\\]]*\\]\\s*)+=\\s*\\{", 0),
+            effect->stripped, 0, PYRE_END);
+        PyReMatch *tm;
+        while ((tm = pyre_iter_next(tit))) {
+            char *ty = pyre_m_group(tm, 1);
+            if (smap_get(&ec->structs, ty, NULL)) calc_set_add(ec->used_types, calc_sym(ty));
+            free(ty);
+            pyre_match_free(tm);
         }
-        sb_free(&declaration);
-        smap_free(&structs);
-        strlist_free(&names);
-        free(initializer);
-        return result;
+        pyre_iter_free(tit);
     }
-    if (rocket_trail) {
-        PyReMatch *decl = pyre_search(pyre_cached("typedef\\s+struct\\s+SHL34_00_REACH\\s*\\{\\s*Sint16\\s+x\\s*,\\s*y\\s*;\\s*\\}\\s*SHL34_00_REACH\\s*;",PYRE_S),effect->stripped,0,PYRE_END);
-        if (!decl) return result;
-        pyre_match_free(decl);
-        const char *reach_pattern = "static\\s+SHL34_00_REACH\\s+((?:shl34_00_reach_tbl|link_tbl)\\s*\\[\\d+\\]\\s*=\\s*\\{[^;]+\\})";
-        const char *sources[] = {effect->stripped, body};
-        StrBuf declarations;
-        sb_init(&declarations);
-        for (size_t i = 0; i < sizeof sources / sizeof *sources; i++) {
-            PyReMatch *table = pyre_search(pyre_cached(reach_pattern,PYRE_S),sources[i],0,PYRE_END);
-            if (!table) continue;
-            char *initializer = pyre_m_group(table,1);
-            sb_printf(&declarations,"static RR_INT_STRUCT %s;\n",initializer);
-            free(initializer);
-            pyre_match_free(table);
-        }
-        StrList names = {0};
-        strlist_push(&names,"x");
-        strlist_push(&names,"y");
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        if (declarations.s) result = rrf_tables_in(declarations.s,&structs);
-        size_t it = 0;
-        const char *key;
-        SmapVal value;
-        while (smap_next(&result,&it,&key,&value)) {
-            RrfTableList *list = value.p;
-            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = 16;
-        }
-        smap_free(&structs);
-        strlist_free(&names);
-        sb_free(&declarations);
-        return result;
-    }
-    const char *pattern = silhouette ?
-        "static\\s+struct\\s*\\{\\s*Sint16\\s+(\\w+(?:\\s*,\\s*\\w+)*)\\s*;\\s*\\}\\s*(shl03_02_tbl\\s*\\[\\s*\\]\\s*=\\s*\\{[^;]+\\})" :
-        "typedef\\s+struct\\s+SHL34_00_FIST\\s*\\{\\s*Sint32\\s+(\\w+(?:\\s*,\\s*\\w+)*)\\s*;\\s*\\}\\s*SHL34_00_FIST\\s*;";
-    PyReMatch *decl = pyre_search(pyre_cached(pattern,PYRE_S),silhouette ? body : effect->stripped,0,PYRE_END);
-    if (!decl) return result;
-    char *members = pyre_m_group(decl,1), *initializer = NULL;
-    if (silhouette) initializer = pyre_m_group(decl,2);
-    else {
-        PyReMatch *table = pyre_search(pyre_cached("static\\s+SHL34_00_FIST\\s+(fist_tbl\\s*\\[6\\]\\s*=\\s*\\{[^;]+\\})",PYRE_S),body,0,PYRE_END);
-        if (table) { initializer = pyre_m_group(table,1); pyre_match_free(table); }
-    }
-    pyre_match_free(decl);
-    if (initializer) {
-        StrList split = util_py_split(members,",");
-        StrList names = {0};
-        for (size_t i = 0; i < split.n; i++) {
-            char *member = util_py_strip(split.v[i]);
-            strlist_push(&names,member);
-            free(member);
-        }
-        strlist_free(&split);
-        smap_init(&structs);
-        smap_set(&structs,"RR_INT_STRUCT",smap_val_p(&names));
-        StrBuf declaration;
-        sb_init(&declaration);
-        sb_printf(&declaration,"static RR_INT_STRUCT %s;",initializer);
-        result = rrf_tables_in(declaration.s,&structs);
-        size_t it = 0; const char *key; SmapVal value;
-        while (smap_next(&result,&it,&key,&value)) {
-            RrfTableList *list = value.p;
-            for (size_t i = 0; i < list->n; i++) list->v[i]->integer_bits = silhouette ? 16 : 32;
-        }
-        sb_free(&declaration);
-        smap_free(&structs);
-        strlist_free(&names);
-    }
-    free(members);
-    free(initializer);
-    return result;
+
+    ec->tables = rrf_typed_tables_in(effect->stripped, &ec->structs);
+    ec->anon_tables = rrf_anon_struct_tables(effect->stripped);
+    smap_set(&ecache, key.s, smap_val_p(ec));
+    sb_free(&key);
+    return ec;
 }
 
 const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
 {
     static StrMap cache;
     static bool init;
+    /* O(1) direct-mapped fast path keyed on (cid, fn, effect, effect->stripped pointer) so repeated expression
+     * evaluations do not copy/hash the full stripped effect file on every statement. Falls back to the full-text
+     * cache on any miss (e.g. a new stripped buffer for the same stem). */
+    static struct {
+        int cid;
+        const CFunc *fn;
+        const RrxFile *effect;
+        const char *stripped;
+        const StrMap *view;
+    } fast[256];
     int cid = (int)m->data->char_id;
     const RrfFileTables *ft = rrf_file_tables(cid);
-    /* shl1f_00.c:9-12 declares the spark's file-scope position table.
-     * Import that reviewed global only, not unrelated function-local
-     * tables in the effect source or tables from another effect. */
-    const RrxFile *effect = m->preview && m->fx && fn && m->fx->cur_file &&
-        ((!strcmp(fn->name,"shl1f_00_spark_main") && !strcmp(m->fx->cur_file->stem,"shl1f_00")) ||
-         (!strcmp(fn->name,"shl03_02_init") && !strcmp(m->fx->cur_file->stem,"shl03_02")) ||
-         ((!strcmp(fn->name,"shl34_00_punch_init") || !strcmp(fn->name,"shl34_00_link_init") ||
-           !strcmp(fn->name,"shl34_00_trail_move")) && !strcmp(m->fx->cur_file->stem,"shl34_00")) ||
-         (!strcmp(fn->name,"shl0b_00_hit_set") && !strcmp(m->fx->cur_file->stem,"shl0b_00")) ||
-         (!strcmp(fn->name,"shl1c_08_init") && !strcmp(m->fx->cur_file->stem,"shl1c_08") &&
-          (cid == 0x1c || cid == 0x1d)) ||
-         (!strcmp(fn->name,"pls0e_01_init") && !strcmp(m->fx->cur_file->stem,"pls0e_01")) ||
-         (!strcmp(fn->name,"pls08_00_init") && !strcmp(m->fx->cur_file->stem,"pls08_00")) ||
-         (cid==0x04 && !strcmp(m->fx->cur_file->stem,"shl04_05") &&
-          (!strcmp(fn->name,"shl04_05_move_set") || !strcmp(fn->name,"shl04_05_strike") || !strcmp(fn->name,"shl04_05_back"))) ||
-         (cid == 0x14 && !strcmp(fn->name,"shl14_01_fall") && !strcmp(m->fx->cur_file->stem,"shl14_01")) ||
-         /* shl2c_03.c:10-12: Hyper Grav's four-magnet start offsets, a file-scope table. */
-         (cid == 0x2c && !strcmp(fn->name,"shl2c_03_main") && !strcmp(m->fx->cur_file->stem,"shl2c_03")) ||
-         ((!strcmp(fn->name,"ef_rafale_reach") || !strcmp(fn->name,"ef_rafale_back") ||
-           !strcmp(fn->name,"ef_rafale_link_start") || !strcmp(fn->name,"ef_rafale_link_keep") ||
-           !strcmp(fn->name,"ef_magie_burst")) &&
-          !strcmp(m->fx->cur_file->stem,"shl13_00"))) ?
-        m->fx->cur_file : NULL;
+    const RrxFile *effect = (m->preview && m->fx && fn && m->fx->cur_file) ? m->fx->cur_file : NULL;
+    const char *stripped_ptr = effect ? effect->stripped : NULL;
+    size_t slot = (((uintptr_t)fn >> 4) ^ ((uintptr_t)effect >> 4) ^ (uintptr_t)cid) & 255u;
+    if (fast[slot].view && fast[slot].cid == cid && fast[slot].fn == fn &&
+        fast[slot].effect == effect && fast[slot].stripped == stripped_ptr)
+        return fast[slot].view;
     StrBuf key;
     SmapVal hv;
     StrMap *hit;
@@ -472,8 +364,6 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         init = true;
     }
     sb_init(&key);
-    /* The spark's global initializer may change without changing its
-     * function body, e.g. after an editor source-stage edit. */
     if (effect) sb_printf(&key, "%s\x01%s\x01", effect->stem, effect->stripped);
     if (fn) {
         text = csrc_func_text(fn);
@@ -484,7 +374,10 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     if (smap_get(&cache, key.s, &hv)) {
         sb_free(&key);
         free(text);
-        return &((RrfCachedTables *)hv.p)->view;
+        const StrMap *res = &((RrfCachedTables *)hv.p)->view;
+        fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
+        fast[slot].stripped = stripped_ptr; fast[slot].view = res;
+        return res;
     }
     RrfCachedTables *cached = util_xmalloc(sizeof *cached);
     hit = &cached->view;
@@ -501,66 +394,64 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
             if (l->n == 1) smap_set(hit, k, smap_val_p(l->v[0]));
         }
     }
-    if (effect) {
-        StrMap structs = rrf_float_structs(effect->stripped);
-        cached->effect = rrf_tables_in(effect->stripped, &structs);
-        SmapVal v;
-        if (smap_get(&cached->effect, "shl1f_00_pos_ofs", &v)) {
+    const RrfEffectFileCache *ec = effect ? rrf_effect_file_cache(effect) : NULL;
+    if (ec) {
+        size_t it = 0; const char *k; SmapVal v;
+        while (smap_next(&ec->tables, &it, &k, &v)) {
             const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "shl1f_00_pos_ofs", smap_val_p(l->v[0]));
+            if (l->n == 1) smap_set(hit, k, smap_val_p(l->v[0]));
         }
-        if (smap_get(&cached->effect, "pls0e_01_spd_tbl", &v)) {
+        it = 0;
+        while (smap_next(&ec->anon_tables, &it, &k, &v)) {
             const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "pls0e_01_spd_tbl", smap_val_p(l->v[0]));
+            if (l->n == 1) smap_set(hit, k, smap_val_p(l->v[0]));
         }
-        if (smap_get(&cached->effect, "pls08_00_spd_tbl", &v)) {
-            const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "pls08_00_spd_tbl", smap_val_p(l->v[0]));
-        }
-        if (smap_get(&cached->effect, "shl2c_03_pos_tbl", &v)) {
-            const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "shl2c_03_pos_tbl", smap_val_p(l->v[0]));
-        }
-        if (smap_get(&cached->effect, "shl13_00_ofs", &v)) {
-            const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "shl13_00_ofs", smap_val_p(l->v[0]));
-        }
-        if (smap_get(&cached->effect, "shl13_00_pos", &v)) {
-            const RrfTableList *l = v.p;
-            if (l->n == 1) smap_set(hit, "shl13_00_pos", smap_val_p(l->v[0]));
-        }
-        /* Tables remain owned by the process cache, as for local tables. */
-        rrf_structs_free(&structs);
     }
     if (fn) {
         char *stripped = csrc_strip_comments(text);
-        StrMap own = rrf_float_structs(stripped), merged;
         size_t it = 0;
         const char *k;
         SmapVal v;
-        smap_init(&merged);
-        while (smap_next(&ft->structs, &it, &k, &v)) smap_set(&merged, k, v);
-        it = 0;
-        while (smap_next(&own, &it, &k, &v)) smap_set(&merged, k, v);
-        cached->local = rrf_tables_in(stripped, &merged); /* kept for the process, as the Python's _fn_tables keeps them */
-        it = 0;
-        while (smap_next(&cached->local, &it, &k, &v)) {
-            const RrfTableList *l = v.p;
-            smap_set(hit, k, smap_val_p(l->v[0]));
-        }
-        if (effect) {
-            cached->integer = effect_int_struct(effect,fn,stripped);
+        if (ec) {
+            StrMap own = rrf_typed_structs(stripped), merged;
+            smap_init(&merged);
+            while (smap_next(&ec->structs, &it, &k, &v)) smap_set(&merged, k, v);
             it = 0;
-            while (smap_next(&cached->integer,&it,&k,&v)) {
+            while (smap_next(&own, &it, &k, &v)) smap_set(&merged, k, v);
+            cached->local = rrf_typed_tables_in(stripped, &merged);
+            cached->integer = rrf_anon_struct_tables(stripped);
+            it = 0;
+            while (smap_next(&cached->local, &it, &k, &v)) {
                 const RrfTableList *l = v.p;
-                if (l->n == 1) smap_set(hit,k,smap_val_p(l->v[0]));
+                smap_set(hit, k, smap_val_p(l->v[0]));
             }
+            it = 0;
+            while (smap_next(&cached->integer, &it, &k, &v)) {
+                const RrfTableList *l = v.p;
+                smap_set(hit, k, smap_val_p(l->v[0]));
+            }
+            smap_free(&merged);
+            rrf_typed_structs_free(&own);
+        } else {
+            StrMap own = rrf_float_structs(stripped), merged;
+            smap_init(&merged);
+            while (smap_next(&ft->structs, &it, &k, &v)) smap_set(&merged, k, v);
+            it = 0;
+            while (smap_next(&own, &it, &k, &v)) smap_set(&merged, k, v);
+            cached->local = rrf_tables_in(stripped, &merged);
+            it = 0;
+            while (smap_next(&cached->local, &it, &k, &v)) {
+                const RrfTableList *l = v.p;
+                smap_set(hit, k, smap_val_p(l->v[0]));
+            }
+            smap_free(&merged);
+            rrf_structs_free(&own);
         }
-        smap_free(&merged);
-        rrf_structs_free(&own);
         free(stripped);
     }
     smap_set(&cache, key.s, smap_val_p(cached));
+    fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
+    fast[slot].stripped = stripped_ptr; fast[slot].view = hit;
     sb_free(&key);
     free(text);
     return hit;
@@ -635,8 +526,32 @@ static bool bee_float_member(const RrExpr *n)
     return false;
 }
 
+/* src/scr.c:362-364,1451-1458, include/scr.h: Float members of scr_work readable by effect routines. */
+static bool preview_scr_float_member(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_MEM && n->a) {
+        if (n->a->kind == RX_ID && !strcmp(n->a->s, "scr_work") &&
+            (!strcmp(n->s, "scr_left") || !strcmp(n->s, "scr_right") ||
+             !strcmp(n->s, "scr_top") || !strcmp(n->s, "scr_bottom") ||
+             !strcmp(n->s, "center_y") || !strcmp(n->s, "stage_left") ||
+             !strcmp(n->s, "stage_right") || !strcmp(n->s, "stage_top")))
+            return true;
+        if ((!strcmp(n->s, "x") || !strcmp(n->s, "y")) && n->a->kind == RX_IDX &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
+            return true;
+    }
+    if (preview_scr_float_member(n->a) || preview_scr_float_member(n->b) || preview_scr_float_member(n->c))
+        return true;
+    for (size_t i = 0; i < n->n; i++)
+        if (preview_scr_float_member(n->items[i])) return true;
+    return false;
+}
+
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    if (e->m->preview && e->m->fx && e->m->fx->cur_file && preview_scr_float_member(n)) return true;
     if (e->m->preview_dynamic_camera && camera_edge_expr(n)) return true;
     if(e->m->bee && bee_float_member(n)) return true;
     if (e->m->preview && e->m->data->char_id == 0x30 && e->m->fx && e->m->fx->cur_file &&
@@ -702,17 +617,21 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
     calc_map_free(vars);
     if (st != RS_OK) return st;
     if (!routine_run_is_num(v)) return rr_unknown("an item of the float table %s the run does not read", t->name);
-    if (!strcmp(t->name,"shl04_05_move_tbl") && t->members.n==7 && i%7>=2) {
-        if (v.kind!=CV_INT) return rr_unknown("noninteger Pharaoh Illusion table member");
-        v=calc_int(routine_run_wrap(v.u.i,i%7==2?32:8,i%7==2));
-        if (i%7==6 && !v.u.i) return rr_unknown("zero Pharaoh Illusion movement duration");
+    if (t->has_members && t->member_types && t->members.n) {
+        RrfMemberType mt = (RrfMemberType)t->member_types[(size_t)(i % (int64_t)t->members.n)];
+        if (mt == RRF_MT_FLOAT) {
+            if ((st = to_f32_val(v, &v)) != RS_OK) return st;
+        } else {
+            int bits = (mt == RRF_MT_S8 || mt == RRF_MT_U8) ? 8 : (mt == RRF_MT_S16 || mt == RRF_MT_U16) ? 16 : 32;
+            bool is_signed = (mt == RRF_MT_S8 || mt == RRF_MT_S16 || mt == RRF_MT_S32);
+            if (v.kind != CV_INT) return rr_unknown("noninteger member initializer in %s", t->name);
+            v = calc_int(routine_run_wrap(v.u.i, bits, is_signed));
+            if (!strcmp(t->name, "shl04_05_move_tbl") && t->members.n == 7 && i % 7 == 6 && !v.u.i)
+                return rr_unknown("zero Pharaoh Illusion movement duration");
+        }
     } else if (t->integer_bits) {
         if (v.kind != CV_INT) return rr_unknown("noninteger member initializer in %s",t->name);
-        /* The shield's first field is Uint8, its four offsets are Sint16. */
-        bool shield_attack = !strcmp(t->name,"shl0b_00_hit_tbl") &&
-            t->members.n == 5 && i % 5 == 0;
-        bool beat_anim = !strcmp(t->name,"shl1c_08_data") && t->members.n == 2 && i % 2 == 1;
-        v = calc_int(routine_run_wrap(v.u.i,shield_attack ? 8 : t->integer_bits,!shield_attack && !beat_anim));
+        v = calc_int(routine_run_wrap(v.u.i, t->integer_bits, true));
     } else if ((st = to_f32_val(v, &v)) != RS_OK) return st;
     if (!t->values) t->values = calc_intmap_new();
     calc_intmap_set(t->values, i, v);
@@ -1088,34 +1007,28 @@ float rrf_preview_nlsin(uint16_t angle)
     return n&1 ? -s : s;
 }
 
-/* src/o_sub1.c:223-232 dir_move, called by Cajun Strike's fall
- * (s_pl28.c:1604) on the fighter itself. Same arithmetic as the
- * reviewed dir_spd_move (Psy-Thrust) without the acceleration terms. */
+/* src/o_sub1.c:223-232 dir_move: moves work along its direction (32 steps/circle) without acceleration. */
 RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed)
 {
     RrStatus st;
-    bool soul_circle = m->preview && m->data->char_id == 0x36 &&
-        m->entry && !strcmp(m->entry,"sp_soul") && m->cur_func &&
-        !strcmp(m->cur_func,"pls36_03_move") && fighter.kind == CV_WORK &&
-        fighter.u.work->fx && fighter.u.work->fx->linked &&
-        !strcmp(fighter.u.work->fx->stem,"pls36_03") &&
-        routine_run_val_eq(routine_run_work_get(fighter.u.work,calc_sym("master_w")),routine_run_val_work(m->fighter)) &&
-        routine_run_val_eq(routine_run_work_get(fighter.u.work,calc_sym("type")),calc_int(6));
-    if (fighter.kind != CV_WORK || (fighter.u.work != m->fighter && !soul_circle) ||
-        speed.kind != CV_INT || speed.u.i < INT16_MIN || speed.u.i > INT16_MAX)
+    bool fx_work = m->preview && m->fx && m->fx->cur_file && fighter.kind == CV_WORK &&
+        fighter.u.work->fx && fighter.u.work->fx->linked;
+    if (fighter.kind != CV_WORK || (fighter.u.work != m->fighter && !fx_work) ||
+        speed.kind != CV_INT)
         return rr_unknown("unknown dir_move arguments");
+    int64_t spd16 = routine_run_wrap(speed.u.i, 16, true);
     RrWork *w=fighter.u.work;
     CalcVal dir = routine_run_work_get(w, calc_sym("dir"));
     CalcVal px = rrf_fget(m, w, "pos.x");
     CalcVal py = rrf_fget(m, w, "pos.y");
     if (calc_set_has(w->poisoned, calc_sym("dir")) ||
-        dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
+        dir.kind != CV_INT ||
         px.kind != CV_F32 || py.kind != CV_F32)
         return rr_unknown("unknown dir_move direction or position");
     uint16_t ang = (uint16_t)(((40 - dir.u.i) & 31) << 11);
     int c = ang;
     if (c > 0x8000) c = 0x10000 - c;
-    float s = (float)speed.u.i * 256.0f;
+    float s = (float)spd16 * 256.0f;
     float nx = px.u.f + s * rrf_preview_nlsin((uint16_t)(0x4000 - c)) * 1000.0f / 100000.0f / 256.0f * 1.6666666f;
     float ny = py.u.f + s * rrf_preview_nlsin(ang) * 1000.0f / 125000.0f / 256.0f * 2.142857f;
     if ((st = rrf_fset(m, w, "pos.x", calc_f32(nx))) != RS_OK) return st;
@@ -1306,6 +1219,36 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = rrf_literal(name[4] == 'X' ? "1.6666666f" : "2.142857f", &k)) != RS_OK) return st;
         return rrf_arith("*", v, k, out);
     }
+    /* get_2d_pos(&w->pos, scr) (src/o_sub1.c:63-92, src/shl06_01.c:582): projects w->pos into Float scr[2]. */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "get_2d_pos") && n->n == 2 &&
+        n->items[0]->kind == RX_ADDR && n->items[0]->a->kind == RX_MEM && !strcmp(n->items[0]->a->s, "pos") &&
+        n->items[1]->kind == RX_ID) {
+        const CalcSet *fv = rrf_float_vars(e->vars);
+        CalcVal wv;
+        float sx = 0.0f, sy = 0.0f;
+        const char *why = NULL;
+        if (!fv || !calc_set_has(fv, n->items[1]->s))
+            return rr_unknown("get_2d_pos into a target the run does not hold");
+        if ((st = routine_run_ev(m, n->items[0]->a->a, e->vars, e->fn, &wv)) != RS_OK) return st;
+        if (wv.kind != CV_WORK) return rr_unknown("get_2d_pos of a work the run does not hold");
+        if (!rrx_preview_project_2d(m, wv.u.work, true, true, &sx, &sy, &why))
+            return rr_unknown("get_2d_pos of %s", why ? why : "a work whose position the run does not hold");
+        CalcVal cur = calc_none();
+        calc_map_get(e->vars, n->items[1]->s, &cur);
+        if (cur.kind == CV_NONE) {
+            RrfLocalArr *a = calc_arena_alloc(m->arena, sizeof *a);
+            a->items = calc_intmap_new();
+            calc_arena_on_free(m->arena, flocal_cleanup, a->items);
+            cur.kind = CV_FLOCAL;
+            cur.u.farr = a;
+            calc_map_set(e->vars, n->items[1]->s, cur);
+        }
+        if (cur.kind != CV_FLOCAL) return rr_unknown("get_2d_pos into a non-array local");
+        calc_intmap_set(cur.u.farr->items, 0, calc_f32(sx));
+        calc_intmap_set(cur.u.farr->items, 1, calc_f32(sy));
+        *out = calc_none();
+        return RS_OK;
+    }
     /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four W_EF dust works at the point
      * (no land_flag, no vibration); shl14_01.c:264 passes -1. It writes nothing of the fighter. */
     bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->data->char_id == 0x14 &&
@@ -1318,6 +1261,8 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     }
     if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) || tenchi_dust ||
         (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4) ||
+        /* burst_ef.c:368-420: only allocates W_EF works and reads the first argument (see routine_run_machine.c). */
+        (m->preview && !strcmp(name, "burst_set") && n->n == 4) ||
         /* ef_dust.c:108-125: dust_set reads the caster and fills one W_EF work (scale 3.8, 0.4);
          * nothing of the fighter changes. s_pl14.c:enou_rush:2383 only. */
         (m->preview_giant == 3 && !strcmp(name, "dust_set") && n->n == 5 && m->cur_func &&
@@ -1335,11 +1280,20 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
          (!strcmp(name, "shl22_01_set") && m->data->char_id == 0x22 && n->n == 3));
     bool throw_marker = m->preview_throw_air && m->data->char_id == 0x11 &&
         (!strcmp(name,"nage_hit_set") || !strcmp(name,"hit_mark_set"));
-    if (beam_set || throw_marker || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL)) {
+    bool allow_float_call = beam_set || throw_marker || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL);
+    bool fx_any_call = m->preview && m->fx && m->fx->cur_file;
+    if (allow_float_call || fx_any_call) {
         CalcVal *args = util_xcalloc(n->n ? n->n : 1, sizeof *args);
+        bool has_float_arg = false;
         for (size_t i = 0; i < n->n && st == RS_OK; i++) st = fe_ev(e, n->items[i], &args[i]);
         for (size_t i = 0; i < n->n && st == RS_OK; i++)
             if (args[i].kind == CV_FARR) st = rrf_decay(m->arena, args[i].u.fref, &args[i]);
+        for (size_t i = 0; i < n->n && st == RS_OK; i++)
+            if (is_flt(args[i])) has_float_arg = true;
+        if (!allow_float_call && has_float_arg) {
+            free(args);
+            return rr_unknown("a call the run does not model, with a float argument: %s", name);
+        }
         for (size_t i = 0; i < n->n && st == RS_OK; i++)
             if (args[i].kind == CV_DBL) st = rr_unknown("a double passed to %s", name);
         if (st == RS_OK) st = routine_run_call_named(m, name, args, n->n, out);
@@ -1626,6 +1580,14 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             *out=v;
             return RS_OK;
         }
+        /* view->member[k] = float: the element is an integer of the view (shl33_02.c trail->x[i] = ew->pos.x) */
+        if (m->preview && routine_run_view_base(lhs->a, e->vars)) {
+            CalcVal vb, vi;
+            if ((st = fe_ev(e, lhs->a, &vb)) != RS_OK || (st = fe_ev(e, lhs->b, &vi)) != RS_OK) return st;
+            if ((st = routine_run_view_store(m, vb, vi, v)) != RS_OK) return st;
+            *out = v;
+            return RS_OK;
+        }
         const RrExpr *root = lhs;
         CalcVal base;
         while (root->kind == RX_IDX) root = root->a;
@@ -1715,6 +1677,22 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
             n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
             return routine_run_ev(m, n, e->vars, e->fn, out);
+        if (m->preview && m->fx && m->fx->cur_file &&
+            (!strcmp(n->s, "x") || !strcmp(n->s, "y")) && n->a && n->a->kind == RX_IDX &&
+            n->a->b && n->a->b->kind == RX_NUM && n->a->b->num == 0 &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work")) {
+            /* src/scr.c:309-316,842-890: camera eye coordinates for effect routines. */
+            if (!strcmp(n->s, "x")) {
+                if (m->preview_corner_whiff) { *out = calc_f32(m->preview_corner_eye_x); return RS_OK; }
+                if (m->preview_cam_x_ok) { *out = calc_f32(m->preview_cam_eye_x); return RS_OK; }
+            } else {
+                if (m->preview_dynamic_camera) { *out = calc_f32(m->preview_camera_eye_y); return RS_OK; }
+                if (m->preview_cam_y_ok) { *out = calc_f32(m->preview_cam_eye_y); return RS_OK; }
+            }
+            *out = calc_none();
+            return RS_OK;
+        }
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
         if (obj.kind == CV_WORK) {
             if (is_vec3(n->s) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
@@ -1752,6 +1730,25 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 if (!strcmp(n->s,"scr_bottom")) { *out=calc_f32(center-240.0f); return RS_OK; }
             }
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
+            if (m->preview && m->fx && m->fx->cur_file && !calc_set_has(obj.u.vs->written, calc_sym(n->s))) {
+                /* src/scr.c:362-363: stage_left and stage_right are constant across every fight. */
+                if (!strcmp(n->s, "stage_left")) { *out = calc_f32(-1280.0f); return RS_OK; }
+                if (!strcmp(n->s, "stage_right")) { *out = calc_f32(1280.0f); return RS_OK; }
+                /* src/scr.c:1451-1458: screen edges from the preview camera eye. */
+                if (m->preview_corner_whiff) {
+                    if (!strcmp(n->s, "scr_left")) { *out = calc_f32(m->preview_corner_eye_x - 320.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_right")) { *out = calc_f32(m->preview_corner_eye_x + 320.0f); return RS_OK; }
+                } else if (m->preview_cam_x_ok) {
+                    if (!strcmp(n->s, "scr_left")) { *out = calc_f32(m->preview_cam_eye_x - 320.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_right")) { *out = calc_f32(m->preview_cam_eye_x + 320.0f); return RS_OK; }
+                }
+                if (m->preview_cam_y_ok) {
+                    float cy = m->preview_cam_eye_y + 98.4f;
+                    if (!strcmp(n->s, "center_y")) { *out = calc_f32(cy); return RS_OK; }
+                    if (!strcmp(n->s, "scr_top")) { *out = calc_f32(cy + 240.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_bottom")) { *out = calc_f32(cy - 240.0f); return RS_OK; }
+                }
+            }
             /* s_pl0c.c:2032 holds camera X; scr.c:1453-1454 defines its edges. */
             if (m->preview_corner_whiff && m->data->char_id == 0x0c &&
                 m->entry && !strcmp(m->entry,"sp_maximum") &&
@@ -1825,6 +1822,9 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
+        if (obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work && obj.u.local->work->ltypes &&
+            smap_get(obj.u.local->work->ltypes, n->s, NULL))
+            return routine_run_read(m, obj, n->s, out);
         return rr_unknown("a float member of a pointer the run does not hold: %s", n->s);
     }
     case RX_IDX: {
@@ -1836,6 +1836,19 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (is) {
             if (!calc_intmap_get(arr->items, idx, out)) *out = calc_none();
             return RS_OK;
+        }
+        /* Integer array field in an effect LOCAL_W whose name collides with a PLAYER_WORK float field
+         * (e.g. SHL08_01_LOCAL_W::pos[2], src/shl08_01.c:169): delegate to the integer key/read path. */
+        if (m->preview && n->a->kind == RX_MEM) {
+            CalcVal owner;
+            if (fe_ev(e, n->a->a, &owner) == RS_OK && owner.kind == CV_LOCAL &&
+                owner.u.local && owner.u.local->work && owner.u.local->work->ltypes &&
+                smap_get(owner.u.local->work->ltypes, n->a->s, NULL)) {
+                CalcVal obj;
+                CalcSym key;
+                if ((st = routine_run_key(m, n, e->vars, e->fn, &obj, &key)) != RS_OK) return st;
+                return routine_run_read(m, obj, key, out);
+            }
         }
         if ((st = fe_ev(e, n->a, &base)) != RS_OK || (st = fe_ev(e, n->b, &iv)) != RS_OK) return st;
         return fe_index(e, base, iv, out);
@@ -1993,11 +2006,10 @@ RrStatus rrf_float_expr(RrMachine *m, const char *text, CalcMap *vars, const CFu
     if (dm) {
         char *ty = pyre_m_group(dm, 1);
         bool is_struct = smap_get(&rrf_file_tables((int)m->data->char_id)->structs, ty, NULL);
-        if (m->preview && !strcmp(ty,"SHL1C_08_DATA") && fn &&
-            !strcmp(fn->name,"shl1c_08_init") && m->fx && m->fx->cur_file &&
-            !strcmp(m->fx->cur_file->stem,"shl1c_08") &&
-            (m->data->char_id == 0x1c || m->data->char_id == 0x1d))
-            is_struct = smap_get(rrf_float_tables(m,fn),"shl1c_08_data",NULL);
+        if (!is_struct && m->preview && m->fx && m->fx->cur_file) {
+            const RrfEffectFileCache *ec = rrf_effect_file_cache(m->fx->cur_file);
+            if (ec && calc_set_has(ec->used_types, calc_sym(ty))) is_struct = true;
+        }
         free(ty);
         if (is_struct) {
             char *g2 = pyre_m_group(dm, 2), *init = pyre_m_start(dm, 3) >= 0 ? pyre_m_group(dm, 3) : NULL;
@@ -2058,34 +2070,27 @@ RrStatus rrf_float_expr(RrMachine *m, const char *text, CalcMap *vars, const CFu
 
 /* ---- the engine calls ---- */
 
-/* src/o_sub1.c:207-220. The engine advances position once along the
- * new velocity; lattack_spd_set explicitly subtracts this step again. */
+/* src/o_sub1.c:207-218: sets spd.x/spd.y from dir (32 steps/circle) and acc, then adds spd to pos. */
 static RrStatus c_dir_spd_move(const RrCall *self, RrMachine *m, RrWork *w,
                                const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self;
-    bool soul = m->preview && m->data->char_id==0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
-        m->cur_func && !strcmp(m->cur_func,"shl36_04_init") && w->fx && w->fx->linked &&
-        !strcmp(w->fx->stem,"shl36_04") &&
-        routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter));
-    bool grav=m->data->char_id==0x2c && m->grav && w->fx && w->fx->linked &&
-        !strcmp(w->fx->stem,"shl2c_03") && m->cur_func &&
-        (!strcmp(m->cur_func,"shl2c_03_fly") || !strcmp(m->cur_func,"shl2c_03_hold")) &&
-        routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter));
-    if (!m->preview || (!soul && !grav && (m->data->char_id != 0x2a || w != m->fighter)) || n != 2 ||
-        a[0].kind != CV_WORK || a[0].u.work != w || a[1].kind != CV_INT ||
-        a[1].u.i < INT16_MIN || a[1].u.i > INT16_MAX ||
-        !m->cur_func || (!soul && !grav && strcmp(m->cur_func,"lattack_spd_set")))
+    bool fx_work = m->preview && m->fx && m->fx->cur_file && w->fx && w->fx->linked;
+    bool storm_lattack = m->preview && m->data->char_id == 0x2a && w == m->fighter &&
+        m->cur_func && !strcmp(m->cur_func, "lattack_spd_set");
+    if ((!fx_work && !storm_lattack) || n != 2 ||
+        a[0].kind != CV_WORK || a[0].u.work != w || a[1].kind != CV_INT)
         return rr_unknown("unreviewed dir_spd_move call");
-    CalcVal dir = routine_run_work_get(w,calc_sym("dir"));
-    CalcVal ax = rrf_fget(m,w,"acc.x"), ay = rrf_fget(m,w,"acc.y");
-    if (dir.kind != CV_INT || dir.u.i < 0 || dir.u.i > 31 ||
+    int64_t spd16 = routine_run_wrap(a[1].u.i, 16, true);
+    CalcVal dir = routine_run_work_get(w, calc_sym("dir"));
+    CalcVal ax = rrf_fget(m, w, "acc.x"), ay = rrf_fget(m, w, "acc.y");
+    if (calc_set_has(w->poisoned, calc_sym("dir")) || dir.kind != CV_INT ||
         ax.kind != CV_F32 || ay.kind != CV_F32)
-        return rr_unknown("unknown Lightning Attack direction or acceleration");
-    uint16_t angle = (uint16_t)(((40-dir.u.i)&31)<<11);
+        return rr_unknown("unknown dir_spd_move direction or acceleration");
+    uint16_t angle = (uint16_t)(((40 - dir.u.i) & 31) << 11);
     int c = angle;
-    if (c > 0x8000) c = 0x10000-c;
-    float s = (float)a[1].u.i * 256.0f;
+    if (c > 0x8000) c = 0x10000 - c;
+    float s = (float)spd16 * 256.0f;
     float vx = s*rrf_preview_nlsin((uint16_t)(0x4000-c))*1000.0f/100000.0f/256.0f*1.6666666f+ax.u.f;
     float vy = s*rrf_preview_nlsin(angle)*1000.0f/125000.0f/256.0f*2.142857f+ay.u.f;
     CalcVal x = rrf_fget(m,w,"pos.x"), y = rrf_fget(m,w,"pos.y"), p;
@@ -2154,7 +2159,7 @@ RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned 
         goto done;
     }
     const int64_t *p = speed.v + cid * 12 + direction * 4, *lim = limits.v + cid * 2;
-    /* pl_act.c:1373-1397 and pl_sub.c:778-806. Normal jump, no speed boost.
+    /* pl_act.c:1373-1397 and pl_sub.c:793-821. Normal jump, no speed boost.
      * The attack may start on the first airborne tick, before pl_jump_move. */
     CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
     if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1) || p[0] <= 0 || p[1] >= 0) {
@@ -2172,7 +2177,7 @@ RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned 
                       (float)p[1] * 2.142857f / 256.0f, sx, ax};
     for (size_t i = 0; i < sizeof values / sizeof *values; i++)
         if ((st = rrf_fset(m, w, names[i], calc_f32(values[i]))) != RS_OK) goto done;
-    /* pl_sub.c:375-400, pl_data_tbl.c:150-152. Ordinary playable
+    /* pl_sub.c:377-402, pl_data_tbl.c:150-152. Ordinary playable
      * neutral takeoff at ground y=0, with the normal body scale. The
      * source body table is required before any geometric helper may
      * read these dimensions. Leave missing/unsupported geometry unknown. */
@@ -2202,7 +2207,7 @@ done:
     return st;
 }
 
-/* pl_main.c:546-564: on idle airborne ticks the attack check precedes
+/* pl_main.c:548-566: on idle airborne ticks the attack check precedes
  * pl_jump_move. Advance only the neutral jump's vertical physics to the
  * first eligible attack tick, excluding the preceding idle ticks. */
 RrStatus rrf_preview_jump_to_height(RrMachine *m, float height)
@@ -2270,10 +2275,10 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     float jump_lo = m->preview_jump_lo, jump_hi = m->preview_jump_hi;
     if (drill) {
         /* drill_fly supplies its own airborne rates, not a normal takeoff.
-         * pl_sub.c:883-905 still applies the ordinary jump speed clamp. */
+         * pl_sub.c:898-920 still applies the ordinary jump speed clamp. */
         CharPropsInts limits = {0};
         SrcPatchErr err = {0};
-        /* pl_jump_move indexes the table by pl_type * 2 (pl_sub.c:894);
+        /* pl_jump_move indexes the table by pl_type * 2 (pl_sub.c:909);
          * both drill characters have pl_type equal to their character id. */
         size_t lim = (size_t)m->data->char_id * 2;
         bool valid = char_props_table_values(m->preview_source_root,"src/chrmove.c","jump_limit_tbl",&limits,&err) &&
@@ -2291,7 +2296,7 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     if (jump_field_is(w, "jump_move_flag", 1)) return RS_OK;
     if (!jump_field_is(w, "jump_move_flag", 0)) return rr_unknown("unknown jump_move_flag");
     put_field(w, "jump_move_flag", 1);
-    /* pl_sub.c:879-905: position before velocity, once per tick. */
+    /* pl_sub.c:894-920: position before velocity, once per tick. */
     CalcVal y = rrf_fget(m, w, "pos.y"), sy = rrf_fget(m, w, "spd.y");
     CalcVal ay = rrf_fget(m, w, "acc.y"), x = rrf_fget(m, w, "pos.x"), sx = rrf_fget(m, w, "spd.x");
     CalcVal next;
@@ -2319,7 +2324,7 @@ static RrStatus c_preview_jump_move(const RrCall *self, RrMachine *m, RrWork *w,
     return rrf_fset(m, w, "pos.x", next);
 }
 
-/* pl_sub.c:1739: abs(target.x - fighter.x) > range. At normal attack
+/* pl_sub.c:1754: abs(target.x - fighter.x) > range. At normal attack
  * entry, test both explicit relative-distance scenarios. The caller checks
  * the selected animation against the recipe. No target coordinates are
  * fabricated; later distance checks or a second check remain unsupported. */
@@ -2339,7 +2344,7 @@ static RrStatus c_preview_far_ck(const RrCall *self, RrMachine *m, RrWork *w,
     return RS_OK;
 }
 
-/* pl_sub.c:1752-1759: the near scenario is inside both bounds;
+/* pl_sub.c:1767-1774: the near scenario is inside both bounds;
  * the far scenario is already beyond the horizontal bound. No later
  * opponent position or second range decision is inferred. */
 static RrStatus c_preview_far_xy_ck(const RrCall *self, RrMachine *m, RrWork *w,
@@ -2385,7 +2390,7 @@ static RrStatus c_preview_sjump_top(const RrCall *self, RrMachine *m, RrWork *w,
     (void)self; (void)a;
     if (!m->preview_jump || w != m->fighter || n != 1 || !jump_field_is(w, "sjump_flag", 0))
         return rr_unknown("pl_sjump_top_ck requires a modeled jump state");
-    *out = calc_none(); /* pl_sub.c:1051-1056: the branch is only for sjump_flag == 1. */
+    *out = calc_none(); /* pl_sub.c:1066-1071: the branch is only for sjump_flag == 1. */
     return RS_OK;
 }
 
@@ -2612,7 +2617,7 @@ static RrStatus after_fighter(RrMachine *m, int tick)
     CalcVal fly = calc_int(0);
     calc_map_get(w->fields, calc_sym("fly_flag"), &fly);
     if (!(fly.kind == CV_INT && fly.u.i == 0)) {
-        /* pl_main.c:297-299, pl_sub.c:1074-1092: ordinary wall check
+        /* pl_main.c:299-301, pl_sub.c:1089-1107: ordinary wall check
          * raises a flying fighter toward ground + DOT_Y(16), or lowers
          * it toward the grounded rival. The neutral fresh Beat route
          * has no wall exemption, catch or directional movement. */
@@ -2661,11 +2666,14 @@ static void result(RrMachine *m, RrRoutineRun *res)
 
 static const RrInertEntry float_inert[] = {
     {"pl_land_ef_set", "copies the position into a local point and makes the landing dust and its sound; writes nothing of "
-                       "the fighter; src/pl_sub.c:1633-1641, src/ef_dust.c:92-98"},
+                       "the fighter; src/pl_sub.c:1648-1656, src/ef_dust.c:92-98"},
     {"pl_smoke_set", "reads the frame counter, spd.x and the height, and makes slide dust in W_EF (slide_dust_set); writes "
-                     "nothing of the fighter; src/pl_sub.c:1648-1654, src/ef_dust.c:148-165"},
+                     "nothing of the fighter; src/pl_sub.c:1663-1669, src/ef_dust.c:148-165"},
     {"pl_smoke_set2", "reads the frame counter and makes slide dust in W_EF; writes nothing of the fighter; "
-                      "src/pl_sub.c:1659-1663, src/ef_dust.c:148-165"},
+                      "src/pl_sub.c:1674-1678, src/ef_dust.c:148-165"},
+    {"burst_none", "empty function; src/burst_ef.c:357-359"},
+    {"burst_set", "spawns visual W_EF burst particles (smoke, ring, flash, spark) capped by vs_sys_work.burst_cnt; "
+                  "writes nothing of the fighter or shots; src/burst_ef.c:368-421"},
 };
 
 void routine_run_float_install(RrHooks *h)

@@ -680,6 +680,8 @@ SgFolderPtrs state_groups_builder_build(SgBuilder *b)
             }
         sb_free(&key);
     }
+    /* the groups only a move's shots play, with a number their code computes */
+    state_groups_builder_shot_groups(b);
     /* unlinked: every animation and hit row nothing above lists */
     for (int f = 0; f < STATE_GROUPS_N_FOLDERS; f++)
         for (size_t e = 0; e < b->folders[f]->entries.n; e++) {
@@ -1033,12 +1035,13 @@ void state_groups_mark_shared(SgFolder *const *folders, size_t n)
  * editor_data.build_editor_moves; the caller gives them until those modules are ported. */
 SgTree *state_groups_build_move_tree(int char_id, const CharSourceData *cd, const McCatalog *cat, const SgEditorMove *moves, size_t nmoves,
                                      const SgLinks *links, const ThrowSpec *specs, size_t nspecs, const SgThrowKinds *throw_kinds,
-                                     const SgChains *chains)
+                                     const SgChains *chains, const StrMap *char_funcs)
 {
     SgBuilder b;
     SgTree *t = util_xcalloc(1, sizeof *t);
     t->char_id = char_id;
     state_groups_builder_init(&b, cd, cat, moves, nmoves, links, specs, nspecs, throw_kinds, chains);
+    b.char_funcs = char_funcs;
     t->folders = state_groups_builder_build(&b);
     state_groups_builder_free(&b);
     return t;

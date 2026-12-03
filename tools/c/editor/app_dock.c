@@ -873,6 +873,27 @@ static CharSequence *dock_find_seq(const App *app, const char *name)
 typedef VEC(CharSequence *) SeqPtrs;
 typedef VEC(StripPart) StripParts;
 
+CGFrame **app_anim_frames(const App *app, int64_t group, int64_t anim, size_t *n)
+{
+    *n = 0;
+    const ActionEntry *act = dock_find_action(app, group, anim);
+    CharSequence *seq = act ? dock_find_seq(app, act->seq_name) : NULL;
+    if (!seq) return NULL;
+    CharSequence **chain;
+    size_t nc;
+    anim_seqs(app->char_data, seq, &chain, &nc);
+    VEC(CGFrame *) out = {0};
+    for (size_t i = 0; i < nc; i++) {
+        size_t nf = 0;
+        CGFrame **frs = c_data_seq_frames(chain[i], &nf);
+        for (size_t f = 0; f < nf; f++) VEC_PUSH(&out, frs[f]);
+        free(frs);
+    }
+    free(chain);
+    *n = out.n;
+    return out.v;
+}
+
 /* Appends one state: its anim_seqs chain to `all` and its part to `parts`. */
 static void strip_add_part(const App *app, SeqPtrs *all, StripParts *parts, size_t *first, const ActionEntry *act,
                            CharSequence *seq)
@@ -991,6 +1012,31 @@ int64_t app_current_state_first_frame(const App *app)
     int64_t first = at < np ? (int64_t)parts[at].first : 0;
     free(parts);
     return first;
+}
+
+bool app_strip_frame_step(const App *app, int64_t idx, int64_t *group, int64_t *anim, int *step, int *nth)
+{
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t total = 0;
+    for (size_t i = 0; i < np; i++) total += parts[i].nframes;
+    size_t at = idx >= 0 && (size_t)idx < total ? strip_part_at(parts, np, idx) : np;
+    bool ok = at < np && parts[at].act;
+    if (ok) {
+        *group = parts[at].act->group;
+        *anim = parts[at].act->anim_idx;
+        *step = (int)((size_t)idx - parts[at].first) + 1;
+        *nth = 0;
+        for (size_t i = 0; i < at; i++)
+            if (parts[i].act && parts[i].act->group == *group && parts[i].act->anim_idx == *anim &&
+                parts[i].nframes >= (size_t)*step)
+                (*nth)++;
+    }
+    free(parts);
+    return ok;
 }
 
 int64_t app_action_first_frame(const App *app)
@@ -1176,6 +1222,7 @@ static CharSequence *current_frame_owner(App *app, int64_t idx, size_t *item, si
 void app_refresh_move_timeline(App *app)
 {
     app_schedule_live_readout(app);
+    app_refresh_projectiles(app, false);
     Tkc *tk = app->tk;
     if (app->move_states_bar && TKC_TRY(tk, "winfo", "children", app->move_states_bar)) {
         StrList children = tkc_result_list(tk);
@@ -1841,9 +1888,97 @@ static void strip_reveal(App *app, double left, double right, double scroll_w)
     TKC(tk, app->timeline, "xview", "moveto", frac);
 }
 
+/* ---- the strip of a shot row (app_shots.c): one block per preview tick ---- */
+
+/* The blocks of the selected shot row's strip, one per tick from r->first: edges (n + 1) and durs (n, all 1), malloc'ed.
+ * False when no shot row is shown or it has no ticks; *kinds as app_shots_row_ticks gives it (NULL: not wanted). */
+static bool shot_strip_layout(App *app, AppShotRow *r, unsigned char **kinds, int64_t **durs, double **edges, size_t *n,
+                              double *total_w)
+{
+    if (!app_shots_row_active(app) || !app_shots_row_ticks(app, r, kinds)) return false;
+    *n = (size_t)(r->last - r->first + 1);
+    *durs = util_xmalloc(*n * sizeof **durs);
+    *edges = util_xmalloc((*n + 1) * sizeof **edges);
+    for (size_t i = 0; i < *n; i++) (*durs)[i] = 1;
+    app_timeline_layout(*durs, *n, strip_view_w(app), TIMELINE_MIN_PX, *edges, total_w);
+    return true;
+}
+
+/* Draws the shot row's strip: a block per tick (red when a work has an attack box on it, grey when one is alive), its
+ * tick number counted from 1 as the Projectiles tab counts (on the first block, every tenth and the cursor's), the
+ * cursor's block outlined and a line where the move ends. False when no shot row is
+ * shown: the strip is the frames'. */
+static bool refresh_shot_strip(App *app)
+{
+    if (!app_shots_row_active(app)) return false;
+    Tkc *tk = app->tk;
+    TKC(tk, app->timeline, "delete", "all");
+    AppShotRow r;
+    unsigned char *kinds = NULL;
+    int64_t *durs = NULL;
+    double *edges = NULL, total_w = 0.0;
+    size_t n = 0;
+    int64_t rw = 0, rh = 0;
+    TKC(tk, "winfo", "width", app->timeline);
+    tkc_result_int(tk, &rw);
+    TKC(tk, "winfo", "height", app->timeline);
+    tkc_result_int(tk, &rh);
+    app->timeline_drawn_w = rw;
+    if (!shot_strip_layout(app, &r, &kinds, &durs, &edges, &n, &total_w)) {
+        TKC(tk, app->timeline, "configure", "-scrollregion", "0 0 0 0");
+        if (app->timeline_scroll) TKC(tk, "grid", "remove", app->timeline_scroll);
+        return true;
+    }
+    int64_t h_i = rh ? rh : TIMELINE_H;
+    if (h_i < 18) h_i = 18;
+    Theme *th = app->theme;
+    char x0[64], y0[64], x1[64], y1[64];
+    snprintf(y1, sizeof y1, "%lld", (long long)(h_i - 1));
+    for (size_t i = 0; i < n; i++) {
+        int32_t t = r.first + (int32_t)i;
+        bool cur = t == r.cur;
+        const char *col = kinds[i] == 2 ? theme_c(th, "tl_hit") : kinds[i] == 1 ? theme_c(th, "tl_idle") : theme_c(th, "tl_edge");
+        fmt_pyfloat(x0, edges[i]);
+        fmt_pyfloat(x1, edges[i + 1]);
+        TKC(tk, app->timeline, "create", "rectangle", x0, "1", x1, y1, "-fill", col, "-outline",
+            cur ? theme_c(th, "tl_cur") : theme_c(th, "tl_marker_edge"), "-width", cur ? "2" : "1", "-tags", "shot_tick");
+        if ((t + 1) % 10 == 0 || cur || i == 0) {
+            char lbl[16];
+            snprintf(lbl, sizeof lbl, "%d", (int)t + 1); /* 1-based, as the Projectiles tab counts ticks */
+            fmt_pyfloat(x0, (edges[i] + edges[i + 1]) / 2.0);
+            fmt_pyfloat(y0, (double)h_i / 2.0 + 2.0);
+            TKC(tk, app->timeline, "create", "text", x0, y0, "-text", lbl, "-fill", theme_c(th, "tl_text"), "-font",
+                "Consolas 8", "-tags", "shot_tick_label");
+        }
+        if (t == r.total && i > 0) {
+            snprintf(y0, sizeof y0, "%lld", (long long)h_i);
+            fmt_pyfloat(x0, edges[i]);
+            TKC(tk, app->timeline, "create", "line", x0, "0", x0, y0, "-fill", theme_c(th, "tl_cur"),
+                "-width", "2", "-tags", "shot_move_end");
+        }
+    }
+    bool fits = total_w <= (double)rw + 0.5;
+    char region[128], sw[64];
+    fmt_pyfloat(sw, fits ? (double)(rw > 2 ? rw - 2 : rw) : total_w);
+    snprintf(region, sizeof region, "0 0 %s %lld", sw, (long long)h_i);
+    TKC(tk, app->timeline, "configure", "-scrollregion", region);
+    if (app->timeline_scroll) {
+        if (fits) TKC(tk, "grid", "remove", app->timeline_scroll);
+        else TKC(tk, "grid", app->timeline_scroll);
+    }
+    size_t ci = (size_t)(r.cur - r.first);
+    if (fits) TKC(tk, app->timeline, "xview", "moveto", "0");
+    else if (ci < n) strip_reveal(app, edges[ci], edges[ci + 1], total_w);
+    free(kinds);
+    free(durs);
+    free(edges);
+    return true;
+}
+
 void app_refresh_timeline(App *app)
 {
     if (!app->timeline) return;
+    if (refresh_shot_strip(app)) return;
     Tkc *tk = app->tk;
     TKC(tk, app->timeline, "delete", "all");
     size_t n = 0;
@@ -1975,6 +2110,19 @@ void app_refresh_timeline(App *app)
 
 void app_on_timeline_click(App *app, double x)
 {
+    {
+        AppShotRow r;
+        int64_t *sd = NULL;
+        double *se = NULL;
+        size_t sn = 0;
+        if (shot_strip_layout(app, &r, NULL, &sd, &se, &sn, NULL)) {
+            size_t i = app_timeline_block_at(se, sd, sn, x);
+            free(sd);
+            free(se);
+            if (i < sn) app_shots_row_move(app, SHOT_ROW_SET, r.first + (int64_t)i);
+            return;
+        }
+    }
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     if (!n) {
@@ -2007,6 +2155,11 @@ void app_on_timeline_click(App *app, double x)
  * status follow as for the buttons, and app_refresh_timeline scrolls the strip to the cursor. */
 void app_timeline_key(App *app, int kind)
 {
+    if (kind >= 2 && app_shots_row_active(app)) { /* a shot row: its first or last tick */
+        app_stop_play(app);
+        app_shots_row_move(app, SHOT_ROW_SET, kind == 2 ? INT32_MIN : INT32_MAX);
+        return;
+    }
     if (kind == 0) {
         app_prev_frame(app);
         return;
@@ -2052,6 +2205,7 @@ void app_timeline_key(App *app, int kind)
 void app_first_frame(App *app)
 {
     app_stop_play(app);
+    if (app_shots_row_move(app, SHOT_ROW_SET, INT32_MIN)) return;
     app->current_frame_idx = 0;
     app->current_tick_in_frame = 0;
     app_sync_frame_to_ui(app);
@@ -2062,6 +2216,7 @@ void app_first_frame(App *app)
 void app_last_frame(App *app)
 {
     app_stop_play(app);
+    if (app_shots_row_move(app, SHOT_ROW_SET, INT32_MAX)) return;
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     free(frs);
@@ -2076,6 +2231,7 @@ void app_last_frame(App *app)
 void app_prev_frame(App *app)
 {
     app_stop_play(app);
+    if (app_shots_row_move(app, SHOT_ROW_STEP, -1)) return;
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     free(frs);
@@ -2090,6 +2246,7 @@ void app_prev_frame(App *app)
 void app_next_frame(App *app)
 {
     app_stop_play(app);
+    if (app_shots_row_move(app, SHOT_ROW_STEP, 1)) return;
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     free(frs);
@@ -2104,6 +2261,7 @@ void app_next_frame(App *app)
 static void prev_tick(App *app)
 {
     app_stop_play(app);
+    if (app_shots_row_move(app, SHOT_ROW_STEP, -1)) return;
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     if (!n) {
@@ -2134,6 +2292,7 @@ void app_next_tick(App *app)
 
 void app_advance_ticks(App *app, int64_t ticks)
 {
+    if (ticks > 0 && app_shots_row_move(app, SHOT_ROW_PLAY, ticks)) return;
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     if (!n || ticks <= 0) {
@@ -2219,7 +2378,8 @@ void app_advance_ticks(App *app, int64_t ticks)
     free(frs);
     app_sync_frame_to_ui(app);
     app_refresh_timeline(app);
-    if (changed_frame || !app->is_playing) app_redraw_canvas(app);
+    /* the shots drawn with the frame follow the ticks inside it (app_shots.c) */
+    if (changed_frame || !app->is_playing || app_shots_follow_ticks(app)) app_redraw_canvas(app);
 }
 
 void app_toggle_play(App *app)
@@ -2231,7 +2391,7 @@ void app_toggle_play(App *app)
     size_t n = 0;
     CGFrame **frs = app_current_frames(app, &n);
     free(frs);
-    if (!n) return;
+    if (!n && !app_shots_row_active(app)) return;
     app->is_playing = true;
     if (app->btn_play) TKC(app->tk, app->btn_play, "configure", "-text", "Pause");
     app->tick_accum = 0.0;

@@ -637,15 +637,15 @@ static void test_coil_drain_limits(CoilChar *c)
 /* Ryu's vertical jump alone (routine_run_coil_jump.c), the stick up on
  * frame 1 only. jump_spd_tbl[0..3] (src/chrmove.c:196) is 2432, -108, 0, 0:
  * spd.y 2432 * 2.142857 / 256 = 20.357141 and acc.y -108 * 2.142857 / 256
- * = -0.904018 (jump_spd_from, pl_sub.c:783-784). Char_Jump 0 opens with one
+ * = -0.904018 (jump_spd_from, pl_sub.c:798-799). Char_Jump 0 opens with one
  * row of cg_type 1 and cg_ctr 4 (flat row 22): pl_act_set runs him twice on
  * frame 1 (pl_act.c:1307, pl_team.c:197-200), so that row lasts frames 1 to
- * 3 on the ground (act_jump, pl_main.c:527-541) and frame 4 is the first in
+ * 3 on the ground (act_jump, pl_main.c:529-543) and frame 4 is the first in
  * the air. After n air frames y = n * spd + acc * n * (n - 1) / 2
- * (pl_jump_move, pl_sub.c:880-881), which first is not above the ground at
+ * (pl_jump_move, pl_sub.c:895-896), which first is not above the ground at
  * n = 47: frame 50 lands (pl_land_ck, pl_act.c:1043-1065). Char_Jump 3 is
  * one row of cg_ctr 6, so frame 55 is its last and frame 56 stands again
- * (act_land, pl_main.c:569-584). */
+ * (act_land, pl_main.c:571-586). */
 static void test_coil_victim_jump(void)
 {
     CharSourceData cd = {0};

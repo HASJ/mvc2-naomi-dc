@@ -24,10 +24,10 @@ MOVE	NORM	Jump LP	j.LP	5	6	5	+9	+8	M	Overhead
 MOVE	NORM	Jump MP	j.MP	7	4	37	+18	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HP	j.HP	11	6	18	+22	+15	M	Overhead,AirFin
 MOVE	NORM	Jump LK	j.LK	4	7	8	-3	-4	M	Overhead
-MOVE	NORM	Jump MK	j.MK	9	2	15	-	-	C	Overhead
+MOVE	NORM	Jump MK	j.MK	9	2	15	-	-	M	Overhead,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	9	4	22	+21	+14	M	Overhead,AirFin
 MOVE	CMD	Jump MP (stick up)	j.8MP	11	4	33	+18	-	M	Overhead,Calc:Act/Rec
-MOVE	CMD	Jump MP (stick down)	j.2MP	11	4	39	-	-	C	Overhead
+MOVE	CMD	Jump MP (stick down)	j.2MP	11	4	39	-	-	M	Overhead,Calc:Act/Rec
 MOVE	CMD	Lightning Attack	HP+LK	11	32	-	Launch	-15	M	
 MOVE	SPEC	Typhoon (LK)	236+LK	14	1	63	-20	-27	M	AirFin,Projectile
 MOVE	SPEC	Typhoon (HK)	236+HK	26	1	67	-24	-31	M	AirFin,Projectile

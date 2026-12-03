@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Cable (17)
 
-11 move(s) where the in-game measurement differs from the computed frame data.
+9 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Cable (17): Stand HP `norm_5hp`
 
@@ -13,34 +13,6 @@ Input `5HP`, status OK.
 | rec | 8 | 45 | +37 |
 | hit | +17 | +4 | -13 |
 | blk | +10 | -27 | -37 |
-
-## Cable (17): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 2 | - |  |
-| rec | 20 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Cable (17): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 2 | - |  |
-| rec | 19 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Cable (17): Psy-Charge `sp_psycharge:*`
 

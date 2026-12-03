@@ -24,7 +24,7 @@ RES	02	cmd_4_hk	OK	12	6	6	16	-3	-8
 RES	02	cmd_6_hk	OK	16	6	6	18	+1	-6	
 RES	02	cmd_j_8hp	OK	9	4	4	10	+16	+11	
 RES	02	cmd_j_8lk	OK	5	10	10	10	+10	+9	
-RES	02	cmd_j_8mk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	02	cmd_j_8mk	OK	6	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	02	cmd_j_8hk	OK	8	5	5	13	+16	+11	
 RES	02	throw_j_2_4_6_hp_hk	SKIP	-	-	-	-	-	-	
 RES	02	sp_sonic:LP	OK	12	1	1	22	-	-	whiffed,unblocked

@@ -133,7 +133,7 @@ typedef struct RrMaximumFacts {
     int32_t stop_ticks; /* the fighter's hit stop ticks, all hits */
     int32_t fly_tick;   /* the hit that set the opponent's fly_screen_flag */
     int32_t end_tick;   /* the tick the move returned on */
-    bool end_by_stage_end; /* pl_stage_end_ck's pl_stand_ret ended it (pl_sub.c:1203-1222) */
+    bool end_by_stage_end; /* pl_stage_end_ck's pl_stand_ret ended it (pl_sub.c:1218-1237) */
     int32_t vital;      /* the opponent's health floor after the last hit */
     int32_t track_n;    /* per tick, after the frame's hit check: */
     float fx[RR_MAXIMUM_TRACK], fy[RR_MAXIMUM_TRACK], rx[RR_MAXIMUM_TRACK], ry[RR_MAXIMUM_TRACK];
@@ -143,6 +143,59 @@ typedef struct RrMaximumFacts {
 
 /* RoutineRun: every field of the Python dataclass, in its order. The CalcSym names are interned for the process, so a result
  * holds no pointer into a run's arena. */
+typedef struct RrCountdown {
+    CalcSym field, file, set_func, end_func;
+    int64_t value;
+    int32_t set_tick, set_line, end_tick, end_line, steps;
+    bool ends_routine, closed;
+} RrCountdown;
+typedef VEC(RrCountdown) RrCountdownVec;
+
+/* A shot's track (preview only): where an effect work stood on each pass of the run and how it ended. Ticks are the
+ * run's call numbers, 1-based; a track goes past RrRoutineRun.total when the shot outlives the move (the tail). */
+typedef enum RrShotEnd {
+    RR_SHOT_OPEN = 0,     /* the run stopped with the shot alive */
+    RR_SHOT_FREED,        /* the shot's own code freed the work */
+    RR_SHOT_LEFT_SCREEN,  /* freed in a pass in which its screen check answered 0 */
+    RR_SHOT_LOST,         /* the stage dropped the work; why holds the reason */
+    RR_SHOT_CUT           /* the tail limit was reached */
+} RrShotEnd;
+typedef struct RrShotTick {
+    int32_t tick;         /* the run's call number, 1-based; past RrRoutineRun.total in the tail */
+    int32_t row, box_no;  /* the animation row on screen and its frame box; -1 when no animation is set */
+    bool x_known, y_known;
+    float x, y;           /* pos.x and pos.y; meaningless when not known */
+    int8_t dir;           /* disp_dir, or -1 when not known */
+    /* What src/disp.c:540-551 (ef_disp) draws the work with: scale.x and scale.y (1.0 normal; they size the sprite and,
+     * src/hit.c:236-258, the boxes; a fresh effect work holds 0, src/hit_work.c:93), rot[2] (the turn in the screen's
+     * plane, 65536 to a circle) and rot_ofs_x, rot_ofs_y (the dots from pos it turns about); meaningless when not known. */
+    bool scale_x_known, scale_y_known, rot_known, rot_ofs_known;
+    float scale_x, scale_y;
+    int32_t rot;
+    int16_t rot_ofs_x, rot_ofs_y;
+} RrShotTick;
+typedef struct RrShotTrack {
+    CalcSym stem;         /* "shl00_00" */
+    CalcSym set_func;     /* the set routine that was running when the work was made; NULL outside one */
+    int32_t spawn_tick, end_tick;
+    RrShotEnd end;
+    CalcSym why;          /* the reason of RR_SHOT_LOST, interned; NULL otherwise */
+    VEC(RrShotTick) ticks;
+} RrShotTrack;
+/* the fighter after each pass; dir: its disp_dir, -1 when not known */
+typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; int8_t dir; } RrPosTick;
+typedef VEC(RrShotTrack) RrShotTrackVec;
+typedef VEC(RrPosTick) RrPosTickVec;
+
+/* What RrRunOpts.preview_anchor_start did in a run. */
+typedef enum RrStartAnchor {
+    RR_ANCHOR_NOT_ASKED = 0,
+    RR_ANCHOR_SET,      /* pos.x was put at the round-start x */
+    RR_ANCHOR_X_HELD,   /* the run already held pos.x after its setup */
+    RR_ANCHOR_NO_FACING, /* the fighter holds no pl_dir of 0 or 1 */
+    RR_ANCHOR_X_POISONED /* the run marks pos.x as a value it cannot hold */
+} RrStartAnchor;
+
 typedef struct RrRoutineRun {
     int32_t total; /* T: the last tick the move is busy */
     RrRunStateVec states;
@@ -166,6 +219,10 @@ typedef struct RrRoutineRun {
     RrGravFacts grav; /* present only for Magneto's Hyper Grav */
     RrBeeFacts bee;   /* present only for Cammy's Killer Bee Assault */
     RrMaximumFacts maximum; /* present only for Maximum Spider's connecting route */
+    RrCountdownVec countdowns;
+    RrShotTrackVec shot_tracks; /* preview only: one per shot work the run made, in the order they were made */
+    RrPosTickVec fighter_pos;   /* preview only: the fighter's position after each pass */
+    RrStartAnchor start_anchor; /* what preview_anchor_start did; RR_ANCHOR_NOT_ASKED without it */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -244,7 +301,26 @@ typedef struct RrScratch {
     CalcVal xyz[3];
     struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
 } RrScratch;
-typedef struct RrOpaque { CalcSym label; int64_t row; } RrOpaque; /* one per construction; row is -1 unless a bounded animation identity */
+/* The members of a struct a file casts a work's fields to (shl33_02.c SHL33_02_TRAIL: Sint16 x[4], y[4]): each at a byte
+ * offset in the struct, of integer elements of that width. */
+typedef struct RrViewStruct {
+    size_t n;
+    struct RrViewMember {
+        CalcSym name;
+        int64_t off;   /* byte offset in the struct */
+        int64_t width; /* ROUTINE_RUN_WIDTH of an element */
+    } m[8];
+} RrViewStruct;
+typedef struct RrOpaque {
+    CalcSym label;
+    int64_t row;    /* -1 unless a bounded animation identity */
+    RrWork *owner;  /* label "lw_member": the own area (EF_WK( w )->work) of a live effect whose member it points at;
+                     * label "field_view": the work whose field it points into */
+    CalcSym member; /* label "lw_member" or "field_view": that member or field */
+    int64_t width;  /* label "field_view": the ROUTINE_RUN_WIDTH of the element it reads; row is its byte offset in the field */
+    const RrViewStruct *vs; /* label "struct_view": a pointer to this struct laid over the work's fields from member on (a
+                             * VEC3 and the ones after it, as the game's memory has them); its members are field views */
+} RrOpaque; /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
     CalcSet *written;
@@ -417,6 +493,11 @@ struct RrMachine {
     bool preview_dynamic_camera;
     unsigned preview_camera_y_mode, preview_camera_stop_y_mode;
     float preview_camera_eye_y, preview_camera_self_top, preview_camera_rival_top;
+    /* Ordinary preview fight camera (src/scr.c:309-368, 461-474, 842-890, 1069-1085). */
+    bool preview_cam_x_ok, preview_cam_y_ok, preview_cam_fixed;
+    float preview_cam_eye_x, preview_cam_goal_x, preview_cam_rival_x;
+    float preview_cam_eye_y, preview_cam_self_top;
+    unsigned preview_cam_x_mode, preview_cam_y_mode;
     FdPlDatCharData *preview_camera_rival_data;
     size_t preview_camera_rival_last;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
@@ -496,6 +577,7 @@ struct RrMachine {
     RrMovedVec moved;      /* routine_run_float's m.__dict__["moved"]; empty at start */
     struct RrxFx *fx;      /* m._fx: NULL until FX makes it */
     const RrFxOps *fx_ops; /* set by FX together with fx */
+    RrCountdownVec countdowns;
 };
 
 /* ---- snapshots (Part 3); the functions that take and restore them are RR2's ---- */
@@ -638,6 +720,10 @@ RrStatus routine_run_frame_jump(RrMachine *m, RrWork *w);
 RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out);
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v);
 RrStatus routine_run_ev_text(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, CalcVal *out);
+/* A store of v (an integer or a float, which C truncates) through element idx of a field view (routine_run_effects.c macros,
+ * view->member of a struct view), and whether an index base is one. */
+RrStatus routine_run_view_store(RrMachine *m, CalcVal view, CalcVal idx, CalcVal v);
+bool routine_run_view_base(const RrExpr *base, CalcMap *vars);
 RrStatus routine_run_key(RrMachine *m, const RrExpr *node, CalcMap *vars, const CFunc *fn, CalcVal *obj_out,
                          CalcSym *name_out);
 CalcVal routine_run_cast(const CalcSym *words, size_t nwords, CalcVal v);
@@ -703,6 +789,10 @@ typedef struct RrRunOpts {
     unsigned preview_range; /* explicit normal-entry range scenario */
     unsigned preview_wall_action;
     bool preview_corner_whiff;
+    /* Preview only, for a move's shots: after the setup, a fighter with no pos.x is put at its round-start x
+     * (pl_data_tbl.c:150-152) by its pl_dir; a grounded one also gets ground_y, pos.y, spd and acc 0 where the
+     * run holds none. Nothing the run holds is overwritten. RrRoutineRun.start_anchor says what was done. */
+    bool preview_anchor_start;
     bool preview_zangief_mecha;
     bool preview_drill_cmd;
     unsigned preview_giant; /* En'Ou's giant, scoped scenario (see routine_run_run) */

@@ -753,7 +753,7 @@ static void change_in( PLAYER_WORK *pl_w )
 	pl_w->routine_3 = 1 ;
 	pl_w->jump_atk_cnt = JATK_ONE ;
 	pl_w->jump_com_cnt = 0 ;
-	pl_w->jump_dash_cnt = 1 ;
+	pl_w->jump_dash_cnt = pl_air_dash_max( pl_w ) ;	/* no air dash on the way in */
 	pl_w->air_jump_cnt = 4 ;
 	pl_w->pl_stance = STANCE_AIR ;
 	pl_w->wall_ng_timer = 18 ;

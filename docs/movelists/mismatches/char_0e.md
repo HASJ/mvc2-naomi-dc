@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Venom (0e)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
-
-## Venom (0e): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 8 | - |  |
-| rec | 9 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Venom (0e): Venom Fang (LP) `sp_fang:LP`
 

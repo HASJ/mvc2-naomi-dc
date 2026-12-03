@@ -3,6 +3,7 @@
    commands. */
 #include "player.h"
 #include "pl1e_def.h"
+#include "pl03_def.h"
 #include "pl_act.h"
 
 /* each character's least height for an air dash, in 256ths of 2.142857 */
@@ -145,6 +146,16 @@ Uint8 pl_dash_set( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/*			The air dashes one jump allows: jump_dash_cnt counts	*/
+/*			them. Morrigan has three, everyone else one			*/
+/****************************************************************/
+Uint8 pl_air_dash_max( const PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_type == PL_MORRIGAN ) return 3 ;
+	return 1 ;
+}
+
+/****************************************************************/
 Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 {
 	Uint16 sw ;
@@ -180,8 +191,13 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 	if( pl_w->cg_atck_flag & CG_ATCK_ALL ){
 		if( !( kara_dash && pl_nml_atck_kara_ok( pl_w ) ) ) return 0 ;
 	}
-	if( pl_w->jump_dash_cnt ) return 0 ;
-	if( pl_w->act_st == N_AIR_DASH ) return 0 ;
+	if( pl_w->jump_dash_cnt >= pl_air_dash_max( pl_w ) ) return 0 ;
+	if( pl_w->act_st == N_AIR_DASH ){
+		if( pl_w->pl_type != PL_MORRIGAN || pl_w->routine_2 < PL03_AIR_DASH_MOVE ) return 0 ;
+		/* hers cancels into the next air dash on a fresh input (the press or the double tap this frame) from the
+		   tick she moves: pl_act_set starts the dash over (the speeds and the timer are set again when it starts
+		   moving) and air_dash_start reads the stick again */
+	}
 	if( pl_w->act_st == N_AIR_GUARD ) return 0 ;
 	if( pl_w->act_st == N_SPECIAL ) return 0 ;
 	if( pl_w->act_st == N_SUPER ) return 0 ;

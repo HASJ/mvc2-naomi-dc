@@ -5,6 +5,7 @@
 #include "routine_run_float.h"
 #include "routine_run_effects.h"
 #include "routine_run_contact.h"
+#include "routine_run_victim.h"
 #include "code_timing.h"
 #include "char_props.h"
 #include <math.h>
@@ -15,8 +16,7 @@
 
 /* pl_def.h, pl_work.h, pl_data.h, key.h */
 enum {
-    PL_NORM = 0, PL_CATCH = 1, PL_CAUGHT = 2, PL_DAMAGE = 3,
-    N_CAUGHT = 31, N_DAMAGE = 32, STANCE_DOWN = 3,
+    N_CAUGHT = 31, N_DAMAGE = 32,
     HR_HIT = 0x80, HR_GUARD = 0x01, HR_ARMOR = 0x10, HIT_OWNER = 0x01, HIT_PL = 0x80,
     A_SPECIAL = 0x10, A_HYPER = 0x20, NO_SCALE = 0x08, NO_COMBO = 0x10, NO_KO = 0x20,
     DM_NO_MASK = 0x1f, CATCH_NG_MASK = 0x3f,
@@ -25,14 +25,13 @@ enum {
 
 struct RrCoil {
     RrCoilScenario sc;
-    RrWork *victim, *head;
-    FdPlDatCharData *ryu;
-    size_t idle_first, idle_last;
+    RrVictim v;
+    RrWork *head;
     bool assist, air;
     bool contact, captured, released;
     int64_t gauge[2], level[2];      /* 0 Omega, 1 Ryu: *pl_w->gauge, *pl_w->gauge_level */
     int64_t omega_renda_lo, omega_renda_hi, omega_renda_max_lo, omega_renda_max_hi;
-    int64_t victim_renda_lo;         /* hold_renda_set: at least 1 (pl_sub.c:1256) */
+    int64_t victim_renda_lo;         /* hold_renda_set: at least 1 (pl_sub.c:1271) */
     float partner_x;                 /* the assist: the point partner, standing at the round-opening X */
     float eye, goal;                 /* scr_work.eye[0].x and eye_goal.x as the last scr_move left them */
     int x_mode;                      /* scr_work.x_mode */
@@ -58,8 +57,6 @@ RrCoilScenario rr_coil_scenario_default(void)
     return s;
 }
 
-static void ryu_free(void *p) { frame_data_free(p); }
-
 static void coil_log(RrMachine *m, const char *fmt, ...)
 {
     char buf[512];
@@ -70,45 +67,6 @@ static void coil_log(RrMachine *m, const char *fmt, ...)
     char name[32];
     snprintf(name, sizeof name, "coil@%d", m->tick);
     code_timing_log(name, buf);
-}
-
-static void put(RrWork *w, const char *name, int64_t v)
-{
-    CalcSym s = calc_sym(name);
-    calc_set_discard(w->poisoned, s);
-    calc_map_set(w->fields, s, calc_int(v));
-}
-
-static void put_work(RrWork *w, const char *name, RrWork *v)
-{
-    CalcSym s = calc_sym(name);
-    calc_set_discard(w->poisoned, s);
-    calc_map_set(w->fields, s, routine_run_val_work(v));
-}
-
-static void poison(RrWork *w, const char *name) { calc_set_add(w->poisoned, calc_sym(name)); }
-
-/* A known integer field; dflt when absent (a zeroed work) and allowed. */
-static bool geti(RrWork *w, const char *name, int64_t *v)
-{
-    CalcSym s = calc_sym(name);
-    if (calc_set_has(w->poisoned, s)) return false;
-    CalcVal x;
-    if (!calc_map_get(w->fields, s, &x)) { *v = 0; return w->zero_default; }
-    if (x.kind != CV_INT) return false;
-    *v = x.u.i;
-    return true;
-}
-
-static bool getz(RrWork *w, const char *name, int64_t *v)
-{
-    CalcSym s = calc_sym(name);
-    if (calc_set_has(w->poisoned, s)) return false;
-    CalcVal x;
-    if (!calc_map_get(w->fields, s, &x)) { *v = 0; return true; }
-    if (x.kind != CV_INT) return false;
-    *v = x.u.i;
-    return true;
 }
 
 static RrWork *get_work(RrWork *w, const char *name)
@@ -132,62 +90,51 @@ static RrStatus camera_step(RrMachine *m, struct RrCoil *c)
 {
     if (!c->cam_ok) return RS_OK;
     if (c->released) { c->cam_ok = false; return RS_OK; }
-    CalcVal fx = rrf_fget(m, m->fighter, "pos.x"), ex = rrf_fget(m, c->victim, "pos.x");
+    CalcVal fx = rrf_fget(m, m->fighter, "pos.x"), ex = rrf_fget(m, c->v.work, "pos.x");
     if (fx.kind != CV_F32 || ex.kind != CV_F32)
         return rr_unknown("coil capture: %s X is unknown to the camera at %d", fx.kind != CV_F32 ? "Omega's" : "Ryu's", m->tick);
     /* The assist: side 0's point (scr_pl1w) is the partner, taken to stand
        at the round-opening X the row gives Omega. */
     float p1 = c->assist ? c->partner_x : fx.u.f, p2 = ex.u.f, goal = c->goal, spd;
     if (c->x_mode == 0) {
-        float d1 = fabsf(p1 - goal) - 200.0f, d2 = fabsf(p2 - goal) - 200.0f;
-        if (d1 < 0.0f) d1 = 0.0f;
-        if (d2 < 0.0f) d2 = 0.0f;
-        if (fabsf(p1 - p2) > 400.0f) goal = (p1 + p2) / 2.0f;
-        else if (d1 >= d2) { if (d1 > 0.0f) goal += p1 > goal ? d1 : -d1; }
-        else if (d2 > 0.0f) goal += p2 > goal ? d2 : -d2;
+        goal = rrv_cam_x_normal_goal(p1, p2, goal);
         spd = 8.0f;
     } else if (c->x_mode == 5) {
         int64_t or1, vr1;
-        if (!geti(m->fighter, "routine_1", &or1) || !geti(c->victim, "routine_1", &vr1))
+        if (!rrv_get_int_dflt(m->fighter, "routine_1", &or1) || !rrv_get_int_dflt(c->v.work, "routine_1", &vr1))
             return rr_unknown("coil camera: a fighter's routine is unknown");
-        goal = or1 == PL_CATCH || vr1 == PL_CAUGHT ? p1 : p2;
+        goal = or1 == RRV_PL_CATCH || vr1 == RRV_PL_CAUGHT ? p1 : p2;
         spd = 16.0f;
     } else return rr_unknown("coil camera X mode %d is not modeled", c->x_mode);
-    if (goal + 320.0f > 1280.0f) goal = 1280.0f - 320.0f;
-    if (-1280.0f > goal - 320.0f) goal = -1280.0f + 320.0f;
-    c->goal = goal;
-    volatile float step = (goal - c->eye) / spd;
-    c->eye = c->eye + step;
+    rrv_cam_x_step(goal, spd, &c->goal, &c->eye);
     return RS_OK;
 }
 
-/* pl_wall_ck (pl_sub.c:1074-1105) on Omega or the held Ryu, against the
+/* pl_wall_ck (pl_sub.c:1089-1120) on Omega or the held Ryu, against the
    tracked eye. */
 static RrStatus coil_wall_ck(RrMachine *m, struct RrCoil *c, RrWork *w)
 {
     int64_t ng, wide, fly, r1;
-    if (!getz(w, "wall_ng_timer", &ng) || !getz(w, "wall_wide_timer", &wide) || !getz(w, "fly_flag", &fly) ||
-        !getz(w, "routine_1", &r1))
+    if (!rrv_get_int_zero(w, "wall_ng_timer", &ng) || !rrv_get_int_zero(w, "wall_wide_timer", &wide) || !rrv_get_int_zero(w, "fly_flag", &fly) ||
+        !rrv_get_int_zero(w, "routine_1", &r1))
         return rr_unknown("coil wall check state unknown");
     if (ng || wide) return RS_OK;
-    if (fly && !(w == c->victim && r1 == PL_CAUGHT)) return rr_unknown("coil wall check of a flying work");
+    if (fly && !(w == c->v.work && r1 == RRV_PL_CAUGHT)) return rr_unknown("coil wall check of a flying work");
     if (!c->cam_ok) return rr_unknown("coil wall check without a tracked camera");
     CalcVal xv = rrf_fget(m, w, "pos.x");
     if (xv.kind != CV_F32) return rr_unknown("coil wall check X unknown");
-    volatile float l = c->eye - 285.0f, r = c->eye + 285.0f;
-    int flag = 0;
+    int flag;
     float x = xv.u.f;
-    if ((int32_t)x <= (int32_t)l) { x = l; flag = 2; }            /* WALL_LEFT */
-    else if ((int32_t)x >= (int32_t)r) { x = r; flag = 1; }       /* WALL_RIGHT */
+    rrv_wall_ck(c->eye, &x, &flag);
     if (flag) {
         RrStatus st = rrf_fset(m, w, "pos.x", calc_f32(x));
         if (st != RS_OK) return st;
     }
-    put(w, "wall_flag", flag);
+    rrv_put_int(w, "wall_flag", flag);
     return RS_OK;
 }
 
-/* Omega's own pl_wall_ck at the end of pl_move_fight (pl_main.c:297),
+/* Omega's own pl_wall_ck at the end of pl_move_fight (pl_main.c:299),
    after his routine or his hit stop and before the effects. */
 RrStatus rr_coil_after_main(RrMachine *m)
 {
@@ -218,29 +165,14 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     c->gauge[0] = sc->omega_gauge; c->level[0] = sc->omega_level;
     c->gauge[1] = sc->victim_gauge; c->level[1] = sc->victim_level;
     m->preview_coil = c;
-    CharSourceData cd = {0}; char *err = NULL;
-    /* Ryu from the repository, as the Hyper Grav and Killer Bee victims: a staged mirror holds Omega's files only */
-    if (!c_data_load_character(calc_root(), 0, &cd, &err)) {
-        free(err); return rr_unknown("coil capture requires Ryu collision data");
-    }
-    free(err);
-    FdPlDatCharData *d = calc_arena_alloc(m->arena, sizeof *d);
-    memset(d, 0, sizeof *d); frame_data_from_char_data(0, &cd, d); c_data_free(&cd);
-    calc_arena_on_free(m->arena, ryu_free, d);
-    int64_t row;
-    if (!frame_data_map_get(&d->start, frame_data_ga_key(0, 0), &row) || row < 0 || (uint64_t)row >= d->rows.n)
-        return rr_unknown("coil capture rival has no standing animation");
-    bool loop = false;
-    for (size_t i = (size_t)row; i < d->rows.n; i++) if (d->rows.v[i].end & 0x80) {
-        int64_t next;
-        loop = frame_data_map_get(&d->loop, (int64_t)i, &next) && next == row;
-        c->idle_last = i; break;
-    }
-    if (!loop) return rr_unknown("coil capture rival idle loop not bounded");
-    c->idle_first = (size_t)row;
-    c->ryu = d;
+    /* calc_root() has Ryu; the staged source mirror can hold only Omega's files. */
+    RrStatus load = rrv_load_ryu(m, &c->v, "coil capture requires Ryu collision data");
+    if (load != RS_OK) return load;
+    RrVictimIdleResult idle = rrv_idle_bounds(&c->v, RRV_IDLE_LOOP_BACK);
+    if (idle == RRV_IDLE_MISSING) return rr_unknown("coil capture rival has no standing animation");
+    if (idle != RRV_IDLE_OK) return rr_unknown("coil capture rival idle loop not bounded");
     /* Round init gives every fighter scale 1.0 and pl_scale = scale
-       (pl_sub.c:384-386,400); the head copies Omega's scale
+       (pl_sub.c:386-388,402); the head copies Omega's scale
        (shl30_01.c:417-422). */
     static const char *const sc_f[] = {"scale.x", "scale.y", "scale.z", "pl_scale.x", "pl_scale.y", "pl_scale.z"};
     for (size_t i = 0; i < sizeof sc_f / sizeof *sc_f; i++) {
@@ -250,21 +182,21 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
         if (s2 != RS_OK) return s2;
     }
     RrWork *f = m->fighter;
-    /* The scenario's fight state (pl_sub.c:354 clears hit_flag; a fresh
+    /* The scenario's fight state (pl_sub.c:356 clears hit_flag; a fresh
        work is zeroed, so catch_flag and hit_box_no start at 0). */
-    put(f, "vital_new", sc->omega_vital); put(f, "vital_red", sc->omega_red);
+    rrv_put_int(f, "vital_new", sc->omega_vital); rrv_put_int(f, "vital_red", sc->omega_red);
     int64_t v;
-    if (!getz(f, "catch_flag", &v) || v) return rr_unknown("coil capture: Omega already holds a catch flag");
-    if (!getz(f, "hit_flag", &v) || v) return rr_unknown("coil capture: Omega starts with a hit flag");
-    if (!getz(f, "hit_box_no", &v) || v) return rr_unknown("coil capture: Omega starts struck");
-    put(f, "catch_flag", 0); put(f, "hit_flag", 0); put(f, "hit_box_no", 0);
+    if (!rrv_get_int_zero(f, "catch_flag", &v) || v) return rr_unknown("coil capture: Omega already holds a catch flag");
+    if (!rrv_get_int_zero(f, "hit_flag", &v) || v) return rr_unknown("coil capture: Omega starts with a hit flag");
+    if (!rrv_get_int_zero(f, "hit_box_no", &v) || v) return rr_unknown("coil capture: Omega starts struck");
+    rrv_put_int(f, "catch_flag", 0); rrv_put_int(f, "hit_flag", 0); rrv_put_int(f, "hit_box_no", 0);
     /* The first partner of the team (pl_team.c change_delay), as the other
        assist rows that read team_no run (routine_run_machine.c). */
-    if (c->assist) put(f, "team_no", 1);
+    if (c->assist) rrv_put_int(f, "team_no", 1);
     RrWork *e = routine_run_work_new(m->arena, calc_sym("coil_target"), NULL);
     VEC_PUSH(&m->works, e);
-    c->victim = e;
-    e->cur = (int32_t)row;
+    c->v.work = e;
+    e->cur = c->v.row;
     CalcVal fx = rrf_fget(m, m->fighter, "pos.x");
     if (c->air) {
         /* The jump start leaves X at 0. The air Coil jumps from Omega's
@@ -293,7 +225,7 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     c->jumps = sc->victim_jump == 1;
     if (c->jumps) {
         const char *why = NULL;
-        if (!rr_coil_jump_init(&c->vj, c->ryu, calc_root(), &why))
+        if (!rr_coil_jump_init(&c->vj, c->v.data, calc_root(), &why))
             return rr_unknown("coil capture: %s", why);
     }
     if (sc->victim_dx) ex = fx.u.f + (opts->facing ? 1.0f : -1.0f) * (float)sc->victim_dx * 1.6666666f;
@@ -305,24 +237,20 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     if ((int32_t)fabsf(ex) >= 285) return rr_unknown("coil capture: Ryu would stand at a screen wall");
     /* Ryu, the point fighter of the other side, standing in neutral
        with no input: a human in a VS fight, no CPU, no assist. */
-    put(e, "disp_dir", opts->facing ^ 1); put(e, "pl_dir", opts->facing ^ 1);
+    rrv_put_int(e, "disp_dir", opts->facing ^ 1); rrv_put_int(e, "pl_dir", opts->facing ^ 1);
     static const char *const zero[] = {
         "work_kind", "pl_type", "routine_1", "routine_2", "routine_3", "act_st", "pl_stance", "team_no", "team_type",
         "hit_box_no", "hit_stop", "catch_ng_timer", "catch_type", "catch_cnt", "catch_dm_cnt", "renda_cnt",
         "ko_flag", "fly_flag", "armor_flag", "speed_up_flag", "combo_dm_cnt", "dm_hit_cnt", "cpu_flag",
         "change_req", "wall_flag", "catch_flag", "hit_flag"};
-    for (size_t i = 0; i < sizeof zero / sizeof *zero; i++) put(e, zero[i], 0);
-    put(e, "dm_flag", 0x80);   /* pl_main.c: -128 at the end of a free player's tick */
-    put(e, "stun_cnt", 80);    /* round init, pl_sub.c:380 */
-    put(e, "auto_guard_timer", 0); put(e, "stun_ng_flag", 0); put(e, "down_lift_flag", 0);
-    put(e, "vital_new", sc->victim_vital); put(e, "vital_red", sc->victim_red);
-    put(e, "combo_damage", sc->victim_vital);
-    RrStatus st = rrf_fset(m, e, "pos.x", calc_f32(ex));
-    if (st == RS_OK) st = rrf_fset(m, e, "pos.y", calc_f32(0.0f));
-    if (st == RS_OK) st = rrf_fset(m, e, "ground_y", calc_f32(0.0f));
-    if (st == RS_OK) st = rrf_fset(m, e, "scale.x", calc_f32(1.0f));
-    if (st == RS_OK) st = rrf_fset(m, e, "scale.y", calc_f32(1.0f));
-    coil_log(m, "setup omega x=%g ryu x=%g rows %zu..%zu", fx.u.f, ex, c->idle_first, c->idle_last);
+    for (size_t i = 0; i < sizeof zero / sizeof *zero; i++) rrv_put_int(e, zero[i], 0);
+    rrv_put_int(e, "dm_flag", 0x80);   /* pl_main.c: -128 at the end of a free player's tick */
+    rrv_put_int(e, "stun_cnt", 80);    /* round init, pl_sub.c:382 */
+    rrv_put_int(e, "auto_guard_timer", 0); rrv_put_int(e, "stun_ng_flag", 0); rrv_put_int(e, "down_lift_flag", 0);
+    rrv_put_int(e, "vital_new", sc->victim_vital); rrv_put_int(e, "vital_red", sc->victim_red);
+    rrv_put_int(e, "combo_damage", sc->victim_vital);
+    RrStatus st = rrv_place_work(m, e, ex);
+    coil_log(m, "setup omega x=%g ryu x=%g rows %zu..%zu", fx.u.f, ex, c->v.idle_first, c->v.idle_last);
     return st;
 }
 
@@ -374,11 +302,11 @@ static RrStatus drain_amount(RrMachine *m, struct RrCoil *c, const char *name, i
 
 /* ---- gauges and vitality (pl_dmg.c) ---- */
 
-/* gauge_add, pl_dmg.c:649-687 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
+/* gauge_add, pl_dmg.c:746-784 (TARGET_DC: gauge_double). side 0 Omega, 1 Ryu. */
 static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t r1, tt, hb;
-    if (!geti(w, "routine_1", &r1) || !geti(w, "team_type", &tt) || !geti(w, "hit_box_no", &hb))
+    if (!rrv_get_int_dflt(w, "routine_1", &r1) || !rrv_get_int_dflt(w, "team_type", &tt) || !rrv_get_int_dflt(w, "hit_box_no", &hb))
         return rr_unknown("coil gauge needs its fighter's state");
     if (!r1 && tt == 3 && !hb) return RS_OK;
     if (c->sc.double_gauge) no *= 2;
@@ -405,89 +333,89 @@ static RrStatus gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
     return RS_OK;
 }
 
-/* pl_gauge_add, pl_dmg.c:640-646 */
+/* pl_gauge_add, pl_dmg.c:737-743 */
 static RrStatus pl_gauge_add(struct RrCoil *c, RrWork *w, int side, int64_t no)
 {
     int64_t sp, r1;
-    if (!geti(w, "speed_up_flag", &sp) && !getz(w, "speed_up_flag", &sp)) return rr_unknown("coil gauge: unknown speed-up");
-    if (!geti(w, "routine_1", &r1)) return rr_unknown("coil gauge: unknown routine");
-    if (sp && r1 <= PL_CATCH) return rr_unknown("coil gauge under a speed-up is not modeled");
+    if (!rrv_get_int_dflt(w, "speed_up_flag", &sp) && !rrv_get_int_zero(w, "speed_up_flag", &sp)) return rr_unknown("coil gauge: unknown speed-up");
+    if (!rrv_get_int_dflt(w, "routine_1", &r1)) return rr_unknown("coil gauge: unknown routine");
+    if (sp && r1 <= RRV_PL_CATCH) return rr_unknown("coil gauge under a speed-up is not modeled");
     return gauge_add(c, w, side, no);
 }
 
-/* dm_red_set, pl_dmg.c:2085-2116: TARGET_DC, no shared vital, red rule 0. */
+/* dm_red_set, pl_dmg.c:2182-2213: TARGET_DC, no shared vital, red rule 0. */
 static RrStatus red_set(RrWork *w, int64_t dmg)
 {
     int64_t team, red;
     if (!dmg) return RS_OK;
-    if (!geti(w, "team_no", &team) || !geti(w, "vital_red", &red)) return rr_unknown("coil damage: unknown red vitality");
+    if (!rrv_get_int_dflt(w, "team_no", &team) || !rrv_get_int_dflt(w, "vital_red", &red)) return rr_unknown("coil damage: unknown red vitality");
     if (team) return RS_OK;
     float r = (float)dmg * 3 / 4.0f;
     if (r < 1.0f) r = 1.0f;
     int64_t no = (int16_t)r;
     if ((red -= no) < 0) red = 0;
-    put(w, "vital_red", red); put(w, "vital_red_dm", no);
+    rrv_put_int(w, "vital_red", red); rrv_put_int(w, "vital_red_dm", no);
     return RS_OK;
 }
 
-/* dm_vital_disp, pl_dmg.c:2415-2428 (TARGET_DC) */
+/* dm_vital_disp, pl_dmg.c:2512-2525 (TARGET_DC) */
 static RrStatus vital_disp(struct RrCoil *c, RrWork *w, int64_t dmg)
 {
     int64_t combo, vital;
     if (dmg) {
-        if (!geti(w, "combo_damage", &combo) || !geti(w, "vital_new", &vital))
+        if (!rrv_get_int_dflt(w, "combo_damage", &combo) || !rrv_get_int_dflt(w, "vital_new", &vital))
             return rr_unknown("coil damage: unknown damage display");
-        put(w, "vital_dm", combo - vital); put(w, "combo_damage", vital);
+        rrv_put_int(w, "vital_dm", combo - vital); rrv_put_int(w, "combo_damage", vital);
     }
-    if (c->sc.no_ko && w == c->victim) put(w, "vital_fill_cnt", 50);
+    if (c->sc.no_ko && w == c->v.work) rrv_put_int(w, "vital_fill_cnt", 50);
     return RS_OK;
 }
 
-/* vital_add / vital_sub, pl_dmg.c:2121-2136,2164-2180 */
+/* vital_add / vital_sub, pl_dmg.c:2218-2233,2261-2277 */
 static RrStatus vital_add(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red;
-    if (!geti(w, "vital_new", &vital) || !geti(w, "vital_red", &red)) return rr_unknown("coil vitality is unknown");
+    if (!rrv_get_int_dflt(w, "vital_new", &vital) || !rrv_get_int_dflt(w, "vital_red", &red)) return rr_unknown("coil vitality is unknown");
     if (!vital || !no) return RS_OK;
     if (no < 0) {
         int64_t dmg = -no;
         RrStatus st = red_set(w, dmg);
         if (st != RS_OK) return st;
-        if (!geti(w, "vital_red", &red)) return rr_unknown("coil vitality is unknown");
+        if (!rrv_get_int_dflt(w, "vital_red", &red)) return rr_unknown("coil vitality is unknown");
         if ((vital -= dmg) < 0) {
             vital = 0;
-            if (w == c->victim && c->sc.no_ko) { vital = 1; if (red <= 0) red = 1; }
+            if (w == c->v.work && c->sc.no_ko) { vital = 1; if (red <= 0) red = 1; }
         }
-        put(w, "vital_new", vital); put(w, "vital_red", red);
+        rrv_put_int(w, "vital_new", vital); rrv_put_int(w, "vital_red", red);
         return RS_OK;
     }
     if ((vital += no) > 144) vital = 144;
     if (vital > red) vital = red;
-    put(w, "vital_new", vital);
+    rrv_put_int(w, "vital_new", vital);
     return RS_OK;
 }
 
-/* hold_damage, pl_dmg.c:2200-2226 */
+/* hold_damage, pl_dmg.c:2297-2323 */
 static RrStatus hold_damage(struct RrCoil *c, RrWork *w, int64_t no)
 {
     int64_t vital, red, ko;
-    if (!geti(w, "vital_new", &vital)) return rr_unknown("coil vitality is unknown");
+    if (!rrv_get_int_dflt(w, "vital_new", &vital)) return rr_unknown("coil vitality is unknown");
     if (!vital) return RS_OK;
     RrStatus st = vital_add(c, w, no);
     if (st != RS_OK) return st;
-    if (!geti(w, "vital_new", &vital) || !geti(w, "vital_red", &red) || !geti(w, "ko_flag", &ko))
+    if (!rrv_get_int_dflt(w, "vital_new", &vital) || !rrv_get_int_dflt(w, "vital_red", &red) || !rrv_get_int_dflt(w, "ko_flag", &ko))
         return rr_unknown("coil vitality is unknown");
-    if (vital <= 0 && w == c->victim && c->sc.no_ko) {
+    if (vital <= 0 && w == c->v.work && c->sc.no_ko) {
         vital = 1; if (red <= 0) red = 1;
-        put(w, "vital_new", vital); put(w, "vital_red", red);
+        rrv_put_int(w, "vital_new", vital); rrv_put_int(w, "vital_red", red);
     }
     if (vital <= 0 && !ko) return rr_unknown("Coil drain KO lifecycle is not modeled");
     return vital_disp(c, w, no);
 }
 
-/* ---- the hit (hit.c:132-219,382-403; pl_dmg.c:167-470) ---- */
+/* ---- the hit (hit.c:136-223,386-409; pl_dmg.c:187-561) ---- */
 
-/* dm_calc, pl_dmg.c:430-470: a human attacker, a point (team_no 0)
+/* dm_calc, pl_dmg.c:521-561: a human attacker, a point (team_no 0)
    Ryu with no power-ups, standard damage level and handicap (unit
    rates, chrdef.c:110-113) and no Variable Combination. */
 static int64_t dm_calc(const HitData *hd, int64_t dm_hit_cnt, int64_t vital, int64_t dmg)
@@ -512,102 +440,102 @@ static int64_t dm_calc(const HitData *hd, int64_t dm_hit_cnt, int64_t vital, int
 
 static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const RrContact *ct, bool box_agree)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     int64_t af, ano, vital, red, dm_hit_cnt, combo_dm, combo_cnt, ko;
-    if (!geti(head, "atck_flag", &af) || !geti(head, "atck_no", &ano))
+    if (!rrv_get_int_dflt(head, "atck_flag", &af) || !rrv_get_int_dflt(head, "atck_no", &ano))
         return rr_unknown("coil head attack is unknown");
     const HitData *hd = frame_data_hit(m->data, ano & 0x7f);
     if (!hd) return rr_unknown("coil head hit data missing");
     if ((hd->atck_kind & A_HYPER) || hd->damage < 0 || hd->hit_stop <= 0 || hd->hit_stop > 127)
         return rr_unknown("coil head hit data outside the reviewed special hit");
-    /* hit_set, hit.c:141-171 */
-    put(head, "at_box_no", ct->attack_box);
-    put_work(e, "dm_hit_w", head);
-    put_work(head, "em_w", e);
+    /* hit_set, hit.c:145-175 */
+    rrv_put_int(head, "at_box_no", ct->attack_box);
+    rrv_put_work(e, "dm_hit_w", head);
+    rrv_put_work(head, "em_w", e);
     int64_t hf;
-    if (!getz(head, "hit_flag", &hf)) return rr_unknown("coil head hit flag unknown");
+    if (!rrv_get_int_zero(head, "hit_flag", &hf)) return rr_unknown("coil head hit flag unknown");
     hf |= (0x80 & 0x06) | HR_HIT;  /* Ryu's dm_flag is -128 */
-    put(head, "hit_flag", hf);
-    put(e, "hit_box_no", ct->body_kind);
-    put(e, "dm_box_no", ct->body_box);
-    if (!box_agree) { poison(e, "hit_box_no"); poison(e, "dm_box_no"); }
-    /* hit_data_set, hit.c:186-198; Ryu's dm_flag has HIT_PL, so 199-218 are skipped */
+    rrv_put_int(head, "hit_flag", hf);
+    rrv_put_int(e, "hit_box_no", ct->body_kind);
+    rrv_put_int(e, "dm_box_no", ct->body_box);
+    if (!box_agree) { rrv_poison(e, "hit_box_no"); rrv_poison(e, "dm_box_no"); }
+    /* hit_data_set, hit.c:190-202; Ryu's dm_flag has HIT_PL, so 199-218 are skipped */
     if (af & HIT_PL) return rr_unknown("coil head is not a shot");
-    put(head, "hit_stop", hd->hit_stop);
+    rrv_put_int(head, "hit_stop", hd->hit_stop);
     if (!(af & HIT_OWNER)) return rr_unknown("coil head does not report to Omega");
-    put(f, "hit_flag", hf);
-    put_work(f, "em_w", e);
-    /* pl_hit_ck, hit.c:382-403 */
-    put(e, "dm_atck_no", ano);
-    put_work(e, "dm_at_w", f);
-    poison(e, "dm_at_dir"); poison(e, "dm_pl_dir");
-    /* pl_damage, pl_dmg.c:175-340: no shot hold, no armour character,
+    rrv_put_int(f, "hit_flag", hf);
+    rrv_put_work(f, "em_w", e);
+    /* pl_hit_ck, hit.c:386-409 */
+    rrv_put_int(e, "dm_atck_no", ano);
+    rrv_put_work(e, "dm_at_w", f);
+    rrv_poison(e, "dm_at_dir"); rrv_poison(e, "dm_pl_dir");
+    /* pl_damage, pl_dmg.c:196-361: no shot hold, no armour character,
        no guard (no input, VS mode, no training dummy). */
-    put(e, "dm_elem_old", 0); put(e, "dm_elem", 0);
-    put(e, "hit_stop", hd->hit_stop); put(head, "hit_stop", hd->hit_stop); put(f, "hit_stop", hd->hit_stop);
-    put(e, "renda_cnt", 0); put(e, "guard_cnt", 0); put(e, "hop_active", 0);
-    poison(f, "hop_lock");
+    rrv_put_int(e, "dm_elem_old", 0); rrv_put_int(e, "dm_elem", 0);
+    rrv_put_int(e, "hit_stop", hd->hit_stop); rrv_put_int(head, "hit_stop", hd->hit_stop); rrv_put_int(f, "hit_stop", hd->hit_stop);
+    rrv_put_int(e, "renda_cnt", 0); rrv_put_int(e, "guard_cnt", 0); rrv_put_int(e, "hop_active", 0);
+    rrv_poison(f, "hop_lock");
     /* combo_hit2, combo.c:58-90 */
-    if (!geti(e, "combo_dm_cnt", &combo_dm) || !geti(e, "vital_new", &vital) || !geti(e, "dm_hit_cnt", &dm_hit_cnt))
+    if (!rrv_get_int_dflt(e, "combo_dm_cnt", &combo_dm) || !rrv_get_int_dflt(e, "vital_new", &vital) || !rrv_get_int_dflt(e, "dm_hit_cnt", &dm_hit_cnt))
         return rr_unknown("coil victim combo state unknown");
-    put(e, "combo_dm_cnt_old", combo_dm);
-    if (!combo_dm) { put(e, "combo_vital", vital); put(e, "combo_damage", vital); put(e, "vital_dm", 0); }
+    rrv_put_int(e, "combo_dm_cnt_old", combo_dm);
+    if (!combo_dm) { rrv_put_int(e, "combo_vital", vital); rrv_put_int(e, "combo_damage", vital); rrv_put_int(e, "vital_dm", 0); }
     if (!(hd->hit_flag & NO_COMBO)) {
-        if (!getz(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
-        put(f, "combo_cnt", combo_cnt + 1 > 999 ? 999 : combo_cnt + 1);
-        put(e, "combo_dm_cnt", combo_dm + 1);
-        put(e, "dm_hit_cnt", ++dm_hit_cnt);
-        poison(f, "combo_kind"); poison(f, "combo_kind_old");
+        if (!rrv_get_int_zero(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
+        rrv_put_int(f, "combo_cnt", combo_cnt + 1 > 999 ? 999 : combo_cnt + 1);
+        rrv_put_int(e, "combo_dm_cnt", combo_dm + 1);
+        rrv_put_int(e, "dm_hit_cnt", ++dm_hit_cnt);
+        rrv_poison(f, "combo_kind"); rrv_poison(f, "combo_kind_old");
     }
-    put(e, "combo_reset_flag", 0xff);
-    /* dm_data_set, pl_dmg.c:346-425 */
-    put(e, "dm_kind", hd->damage_kind); put(e, "snap_partner", 0);
+    rrv_put_int(e, "combo_reset_flag", 0xff);
+    /* dm_data_set, pl_dmg.c:367-426 */
+    rrv_put_int(e, "dm_kind", hd->damage_kind); rrv_put_int(e, "snap_partner", 0);
     int64_t dmg = hd->damage;
     if (dmg) dmg = dm_calc(hd, dm_hit_cnt, vital, dmg);
     c->tr.damage = dmg;
     if (vital) {
         RrStatus st = red_set(e, dmg);
         if (st != RS_OK) return st;
-        if (!geti(e, "vital_red", &red)) return rr_unknown("coil victim red vitality unknown");
+        if (!rrv_get_int_dflt(e, "vital_red", &red)) return rr_unknown("coil victim red vitality unknown");
         if ((vital -= dmg) <= 0) {
             if (!(hd->hit_flag & NO_KO) && !c->sc.no_ko) return rr_unknown("coil contact KO lifecycle is not modeled");
             vital = 1; if (red <= 0) red = 1;
         }
-        put(e, "vital_new", vital); put(e, "vital_red", red);
+        rrv_put_int(e, "vital_new", vital); rrv_put_int(e, "vital_red", red);
         if ((st = vital_disp(c, e, dmg)) != RS_OK) return st;
     }
-    put(e, "dm_guard_type", hd->atck_kind); put(e, "dm_recover_time", hd->sandbag_time); put(e, "dm_down_time", hd->sleep_time);
-    put(e, "dm_no", hd->damage_type & DM_NO_MASK);
-    if (hd->catch_ng_time) { put(e, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); put(e, "dm_flag", 0); }
-    if (hd->piyo) poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
-    put(e, "dm_dir", hd->vector); put(e, "dm_lv", hd->power);
-    if (ano & 0x80) poison(e, "dm_dir");
-    /* pl_dmg.c:418-421, 246-254, 320: no knock-away attribute, a stun count
+    rrv_put_int(e, "dm_guard_type", hd->atck_kind); rrv_put_int(e, "dm_recover_time", hd->sandbag_time); rrv_put_int(e, "dm_down_time", hd->sleep_time);
+    rrv_put_int(e, "dm_no", hd->damage_type & DM_NO_MASK);
+    if (hd->catch_ng_time) { rrv_put_int(e, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); rrv_put_int(e, "dm_flag", 0); }
+    if (hd->piyo) rrv_poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
+    rrv_put_int(e, "dm_dir", hd->vector); rrv_put_int(e, "dm_lv", hd->power);
+    if (ano & 0x80) rrv_poison(e, "dm_dir");
+    /* pl_dmg.c:419-422, 246-254, 320: no knock-away attribute, a stun count
        left (piyo 0), no snap partner, no AERIAL_FINISH (0x40). On the ground
        (stance 0) dm_tbl[0][0] is dm_zuri (dm_no 0, keeps STANCE_STAND); in
-       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1276-1290 ->
+       the air (stance 2) dm_tbl[2][0] is dm_buttobi (pl_dmg.c:1373-1387 ->
        dm_blow_set -> dm_air_char_set: dm_no 1, ukemi_flag 120, keeps
        STANCE_AIR, which pl_sp_catch_ck accepts on the next tick). Omega Red
-       has no bounce rule (pl_bounce.c:40-52). */
+       has no bounce rule (pl_bounce.c:45-59). */
     {
         int64_t attr, stun, stance;
-        if (!geti(head, "atck_attr", &attr) && !getz(head, "atck_attr", &attr)) return rr_unknown("coil head attribute unknown");
-        if (!geti(e, "stun_cnt", &stun) || !geti(e, "pl_stance", &stance)) return rr_unknown("coil victim stun count unknown");
+        if (!rrv_get_int_dflt(head, "atck_attr", &attr) && !rrv_get_int_zero(head, "atck_attr", &attr)) return rr_unknown("coil head attribute unknown");
+        if (!rrv_get_int_dflt(e, "stun_cnt", &stun) || !rrv_get_int_dflt(e, "pl_stance", &stance)) return rr_unknown("coil victim stun count unknown");
         if ((attr & 0x0400) || (hd->damage_type & DM_NO_MASK) != 0 || !stun || hd->piyo ||
             (stance != 0 && (stance != 2 || (hd->hit_flag & 0x40))))
             return rr_unknown("coil head reaction outside dm_zuri / dm_buttobi");
-        put(e, "dm_no", stance == 2 ? 1 : 0);
-        put(e, "recover_ng_flag", 0);
-        if (stance == 2) put(e, "ukemi_flag", 120);
+        rrv_put_int(e, "dm_no", stance == 2 ? 1 : 0);
+        rrv_put_int(e, "recover_ng_flag", 0);
+        if (stance == 2) rrv_put_int(e, "ukemi_flag", 120);
     }
-    put(e, "stun_reset_timer", 60);
-    put(e, "fly_flag", 0);
-    /* dm_gauge_add, pl_dmg.c:709-741 */
+    rrv_put_int(e, "stun_reset_timer", 60);
+    rrv_put_int(e, "fly_flag", 0);
+    /* dm_gauge_add, pl_dmg.c:806-838 */
     {
         int64_t no = hd->shc & 63, gno;
         if (!no) {
             if ((hd->atck_kind & 0x40) || (hd->atck_kind & A_SPECIAL)) no = 8;
-            else { if (!geti(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
+            else { if (!rrv_get_int_dflt(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
         }
         RrStatus st;
         if (!(no & 0x80) && (st = gauge_add(c, e, 1, no)) != RS_OK) return st;
@@ -615,10 +543,10 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
             no = hd->shc & 63;
             if (!no) {
                 if ((hd->atck_kind & 0x40) || (hd->atck_kind & A_SPECIAL)) no = 8;
-                else { if (!geti(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
+                else { if (!rrv_get_int_dflt(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
             }
             static const int8_t combo_tbl[12] = {32, 32, 30, 28, 16, 8, 4, 2, 1, 1, 1, 1};
-            if (!getz(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
+            if (!rrv_get_int_zero(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
             int64_t lv = combo_cnt > 10 ? 10 : combo_cnt;
             if (!(no = no * 32 >> 5)) no = 1;
             if (!(no = no * combo_tbl[lv] >> 5)) no = 1;
@@ -626,15 +554,15 @@ static RrStatus apply_hit(RrMachine *m, struct RrCoil *c, RrWork *head, const Rr
             if ((st = pl_gauge_add(c, f, 0, no)) != RS_OK) return st;
         }
     }
-    if (!geti(e, "ko_flag", &ko)) return rr_unknown("coil victim KO flag unknown");
+    if (!rrv_get_int_dflt(e, "ko_flag", &ko)) return rr_unknown("coil victim KO flag unknown");
     /* The reaction (dm_tbl) sets the victim's knock-back, animation and
        facing; Ryu stays in hit stop until the head takes him. */
     static const char *const react[] = {"spd", "acc", "char_no", "cg_type", "rot", "back_spd_x",
                                          "back_spd_y", "dm_elem", "pl_dir", "dm_at_dir"};
-    for (size_t i = 0; i < sizeof react / sizeof *react; i++) poison(e, react[i]);
+    for (size_t i = 0; i < sizeof react / sizeof *react; i++) rrv_poison(e, react[i]);
     e->cur = -1;
-    put(e, "routine_1", PL_DAMAGE); put(e, "routine_2", 0); put(e, "routine_3", 0);
-    put(e, "wall_hit_flag", 0); put(e, "act_st", N_DAMAGE);
+    rrv_put_int(e, "routine_1", RRV_PL_DAMAGE); rrv_put_int(e, "routine_2", 0); rrv_put_int(e, "routine_3", 0);
+    rrv_put_int(e, "wall_hit_flag", 0); rrv_put_int(e, "act_st", N_DAMAGE);
     c->tr.hit_stop = hd->hit_stop;
     return RS_OK;
 }
@@ -647,7 +575,7 @@ RrStatus rr_coil_end_tick(RrMachine *m)
 }
 
 /* hit_ck_side's view of this tick: the live head against Ryu's idle
-   body (hit.c:52-98). Every phase of the idle loop must agree. */
+   body (hit.c:56-102). Every phase of the idle loop must agree. */
 RrStatus rr_coil_contact(RrMachine *m)
 {
     struct RrCoil *c = m->preview_coil;
@@ -666,28 +594,28 @@ RrStatus rr_coil_contact(RrMachine *m)
             return rr_unknown("coil capture: another live attack (%s) in the hit check", w->fx->stem);
         }
     if (!head) return RS_OK;
-    RrWork *e = c->victim;
+    RrWork *e = c->v.work;
     int64_t hf, af, fb, hb, dmf, r1, hng;
-    if (!getz(head, "hit_flag", &hf) || !geti(head, "atck_flag", &af) || !geti(head, "frame_box", &fb))
+    if (!rrv_get_int_zero(head, "hit_flag", &hf) || !rrv_get_int_dflt(head, "atck_flag", &af) || !rrv_get_int_dflt(head, "frame_box", &fb))
         return rr_unknown("coil head hit state unknown");
     if (hf) return RS_OK;
-    if (!geti(e, "hit_box_no", &hb) || !geti(e, "dm_flag", &dmf) || !geti(e, "routine_1", &r1))
+    if (!rrv_get_int_dflt(e, "hit_box_no", &hb) || !rrv_get_int_dflt(e, "dm_flag", &dmf) || !rrv_get_int_dflt(e, "routine_1", &r1))
         return rr_unknown("coil victim hit state unknown");
-    if (hb || !dmf || r1 != PL_NORM) return rr_unknown("coil victim is not the idle point Ryu");
+    if (hb || !dmf || r1 != RRV_PL_NORM) return rr_unknown("coil victim is not the idle point Ryu");
     /* hit_ng_tbl[2][0] and [0][2] are both 0 (hit.c) */
     if (((af & 6) >> 1) != 2 || ((dmf & 6) >> 1) != 0) return rr_unknown("coil hit kinds outside the reviewed pair");
     /* Omega's body cannot strike: sp_coil keeps hit_ng_timer at 3, so pl_main leaves atck_flag 0 */
-    if (!geti(m->fighter, "hit_ng_timer", &hng) || hng <= 0)
+    if (!rrv_get_int_dflt(m->fighter, "hit_ng_timer", &hng) || hng <= 0)
         return rr_unknown("coil capture: Omega's own body may attack");
     int n = 0, k = 0;
     RrContact first = {0};
     bool agree = true;
-    size_t r0 = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->idle_first;
-    size_t r1_row = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->idle_last;
-    if (r0 >= c->ryu->rows.n || r1_row >= c->ryu->rows.n) return rr_unknown("coil victim animation row out of bounds");
+    size_t r0 = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->v.idle_first;
+    size_t r1_row = c->jumps && c->vj.cur >= 0 ? (size_t)c->vj.cur : c->v.idle_last;
+    if (r0 >= c->v.data->rows.n || r1_row >= c->v.data->rows.n) return rr_unknown("coil victim animation row out of bounds");
     for (size_t r = r0; r <= r1_row; r++, k++) {
         RrContact ct;
-        RrStatus st = rr_contact_boxes(m, head, e, m->data, fb, c->ryu, c->ryu->rows.v[r].box, &ct);
+        RrStatus st = rr_contact_boxes(m, head, e, m->data, fb, c->v.data, c->v.data->rows.v[r].box, &ct);
         if (st != RS_OK) return st;
         if (!ct.body_kind) continue;
         if (!n) first = ct;
@@ -704,25 +632,25 @@ RrStatus rr_coil_contact(RrMachine *m)
     return apply_hit(m, c, head, &first, agree);
 }
 
-/* ---- the captured Ryu's own tick (pl_main.c:230-316, pl_caught) ---- */
+/* ---- the captured Ryu's own tick (pl_main.c:232-318, pl_caught) ---- */
 
 static RrStatus release(RrMachine *m, struct RrCoil *c, int64_t type)
 {
-    RrWork *e = c->victim, *f = m->fighter;
+    RrWork *e = c->v.work, *f = m->fighter;
     c->released = true;
     c->tr.release_tick = m->tick;
     c->tr.release_type = type;
     coil_log(m, "release type %lld", (long long)type);
     /* The trace keeps Ryu's vitality as the hold left it. */
     int64_t v;
-    c->tr.victim_vital = geti(e, "vital_new", &v) ? v : -1;
-    c->tr.victim_red = geti(e, "vital_red", &v) ? v : -1;
+    c->tr.victim_vital = rrv_get_int_dflt(e, "vital_new", &v) ? v : -1;
+    c->tr.victim_red = rrv_get_int_dflt(e, "vital_red", &v) ? v : -1;
     /* caught_move's flight, landing and recovery are the victim's own;
        nothing of it may drive Omega's clock (throw model precedent). */
     static const char *const vf[] = {"routine_1", "routine_2", "routine_3", "catch_type", "pl_stance", "vital_new",
                                      "vital_red", "dm_flag", "catch_cnt", "pos", "pos.x", "pos.y", "hit_stop",
                                      "catch_ng_timer", "catch_w", "hit_box_no", "disp_dir", "pl_dir"};
-    for (size_t i = 0; i < sizeof vf / sizeof *vf; i++) poison(e, vf[i]);
+    for (size_t i = 0; i < sizeof vf / sizeof *vf; i++) rrv_poison(e, vf[i]);
     e->cur = -1;
     (void)f;
     return RS_OK;
@@ -737,73 +665,73 @@ RrStatus rr_coil_victim_tick(RrMachine *m)
         const char *why = NULL;
         if (!rr_coil_jump_frame(&c->vj, m->tick - 1 == c->sc.victim_jump_at, &why))
             return rr_unknown("coil capture: %s", why);
-        put(c->victim, "act_st", c->vj.act);
-        put(c->victim, "pl_stance", c->vj.stance);
-        c->victim->cur = (int32_t)c->vj.cur;
-        return rrf_fset(m, c->victim, "pos.y", calc_f32(c->vj.y));
+        rrv_put_int(c->v.work, "act_st", c->vj.act);
+        rrv_put_int(c->v.work, "pl_stance", c->vj.stance);
+        c->v.work->cur = (int32_t)c->vj.cur;
+        return rrf_fset(m, c->v.work, "pos.y", calc_f32(c->vj.y));
     }
     if (c->released) return RS_OK;
-    RrWork *e = c->victim, *f = m->fighter;
+    RrWork *e = c->v.work, *f = m->fighter;
     int64_t hs, r1, timer;
-    if (!geti(e, "hit_stop", &hs) || !geti(e, "routine_1", &r1)) return rr_unknown("coil victim state unknown");
+    if (!rrv_get_int_dflt(e, "hit_stop", &hs) || !rrv_get_int_dflt(e, "routine_1", &r1)) return rr_unknown("coil victim state unknown");
     if (hs > 0) {
-        /* pl_main.c: hit stop; PL_DAMAGE skips pl_frame_jump */
-        put(e, "hit_stop", hs - 1);
-        if (r1 != PL_DAMAGE) e->cur = -1;
+        /* pl_main.c: hit stop; RRV_PL_DAMAGE skips pl_frame_jump */
+        rrv_put_int(e, "hit_stop", hs - 1);
+        if (r1 != RRV_PL_DAMAGE) e->cur = -1;
     } else {
-        if (!geti(e, "catch_ng_timer", &timer)) return rr_unknown("coil victim timer unknown");
-        if (timer > 0) put(e, "catch_ng_timer", timer - 1);
-        if (r1 == PL_DAMAGE) return rr_unknown("coil victim left hit stop before the capture");
-        if (r1 != PL_CAUGHT) return rr_unknown("coil victim in an unmodeled routine");
-        /* pl_caught, pl_main.c:1892-1926 */
+        if (!rrv_get_int_dflt(e, "catch_ng_timer", &timer)) return rr_unknown("coil victim timer unknown");
+        if (timer > 0) rrv_put_int(e, "catch_ng_timer", timer - 1);
+        if (r1 == RRV_PL_DAMAGE) return rr_unknown("coil victim left hit stop before the capture");
+        if (r1 != RRV_PL_CAUGHT) return rr_unknown("coil victim in an unmodeled routine");
+        /* pl_caught, pl_main.c:1895-1929 */
         int64_t vital, ty, whs, wch, wcf, r3, et;
-        put(e, "hop_active", 0); put(e, "fly_flag", 0); put(e, "push_ng_timer", 1);
-        if (!geti(e, "vital_new", &vital)) return rr_unknown("coil victim vitality unknown");
+        rrv_put_int(e, "hop_active", 0); rrv_put_int(e, "fly_flag", 0); rrv_put_int(e, "push_ng_timer", 1);
+        if (!rrv_get_int_dflt(e, "vital_new", &vital)) return rr_unknown("coil victim vitality unknown");
         RrWork *wk = get_work(e, "catch_w");
         if (vital) {
             /* pl_catch_escape: no CPU, no input (pl_act.c:424-500) */
-            if (!wk || !geti(wk, "hit_stop", &whs)) return rr_unknown("coil victim holder unknown");
+            if (!wk || !rrv_get_int_dflt(wk, "hit_stop", &whs)) return rr_unknown("coil victim holder unknown");
             if (!whs) {
-                if (!geti(e, "routine_3", &r3)) return rr_unknown("coil victim escape state unknown");
-                if (r3 == 0) { put(e, "escape_timer", 4); put(e, "routine_3", r3 = 1); }
+                if (!rrv_get_int_dflt(e, "routine_3", &r3)) return rr_unknown("coil victim escape state unknown");
+                if (r3 == 0) { rrv_put_int(e, "escape_timer", 4); rrv_put_int(e, "routine_3", r3 = 1); }
                 if (r3 == 1) {
-                    if (!geti(e, "escape_timer", &et)) return rr_unknown("coil victim escape timer unknown");
-                    if (--et <= 0) { et = 0; put(e, "routine_3", 2); }
-                    put(e, "escape_timer", et);
+                    if (!rrv_get_int_dflt(e, "escape_timer", &et)) return rr_unknown("coil victim escape timer unknown");
+                    if (--et <= 0) { et = 0; rrv_put_int(e, "routine_3", 2); }
+                    rrv_put_int(e, "escape_timer", et);
                 } else if (r3 == 2) {
-                    if (!geti(e, "escape_timer", &et) || et) return rr_unknown("coil victim escape timer unknown");
+                    if (!rrv_get_int_dflt(e, "escape_timer", &et) || et) return rr_unknown("coil victim escape timer unknown");
                 } else return rr_unknown("coil victim escape step unmodeled");
             }
         }
-        if (!geti(e, "catch_type", &ty)) return rr_unknown("coil victim catch type unknown");
+        if (!rrv_get_int_dflt(e, "catch_type", &ty)) return rr_unknown("coil victim catch type unknown");
         if (ty) return release(m, c, ty);
         if (!wk) return rr_unknown("coil victim holder unknown");
         if (wk != f) return rr_unknown("coil victim held by another work");
-        if (!geti(f, "hit_stop", &whs) || !getz(f, "change_req", &wch) || !getz(f, "catch_flag", &wcf))
+        if (!rrv_get_int_dflt(f, "hit_stop", &whs) || !rrv_get_int_zero(f, "change_req", &wch) || !rrv_get_int_zero(f, "catch_flag", &wcf))
             return rr_unknown("coil holder state unknown");
         if (!whs && !wch) {
             if (!wcf) {
                 if (!vital) return rr_unknown("coil victim KO release unmodeled");
                 return release(m, c, 0);
             }
-            put(f, "catch_flag", 0);
+            rrv_put_int(f, "catch_flag", 0);
         }
         /* move: pl30_hold returns for catch_no 0xc0 (s_pl30.c:2402) */
         int64_t cn;
-        if (!geti(e, "catch_no", &cn) || (cn & 0xff) != 0xc0) return rr_unknown("coil victim catch number unknown");
+        if (!rrv_get_int_dflt(e, "catch_no", &cn) || (cn & 0xff) != 0xc0) return rr_unknown("coil victim catch number unknown");
     }
     /* pl_main.c end of tick */
     int64_t ty = 0, cng;
-    if (!geti(e, "catch_ng_timer", &cng) || !geti(e, "routine_1", &r1)) return rr_unknown("coil victim state unknown");
-    if (r1 == PL_CAUGHT && !geti(e, "catch_type", &ty)) return rr_unknown("coil victim catch type unknown");
-    put(e, "dm_flag", (cng || (r1 == PL_CAUGHT && !ty)) ? 0 : 0x80);
+    if (!rrv_get_int_dflt(e, "catch_ng_timer", &cng) || !rrv_get_int_dflt(e, "routine_1", &r1)) return rr_unknown("coil victim state unknown");
+    if (r1 == RRV_PL_CAUGHT && !rrv_get_int_dflt(e, "catch_type", &ty)) return rr_unknown("coil victim catch type unknown");
+    rrv_put_int(e, "dm_flag", (cng || (r1 == RRV_PL_CAUGHT && !ty)) ? 0 : 0x80);
     return RS_OK;
 }
 
 bool rr_coil_omega_catches(RrMachine *m)
 {
     int64_t r1;
-    return geti(m->fighter, "routine_1", &r1) && r1 == PL_CATCH;
+    return rrv_get_int_dflt(m->fighter, "routine_1", &r1) && r1 == RRV_PL_CATCH;
 }
 
 /* ---- Omega's input (an explicit script relative to his first hold tick) ---- */
@@ -843,7 +771,7 @@ bool rr_coil_input(RrMachine *m, RrWork *w, const char *name, CalcVal *out, RrSt
     return true;
 }
 
-/* renda_get, pl_sub.c:1319-1327 */
+/* renda_get, pl_sub.c:1334-1342 */
 static int64_t renda_get(struct RrCoil *c, RrWork *w, int tick)
 {
     if (w != NULL && c->assist) return 0;
@@ -864,7 +792,7 @@ bool rr_coil_engine_read(RrMachine *m, RrWork *w, const char *name, CalcVal *out
     bool hf = !strcmp(name, "hit_flag"), cf = !strcmp(name, "catch_flag"), hb = !strcmp(name, "hit_box_no");
     if (!hf && !cf && !hb) return false;
     if (w == m->fighter && hf) return false;   /* the base read keeps its trace */
-    if (w == m->fighter || w == c->victim || (is_head(w) && w == c->head && (hf || cf))) {
+    if (w == m->fighter || w == c->v.work || (is_head(w) && w == c->head && (hf || cf))) {
         CalcSym s = calc_sym(name);
         CalcVal v;
         if (calc_set_has(w->poisoned, s)) *out = calc_none();
@@ -963,7 +891,7 @@ RrStatus rr_coil_pls30_00_move(RrMachine *m, const CalcVal *args, size_t n, Calc
 #define WS(w, f, v) do { RrStatus ws_ = routine_run_work_set(m, (w), calc_sym(f), (v)); if (ws_ != RS_OK) return ws_; } while (0)
     WS(ew, "disp_flag", calc_int(0));                                                     /* 101 */
     int64_t act, r2;
-    if (!geti(pl, "act_st", &act) || !geti(pl, "routine_2", &r2)) return rr_unknown("coil drain pieces: Omega state unknown");
+    if (!rrv_get_int_dflt(pl, "act_st", &act) || !rrv_get_int_dflt(pl, "routine_2", &r2)) return rr_unknown("coil drain pieces: Omega state unknown");
     if (act != 21 || (r2 != 9 && r2 != 10))                                     /* 102-105, N_SPECIAL */
         return routine_run_call(m, ew, calc_sym("pls30_00_next"), args, 1, out);
     CalcVal pr = routine_run_work_get(pl, calc_sym("prio"));                    /* 107 */
@@ -976,7 +904,7 @@ RrStatus rr_coil_pls30_00_move(RrMachine *m, const CalcVal *args, size_t n, Calc
         if (st != RS_OK) return st;
     }
     int64_t type, t0;
-    if (!geti(ew, "type", &type) || !geti(ew, "timer0", &t0) || type < 0 || type > 1 || t0 < 0 || t0 > 8)
+    if (!rrv_get_int_dflt(ew, "type", &type) || !rrv_get_int_dflt(ew, "timer0", &t0) || type < 0 || type > 1 || t0 < 0 || t0 > 8)
         return rr_unknown("coil drain pieces: record index unknown");
     const int *rec = tbl[type][t0];                                             /* 109 */
     WS(ew, "timer0", calc_int((t0 + 1) % 9));                                            /* 110 */
@@ -986,7 +914,7 @@ RrStatus rr_coil_pls30_00_move(RrMachine *m, const CalcVal *args, size_t n, Calc
         RrStatus st = routine_run_call_named(m, calc_sym("ef_char_set2"), ca, 4, &ign);  /* 112 */
         if (st != RS_OK) return st;
         int64_t dd, stance;
-        if (!geti(pl, "disp_dir", &dd) || !geti(pl, "pl_stance", &stance)) return rr_unknown("coil drain pieces: Omega facing unknown");
+        if (!rrv_get_int_dflt(pl, "disp_dir", &dd) || !rrv_get_int_dflt(pl, "pl_stance", &stance)) return rr_unknown("coil drain pieces: Omega facing unknown");
         if (pos[0].kind != CV_F32 || pos[1].kind != CV_F32) return rr_unknown("coil drain pieces: Omega position unknown");
         volatile float x = (float)rec[1] * 1.6666666f;                         /* 113, DOT_X */
         if (dd) x = -x;                                                         /* 114 */
@@ -999,7 +927,7 @@ RrStatus rr_coil_pls30_00_move(RrMachine *m, const CalcVal *args, size_t n, Calc
         if (s2 != RS_OK) return s2;
         if (rec[3] & 1) {                                                       /* 119 */
             int64_t edd;
-            if (!geti(ew, "disp_dir", &edd)) WS(ew, "disp_dir", calc_none()); else WS(ew, "disp_dir", calc_int(edd ^ 1));
+            if (!rrv_get_int_dflt(ew, "disp_dir", &edd)) WS(ew, "disp_dir", calc_none()); else WS(ew, "disp_dir", calc_int(edd ^ 1));
         }
         if (rec[3] & 2) {                                                       /* 120 */
             CalcVal sy = rrf_fget(m, ew, "scale.y");
@@ -1092,12 +1020,12 @@ bool rr_coil_claims(RrMachine *m, const char *name)
     return false;
 }
 
-static int side_of(struct RrCoil *c, RrMachine *m, RrWork *w) { return w == m->fighter ? 0 : w == c->victim ? 1 : -1; }
+static int side_of(struct RrCoil *c, RrMachine *m, RrWork *w) { return w == m->fighter ? 0 : w == c->v.work ? 1 : -1; }
 
 RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_t n, CalcVal *out)
 {
     struct RrCoil *c = m->preview_coil;
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     *out = calc_none();
     if (!strncmp(name, "scr_excep_", 10)) return coil_scr(m, c, name, args, n);
     RrWork *a0 = n >= 1 && args[0].kind == CV_WORK ? args[0].u.work : NULL;
@@ -1105,18 +1033,18 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
     if (!strcmp(name, "pl_sp_catch_ck")) {
         /* pl_act.c:777-794 */
         int64_t hf, wk, team, stance, vital, r1, or1;
-        if (n != 1 || !getz(a0, "hit_flag", &hf)) return rr_unknown("coil catch check unknown");
+        if (n != 1 || !rrv_get_int_zero(a0, "hit_flag", &hf)) return rr_unknown("coil catch check unknown");
         if (!(hf & HR_HIT)) { *out = calc_int(0); return RS_OK; }
         RrWork *em = get_work(a0, "em_w");
         if (em != e || !c->contact) return rr_unknown("coil catch check against an unmodeled work");
-        if (!geti(em, "work_kind", &wk)) return rr_unknown("coil catch check unknown");
+        if (!rrv_get_int_dflt(em, "work_kind", &wk)) return rr_unknown("coil catch check unknown");
         if (wk || (hf & (HR_GUARD | HR_ARMOR)) || get_work(em, "dm_hit_w") != a0) { *out = calc_int(0); return RS_OK; }
-        if (!geti(em, "team_no", &team) || !geti(em, "pl_stance", &stance) || !geti(em, "vital_new", &vital) ||
-            !geti(em, "routine_1", &r1))
+        if (!rrv_get_int_dflt(em, "team_no", &team) || !rrv_get_int_dflt(em, "pl_stance", &stance) || !rrv_get_int_dflt(em, "vital_new", &vital) ||
+            !rrv_get_int_dflt(em, "routine_1", &r1))
             return rr_unknown("coil catch check: unknown victim state");
         RrWork *owner = a0 == f ? f : is_head(a0) ? f : NULL;
-        if (!owner || !geti(owner, "routine_1", &or1)) return rr_unknown("coil catch check: unknown owner");
-        int64_t ok = !team && stance != STANCE_DOWN && vital && r1 == PL_DAMAGE && or1 != 2 && or1 != 1;
+        if (!owner || !rrv_get_int_dflt(owner, "routine_1", &or1)) return rr_unknown("coil catch check: unknown owner");
+        int64_t ok = !team && stance != RRV_ST_DOWN && vital && r1 == RRV_PL_DAMAGE && or1 != 2 && or1 != 1;
         *out = calc_int(ok);
         return RS_OK;
     }
@@ -1125,18 +1053,15 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         RrWork *em = n == 2 && args[1].kind == CV_WORK ? args[1].u.work : NULL;
         int64_t cn, cdm;
         if (!is_head(a0) || a0 != c->head || em != e) return rr_unknown("coil catch set outside the modeled pair");
-        if (!geti(f, "catch_no", &cn) || !geti(e, "catch_dm_cnt", &cdm)) return rr_unknown("coil catch set: unknown catch number");
-        put_work(f, "catch_pair.w", e); put_work(f, "catch_w", e);
-        put_work(a0, "catch_pair.w", e); put_work(a0, "catch_w", e);
-        put_work(e, "catch_pair.w", a0); put_work(e, "catch_w", f);
-        put(f, "catch_flag", 1);
-        put(e, "catch_no", cn); put(e, "routine_1", PL_CAUGHT); put(e, "dm_flag", 0); put(e, "catch_ng_timer", 2);
-        put(e, "old_act_st", N_DAMAGE); put(e, "act_st", N_CAUGHT);
-        put(e, "catch_type", 0); put(e, "routine_2", 0); put(e, "routine_3", 0); put(e, "catch_grip_old", -1);
-        put(e, "hit_stop", 0); put(e, "renda_cnt", 0); put(e, "fly_flag", 0); put(e, "dm_elem_old", 0); put(e, "dm_elem", 0);
-        put(e, "ukemi_flag", 120);
+        if (!rrv_get_int_dflt(f, "catch_no", &cn) || !rrv_get_int_dflt(e, "catch_dm_cnt", &cdm)) return rr_unknown("coil catch set: unknown catch number");
+        rrv_ef_catch_set_base(f, a0, e, true, cn);
+        rrv_put_int(e, "catch_ng_timer", 2);
+        rrv_put_int(e, "old_act_st", N_DAMAGE); rrv_put_int(e, "act_st", N_CAUGHT);
+        rrv_put_int(e, "catch_grip_old", -1); rrv_put_int(e, "renda_cnt", 0);
+        rrv_put_int(e, "dm_elem_old", 0); rrv_put_int(e, "dm_elem", 0);
+        rrv_put_int(e, "ukemi_flag", 120);
         cdm = (uint8_t)(cdm + 2); if (!cdm) cdm = 0xff;
-        put(e, "catch_dm_cnt", cdm);
+        rrv_put_int(e, "catch_dm_cnt", cdm);
         c->captured = true;
         c->tr.capture_tick = m->tick;
         coil_log(m, "capture");
@@ -1144,10 +1069,10 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
     }
     if (!strcmp(name, "PL_CK")) {
         /* pl_def.h:37 tests pl_bit, which round init sets to the bit of
-           pl_type (pl_sub.c:382-383); only the held Ryu is asked
+           pl_type (pl_sub.c:384-385); only the held Ryu is asked
            (dm00_06.c:82, the Captain America shield case). */
         int64_t pt;
-        if (n != 2 || a0 != e || args[1].kind != CV_INT || !geti(e, "pl_type", &pt))
+        if (n != 2 || a0 != e || args[1].kind != CV_INT || !rrv_get_int_dflt(e, "pl_type", &pt))
             return rr_unknown("coil PL_CK outside the held victim");
         *out = calc_int(pt == args[1].u.i);
         return RS_OK;
@@ -1157,35 +1082,35 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
            catch_pos_tbl, shl30_01.c:403-416) */
         RrWork *em = a0, *pl = n == 2 && args[1].kind == CV_WORK ? args[1].u.work : NULL;
         int64_t rival, dd, old;
-        if (!is_head(em) || pl != e || !geti(em, "cg_rival", &rival) || !geti(em, "disp_dir", &dd) ||
-            !getz(e, "catch_grip_old", &old))
+        if (!is_head(em) || pl != e || !rrv_get_int_dflt(em, "cg_rival", &rival) || !rrv_get_int_dflt(em, "disp_dir", &dd) ||
+            !rrv_get_int_zero(e, "catch_grip_old", &old))
             return rr_unknown("coil grip outside the modeled pair");
         int64_t lo = rival & 0xff;
         if (lo >= 128) return rr_unknown("coil grip beyond Ryu's table");
-        const uint8_t *p = c->sc.grips + 8 * lo;
-        int64_t gx = (int16_t)(p[0] | p[1] << 8), gy = (int16_t)(p[2] | p[3] << 8);
         CalcVal hx = rrf_fget(m, em, "pos.x"), hy = rrf_fget(m, em, "pos.y"), ox = rrf_fget(m, f, "pos.x");
         if (hx.kind != CV_F32 || hy.kind != CV_F32 || ox.kind != CV_F32) return rr_unknown("coil grip: unknown head position");
-        float x = dd ? hx.u.f - (float)gx * 1.6666666f : hx.u.f + (float)gx * 1.6666666f;
-        RrStatus st = rrf_fset(m, e, "pos.x", calc_f32(x));
+        RrVictimGrip pos;
+        if (!rrv_grip_decode(c->sc.grips, rival, dd, hx.u.f, hy.u.f, &pos))
+            return rr_unknown("coil grip beyond Ryu's table");
+        RrStatus st = rrf_fset(m, e, "pos.x", calc_f32(pos.vx));
         if (st != RS_OK) return st;
         /* pl_wall_ck(pl); at a wall the catcher is moved back (pl_dm.c:52-58) */
         if ((st = coil_wall_ck(m, c, e)) != RS_OK) return st;
         int64_t wf;
-        if (!geti(e, "wall_flag", &wf)) return rr_unknown("coil grip: wall flag unknown");
+        if (!rrv_get_int_dflt(e, "wall_flag", &wf)) return rr_unknown("coil grip: wall flag unknown");
         if (wf) {
             CalcVal wx = rrf_fget(m, e, "pos.x");
             if (wx.kind != CV_F32) return rr_unknown("coil grip: victim X unknown");
-            volatile float back = (float)gx * 1.6666666f;
+            volatile float back = pos.dx;
             volatile float nx = dd ? wx.u.f + back : wx.u.f - back;
             if ((st = rrf_fset(m, em, "pos.x", calc_f32(nx))) != RS_OK) return st;
         }
-        st = rrf_fset(m, e, "pos.y", calc_f32(hy.u.f + (float)gy * 2.142857f));
+        st = rrf_fset(m, e, "pos.y", calc_f32(pos.vy));
         if (st != RS_OK) return st;
-        put(e, "char_no.b.no", p[4]);
-        put(e, "disp_dir", (p[5] & 1) ^ dd);
-        poison(e, "prio"); poison(em, "prio"); poison(e, "rot");
-        if (lo != old) { e->cur = -1; put(e, "catch_grip_old", lo); }
+        rrv_put_int(e, "char_no.b.no", pos.char_no);
+        rrv_put_int(e, "disp_dir", pos.disp_dir);
+        rrv_poison(e, "prio"); rrv_poison(em, "prio"); rrv_poison(e, "rot");
+        if (lo != old) { e->cur = -1; rrv_put_int(e, "catch_grip_old", lo); }
         /* pl_rot_ofs_set (pl_dm.c:18-33) writes rot_ofs_y only; caught_pos_set has no caller */
         return RS_OK;
     }
@@ -1214,7 +1139,7 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         return st;
     }
     if (!strcmp(name, "pl_wall_ck")) {
-        /* pl_sub.c:1074-1105 on Omega, the head or the held Ryu */
+        /* pl_sub.c:1089-1120 on Omega, the head or the held Ryu */
         if (n != 1 || (a0 != f && a0 != e && !(is_head(a0) && a0 == c->head)))
             return rr_unknown("coil wall check on an unmodeled work");
         return coil_wall_ck(m, c, a0);
@@ -1233,14 +1158,14 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         return RS_OK;
     }
     if (!strcmp(name, "hold_renda_ck")) {
-        /* pl_sub.c:1279-1288: Ryu gives no input */
+        /* pl_sub.c:1294-1303: Ryu gives no input */
         int64_t vital;
-        if (a0 != e || !geti(e, "vital_new", &vital)) return rr_unknown("coil hold renda unknown");
+        if (a0 != e || !rrv_get_int_dflt(e, "vital_new", &vital)) return rr_unknown("coil hold renda unknown");
         *out = calc_int(!vital || c->victim_renda_lo <= 0);
         return RS_OK;
     }
     if (!strcmp(name, "catch_renda_ck")) {
-        /* pl_sub.c:1308-1313 */
+        /* pl_sub.c:1323-1328 */
         if (a0 != f) return rr_unknown("coil catch renda unknown");
         int64_t k = renda_get(c, f, m->tick);
         c->omega_renda_lo -= k; c->omega_renda_hi -= k;
@@ -1339,10 +1264,10 @@ static RrStatus chain_char_set(RrMachine *m, struct RrCoil *c, RrWork *w, int no
     /* cg_adrs = &shl30_01_char, frame_box = frame_box_tbl + its frame_box_no:
        the values the head's own SHL30_01_CHAR_SET left (shl30_01.c:462) */
     int64_t fb;
-    if (!calc_map_get(c->head->fields, calc_sym("cg_adrs"), &adr) || adr.kind != CV_OPAQUE || !geti(c->head, "frame_box", &fb))
+    if (!calc_map_get(c->head->fields, calc_sym("cg_adrs"), &adr) || adr.kind != CV_OPAQUE || !rrv_get_int_dflt(c->head, "frame_box", &fb))
         return rr_unknown("coil throw: the head's collision record is unknown");
     calc_map_set(w->fields, calc_sym("cg_adrs"), adr);
-    put(w, "frame_box", fb);
+    rrv_put_int(w, "frame_box", fb);
     volatile float r;
     r = (float)circle[no][0] * 1.6666666f; lputi(w, "rect[0]", (int16_t)r);
     r = (float)circle[no][1] * (1.0f * 2.142857f); lputi(w, "rect[1]", (int16_t)r);
@@ -1357,7 +1282,7 @@ static RrStatus coil_dat_set(RrMachine *m, RrWork *head, const struct CoilDat *d
     RrWork *pl = m->fighter;
     int64_t dd, part_cnt;
     float px, py;
-    if (get_work(head, "ef_w") != pl || !geti(pl, "disp_dir", &dd) || !wgetf(m, pl, "pos.x", &px) || !wgetf(m, pl, "pos.y", &py) ||
+    if (get_work(head, "ef_w") != pl || !rrv_get_int_dflt(pl, "disp_dir", &dd) || !wgetf(m, pl, "pos.x", &px) || !wgetf(m, pl, "pos.y", &py) ||
         !lgeti(head, "part_cnt", &part_cnt))
         return rr_unknown("coil throw: dat_set state unknown");
     volatile float v0 = (float)dat->x * 1.6666666f, v1 = (float)dat->y * (1.0f * 2.142857f);
@@ -1375,7 +1300,7 @@ static RrStatus coil_dat_set(RrMachine *m, RrWork *head, const struct CoilDat *d
     lputf(head, "start_x", sx);
     lputf(head, "start_y", sy);
     CalcVal pr = routine_run_work_get(pl, calc_sym("prio"));
-    if (calc_set_has(pl->poisoned, calc_sym("prio"))) poison(head, "prio");
+    if (calc_set_has(pl->poisoned, calc_sym("prio"))) rrv_poison(head, "prio");
     else { calc_set_discard(head->poisoned, calc_sym("prio")); calc_map_set(head->fields, calc_sym("prio"), pr); }
     RrWork *w = head;
     for (int i = 0; i <= (int8_t)part_cnt; i++) {
@@ -1401,7 +1326,7 @@ static RrStatus coil_scr(RrMachine *m, struct RrCoil *c, const char *name, const
     if (!strcmp(name, "scr_excep_x_clr") && n == 0) { if (c->x_mode != 2) c->x_mode = 0; return RS_OK; }
     int64_t team;
     if (strcmp(name, "scr_excep_set") || n != 3 || args[0].kind != CV_WORK || args[0].u.work != m->fighter ||
-        args[1].kind != CV_INT || args[2].kind != CV_INT || !getz(m->fighter, "team_no", &team))
+        args[1].kind != CV_INT || args[2].kind != CV_INT || !rrv_get_int_zero(m->fighter, "team_no", &team))
         return rr_unknown("coil camera call %s unmodeled", name);
     if (team) return RS_OK;
     int64_t a = routine_run_wrap(args[1].u.i, 8, true);
@@ -1434,73 +1359,73 @@ static void coil_keys(struct RrCoil *c, int tick, int64_t *sw_new, int64_t *sw_n
 static RrStatus coil_catch_set(RrMachine *m, struct RrCoil *c)
 {
     int64_t cnt, sw_new, sw_now, k;
-    if (!geti(c->victim, "catch_cnt", &cnt)) return rr_unknown("coil throw: the victim's catch count is unknown");
+    if (!rrv_get_int_dflt(c->v.work, "catch_cnt", &cnt)) return rr_unknown("coil throw: the victim's catch count is unknown");
     if (cnt >= 1) return RS_OK;
     coil_keys(c, m->tick, &sw_new, &sw_now);
     if (!(sw_new & KEY_LEVER)) return RS_OK;
     if (sw_now & 0x0300) k = 0;          /* KEY_PUNCH */
     else if (sw_now & 0x0060) k = 1;     /* KEY_KICK */
     else return RS_OK;
-    put(c->victim, "catch_cnt", (uint8_t)(cnt + 2));
+    rrv_put_int(c->v.work, "catch_cnt", (uint8_t)(cnt + 2));
     plputi(m, "type", k);
     plputi(m, "lever", sw_new & 0xffff);
     plputi(m, "key_flag", 1);
     return RS_OK;
 }
 
-/* catch_damage (pl_dmg.c:2229-2235): catch_hit_set (2040-2058) over
+/* catch_damage (pl_dmg.c:2326-2332): catch_hit_set (2040-2058) over
    dm_data_set (346-425) and dm_gauge_add (709-741), Omega the attacker. */
 static RrStatus coil_catch_damage(RrMachine *m, struct RrCoil *c)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     int64_t ano, vital, red, dm_hit_cnt, attr, team, combo_cnt;
-    if (!geti(e, "atck_no", &ano) || !geti(e, "vital_new", &vital) || !geti(e, "dm_hit_cnt", &dm_hit_cnt) ||
-        !getz(f, "atck_attr", &attr) || !getz(f, "team_no", &team))
+    if (!rrv_get_int_dflt(e, "atck_no", &ano) || !rrv_get_int_dflt(e, "vital_new", &vital) || !rrv_get_int_dflt(e, "dm_hit_cnt", &dm_hit_cnt) ||
+        !rrv_get_int_zero(f, "atck_attr", &attr) || !rrv_get_int_zero(f, "team_no", &team))
         return rr_unknown("coil slam: the victim's state is unknown");
     const HitData *hd = frame_data_hit(m->data, ano & 0x7f);
     if (!hd) return rr_unknown("coil slam hit data missing");
     int64_t kind = hd->damage_type & DM_NO_MASK;
     if ((hd->atck_kind & A_HYPER) || hd->damage < 0 || attr || kind == 9 || kind == 20 || (ano & 0x80))
         return rr_unknown("coil slam hit data outside the reviewed throw");
-    put_work(e, "dm_at_w", f); put(e, "dm_atck_no", ano);
-    put(e, "dm_kind", hd->damage_kind); put(e, "snap_partner", 0);
-    if (team) poison(e, "assist_dm_cnt");
+    rrv_put_work(e, "dm_at_w", f); rrv_put_int(e, "dm_atck_no", ano);
+    rrv_put_int(e, "dm_kind", hd->damage_kind); rrv_put_int(e, "snap_partner", 0);
+    if (team) rrv_poison(e, "assist_dm_cnt");
     int64_t dmg = hd->damage;
     if (dmg) dmg = dm_calc(hd, dm_hit_cnt, vital, dmg);
     c->tr.slam_damage = dmg;
     if (vital) {
         RrStatus st = red_set(e, dmg);
         if (st != RS_OK) return st;
-        if (!geti(e, "vital_red", &red)) return rr_unknown("coil victim red vitality unknown");
+        if (!rrv_get_int_dflt(e, "vital_red", &red)) return rr_unknown("coil victim red vitality unknown");
         if ((vital -= dmg) <= 0) {
             if (!(hd->hit_flag & NO_KO) && !c->sc.no_ko) return rr_unknown("coil slam KO lifecycle is not modeled");
             vital = 1; if (red <= 0) red = 1;
         }
-        put(e, "vital_new", vital); put(e, "vital_red", red);
+        rrv_put_int(e, "vital_new", vital); rrv_put_int(e, "vital_red", red);
         if ((st = vital_disp(c, e, dmg)) != RS_OK) return st;
     }
-    put(e, "dm_guard_type", hd->atck_kind); put(e, "dm_recover_time", hd->sandbag_time); put(e, "dm_down_time", hd->sleep_time);
-    put(e, "dm_no", kind);
+    rrv_put_int(e, "dm_guard_type", hd->atck_kind); rrv_put_int(e, "dm_recover_time", hd->sandbag_time); rrv_put_int(e, "dm_down_time", hd->sleep_time);
+    rrv_put_int(e, "dm_no", kind);
     if (hd->catch_ng_time) {
-        put(e, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); put(e, "dm_flag", 0);
-        put(f, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); put(f, "dm_flag", 0);   /* at_w is a player */
+        rrv_put_int(e, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); rrv_put_int(e, "dm_flag", 0);
+        rrv_put_int(f, "catch_ng_timer", hd->catch_ng_time & CATCH_NG_MASK); rrv_put_int(f, "dm_flag", 0);   /* at_w is a player */
     }
-    if (hd->piyo) poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
-    put(e, "dm_dir", hd->vector); put(e, "dm_lv", hd->power);
-    put(e, "stun_reset_timer", 60);
-    if (kind == 21) { put(e, "dm_no", 2); put(e, "ukemi_flag", 0); }
-    if (hd->power < 11) put(e, "dm_lv", 11);
+    if (hd->piyo) rrv_poison(e, "stun_cnt");     /* stun_rnd_tbl[Rnd() & 31] */
+    rrv_put_int(e, "dm_dir", hd->vector); rrv_put_int(e, "dm_lv", hd->power);
+    rrv_put_int(e, "stun_reset_timer", 60);
+    if (kind == 21) { rrv_put_int(e, "dm_no", 2); rrv_put_int(e, "ukemi_flag", 0); }
+    if (hd->power < 11) rrv_put_int(e, "dm_lv", 11);
     /* dm_gauge_add */
     int64_t no = hd->shc & 63, gno;
     if (!no) {
         if ((hd->atck_kind & 0x40) || (hd->atck_kind & A_SPECIAL)) no = 8;
-        else { if (!geti(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
+        else { if (!rrv_get_int_dflt(f, "gauge_no", &gno)) return rr_unknown("coil gauge rate unknown"); no = gno; }
     }
     RrStatus st;
     if (!(no & 0x80) && (st = gauge_add(c, e, 1, no)) != RS_OK) return st;
     if (!(hd->shc & 0x40)) {
         static const int8_t combo_tbl[12] = {32, 32, 30, 28, 16, 8, 4, 2, 1, 1, 1, 1};
-        if (!getz(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
+        if (!rrv_get_int_zero(f, "combo_cnt", &combo_cnt)) return rr_unknown("coil combo count unknown");
         int64_t lv = combo_cnt > 10 ? 10 : combo_cnt;
         if (!(no = no * 32 >> 5)) no = 1;
         if (!(no = no * combo_tbl[lv] >> 5)) no = 1;
@@ -1513,7 +1438,7 @@ static RrStatus coil_catch_damage(RrMachine *m, struct RrCoil *c)
 /* shl30_01_catch_hold, shl30_01.c:1723-1747 */
 static RrStatus coil_catch_hold(RrMachine *m, struct RrCoil *c, RrWork *head)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     int64_t key, level, lever, vital;
     if (!plgeti(m, "key_flag", &key)) return rr_unknown("coil slam: key flag unknown");
     if (!key) return RS_OK;
@@ -1525,15 +1450,15 @@ static RrStatus coil_catch_hold(RrMachine *m, struct RrCoil *c, RrWork *head)
         if (lever & 0xc00) plputi(m, "lever", lever ^ 0xc00);
     }
     plputi(m, "turn", k);
-    put_work(e, "dm_hit_w", f);
-    put(e, "atck_no", 0x38);            /* pl30_at_coil_throw, pl30_def.h:30 */
+    rrv_put_work(e, "dm_hit_w", f);
+    rrv_put_int(e, "atck_no", 0x38);            /* pl30_at_coil_throw, pl30_def.h:30 */
     RrStatus st = coil_catch_damage(m, c);
     if (st != RS_OK) return st;
-    if (!geti(e, "vital_new", &vital)) return rr_unknown("coil slam: victim vitality unknown");
+    if (!rrv_get_int_dflt(e, "vital_new", &vital)) return rr_unknown("coil slam: victim vitality unknown");
     if (vital) {
         /* land_dust_set: dust only */
-        put(head, "routine_1", 3);
-        put(f, "routine_2", 11);
+        rrv_put_int(head, "routine_1", 3);
+        rrv_put_int(f, "routine_2", 11);
         if (c->tr.slam_tick < 0) c->tr.slam_tick = m->tick;
     }
     return RS_OK;
@@ -1543,11 +1468,11 @@ static RrStatus coil_catch_hold(RrMachine *m, struct RrCoil *c, RrWork *head)
    (953-980): the kept button, the slam, or the throw that lets go. */
 static RrStatus coil_throw_end(RrMachine *m, struct RrCoil *c, RrWork *head, RrWork *last)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     int64_t ld, hd, r1, team, pdir, level, part_cnt;
     RrStatus st = coil_catch_set(m, c);
     if (st != RS_OK) return st;
-    if (!geti(last, "dir", &ld) || !geti(head, "dir", &hd)) return rr_unknown("coil throw: a part's direction is unknown");
+    if (!rrv_get_int_dflt(last, "dir", &ld) || !rrv_get_int_dflt(head, "dir", &hd)) return rr_unknown("coil throw: a part's direction is unknown");
     CalcVal hw;
     bool held = calc_map_get(own(head)->local, calc_sym("hold_w"), &hw) && hw.kind == CV_WORK;
     if ((uint8_t)ld != (uint8_t)hd) {
@@ -1557,24 +1482,24 @@ static RrStatus coil_throw_end(RrMachine *m, struct RrCoil *c, RrWork *head, RrW
         if (hy > gy) return RS_OK;
         /* down_se_req: sound only */
         if ((st = coil_catch_hold(m, c, head)) != RS_OK) return st;
-        if (!geti(head, "routine_1", &r1)) return rr_unknown("coil throw: head state unknown");
+        if (!rrv_get_int_dflt(head, "routine_1", &r1)) return rr_unknown("coil throw: head state unknown");
         if (r1 == 3) return RS_OK;      /* pl_voice_req: voice only */
     }
-    if (!getz(f, "team_no", &team) || !geti(f, "pl_dir", &pdir) || !plgeti(m, "level", &level) || !lgeti(head, "part_cnt", &part_cnt))
+    if (!rrv_get_int_zero(f, "team_no", &team) || !rrv_get_int_dflt(f, "pl_dir", &pdir) || !plgeti(m, "level", &level) || !lgeti(head, "part_cnt", &part_cnt))
         return rr_unknown("coil throw: release state unknown");
     static const uint8_t hold_no[8] = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x00};   /* shl30_01_hold_no, shl30_01.c:70-72 */
     if (level / 2 > 7) return rr_unknown("coil throw: level beyond shl30_01_hold_no");
-    put_work(e, "dm_hit_w", f);
-    put(e, "catch_type", team ? 16 : 1);
-    put(e, "pl_dir", pdir);
-    put(e, "atck_no", hold_no[level / 2]);
+    rrv_put_work(e, "dm_hit_w", f);
+    rrv_put_int(e, "catch_type", team ? 16 : 1);
+    rrv_put_int(e, "pl_dir", pdir);
+    rrv_put_int(e, "atck_no", hold_no[level / 2]);
     /* scr_excep_set(pl_w, 13, 6): the Y mode only */
-    put(head, "routine_1", 2);
+    rrv_put_int(head, "routine_1", 2);
     lputi(head, "timer", (int16_t)(((uint8_t)part_cnt) << 8));
     lputi(head, "unk_0a", (uint8_t)hd);
     lputi(head, "wind_turn", 0);
     if (held) {
-        put(hw.u.work, "routine_0", 2);
+        rrv_put_int(hw.u.work, "routine_0", 2);
         calc_map_set(own(head)->local, calc_sym("hold_w"), calc_int(0));
     }
     return RS_OK;
@@ -1585,8 +1510,8 @@ static RrStatus coil_chase_0(RrMachine *m, struct RrCoil *c, RrWork *head)
 {
     RrWork *f = m->fighter;
     int64_t cgt, part_cnt, turn_spd, join, unk;
-    put(f, "catch_ng_timer", 3); put(f, "sp_ng_timer", 3);
-    if (!geti(f, "cg_type", &cgt)) return rr_unknown("coil throw: Omega's animation code is unknown");
+    rrv_put_int(f, "catch_ng_timer", 3); rrv_put_int(f, "sp_ng_timer", 3);
+    if (!rrv_get_int_dflt(f, "cg_type", &cgt)) return rr_unknown("coil throw: Omega's animation code is unknown");
     if ((int8_t)cgt >= 0) {
         const struct CoilDat *dat = coil_dat((int8_t)cgt);
         if (!dat) return rr_unknown("coil throw: animation code %lld beyond shl30_01_dat", (long long)cgt);
@@ -1601,7 +1526,7 @@ static RrStatus coil_chase_0(RrMachine *m, struct RrCoil *c, RrWork *head)
     for (int i = 0; i <= (int8_t)part_cnt; i++) {
         int64_t aim, dir;
         if (!w || !is_head(w)) return rr_unknown("coil throw: the chain ends before its part count");
-        if (!lgeti(w, "aim_dir", &aim) || !geti(w, "dir", &dir)) return rr_unknown("coil throw: a part's direction is unknown");
+        if (!lgeti(w, "aim_dir", &aim) || !rrv_get_int_dflt(w, "dir", &dir)) return rr_unknown("coil throw: a part's direction is unknown");
         uint8_t tgt = (uint8_t)aim, diff = (uint8_t)dir, cur = diff;
         int turn = (int8_t)turn_spd;
         diff = (uint8_t)(diff - tgt);
@@ -1611,7 +1536,7 @@ static RrStatus coil_chase_0(RrMachine *m, struct RrCoil *c, RrWork *head)
                 if ((uint8_t)turn > diff) { cur = (uint8_t)(cur + (int8_t)turn_spd); tgt = cur; }
             } else if ((uint8_t)turn < diff) { cur = (uint8_t)(cur - turn); tgt = cur; }
         }
-        put(w, "dir", tgt);
+        rrv_put_int(w, "dir", tgt);
         RrStatus st = chain_char_set(m, c, w, ((tgt + 4) & 0xf8) / 8);
         if (st != RS_OK) return st;
         int64_t r2, r3;
@@ -1633,7 +1558,7 @@ static RrStatus coil_chase_0(RrMachine *m, struct RrCoil *c, RrWork *head)
         }
         lputf(w, "old_x", x);
         if ((st = rrf_fset(m, w, "pos.x", calc_f32(x))) != RS_OK || (st = rrf_fset(m, w, "pos.y", calc_f32(y))) != RS_OK) return st;
-        put(w, "disp_flag", 1);
+        rrv_put_int(w, "disp_flag", 1);
         last = w;
         w = w->fx->behind;
     }
@@ -1664,7 +1589,7 @@ static RrStatus coil_chase_0(RrMachine *m, struct RrCoil *c, RrWork *head)
 static void copy_prio(RrWork *dst, RrWork *src)
 {
     CalcSym s = calc_sym("prio");
-    if (calc_set_has(src->poisoned, s)) { poison(dst, "prio"); return; }
+    if (calc_set_has(src->poisoned, s)) { rrv_poison(dst, "prio"); return; }
     calc_set_discard(dst->poisoned, s);
     calc_map_set(dst->fields, s, routine_run_work_get(src, s));
 }
@@ -1675,12 +1600,12 @@ static RrStatus coil_pos(RrMachine *m, struct RrCoil *c, RrWork *head, const str
     RrWork *pl = m->fighter;
     int64_t dd, r2, r3;
     float px, py;
-    if (get_work(head, "ef_w") != pl || !geti(pl, "disp_dir", &dd) || !wgetf(m, pl, "pos.x", &px) || !wgetf(m, pl, "pos.y", &py))
+    if (get_work(head, "ef_w") != pl || !rrv_get_int_dflt(pl, "disp_dir", &dd) || !wgetf(m, pl, "pos.x", &px) || !wgetf(m, pl, "pos.y", &py))
         return rr_unknown("coil throw: path state unknown");
     volatile float v0 = (float)dat->x * 1.6666666f, v1;
     uint8_t dir = dat->dir;
     if (dd) { v0 = -v0; dir = (uint8_t)-dir; }
-    put(head, "dir", dir);
+    rrv_put_int(head, "dir", dir);
     lputf(head, "ofs_x", v0);
     v1 = (float)dat->y * (1.0f * 2.142857f);
     lputf(head, "ofs_y", v1);
@@ -1700,7 +1625,7 @@ static RrStatus coil_pos(RrMachine *m, struct RrCoil *c, RrWork *head, const str
 /* shl30_01_link, shl30_01.c:986-1002 */
 static RrStatus coil_link(RrMachine *m, struct RrCoil *c, RrWork *w, uint8_t dir)
 {
-    put(w, "dir", dir);
+    rrv_put_int(w, "dir", dir);
     RrStatus st = chain_char_set(m, c, w, ((dir + 4) & 0xf8) / 8);
     if (st != RS_OK) return st;
     RrWork *bw = w->fx->before;
@@ -1715,7 +1640,7 @@ static RrStatus coil_link(RrMachine *m, struct RrCoil *c, RrWork *w, uint8_t dir
     lputf(w, "old_x", x);
     if ((st = rrf_fset(m, w, "pos.x", calc_f32(x))) != RS_OK || (st = rrf_fset(m, w, "pos.y", calc_f32(y))) != RS_OK) return st;
     copy_prio(w, bw);
-    put(w, "disp_flag", 1);
+    rrv_put_int(w, "disp_flag", 1);
     return RS_OK;
 }
 
@@ -1773,11 +1698,11 @@ static RrStatus coil_shift(RrMachine *m, RrWork *head, RrWork *last, int64_t par
 /* shl30_01_chase_1, shl30_01.c:852-981 */
 static RrStatus coil_chase_1(RrMachine *m, struct RrCoil *c, RrWork *head)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     int64_t cgt, part_cnt, dd, hdir;
     RrStatus st;
     const struct CoilDat *dat;
-    if (!geti(f, "cg_type", &cgt) || !geti(f, "disp_dir", &dd)) return rr_unknown("coil throw: Omega's animation code is unknown");
+    if (!rrv_get_int_dflt(f, "cg_type", &cgt) || !rrv_get_int_dflt(f, "disp_dir", &dd)) return rr_unknown("coil throw: Omega's animation code is unknown");
     if ((int8_t)cgt >= 0) {
         dat = coil_dat((int8_t)cgt);
         if (!dat) return rr_unknown("coil throw: animation code %lld beyond shl30_01_dat", (long long)cgt);
@@ -1785,14 +1710,14 @@ static RrStatus coil_chase_1(RrMachine *m, struct RrCoil *c, RrWork *head)
         if (dat->no < 0) { if (c->x_mode != 2) c->x_mode = 0; }      /* scr_excep_x_clr */
         else {
             if ((st = coil_pos(m, c, head, dat)) != RS_OK) return st;
-            put(head, "disp_flag", 1);
-            if (!lgeti(head, "part_cnt", &part_cnt) || !geti(head, "dir", &hdir)) return rr_unknown("coil throw: chain state unknown");
+            rrv_put_int(head, "disp_flag", 1);
+            if (!lgeti(head, "part_cnt", &part_cnt) || !rrv_get_int_dflt(head, "dir", &hdir)) return rr_unknown("coil throw: chain state unknown");
             RrWork *w = head;
             for (int i = 0; i < (int8_t)part_cnt; i++) {
                 float wx, wy, ex, ey;
                 int64_t r0, r1, wd;
                 if (!wgetf(m, w, "pos.x", &wx) || !wgetf(m, w, "pos.y", &wy) || !lgeti(w, "rect[0]", &r0) || !lgeti(w, "rect[1]", &r1) ||
-                    !geti(w, "dir", &wd))
+                    !rrv_get_int_dflt(w, "dir", &wd))
                     return rr_unknown("coil throw: a part is unknown");
                 if (!wgetf(m, e, "pos.x", &ex) || !wgetf(m, e, "pos.y", &ey)) return rr_unknown("coil throw: Ryu's place is unknown");
                 volatile float px = wx + (float)r0, py = wy - (float)r1;
@@ -1816,15 +1741,15 @@ static RrStatus coil_chase_1(RrMachine *m, struct RrCoil *c, RrWork *head)
         }
     } else dat = c->dat;
     if (!dat) return rr_unknown("coil throw: no path record was kept");
-    put(f, "cg_type", -1);
+    rrv_put_int(f, "cg_type", -1);
     if ((st = coil_pos(m, c, head, dat)) != RS_OK) return st;
-    put(head, "disp_flag", 1);
-    if (!lgeti(head, "part_cnt", &part_cnt) || !geti(head, "dir", &hdir)) return rr_unknown("coil throw: chain state unknown");
+    rrv_put_int(head, "disp_flag", 1);
+    if (!lgeti(head, "part_cnt", &part_cnt) || !rrv_get_int_dflt(head, "dir", &hdir)) return rr_unknown("coil throw: chain state unknown");
     RrWork *w = head;
     for (int i = 0; i < (int8_t)part_cnt; i++) {
         int64_t wd;
         w = w->fx->behind;
-        if (!w || !is_head(w) || !geti(w, "dir", &wd)) return rr_unknown("coil throw: the chain ends before its part count");
+        if (!w || !is_head(w) || !rrv_get_int_dflt(w, "dir", &wd)) return rr_unknown("coil throw: the chain ends before its part count");
         uint8_t tgt = (uint8_t)hdir, cur = (uint8_t)wd;
         if (dd) { if ((uint8_t)(cur - tgt) > 17) tgt = (uint8_t)(cur + 239); }
         else if ((uint8_t)(tgt - cur) > 17) tgt = (uint8_t)(cur + 17);
@@ -1838,7 +1763,7 @@ static RrStatus coil_chase_1(RrMachine *m, struct RrCoil *c, RrWork *head)
 /* shl30_01_enter_1, shl30_01.c:835-842 */
 static RrStatus coil_enter_1(RrMachine *m, struct RrCoil *c, RrWork *head)
 {
-    RrWork *f = m->fighter, *e = c->victim;
+    RrWork *f = m->fighter, *e = c->v.work;
     float ey, py;
     if (!wgetf(m, e, "pos.y", &ey) || !wgetf(m, f, "pos.y", &py)) return rr_unknown("coil throw: a fighter's height is unknown");
     volatile float top = py + 65.0f * 2.142857f;
@@ -1846,7 +1771,7 @@ static RrStatus coil_enter_1(RrMachine *m, struct RrCoil *c, RrWork *head)
         RrStatus st = rrf_fset(m, e, "pos.y", calc_f32(py));
         if (st != RS_OK) return st;
     }
-    put(f, "catch_ng_timer", 3); put(f, "sp_ng_timer", 3);          /* shl30_01_head_throw, 829-830 */
+    rrv_put_int(f, "catch_ng_timer", 3); rrv_put_int(f, "sp_ng_timer", 3);          /* shl30_01_head_throw, 829-830 */
     return coil_chase_1(m, c, head);
 }
 
@@ -1860,15 +1785,15 @@ RrStatus rr_coil_throw(RrMachine *m, const char *name, const CalcVal *args, size
         return rr_unknown("coil throw outside the captured head");
     RrWork *head = c->head;
     int64_t type;
-    if (!getz(f, "type", &type)) return rr_unknown("coil throw: Omega's throw type is unknown");
+    if (!rrv_get_int_zero(f, "type", &type)) return rr_unknown("coil throw: Omega's throw type is unknown");
     if (!strcmp(name, "shl30_01_head_throw_set")) {
-        put(head, "routine_1", 4);                                  /* 817 */
+        rrv_put_int(head, "routine_1", 4);                                  /* 817 */
         if (c->tr.throw_tick < 0) c->tr.throw_tick = m->tick;
         if (type == 0) return coil_chase_0(m, c, head);
         if (type == 1) return coil_enter_1(m, c, head);
         return rr_unknown("coil throw: type %lld is not modeled", (long long)type);
     }
-    put(f, "catch_ng_timer", 3); put(f, "sp_ng_timer", 3);          /* 829-830 */
+    rrv_put_int(f, "catch_ng_timer", 3); rrv_put_int(f, "sp_ng_timer", 3);          /* 829-830 */
     if (type == 0) return coil_chase_0(m, c, head);
     if (type == 1) return coil_chase_1(m, c, head);
     return rr_unknown("coil throw: type %lld is not modeled", (long long)type);
@@ -1891,8 +1816,8 @@ RrStatus rr_coil_finish(RrMachine *m)
     c->tr.omega_gauge = c->gauge[0]; c->tr.omega_level = c->level[0];
     c->tr.victim_gauge = c->gauge[1]; c->tr.victim_level = c->level[1];
     int64_t v;
-    c->tr.omega_vital = geti(m->fighter, "vital_new", &v) ? v : -1;
-    c->tr.omega_red = geti(m->fighter, "vital_red", &v) ? v : -1;
+    c->tr.omega_vital = rrv_get_int_dflt(m->fighter, "vital_new", &v) ? v : -1;
+    c->tr.omega_red = rrv_get_int_dflt(m->fighter, "vital_red", &v) ? v : -1;
     if (c->sc.trace) *c->sc.trace = c->tr;
     return RS_OK;
 }

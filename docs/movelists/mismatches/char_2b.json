@@ -31,48 +31,6 @@
   {
     "char": "2b",
     "name": "Sabretooth",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "4",
-      "rec": "13",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "9",
-      "act": "4",
-      "rec": "17",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "2b",
-    "name": "Sabretooth",
     "move_id": "sp_fang:*",
     "move": "Wild Fang",
     "input": "63214+P",

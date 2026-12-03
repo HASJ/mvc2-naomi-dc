@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Hayato (12)
 
-17 move(s) where the in-game measurement differs from the computed frame data.
-
-## Hayato (12): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 10 | - |  |
-| act | 4 | - |  |
-| rec | 14 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+16 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Hayato (12): Forward + standing HP `cmd_6_hp`
 

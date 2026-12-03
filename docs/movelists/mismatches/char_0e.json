@@ -2,27 +2,6 @@
   {
     "char": "0e",
     "name": "Venom",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "8",
-      "rec": "9",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "0e",
-    "name": "Venom",
     "move_id": "sp_fang:LP",
     "move": "Venom Fang (LP)",
     "input": "236+LP",

@@ -11,6 +11,7 @@
 #include "rd.h"
 #include "input_sdl.h"
 #include "menu_sdl.h"
+#include "training.h"
 #include "training_displays.h"
 #include "training_movelist.h"
 #include "training_dummy.h"
@@ -439,7 +440,7 @@ enum {
     DUMMY_C_SUBPAGE = 0,
     DUMMY_C_SIDE,
     DUMMY_C_CS0,
-    DUMMY_C_BACK = DUMMY_C_CS0 + 10,
+    DUMMY_C_BACK = DUMMY_C_CS0 + 11,
     DUMMY_C_ROWS
 };
 
@@ -655,7 +656,7 @@ static const char* const dummy_sub_labels[DUMMY_SUBPAGES] = {
     "SCRIPTED (1/3)", "RECORDINGS (2/3)", "CHARACTERS (3/3)"
 };
 
-static const char* const dummy_cs_labels[10] = {
+static const char* const dummy_cs_labels[DUMMY_C_BACK - DUMMY_C_CS0] = {
     "RUBY BUFF",
     "SENTINEL UNFLY",
     "ROGUE BUFF",
@@ -665,7 +666,8 @@ static const char* const dummy_cs_labels[10] = {
     "S.SAMURAI INSTALL",
     "ZANGIEF MECH",
     "COLOSSUS ARMOR",
-    "SPIRAL INSTALL"
+    "SPIRAL INSTALL",
+    "MORRIGAN MIRROR"
 };
 
 static const int rogue_presets[8] = { 0, 1, 2, 3, 4, 7, 8, 9 };
@@ -723,12 +725,29 @@ static const char* char_state_value_label(int kind, int a) {
     return buf;
 }
 
-static void draw_dummy_page(void) {
+/* the game's training menu's page of these options (menu_game_*): its tabs, F1's page 2 and page 3's three
+   subpages, chosen on its row 0 */
+enum { GAME_TAB_DISPLAYS = 0, GAME_TAB_DUMMY0, GAME_TABS = GAME_TAB_DUMMY0 + DUMMY_SUBPAGES };
+
+static const char* const game_tab_labels[GAME_TABS] = {
+    "TRAINING DISPLAYS", "DUMMY: SCRIPTED", "DUMMY: RECORDINGS", "DUMMY: CHARACTERS"
+};
+
+static void draw_game_tab_row(int tab, int on) {
+    char line[64];
+    snprintf(line, sizeof line, "< %s >", game_tab_labels[tab]);
+    draw_text(0, row_line(0), "PAGE", on ? YELLOW : WHITE);
+    draw_text(20, row_line(0), line, on ? YELLOW : WHITE);
+}
+
+/* page 3's subpage, with that row chosen; game: drawn for the game's training menu (its row 0 is the tab row
+   and its keys are the pad's) */
+static void draw_dummy_rows(int dummy_subpage, int row, int game) {
     char line[128];
     int i, rows;
 
-    draw_text(0, 0, "TRAINING DUMMY", WHITE);
-    draw_text(20, 0, "L1/R1 OR SUBPAGE TO SWITCH", GREY);
+    draw_text(0, 0, game ? "TRAINING OPTIONS" : "TRAINING DUMMY", WHITE);
+    draw_text(20, 0, game ? "(ALSO IN F1)" : "L1/R1 OR SUBPAGE TO SWITCH", GREY);
 
     if (dummy_msg[0] != 0) {
         draw_text(0, 1, dummy_msg, YELLOW);
@@ -740,9 +759,13 @@ static void draw_dummy_page(void) {
         draw_text(0, 1, "LIVE FIGHT: POINT CHARACTER STATES", GREY);
     }
 
-    snprintf(line, sizeof line, "< %s >", dummy_sub_labels[dummy_subpage]);
-    draw_text(0, row_line(0), "SUBPAGE", row == 0 ? YELLOW : WHITE);
-    draw_text(20, row_line(0), line, row == 0 ? YELLOW : WHITE);
+    if (game) {
+        draw_game_tab_row(GAME_TAB_DUMMY0 + dummy_subpage, row == 0);
+    } else {
+        snprintf(line, sizeof line, "< %s >", dummy_sub_labels[dummy_subpage]);
+        draw_text(0, row_line(0), "SUBPAGE", row == 0 ? YELLOW : WHITE);
+        draw_text(20, row_line(0), line, row == 0 ? YELLOW : WHITE);
+    }
 
     if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
         for (i = 0; i < TDUMMY_OPT_COUNT; i++) {
@@ -825,7 +848,7 @@ static void draw_dummy_page(void) {
         draw_text(0, row_line(DUMMY_C_SIDE), "TARGET SIDE", row == DUMMY_C_SIDE ? YELLOW : WHITE);
         draw_text(23, row_line(DUMMY_C_SIDE), dummy_char_side == 0 ? "< P1 >" : "< P2 >",
                   row == DUMMY_C_SIDE ? YELLOW : WHITE);
-        for (i = 0; i < 10; i++) {
+        for (i = 0; i < DUMMY_C_BACK - DUMMY_C_CS0; i++) {
             int kind = i + 1;
             int r = DUMMY_C_CS0 + i;
             int a = 0, b = 0;
@@ -843,8 +866,53 @@ static void draw_dummy_page(void) {
         rows = DUMMY_C_ROWS;
     }
 
+    if (game) {
+        draw_text(0, row_line(rows) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT CHANGE", GREY);
+        draw_text(0, row_line(rows) + 2, "LK SELECT   HK BACK", GREY);
+        return;
+    }
     draw_text(0, row_line(rows) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER CHANGE", GREY);
     draw_text(0, row_line(rows) + 2, "DEL/X RESET   L1/R1 SUBPAGE   ESC/B BACK", GREY);
+}
+
+static void draw_dummy_page(void) {
+    draw_dummy_rows(dummy_subpage, row, 0);
+}
+
+/* page 2 with row sel chosen (-1: the game's tab row); game: drawn for the game's training menu, a line lower */
+static void draw_displays_rows(int sel, int game) {
+    static const char* const hints[TD_COUNT] = {
+        "F12 / CTRL+1", "CTRL+2", "CTRL+3", "CTRL+4"
+    };
+    int a, off = game ? 1 : 0;
+    draw_text(0, 0, game ? "TRAINING OPTIONS" : "TRAINING DISPLAYS", WHITE);
+    if (game) {
+        draw_text(20, 0, "(ALSO IN F1)", GREY);
+        draw_game_tab_row(GAME_TAB_DISPLAYS, sel < 0);
+    }
+    draw_text(0, 1, "WORK IN TRAINING MODE AND REPLAYS", GREY);
+    for (a = 0; a < TD_COUNT; a++) {
+        uint32_t color = a == sel ? YELLOW : WHITE;
+        int on = training_displays_get((TD_FLAG)a);
+        draw_text(0, row_line(a + off), training_displays_label((TD_FLAG)a), color);
+        draw_text(20, row_line(a + off), on ? "< ON  >" : "< OFF >", color);
+        draw_text(30, row_line(a + off), hints[a], GREY);
+    }
+    {
+        uint32_t color = sel == DISP_ROW_MOVELIST ? YELLOW : WHITE;
+        draw_text(0, row_line(DISP_ROW_MOVELIST + off), "MOVELIST", color);
+        draw_text(20, row_line(DISP_ROW_MOVELIST + off), training_movelist_is_open() ? "< ON  >" : "< OFF >", color);
+        draw_text(30, row_line(DISP_ROW_MOVELIST + off), "CTRL+5 / CTRL+M", GREY);
+    }
+    draw_text(0, row_line(DISP_ROW_DEFAULTS + off), "SET TO DEFAULT", sel == DISP_ROW_DEFAULTS ? YELLOW : WHITE);
+    draw_text(0, row_line(DISP_ROW_BACK + off), "BACK", sel == DISP_ROW_BACK ? YELLOW : WHITE);
+    if (game) {
+        draw_text(0, row_line(DISP_ROWS + off) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT CHANGE", GREY);
+        draw_text(0, row_line(DISP_ROWS + off) + 2, "LK SELECT   HK BACK", GREY);
+        return;
+    }
+    draw_text(0, row_line(DISP_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER TOGGLE", GREY);
+    draw_text(0, row_line(DISP_ROWS) + 2, "DEL/X OFF   ESC/B BACK", GREY);
 }
 
 int menu_active(void) {
@@ -897,28 +965,7 @@ void menu_draw(uint32_t* frame, int w, int h) {
         return;
     }
     if (page == 2) {
-        static const char* const hints[TD_COUNT] = {
-            "F12 / CTRL+1", "CTRL+2", "CTRL+3", "CTRL+4"
-        };
-        draw_text(0, 0, "TRAINING DISPLAYS", WHITE);
-        draw_text(0, 1, "WORK IN TRAINING MODE AND REPLAYS", GREY);
-        for (a = 0; a < TD_COUNT; a++) {
-            uint32_t color = a == row ? YELLOW : WHITE;
-            int on = training_displays_get((TD_FLAG)a);
-            draw_text(0, row_line(a), training_displays_label((TD_FLAG)a), color);
-            draw_text(20, row_line(a), on ? "< ON  >" : "< OFF >", color);
-            draw_text(30, row_line(a), hints[a], GREY);
-        }
-        {
-            uint32_t color = row == DISP_ROW_MOVELIST ? YELLOW : WHITE;
-            draw_text(0, row_line(DISP_ROW_MOVELIST), "MOVELIST", color);
-            draw_text(20, row_line(DISP_ROW_MOVELIST), training_movelist_is_open() ? "< ON  >" : "< OFF >", color);
-            draw_text(30, row_line(DISP_ROW_MOVELIST), "CTRL+5 / CTRL+M", GREY);
-        }
-        draw_text(0, row_line(DISP_ROW_DEFAULTS), "SET TO DEFAULT", row == DISP_ROW_DEFAULTS ? YELLOW : WHITE);
-        draw_text(0, row_line(DISP_ROW_BACK), "BACK", row == DISP_ROW_BACK ? YELLOW : WHITE);
-        draw_text(0, row_line(DISP_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT/ENTER TOGGLE", GREY);
-        draw_text(0, row_line(DISP_ROWS) + 2, "DEL/X OFF   ESC/B BACK", GREY);
+        draw_displays_rows(row, 0);
         return;
     }
     if (page == 1) {
@@ -1027,6 +1074,8 @@ static void switch_dummy_subpage(int delta) {
     dummy_msg[0] = 0;
 }
 
+static int dummy_row_act(int dummy_subpage, int row, int left, int right, int enter, int reset);
+
 static void act_dummy(int up, int down, int left, int right, int enter, int reset, int back) {
     int rows = dummy_sub_rows(dummy_subpage);
     int delta = left ? -1 : 1;
@@ -1049,6 +1098,17 @@ static void act_dummy(int up, int down, int left, int right, int enter, int rese
         switch_dummy_subpage(delta);
         return;
     }
+    if (dummy_row_act(dummy_subpage, row, left, right, enter, reset)) {
+        page = 0;
+        row = ROW_DUMMY;
+        dummy_msg[0] = 0;
+    }
+}
+
+/* a row of page 3's subpage other than its row 0, for F1 and the game's training menu alike (menu_game_act);
+   1 when it was the BACK row's enter */
+static int dummy_row_act(int dummy_subpage, int row, int left, int right, int enter, int reset) {
+    int delta = left ? -1 : 1;
 
     if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
         if (row >= DUMMY_A_OPT0 && row < DUMMY_A_DEFAULTS) {
@@ -1067,11 +1127,9 @@ static void act_dummy(int up, int down, int left, int right, int enter, int rese
             }
             snprintf(dummy_msg, sizeof dummy_msg, "SCRIPTED DUMMY DEFAULTS RESTORED");
         } else if (enter && row == DUMMY_A_BACK) {
-            page = 0;
-            row = ROW_DUMMY;
-            dummy_msg[0] = 0;
+            return 1;
         }
-        return;
+        return 0;
     }
 
     if (dummy_subpage == DUMMY_SUB_RECORDINGS) {
@@ -1152,11 +1210,9 @@ static void act_dummy(int up, int down, int left, int right, int enter, int rese
                 snprintf(dummy_msg, sizeof dummy_msg, "IMPORT FAILED (MISSING OR INVALID .MVC2D)");
             }
         } else if (enter && row == DUMMY_B_BACK) {
-            page = 0;
-            row = ROW_DUMMY;
-            dummy_msg[0] = 0;
+            return 1;
         }
-        return;
+        return 0;
     }
 
     /* DUMMY_SUB_CHARS */
@@ -1171,7 +1227,7 @@ static void act_dummy(int up, int down, int left, int right, int enter, int rese
                 snprintf(dummy_msg, sizeof dummy_msg, "%s: N/A FOR P%d POINT CHAR",
                          dummy_cs_labels[kind - 1], dummy_char_side + 1);
             }
-            return;
+            return 0;
         }
         if (reset) {
             training_dummy_apply_char_state(dummy_char_side, kind, 0, 0);
@@ -1201,10 +1257,31 @@ static void act_dummy(int up, int down, int left, int right, int enter, int rese
             }
         }
     } else if (enter && row == DUMMY_C_BACK) {
-        page = 0;
-        row = ROW_DUMMY;
-        dummy_msg[0] = 0;
+        return 1;
     }
+    return 0;
+}
+
+/* a row of page 2, for F1 and the game's training menu alike (menu_game_act); 1 when it was BACK */
+static int displays_row_act(int row, int left, int right, int enter, int reset) {
+    int a;
+    if ((left || right || enter) && row < TD_COUNT) {
+        training_displays_toggle((TD_FLAG)row);
+    } else if ((left || right || enter) && row == DISP_ROW_MOVELIST) {
+        training_movelist_toggle();
+    } else if (reset && row < TD_COUNT) {
+        training_displays_set((TD_FLAG)row, 0);
+    } else if (reset && row == DISP_ROW_MOVELIST) {
+        training_movelist_set_open(0);
+    } else if (enter && row == DISP_ROW_DEFAULTS) {
+        for (a = 0; a < TD_COUNT; a++) {
+            training_displays_set((TD_FLAG)a, 0);
+        }
+        training_movelist_set_open(0);
+    } else if (enter && row == DISP_ROW_BACK) {
+        return 1;
+    }
+    return 0;
 }
 
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
@@ -1218,20 +1295,7 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
             row = (row + DISP_ROWS - 1) % DISP_ROWS;
         } else if (down) {
             row = (row + 1) % DISP_ROWS;
-        } else if ((left || right || enter) && row < TD_COUNT) {
-            training_displays_toggle((TD_FLAG)row);
-        } else if ((left || right || enter) && row == DISP_ROW_MOVELIST) {
-            training_movelist_toggle();
-        } else if (reset && row < TD_COUNT) {
-            training_displays_set((TD_FLAG)row, 0);
-        } else if (reset && row == DISP_ROW_MOVELIST) {
-            training_movelist_set_open(0);
-        } else if (enter && row == DISP_ROW_DEFAULTS) {
-            for (a = 0; a < TD_COUNT; a++) {
-                training_displays_set((TD_FLAG)a, 0);
-            }
-            training_movelist_set_open(0);
-        } else if (back || (enter && row == DISP_ROW_BACK)) {
+        } else if (back || displays_row_act(row, left, right, enter, reset)) {
             page = 0;
             row = ROW_DISPLAYS;
         }
@@ -1422,6 +1486,104 @@ int menu_headless_action(const char* name) {
         return 1;
     }
     return 0;
+}
+
+/* The game's training menu's page of F1's training options (src/pl_sw.c, training_menu_5): the game keeps its tab
+   and row (training_work) and reads the pad; these rows draw and change the options through the same calls as F1's
+   pages 2 and 3, so the two menus show one value. */
+static int game_tab = -2, game_row;     /* what the game showed last: -2 nothing, -1 its first page */
+static unsigned game_frame;             /* and on which frame */
+
+static int menu_game_rows(int tab) {
+    if (tab == GAME_TAB_DISPLAYS) {
+        return 1 + DISP_ROWS;
+    }
+    if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
+        return dummy_sub_rows(tab - GAME_TAB_DUMMY0);
+    }
+    return 1;
+}
+
+static int menu_game_act(int tab, int r, int left, int right, int enter) {
+    if (r <= 0) {
+        return 0;
+    }
+    if (tab == GAME_TAB_DISPLAYS) {
+        return displays_row_act(r - 1, left, right, enter, 0);
+    }
+    if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
+        return dummy_row_act(tab - GAME_TAB_DUMMY0, r, left, right, enter, 0);
+    }
+    return 0;
+}
+
+static void menu_game_show(int tab, int r) {
+    if (tab != game_tab) {
+        dummy_msg[0] = 0;
+    }
+    game_tab = tab;
+    game_row = r;
+    game_frame = host_frame();
+}
+
+void menu_game_poll(void) {
+    const MVC2_TRAINING_API* api = training_api();
+    int rows[GAME_TABS], t, tab = 0, r = 0, keys = 0, what, back = 0;
+
+    if (api == NULL || api->menu_page == NULL || api->menu_page_set == NULL) {
+        return;
+    }
+    for (t = 0; t < GAME_TABS; t++) {
+        rows[t] = menu_game_rows(t);
+    }
+    what = api->menu_page(&tab, &r, &keys);
+    if (what == 1) {
+        menu_game_show(-1, 0);
+    } else if (what == 2 && tab >= 0 && tab < GAME_TABS) {
+        if (keys != 0) {
+            back = menu_game_act(tab, r, (keys & MVC2_TR_MENU_LEFT) != 0, (keys & MVC2_TR_MENU_RIGHT) != 0,
+                                 (keys & MVC2_TR_MENU_ENTER) != 0);
+        }
+        menu_game_show(tab, r);
+    }
+    api->menu_page_set(rows, GAME_TABS, back);
+}
+
+int menu_game_shown(void) {
+    return game_tab != -2 && host_frame() - game_frame <= 2;
+}
+
+int menu_game_page_up(void) {
+    return game_tab >= 0 && menu_game_shown();
+}
+
+void menu_game_draw(uint32_t* argb, int w, int h) {
+    int i;
+    if (argb == NULL || !menu_game_shown()) {
+        return;
+    }
+    if (game_tab == -1) {
+        static const char hint[] = "RIGHT: MORE TRAINING OPTIONS";
+        int tw = menu_text_width(hint, 1), x = (w - tw) / 2, y = h - 22, yy, xx;
+        for (yy = y - 3; yy < y + 10 && yy < h; yy++) {
+            for (xx = x - 6; xx < x + tw + 6 && xx < w; xx++) {
+                if (yy >= 0 && xx >= 0) {
+                    argb[yy * w + xx] = 0xC0000000u;
+                }
+            }
+        }
+        menu_text(argb, w, h, x, y, hint, YELLOW, 1);
+        return;
+    }
+    for (i = 0; i < w * h; i++) {
+        argb[i] = 0xB0000000u;
+    }
+    dst = argb, dst_w = w, dst_h = h;
+    if (game_tab == GAME_TAB_DISPLAYS) {
+        draw_displays_rows(game_row - 1, 1);
+    } else if (game_tab >= GAME_TAB_DUMMY0 && game_tab < GAME_TABS) {
+        draw_dummy_rows(game_tab - GAME_TAB_DUMMY0, game_row, 1);
+    }
 }
 
 /* 1 when it took the event */

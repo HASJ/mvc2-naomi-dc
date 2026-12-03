@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: Zangief (01)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
-
-## Zangief (01): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 13 | - |  |
-| act | 4 | - |  |
-| rec | 15 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Zangief (01): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 6 | - |  |
-| rec | 10 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+6 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Zangief (01): Jump Down LP (dive) `cmd_j_2lp`
 
@@ -41,20 +13,6 @@ Input `j.2LP`, status OK.
 | rec | - | 45 |  |
 | hit | KD | KD |  |
 | blk | - | -32 |  |
-
-## Zangief (01): Jump MP, stick up `cmd_j_8mp`
-
-Input `j.8MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 2 | - |  |
-| rec | 18 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
 
 ## Zangief (01): Banishing Flat (LP) `sp_banish:LP`
 

@@ -9,7 +9,7 @@ typedef struct {
     float overlap_y;
 } RrContact;
 
-/* Evaluate the two explicit live poses using hit.c:101-173,226-258.
+/* Evaluate the two explicit live poses using hit.c:105-177,230-262.
  * An unknown pose or invalid index is an error, not a miss. */
 RrStatus rr_contact_boxes(RrMachine *m, RrWork *attacker, RrWork *victim,
                           const FdPlDatCharData *ad, int64_t af,

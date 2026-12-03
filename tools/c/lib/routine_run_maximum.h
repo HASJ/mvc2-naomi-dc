@@ -34,13 +34,13 @@ bool rr_maximum_scenario(const RrRunOpts *opts, const FdPlDatCharData *data, con
 RrStatus rr_maximum_setup(RrMachine *m, const RrRunOpts *opts);
 
 /* Start of a tick, before the fighter's hit stop test: the flash's end (hyper_ef.c:84-99), the opponent's move when
- * his side is first, and the fighter's pl_stage_end_ck (pl_main.c:255). RS_MOVE_END when that check ends the move. */
+ * his side is first, and the fighter's pl_stage_end_ck (pl_main.c:257). RS_MOVE_END when that check ends the move. */
 RrStatus rr_maximum_before(RrMachine *m, int32_t tick);
 
-/* The fighter's hit stop (pl_main.c:261-268): *stopped is true when this tick is one. */
+/* The fighter's hit stop (pl_main.c:263-270): *stopped is true when this tick is one. */
 RrStatus rr_maximum_hit_stop(RrMachine *m, bool *stopped);
 
-/* pl_main.c:295: the fighter's wall check is skipped while the opponent flies off the screen. */
+/* pl_main.c:297: the fighter's wall check is skipped while the opponent flies off the screen. */
 bool rr_maximum_skips_wall(const RrMachine *m, bool stopped);
 
 /* After the fighter's move and wall check: the opponent's move when his side is second, then pl_push_ck. */

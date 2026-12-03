@@ -12,10 +12,10 @@ RES	17	norm_2lk	OK	4	2	2	12	+0	-1
 RES	17	norm_2mk	OK	9	0	0	0	-3	-8	st_from_hit,keep_act,keep_rec,chain
 RES	17	norm_2hk	OK	13	3	3	24	KD	-9	
 RES	17	norm_jlp	OK	4	10	10	11	+11	+10	air_low
-RES	17	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	17	norm_jmp	OK	8	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	17	norm_jhp	SKIP	-	-	-	-	-	-	
 RES	17	norm_jlk	OK	6	3	3	19	+11	+10	air_low
-RES	17	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	17	norm_jmk	OK	8	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	17	norm_jhk	OK	13	6	6	18	+21	+14	
 RES	17	cmd_6_hk	OK	20	3	3	28	-9	-14	
 RES	17	throw_j_2_4_6_hk	SKIP	-	-	-	-	-	-	

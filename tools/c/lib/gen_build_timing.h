@@ -171,6 +171,7 @@ typedef struct GenRunOpts {
     int64_t preview_throw_no;
     unsigned preview_wall_action; /* Strider: sp_stick dispatch index, 0 means ordinary preview */
     bool preview_corner_whiff; /* explicit stage-end geometry for reviewed rushes */
+    bool preview_anchor_start; /* RrRunOpts.preview_anchor_start: the shots run at the round-start x */
     bool preview_zangief_mecha; /* reviewed corner entry after Iron Body */
     bool preview_drill_cmd; /* s_pl39.c:drill_ck neutral HP+LK command (Drill Claw) */
     unsigned preview_giant; /* s_pl14.c:enou_atck_ck from the installed giant: 1 LP, 2 HP, 3 K; 0 none */

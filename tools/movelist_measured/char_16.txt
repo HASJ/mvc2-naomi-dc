@@ -12,10 +12,10 @@ RES	16	norm_2lk	OK	4	2	2	10	+2	+1
 RES	16	norm_2mk	OK	6	0	0	0	Launch	+0	st_from_hit,keep_act,keep_rec,chain
 RES	16	norm_2hk	OK	8	3	3	24	KD	-7	
 RES	16	norm_jlp	OK	4	3	3	14	+11	+10	air_low
-RES	16	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	16	norm_jmp	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	16	norm_jhp	OK	9	6	6	16	+17	+12	
 RES	16	norm_jlk	OK	4	8	8	10	+9	+8	air_low
-RES	16	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	16	norm_jmk	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	16	norm_jhk	OK	13	4	4	17	+10	+9	
 RES	16	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	16	sp_bone:LP	OK	37	1	1	13	-	-	st_from_hit,whiffed,unblocked

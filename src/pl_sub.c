@@ -39,6 +39,8 @@ extern void pl38_tbl_set( PLAYER_WORK *pl_w ), pl39_tbl_set( PLAYER_WORK *pl_w )
 extern void pl_mark_init( void );
 extern void team_w_set( void );
 extern void pl_assist_out_lockout( PLAYER_WORK *pl_w );
+extern PLAYER_WORK *pl03_mirror_push_hold( PLAYER_WORK *a, PLAYER_WORK *b, Float *keep );
+extern void pl03_mirror_push_end( void );
 extern void pl_counter_tag_reset_all( void );
 extern PLAYER_WORK *pls00_00_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *pls03_02_set( PLAYER_WORK *pl_w );
@@ -580,6 +582,7 @@ void pl_push_ck( void )
 		pl_w = &pl_work[i] ;
 		if( pl_w->push_ng_timer && !pl_w->hit_stop ) pl_w->push_ng_timer -- ;
 	}
+	pl03_mirror_push_end() ;
 }
 
 /*==============================================================*/
@@ -588,6 +591,8 @@ static void pl_push( PLAYER_WORK *pl_w, PLAYER_WORK *em )
 	HIT_BOX *pb, *eb ;
 	Float x[4] ;
 	Float ov ;
+	PLAYER_WORK *hold, *ow ;
+	Float keep, old_x ;
 
 	if( !( pl_w->be_flag & em->be_flag ) ) return ;
 	if( pl_w->routine_1 == PL_CATCH ) return ;
@@ -611,6 +616,11 @@ static void pl_push( PLAYER_WORK *pl_w, PLAYER_WORK *em )
 	if( x[2] < 0.0f ) x[2] = -x[2] ;
 	x[3] = pb->h * pl_w->scale.y * 2.142857f + eb->h * em->scale.y * 2.142857f ;
 	if( x[3] < x[2] ) return ;
+	/* Morrigan with Mirror Image: her double stands on the opponent's other side and pushes back as hard as
+	   she pushes, so the part of the push her own movement caused moves her and not him (pl03_mirror_push_hold) */
+	hold = pl03_mirror_push_hold( pl_w, em, &keep ) ;
+	ow = hold == pl_w ? em : pl_w ;
+	old_x = ow->pos.x ;
 	if( pl_w->pl_stance == STANCE_AIR && em->pl_stance == STANCE_AIR ){
 		push_both( pl_w, em, &x[0], ov ) ;
 	} else if( ( pl_w->wall_flag & 1 << pl_w->pl_dir ) && !em->wall_wide_timer ){
@@ -630,6 +640,11 @@ static void pl_push( PLAYER_WORK *pl_w, PLAYER_WORK *em )
 		push_one( em, pl_w, &x[1], ov ) ;
 	} else {
 		push_both( pl_w, em, &x[0], ov ) ;
+	}
+	if( hold ){	/* the opponent keeps his share of what the push moved him; she takes the rest */
+		old_x = ( ow->pos.x - old_x ) * ( 1.0f - keep ) ;
+		ow->pos.x -= old_x ;
+		hold->pos.x -= old_x ;	/* he went away from her by it, so she goes away from him by it */
 	}
 }
 

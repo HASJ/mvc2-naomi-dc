@@ -7,6 +7,7 @@
 #include "pl31_def.h"
 #include "pl32_def.h"
 #include "pl34_def.h"
+#include "pl03_mirror.h"
 #include "mvc2_training_api.h"
 
 int tr_dummy_bypass_host = 0 ;
@@ -589,6 +590,7 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 		pl_bounce_used_get( i, &gb, &wb ) ;
 		f->gb_used = ( unsigned char )gb ;
 		f->wb_used = ( unsigned char )wb ;
+		f->shot_dash_cnt = ( w->pl_type == 3 ) ? ( ( const PL03_LOCAL_W * )w->tlocal )->shot_dash_cnt : 0 ;
 
 		if( w->be_flag ){
 			f->actionable = ( unsigned char )tr_fighter_actionable( w ) ;
@@ -991,10 +993,20 @@ static void tr_clear_strider_orbs( PLAYER_WORK *w )
 	( ( PL05_LOCAL_W * )w->tlocal )->option_flag = 0 ;
 }
 
+/* the training fight, live or held by the pause: the training menu's page of the port's options (pl_sw.c) reads and
+   sets the character states while the pause holds the fight */
+static int tr_fight_or_held( void )
+{
+	if( dc_training_state() == MVC2_TRAINING_FIGHT ) return 1 ;
+	return Sys != NULL && Sys->home_mode == HOME_TRAINING && Sys->task_no == 2 && Sys->task_step == 1 &&
+	       Sys->scene_no == 2 && Sys->routine_0 == 3 && vs_sys_work.vs_st == VS_FIGHT && pause_work.pause_flag &&
+	       !dc_training_reset_pending() ;
+}
+
 static PLAYER_WORK *tr_point_fighter( int side )
 {
 	PLAYER_WORK *w ;
-	if( side < 0 || side > 1 || dc_training_state() != MVC2_TRAINING_FIGHT ) return NULL ;
+	if( side < 0 || side > 1 || !tr_fight_or_held() ) return NULL ;
 	w = vs_sys_work.team_w[side][0] ;
 	if( w == NULL || !w->be_flag ) return NULL ;
 	return w ;
@@ -1287,6 +1299,8 @@ static int dc_training_set_char_state( int side, int kind, int a, int b )
 		}
 		return 1 ;
 	}
+	case MVC2_CS_MORRIGAN_MIRROR :
+		return pl03_mirror_train_set( w, a ) > 0 ;
 	default :
 		return 0 ;
 	}
@@ -1393,12 +1407,72 @@ static int dc_training_get_char_state( int side, int kind, int *out_a, int *out_
 		}
 		break ;
 	}
+	case MVC2_CS_MORRIGAN_MIRROR :
+		if( ( a = pl03_mirror_train_get( w ) ) < 0 ) return 0 ;
+		break ;
 	default :
 		return 0 ;
 	}
 	if( out_a ) *out_a = a ;
 	if( out_b ) *out_b = b ;
 	return 1 ;
+}
+
+/* ABI 7: the training menu's page of the port's training options (pl_sw.c, training_menu_5). The port says each tab's
+   rows (0 tabs, as on a port without it, keeps the page shut); the page says each frame that it is up, with its line's
+   keys, which the port takes with menu_page and acts on; the port's BACK line comes back through menu_page_set. */
+#define TR_MENU_TABS_MAX 8
+static int tr_menu_tab_rows[TR_MENU_TABS_MAX] ;
+static int tr_menu_tab_count ;
+static int tr_menu_what ;	/* since the port's last look: 1 the first page was up, 2 the port's page */
+static int tr_menu_keys ;	/* and the keys on its line (TR_MENU_*) */
+static int tr_menu_back_req ;
+
+int tr_menu_tabs( void )
+{
+	return tr_menu_tab_count ;
+}
+
+int tr_menu_rows( int tab )
+{
+	return tab >= 0 && tab < tr_menu_tab_count ? tr_menu_tab_rows[tab] : 0 ;
+}
+
+void tr_menu_shown( int what, int keys )
+{
+	if( what > tr_menu_what ) tr_menu_what = what ;
+	tr_menu_keys |= keys ;
+}
+
+int tr_menu_back( void )
+{
+	int back = tr_menu_back_req ;
+
+	tr_menu_back_req = 0 ;
+	return back ;
+}
+
+static int dc_training_menu_page( int *tab, int *row, int *keys )
+{
+	int what = tr_menu_what ;
+
+	if( tab ) *tab = training_work.cursor2 ;
+	if( row ) *row = training_work.cursor3 ;
+	if( keys ) *keys = tr_menu_keys ;
+	tr_menu_what = 0 ;
+	tr_menu_keys = 0 ;
+	return what ;
+}
+
+static void dc_training_menu_page_set( const int *rows, int tabs, int back )
+{
+	int i ;
+
+	if( tabs < 0 ) tabs = 0 ;
+	if( tabs > TR_MENU_TABS_MAX ) tabs = TR_MENU_TABS_MAX ;
+	for( i = 0 ; i < tabs ; i ++ ) tr_menu_tab_rows[i] = rows ? rows[i] : 0 ;
+	tr_menu_tab_count = tabs ;
+	if( back ) tr_menu_back_req = 1 ;
 }
 
 const MVC2_TRAINING_API dc_training_api = {
@@ -1417,6 +1491,8 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_set_char_state,
 	dc_training_get_char_state,
 	dc_training_set_turbo_bypass,
+	dc_training_menu_page,
+	dc_training_menu_page_set,
 } ;
 #endif
 #endif

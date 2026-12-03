@@ -12,10 +12,10 @@ RES	26	norm_2lk	OK	4	4	4	8	+0	-1
 RES	26	norm_2mk	OK	7	4	4	9	+6	+1	st_from_hit,keep_act,chain
 RES	26	norm_2hk	OK	9	20	20	26	KD	-28	
 RES	26	norm_jlp	OK	4	10	10	8	+11	+10	
-RES	26	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	26	norm_jmp	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	26	norm_jhp	OK	10	6	6	15	+23	+16	
 RES	26	norm_jlk	OK	4	12	12	4	+9	+8	
-RES	26	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	26	norm_jmk	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	26	norm_jhk	OK	10	8	8	18	+22	+15	
 RES	26	throw_j_4_6_hp	SKIP	-	-	-	-	-	-	
 RES	26	sp_shot:LP	OK	22	1	1	23	-	-	whiffed,unblocked

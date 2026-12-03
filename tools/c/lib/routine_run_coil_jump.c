@@ -1,21 +1,22 @@
 /* routine_run_coil_jump: see routine_run_coil_jump.h. */
 #include "routine_run_coil_jump.h"
+#include "routine_run_victim.h"
 #include "char_props.h"
 #include <string.h>
 
-enum { CHAR_STAND = 0, CHAR_JUMP = 1, CG_END = 0x80 }; /* pl_def.h:106-107, pl_data.h */
+enum { CHAR_STAND = 0, CHAR_JUMP = 1 }; /* pl_def.h:106-107, pl_data.h */
 
 /* The step of pl_char_set's and pl_char_move's loops (pl_char.c:103-107,
    125-131): past an END row the animation goes on from its loop row. */
 static bool row_next(RrCoilJump *j, int *end)
 {
-    const FdFrames *rows = &j->d->rows;
-    int64_t next = j->cur + 1;
-    *end = (int)(rows->v[j->cur].end & CG_END);
-    if (*end && (!frame_data_map_get(&j->d->loop, j->cur, &next) || next < 0)) return false;
-    if (next < 0 || (uint64_t)next >= rows->n) return false;
+    int64_t next;
+    bool ended;
+    RrVictimAnimResult result = rrv_anim_next(j->d, j->cur, &next, &ended);
+    *end = ended;
+    if (result != RRV_ANIM_OK) return false;
     j->cur = next;
-    j->ctr = (int)(rows->v[next].ctr & 0xff);
+    j->ctr = (int)(j->d->rows.v[next].ctr & 0xff);
     return true;
 }
 
@@ -52,9 +53,9 @@ bool rr_coil_jump_init(RrCoilJump *j, const FdPlDatCharData *ryu, const char *ro
     memset(j, 0, sizeof *j);
     j->d = ryu;
     j->cur = -1;
-    /* jump_spd_from (pl_sub.c:778-801): Ryu is pl_type 0 and a vertical
+    /* jump_spd_from (pl_sub.c:793-816): Ryu is pl_type 0 and a vertical
        jump is jump_dir -1, so the record is jump_spd_tbl[0..3]; no speed-up
-       and no dash before it. pl_jump_move (pl_sub.c:874-905) keeps spd.x
+       and no dash before it. pl_jump_move (pl_sub.c:889-920) keeps spd.x
        inside jump_limit_tbl[0..1]. */
     if (!ryu || ryu->char_id != 0 || !root ||
         !char_props_table_values(root, "src/chrmove.c", "jump_spd_tbl", &speed, &err) ||
@@ -94,7 +95,7 @@ static bool jump_set(RrCoilJump *j, const char **why)
     return true;
 }
 
-/* One player_move of a free Ryu: pl_normal's act (pl_main.c:320-341).
+/* One player_move of a free Ryu: pl_normal's act (pl_main.c:322-343).
    *again: pl_act_set raised move_again_flag (pl_act.c:1307), so
    pl_work_move runs him once more this frame (pl_team.c:197-200). */
 static bool player_move(RrCoilJump *j, bool up, bool *again, const char **why)
@@ -103,13 +104,13 @@ static bool player_move(RrCoilJump *j, bool up, bool *again, const char **why)
     *again = false;
     switch (j->act) {
     case RR_CJ_STAND:
-        /* act_stand, pl_main.c:356-399. With the stick up alone,
+        /* act_stand, pl_main.c:358-401. With the stick up alone,
            act_stand_ck (404-417) reaches pl_jump_ck (pl_act.c:324-329). */
         if (up) { *again = true; return jump_set(j, why); }
         if (j->cur >= 0 && !char_move(j, &end)) { *why = "Ryu's idle animation is broken"; return false; }
         return true;
     case RR_CJ_JUMP:
-        /* act_jump, pl_main.c:527-541: "!cg_type & 0x0f" is 1 only for a
+        /* act_jump, pl_main.c:529-543: "!cg_type & 0x0f" is 1 only for a
            cg_type of 0; any other row is stepped, and the take-off waits
            while the low four bits stay set. */
         j->stance = RR_CJ_STANCE_STAND;
@@ -121,9 +122,9 @@ static bool player_move(RrCoilJump *j, bool up, bool *again, const char **why)
         j->act = RR_CJ_JUMP_AIR;   /* act_jump calls act_jump_air (540) */
         /* fall through */
     case RR_CJ_JUMP_AIR: {
-        /* act_jump_air, pl_main.c:546-564: no button, no guard, Ryu has
+        /* act_jump_air, pl_main.c:548-566: no button, no guard, Ryu has
            no wall jump or air jump (pl_def.h:43-46, air_jump_max_tbl);
-           pl_char_move, pl_jump_move (pl_sub.c:880-881), pl_land_ck
+           pl_char_move, pl_jump_move (pl_sub.c:895-896), pl_land_ck
            (pl_act.c:1043-1065) and pl_land_set (1100-1120). */
         if (!char_move(j, &end)) { *why = "Ryu's jump animation is broken"; return false; }
         volatile float y = j->y + j->spd_y, s = j->spd_y + j->acc_y;
@@ -139,7 +140,7 @@ static bool player_move(RrCoilJump *j, bool up, bool *again, const char **why)
         return true;
     }
     case RR_CJ_LAND:
-        /* act_land, pl_main.c:569-584 */
+        /* act_land, pl_main.c:571-586 */
         if (up) { *again = true; return jump_set(j, why); }
         if (!char_move(j, &end)) { *why = "Ryu's landing animation is broken"; return false; }
         if (end) {

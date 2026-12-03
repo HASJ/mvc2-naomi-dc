@@ -6,7 +6,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Roll Buster (Specials, `sp_buster`)
 
-- Versions told apart by: the catalog's stances
+- Versions told apart by: the catalog's stances and the jump table `{ buster_stand, buster_air }`
 - Ground only: `21:00` Roll Buster: stand start-up
 - Air only: `21:02` Roll Buster: air start-up
 - Ground strip now: `21:00` Roll Buster: stand start-up
@@ -14,7 +14,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Flowers (Specials, `sp_flower`)
 
-- Versions told apart by: the catalog's stances
+- Versions told apart by: the catalog's stances and the jump table `{ flower_ground, flower_air }`
 - Ground only: `21:03` Flowers: start-up
 - Air only: `21:05` Flowers: air start-up
 - Ground strip now: `21:03` Flowers: start-up

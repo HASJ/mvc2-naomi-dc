@@ -2,48 +2,6 @@
   {
     "char": "01",
     "name": "Zangief",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "13",
-      "act": "4",
-      "rec": "15",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "01",
-    "name": "Zangief",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "9",
-      "act": "6",
-      "rec": "10",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "01",
-    "name": "Zangief",
     "move_id": "cmd_j_2lp",
     "move": "Jump Down LP (dive)",
     "input": "j.2LP",
@@ -68,27 +26,6 @@
       "act": 2
     },
     "note": "",
-    "code_timers": []
-  },
-  {
-    "char": "01",
-    "name": "Zangief",
-    "move_id": "cmd_j_8mp",
-    "move": "Jump MP, stick up",
-    "input": "j.8MP",
-    "kind": "CMD",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "8",
-      "act": "2",
-      "rec": "18",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
     "code_timers": []
   },
   {

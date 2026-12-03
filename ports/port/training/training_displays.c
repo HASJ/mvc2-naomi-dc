@@ -160,6 +160,7 @@ void training_displays_tick(void) {
     int dirs[2];
     int s;
 
+    menu_game_poll();   /* the game's training menu's page of the F1 options (menu_sdl.c) */
     training_displays_init();
     if (!fetch_snapshot(&snap)) {
         td_snap_valid = 0;
@@ -206,6 +207,9 @@ void training_displays_tick(void) {
 
 int training_displays_has_hud(void) {
     int i;
+    if (menu_game_shown()) {
+        return 1;   /* the game's training menu's page of these options (menu_sdl.c) */
+    }
     training_displays_init();
     if (!displays_mode_allowed()) {
         return 0;
@@ -675,7 +679,18 @@ static void draw_readouts(uint32_t* argb, int w, int h, const MVC2_TRAINING_SNAP
     }
 }
 
+static void draw_displays_hud(uint32_t* argb, int w, int h);
+
 void training_displays_draw_hud(uint32_t* argb, int w, int h) {
+    if (menu_game_page_up()) {
+        menu_game_draw(argb, w, h);     /* the page covers the fight: no displays under it */
+        return;
+    }
+    draw_displays_hud(argb, w, h);
+    menu_game_draw(argb, w, h);         /* on the game's first page, the hint to it */
+}
+
+static void draw_displays_hud(uint32_t* argb, int w, int h) {
     MVC2_TRAINING_SNAPSHOT snap;
 
     training_displays_init();

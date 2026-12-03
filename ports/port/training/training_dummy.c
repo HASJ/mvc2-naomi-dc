@@ -192,7 +192,8 @@ static const char* const td_cs_names[] = {
     "SILVER SAMURAI INSTALL",
     "ZANGIEF MECH",
     "COLOSSUS ARMOR",
-    "SPIRAL INSTALL"
+    "SPIRAL INSTALL",
+    "MORRIGAN MIRROR"
 };
 
 static uint32_t td_next_rand(uint32_t frame_hint) {

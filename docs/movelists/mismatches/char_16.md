@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Marrow (16)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Marrow (16): Stand HP `norm_5hp`
 
@@ -13,34 +13,6 @@ Input `5HP`, status OK.
 | rec | 16 | 32 | +16 |
 | hit | Launch | Launch |  |
 | blk | -6 | -22 | -16 |
-
-## Marrow (16): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 2 | - |  |
-| rec | 9 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Marrow (16): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 2 | - |  |
-| rec | 15 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Marrow (16): Bone-merang (LP) `sp_bone:LP`
 

@@ -12,10 +12,10 @@ RES	38	norm_2lk	OK	6	2	2	12	-2	-3
 RES	38	norm_2mk	OK	8	4	4	12	+3	-2	st_from_hit,keep_act,chain
 RES	38	norm_2hk	OK	10	4	4	22	KD	-4	
 RES	38	norm_jlp	OK	3	10	10	12	+11	+10	
-RES	38	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	38	norm_jmp	OK	7	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	38	norm_jhp	OK	9	8	8	18	+18	+13	
 RES	38	norm_jlk	OK	3	10	10	4	+10	+9	
-RES	38	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	38	norm_jmk	OK	6	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	38	norm_jhk	OK	9	9	9	10	+23	+16	
 RES	38	sp_fire:LP	OK	16	1	1	48	Launch	-23	st_from_hit
 RES	38	sp_fire:HP	OK	16	1	1	48	KD	-23	st_from_hit

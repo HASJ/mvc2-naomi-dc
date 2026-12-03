@@ -36,4 +36,4 @@ None.
 
 ## Air versions with an entry of their own
 
-None.
+- Aerial Soul Drain (`sp_jdrain`) beside Soul Drain (`sp_drain`)

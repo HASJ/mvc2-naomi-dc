@@ -12,14 +12,14 @@ RES	01	norm_2lk	OK	7	4	4	8	+0	-1
 RES	01	norm_2mk	OK	9	2	2	23	-6	-11	st_from_hit,keep_act,chain
 RES	01	norm_2hk	OK	12	2	2	34	KD	-14	
 RES	01	norm_jlp	OK	7	4	4	18	+11	+10	keep_rec
-RES	01	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	01	norm_jmp	OK	13	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	01	norm_jhp	OK	14	2	2	14	-	-	keep_rec,whiffed,unblocked,not_air
 RES	01	norm_jlk	OK	7	7	7	8	+11	+10	
-RES	01	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	01	norm_jmk	OK	9	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	01	norm_jhk	OK	13	3	3	14	+16	+11	keep_rec
 RES	01	cmd_4_lp	OK	23	2	2	49	KD	-37	
 RES	01	cmd_j_2lp	OK	15	9	9	45	KD	-32	
-RES	01	cmd_j_8mp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	01	cmd_j_8mp	OK	8	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	01	cmd_j_6hp	OK	12	4	4	14	-	-	keep_rec,whiffed,unblocked,not_air
 RES	01	cmd_j_2hp	OK	10	20	20	0	+18	+13	keep_act,until_land,keep_rec
 RES	01	cmd_j_2lk	OK	9	21	21	0	+18	+13	keep_act,until_land,keep_rec

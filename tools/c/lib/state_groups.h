@@ -1,8 +1,9 @@
 /* state_groups: tools/move_editor/state_groups.py, which arranges every animation and hit row of a character into the rows of the
  * editor's Action / State dropdown (`group_actions`) and into the folders of its move tree (`build_move_tree`).
  *
- * The code is in two files: state_groups.c (the dropdown rows, the name table, the tree's data model and the helpers above
- * `_Builder`) and state_groups_build.c (`_Builder` and `build_move_tree`).
+ * The code is in four files: state_groups.c (the dropdown rows, the name table, the tree's data model and the helpers above
+ * `_Builder`), state_groups_build.c (`_Builder` and `build_move_tree`), state_groups_branch.c (the Ground and Air branches)
+ * and state_groups_shots.c (the groups only a move's shots play).
  *
  * Conventions, as in move_catalog.h:
  *   - Strings are malloc'ed and owned by the structure that holds them, and each structure has a free function. A Python
@@ -226,8 +227,9 @@ SgEntry *state_groups_tree_entry(const SgTree *t, const char *folder, const char
  * game's code:
  *   1. the stance the catalog's stance walks gave it (McState.stance "air", "ground" or "crouch"), else
  *   2. the routines that play it (SgItem.funcs): the move's code dispatches its two versions through a jump table of two
- *      routines `{ X, jX }` (sp_illusion_jmp = { illusion, jillusion }, indexed by the `type` or `routine_2` its command
- *      check sets from pl_stance); a routine only X reaches is ground, one only jX reaches is air, one both reach is both. */
+ *      routines `{ X, jX }` or `{ X_ground, X_air }` (also `X_gnd` or `X_stand`; sp_illusion_jmp = { illusion, jillusion },
+ *      Iron Man's bomb_jmp = { bomb_ground, bomb_air }, indexed by the `type` or `routine_2` its command check or the move
+ *      sets from pl_stance); a routine only X reaches is ground, one only jX reaches is air, one both reach is both. */
 typedef struct {
     StrList ground, air; /* the move's routines each version reaches, depth-first from X and from jX */
     StrList roots;       /* the pairs found: "X" and "jX" in turn */
@@ -316,6 +318,7 @@ typedef struct {
     SgFolder *folders[STATE_GROUPS_N_FOLDERS]; /* in the order of FOLDER_NAMES; owned until build() hands them out */
     SgRefVec claimed_anims;
     McIntVec claimed_rows;            /* sorted, without repeats */
+    const StrMap *char_funcs;         /* the fighter's routines (csrc_parse_functions of src/s_plXX.c), NULL: none */
 } SgBuilder;
 
 /* _Builder(cd, cat, moves, links, throws, throw_kinds, chains). Every pointer must outlive the builder. */
@@ -353,10 +356,56 @@ void state_groups_builder_note_twins(const SgBuilder *b, SgFolder *const *folder
 void state_groups_builder_order_homes(SgBuilder *b);
 void state_groups_mark_shared(SgFolder *const *folders, size_t n);
 
+/* ---- the groups only shots play (state_groups_shots.c) ----
+ * A shot's code may pick its state with a computed number (Shinkuu Hadouken's beam, shl00_01.c:175
+ * `pl_char_set( ew, 25, no )`), which the catalog cannot tie to a state. The tree then gives the move every state of that
+ * group that nothing else lists. The shot files are read through routine_run_shot_src, so a tree of a catalog whose moves
+ * reach a shot file needs calc_root_set. */
+
+/* One `pl_char_set( w, G, A )` call of a shot file. */
+typedef struct {
+    const char *func; /* the routine that holds the call (owned by routine_run_shot_src's cache) */
+    int64_t line;
+    int64_t group;    /* G: a number, or an animation group's name (constants_anim_groups); -1 otherwise */
+    bool group_lit;   /* G is written as a number */
+    bool anim_lit;    /* A is written as a number, `anim` */
+    int64_t anim;
+} SgShotSet;
+typedef VEC(SgShotSet) SgShotSets;
+/* The pl_char_set calls of the routines of the shot file `stem` ("shl00_01"), in file order; empty without the file. */
+SgShotSets state_groups_shot_sets(const char *stem);
+/* The shot file ("shl00_01", "pls1c_02") a routine name starts with; false when it starts with none. */
+bool state_groups_shot_stem(const char *func, char out[9]);
+/* A group G that a routine `m` reaches in a shot file sets with a number that is not a literal, with those routines (a
+ * sorted set). The routines `m` reaches in shot files are those of its walk (McMove.funcs_seen) and, for a shot file the
+ * walk did not enter (it does not follow a set call in a condition: s_pl00.c:1563 `if( shl00_01_set( ... ) == 0 )`),
+ * the routines the work of a set routine called from a reached routine goes through: its `work_func` and what that
+ * reaches by calls and jump tables (routine_run_reach_of). `walked`: one of the routines is in funcs_seen. */
+typedef struct {
+    int64_t group;
+    StrList funcs;
+    bool walked;
+} SgShotGroup;
+typedef VEC(SgShotGroup) SgShotGroups;
+/* By group, ascending. `char_funcs` are the fighter's routines (name -> CFunc *, csrc_parse_functions of src/s_plXX.c),
+ * whose set calls are followed; NULL follows only the set calls of the shot files the walk entered. */
+SgShotGroups state_groups_move_shot_groups(const McMove *m, const StrMap *char_funcs);
+void state_groups_shot_groups_free(SgShotGroups *g);
+/* True when a "move" entry of the folders lists a state of `group` as an item no effect plays. */
+bool state_groups_group_moves_play(SgFolder *const *folders, size_t n, int64_t group);
+/* The pass of build() before the Unlinked folder: for each catalog move and each group G of
+ * state_groups_move_shot_groups that has no home group and that no move entry plays as a non-effect item, the move's entry
+ * gets every state of G the character has and nothing lists yet: "anim" items, effect true, via "shot", funcs the
+ * routines with the call, note "its shot computes the number: any state of group G", in ascending order. The
+ * fighter's routines are b->char_funcs. */
+void state_groups_builder_shot_groups(SgBuilder *b);
+
 /* build_move_tree(root, char_id, cd, cat, moves, links) with every argument given, and the throws, the throw kinds and the chains the
- * Python computes from editor_data and frame_data. `throw_kinds` and `chains` may be NULL. A new tree. */
+ * Python computes from editor_data and frame_data. `throw_kinds` and `chains` may be NULL. `char_funcs`: the fighter's
+ * routines (csrc_parse_functions of src/s_plXX.c), for the groups only a move's shots play; NULL for none. A tree whose
+ * catalog moves reach a shot file reads it (routine_run_shot_src), which needs calc_root_set. A new tree. */
 SgTree *state_groups_build_move_tree(int char_id, const CharSourceData *cd, const McCatalog *cat, const SgEditorMove *moves, size_t nmoves,
                                      const SgLinks *links, const ThrowSpec *specs, size_t nspecs, const SgThrowKinds *throw_kinds,
-                                     const SgChains *chains);
+                                     const SgChains *chains, const StrMap *char_funcs);
 
 #endif

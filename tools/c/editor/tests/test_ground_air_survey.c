@@ -34,6 +34,28 @@ static const McMove *entry_move(const App *app, const SgEntry *e)
     return NULL;
 }
 
+/* Whether another form of the move `m` (the same key before '@', Zangief's sp_lariat beside sp_lariat@mecha) has the state
+ * (g, a) in the catalog. */
+static bool other_form_has(const App *app, const McMove *m, int64_t g, int64_t a)
+{
+    size_t base = strcspn(m->key, "@");
+    for (size_t i = 0; m->form && app->char_catalog && i < app->char_catalog->moves.n; i++) {
+        const McMove *o = app->char_catalog->moves.v[i];
+        if (o == m || !o->form || !strcmp(o->form, m->form) || strcspn(o->key, "@") != base || strncmp(o->key, m->key, base))
+            continue;
+        for (size_t k = 0; k < o->states.n; k++)
+            if (o->states.v[k]->group == g && o->states.v[k]->anim == a) return true;
+    }
+    return false;
+}
+
+static bool entry_lists(const SgEntry *e, int64_t g, int64_t a)
+{
+    for (size_t q = 0; q < e->items.n; q++)
+        if (!strcmp(e->items.v[q]->kind, "anim") && e->items.v[q]->ref[0] == g && e->items.v[q]->ref[1] == a) return true;
+    return false;
+}
+
 static StrMap char_funcs(int id)
 {
     char rel[64];
@@ -164,12 +186,15 @@ static void survey_char(App *app, const char *dir, CharSum *sum)
                     if (!g) strlist_push(&air_only, arms.air.v[k]);
                 }
                 SgRefVec set = state_groups_routine_states(&air_only, &funcs);
-                for (size_t k = 0; k < set.n; k++) {
-                    bool have = false;
-                    for (size_t q = 0; q < e->items.n && !have; q++)
-                        have = !strcmp(e->items.v[q]->kind, "anim") && e->items.v[q]->ref[0] == set.v[k].group &&
-                               e->items.v[q]->ref[1] == set.v[k].anim;
-                    if (have) continue;
+                /* a form whose command check cannot start the air version (Mecha Zangief's Lariats: mecha_lariat_ck
+                 * refuses the air and keeps routine_2 at 0) lists none of its states, and another form of the move does:
+                 * the air version is that form's, not a state this entry lacks */
+                bool form_without_air = m->form != NULL;
+                for (size_t k = 0; k < set.n && form_without_air; k++)
+                    form_without_air = !entry_lists(e, set.v[k].group, set.v[k].anim) &&
+                                       other_form_has(app, m, set.v[k].group, set.v[k].anim);
+                for (size_t k = 0; k < set.n && !form_without_air; k++) {
+                    if (entry_lists(e, set.v[k].group, set.v[k].anim)) continue;
                     char *where = where_listed(t, e, set.v[k].group, set.v[k].anim);
                     sb_printf(&missing, "- %s: `%02lld:%02lld` is set by its air routines but not listed by the entry; the tree "
                                         "lists it in: %s\n",
@@ -237,14 +262,17 @@ static void write_readme(const char *dir, const CharSum *sums, size_t n)
             "1. the stance the catalog's stance walks gave it (`McState.stance`: the move's code tests `pl_stance` or "
             "starts `routine_2` from it), else\n"
             "2. the routines that play it: the move dispatches its two versions through a jump table of two routines "
-            "`{ X, jX }` (`sp_illusion_jmp = { illusion, jillusion }`, indexed by the `type` or `routine_2` its command check "
-            "sets from `pl_stance`). A routine only X reaches is ground, one only jX reaches is air, one both reach (a "
+            "`{ X, jX }` or `{ X_ground, X_air }` (also `X_gnd` or `X_stand`; `sp_illusion_jmp = { illusion, jillusion }`, "
+            "Iron Man's `bomb_jmp = { bomb_ground, bomb_air }`), indexed by the `type` or `routine_2` its command check or "
+            "the move sets from `pl_stance`. A routine only X reaches is ground, one only jX reaches is air, one both reach (a "
             "shared fall or landing) is both. A state no rule places goes into both strips.\n\n"
             "An entry is split when its strip has a ground-only state and an air-only state of the move's own groups (21 "
             "and up): an air-only common state alone, such as the jump fall `01:09` Rogue's Power Drain ends in when she "
             "is in the air, is no air version.\n\n"
             "\"Air states the entry does not list\" are the states the air routines set with `pl_char_set( pl_w, Char_X, n )` "
-            "that the entry lacks. \"Air versions with an entry of their own\" are air versions the code keeps as a move of "
+            "that the entry lacks. A form whose command check cannot start the air version lists none of those states while "
+            "another form of the move does (Mecha Zangief's Lariats: `mecha_lariat_ck` refuses the air and keeps `routine_2` "
+            "at 0); its air version is the other form's, so nothing is reported for it. \"Air versions with an entry of their own\" are air versions the code keeps as a move of "
             "their own (`sp_jhadou` beside `sp_hadou`): those entries were never mixed and stay as they are.\n\n"
             "Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c/build/move_editor_tests.exe "
             "ground_air_survey` from the repository root.\n\n"

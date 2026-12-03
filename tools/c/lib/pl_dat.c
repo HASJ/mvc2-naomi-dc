@@ -595,11 +595,17 @@ typedef struct {
     int w, h;
     const uint8_t *idx;
     bool flip_h, flip_v;
-    const PlPalLine *pal;
+    unsigned attr;
 } Placed;
 
-bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bool flip_h, const int64_t *spr_prm, int64_t form,
-                          PlImage *out)
+/* The cells of one sprite, placed on a canvas whose top-left corner is (min_x, min_y) in the sprite's own coordinates. */
+typedef struct {
+    VEC(Placed) cells;
+    int64_t min_x, min_y, width, height;
+} PlacedSet;
+
+/* collect_placed: the first half of render_sprite, shared with the indexed render. False for Python's None. */
+static bool collect_placed(PlDatArchive *a, int64_t spr_no, PlacedSet *ps)
 {
     int64_t real_no, max_spr;
     size_t so, bytes;
@@ -608,9 +614,7 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
     VEC(Placed) placed = {0};
     int64_t min_x = 1000000000, min_y = 1000000000, max_x = -1000000000, max_y = -1000000000;
     int64_t width, height;
-    uint8_t *buf;
-    double origin_x, origin_y;
-    PlImage cur;
+    memset(ps, 0, sizeof *ps);
     if (spr_no < 0) return false;
     real_no = spr_no & 0x7FFF;
     max_spr = pl_dat_spr_count(a);
@@ -644,7 +648,7 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
         p.idx = cell.idx;
         p.flip_h = (attr & 0x8000) != 0;
         p.flip_v = (attr & 0x4000) != 0;
-        p.pal = pl_dat_palette_line(a, attr, color_idx, true, form);
+        p.attr = attr;
         VEC_PUSH(&placed, p);
         if (ox < min_x) min_x = ox;
         if (oy < min_y) min_y = oy;
@@ -661,9 +665,74 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
         VEC_FREE(&placed);
         return false;
     }
+    ps->cells.v = placed.v;
+    ps->cells.n = placed.n;
+    ps->cells.cap = placed.cap;
+    ps->min_x = min_x;
+    ps->min_y = min_y;
+    ps->width = width;
+    ps->height = height;
+    return true;
+}
+
+bool pl_dat_render_sprite_indexed(PlDatArchive *a, int64_t spr_no, PlIndexed *out)
+{
+    PlacedSet ps;
+    uint32_t *buf;
+    if (!collect_placed(a, spr_no, &ps)) return false;
+    buf = util_xcalloc((size_t)ps.width * (size_t)ps.height, sizeof *buf);
+    for (size_t i = 0; i < ps.cells.n; i++) {
+        const Placed *p = &ps.cells.v[i];
+        uint32_t bank = (p->attr & 0x3FF) >> 4;
+        for (int dy = 0; dy < p->h; dy++) {
+            int sy = p->flip_v ? (p->h - 1 - dy) : dy;
+            size_t src_row = (size_t)sy * (size_t)p->w;
+            size_t dst_row = (size_t)((p->y0 - ps.min_y) + dy) * (size_t)ps.width;
+            for (int dx = 0; dx < p->w; dx++) {
+                int sx = p->flip_h ? (p->w - 1 - dx) : dx;
+                unsigned cidx = p->idx[src_row + (size_t)sx];
+                if (cidx == 0) continue;
+                /* The first part of the list wins an overlap, as in the game: sprite_put (src/sprite.c) draws every part at one z with
+                 * spr_attr 0x400 or 0x1400, depth RD_GREATER (ports/port/nl/nl_sprite.c), so a later part fails the test. */
+                if (buf[dst_row + (size_t)((p->x0 - ps.min_x) + dx)]) continue;
+                buf[dst_row + (size_t)((p->x0 - ps.min_x) + dx)] = (bank << 4) | cidx;
+            }
+        }
+    }
+    VEC_FREE(&ps.cells);
+    out->width = ps.width;
+    out->height = ps.height;
+    out->code = buf;
+    out->origin_x = (double)(-ps.min_x);
+    out->origin_y = (double)(-ps.min_y);
+    return true;
+}
+
+void pl_indexed_free(PlIndexed *img)
+{
+    free(img->code);
+    memset(img, 0, sizeof *img);
+}
+
+bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bool flip_h, const int64_t *spr_prm, int64_t form,
+                          PlImage *out)
+{
+    PlacedSet ps;
+    size_t bytes;
+    int64_t width, height, min_x, min_y;
+    uint8_t *buf;
+    double origin_x, origin_y;
+    PlImage cur;
+    if (!collect_placed(a, spr_no, &ps)) return false;
+    width = ps.width;
+    height = ps.height;
+    min_x = ps.min_x;
+    min_y = ps.min_y;
+    if (!rgba_size(width, height, &bytes)) util_die("render_sprite: image too large");
     buf = util_xcalloc(bytes, 1);
-    for (size_t i = 0; i < placed.n; i++) {
-        const Placed *p = &placed.v[i];
+    for (size_t i = 0; i < ps.cells.n; i++) {
+        const Placed *p = &ps.cells.v[i];
+        const PlPalLine *pal = pl_dat_palette_line(a, p->attr, color_idx, true, form);
         for (int dy = 0; dy < p->h; dy++) {
             int sy = p->flip_v ? (p->h - 1 - dy) : dy;
             size_t src_row = (size_t)sy * (size_t)p->w;
@@ -675,9 +744,11 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
                 PlRgba c;
                 size_t d4;
                 if (cidx == 0) continue;
-                c = p->pal->c[cidx];
+                c = pal->c[cidx];
                 if (c.a == 0) continue;
                 d4 = (dst_row + (size_t)((p->x0 - min_x) + dx)) * 4;
+                /* the first part wins an overlap (see pl_dat_render_sprite_indexed) */
+                if (buf[d4 + 3]) continue;
                 buf[d4] = c.r;
                 buf[d4 + 1] = c.g;
                 buf[d4 + 2] = c.b;
@@ -685,7 +756,7 @@ bool pl_dat_render_sprite(PlDatArchive *a, int64_t spr_no, int64_t color_idx, bo
             }
         }
     }
-    VEC_FREE(&placed);
+    VEC_FREE(&ps.cells);
 
     origin_x = (double)(-min_x);
     origin_y = (double)(-min_y);
@@ -750,6 +821,49 @@ static char *tmp_path_for(const char *target)
     return sb_take(&sb);
 }
 
+uint8_t *pl_dat_assemble(const PlSlice parts[16], size_t *out_len, char *err, size_t err_size)
+{
+    size_t padded_len[16] = {0};
+    uint32_t out_offsets[16] = {0};
+    uint8_t *result;
+    size_t cursor;
+    /* Every part is padded to 32 bytes as it is written (pad32 is idempotent, so this is what the Python's
+     * new_parts padding of parts 5 to 13 followed by the loop's pad32 gives). Parts 4, 14 and 15 are NULL (0)
+     * unless non-empty. */
+    cursor = 0x40;
+    for (int i = 0; i < 16; i++) {
+        if ((i == 4 || i >= 14) && parts[i].len == 0) {
+            out_offsets[i] = 0;
+            continue;
+        }
+        /* Validate every part and the total before allocating or reading any
+         * replacement bytes. The format stores 32-bit offsets. */
+        if ((parts[i].len && !parts[i].ptr) || parts[i].len > UINT32_MAX - 31u) {
+            set_err(err, err_size, "DAT part %d has an invalid size", i);
+            return NULL;
+        }
+        uint64_t padded = ((uint64_t)parts[i].len + 31u) & ~UINT64_C(31);
+        if (padded > UINT32_MAX - cursor || padded > SIZE_MAX - cursor) {
+            set_err(err, err_size, "DAT reconstruction exceeds the offset range at part %d", i);
+            return NULL;
+        }
+        out_offsets[i] = (uint32_t)cursor;
+        padded_len[i] = (size_t)padded;
+        cursor += padded_len[i];
+    }
+    result = util_xcalloc(cursor, 1);
+    for (int i = 0; i < 16; i++) {
+        uint8_t le[4] = {(uint8_t)out_offsets[i], (uint8_t)(out_offsets[i] >> 8), (uint8_t)(out_offsets[i] >> 16),
+                         (uint8_t)(out_offsets[i] >> 24)};
+        memcpy(result + 4 * i, le, 4);
+    }
+    for (int i = 0; i < 16; i++) {
+        if (parts[i].len) memcpy(result + out_offsets[i], parts[i].ptr, parts[i].len);
+    }
+    *out_len = cursor;
+    return result;
+}
+
 int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, PlSlice part7, PlSlice part8, const char *out_path,
                            char *err, size_t err_size)
 {
@@ -757,8 +871,6 @@ int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, 
     unsigned char *raw = util_read_bytes(bin_path, &n);
     uint32_t offsets[16];
     PlSlice given[16];
-    size_t padded_len[16] = {0};
-    uint32_t out_offsets[16] = {0};
     uint8_t *result;
     size_t cursor;
     const char *target = out_path ? out_path : bin_path;
@@ -792,42 +904,9 @@ int64_t pl_dat_patch_pl_dat(const char *bin_path, PlSlice part5, PlSlice part6, 
     given[7] = part7;
     given[8] = part8;
 
-    /* Every part is padded to 32 bytes as it is written (pad32 is idempotent, so this is what the Python's
-     * new_parts padding of parts 5 to 13 followed by the loop's pad32 gives). Parts 4, 14 and 15 are NULL (0)
-     * unless non-empty. */
-    cursor = 0x40;
-    for (int i = 0; i < 16; i++) {
-        if ((i == 4 || i >= 14) && given[i].len == 0) {
-            out_offsets[i] = 0;
-            continue;
-        }
-        /* Validate every part and the total before allocating or reading any
-         * replacement bytes. The format stores 32-bit offsets. */
-        if ((given[i].len && !given[i].ptr) || given[i].len > UINT32_MAX - 31u) {
-            set_err(err, err_size, "DAT part %d has an invalid size", i);
-            free(raw);
-            return -1;
-        }
-        uint64_t padded = ((uint64_t)given[i].len + 31u) & ~UINT64_C(31);
-        if (padded > UINT32_MAX - cursor || padded > SIZE_MAX - cursor) {
-            set_err(err, err_size, "DAT reconstruction exceeds the offset range at part %d", i);
-            free(raw);
-            return -1;
-        }
-        out_offsets[i] = (uint32_t)cursor;
-        padded_len[i] = (size_t)padded;
-        cursor += padded_len[i];
-    }
-    result = util_xcalloc(cursor, 1);
-    for (int i = 0; i < 16; i++) {
-        uint8_t le[4] = {(uint8_t)out_offsets[i], (uint8_t)(out_offsets[i] >> 8), (uint8_t)(out_offsets[i] >> 16),
-                         (uint8_t)(out_offsets[i] >> 24)};
-        memcpy(result + 4 * i, le, 4);
-    }
-    for (int i = 0; i < 16; i++) {
-        if (given[i].len) memcpy(result + out_offsets[i], given[i].ptr, given[i].len);
-    }
+    result = pl_dat_assemble(given, &cursor, err, err_size);
     free(raw);
+    if (!result) return -1;
 
     tmp = tmp_path_for(target);
     if (!util_write_bytes(tmp, result, cursor)) {

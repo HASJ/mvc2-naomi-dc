@@ -2322,6 +2322,18 @@ static void test_whole_move_preview_preserves_raw_editor(App *app)
         TKC(app->tk, app->btn_preview_move, "invoke");
         CHECK_INT_EQ(app_move_preview_total(app), 114);
         CHECK_INT_EQ(app_move_preview_tick(app), 0);
+        char *countdown = app_move_preview_countdown_text(app, 0);
+        CHECK(countdown == NULL);
+        free(countdown);
+        const char *expected = "Held by legion_move: timer0 = 8 (s_pl05.c:2872), ends s_pl05.c:2885";
+        bool found_countdown = false;
+        for (int64_t tick = 1; tick < app_move_preview_total(app); tick++) {
+            countdown = app_move_preview_countdown_text(app, tick);
+            found_countdown = countdown && !strcmp(countdown, expected);
+            free(countdown);
+            if (found_countdown) break;
+        }
+        CHECK(found_countdown);
         app_move_preview_seek(app, 100);
         CHECK_INT_EQ(app_move_preview_tick(app), 100);
         app_move_preview_seek(app, 9999);

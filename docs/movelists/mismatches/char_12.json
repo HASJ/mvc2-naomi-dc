@@ -2,27 +2,6 @@
   {
     "char": "12",
     "name": "Hayato",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "10",
-      "act": "4",
-      "rec": "14",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "12",
-    "name": "Hayato",
     "move_id": "cmd_6_hp",
     "move": "Forward + standing HP",
     "input": "6+HP",

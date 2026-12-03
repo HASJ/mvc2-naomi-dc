@@ -39,7 +39,17 @@ typedef struct HIT_DATA {
 	Uint8	abyss_jug;	/* 017: what it adds to the Abyss's armour instead of jug, 0 for jug */
 	Uint8	hit_cnt;	/* 018: the hits it counts for, 0 for one */
 	Uint8	cpu_answer_no;	/* 019: the computer's answer to the attack, a record of its cpu_answer_adrs data */
-	Uint8	unk_1a[0x1c - 0x1a];
+	/* 01a: the last two bytes; a row's `{ 0, 0 }` fills the array. stun_add is this fork's: the frames a
+	   grounded victim's hit stun is lengthened by (dm_zuri holds the damage animation's last frame that long);
+	   0 changes nothing. Blocks, air hits and throws never read it, and neither does a hit by a normal the attacker chained
+	   into from another normal (PLAYER_WORK.nml_chained): only the first normal of a ground string lengthens the stun. */
+	union {
+		Uint8	unk_1a[0x1c - 0x1a];
+		struct {
+			Uint8	stun_add;	/* 01a: frames added to a grounded victim's hit stun, 0 none */
+			Uint8	unk_1b;		/* 01b */
+		};
+	};
 } HIT_DATA;
 
 /* HIT_DATA's damage_type: the reaction (dm_no) and how the knock-back goes; ZU, BU_O and AS in Capcom's tables are reactions 0, 1 and 4 */

@@ -38,10 +38,16 @@ struct RrxWorkFx {
     int kind;
     RrWork *before;
     RrWork *behind;
+    /* A lost work stays in the game's list where the run no longer holds it: the neighbour link next to it is not known
+     * (before_w / behind_w read as unknown), though the run's own links skip it. */
+    bool before_unknown;
+    bool behind_unknown;
     bool linked;
     bool hit_zero;
     bool in_hit_list;
     RrWork *own; /* EF_WK( ew )->work */
+    int32_t track;           /* its index in RrxFx.tracks (preview only), -1 without one */
+    int32_t off_screen_tick; /* the last pass its screen check answered 0; 0 before one */
 };
 
 typedef VEC(RrWork *) RrxWorkVec;
@@ -57,6 +63,8 @@ typedef struct RrxFile {
     StrMap defines;         /* name -> int64_t */
     bool anchored;
     StrMap int_tables;      /* name -> CItem * */
+    StrMap int_tables_pv;   /* a preview's view of int_tables (rrx_preview_tables): flat two-dimensional tables nested, and
+                             * the pointer tables whose entries name such rows or tables */
     CalcSet *lw_macros;     /* SHLxx_yy_LW / PLSxx_yy_LW macros */
     char *stripped;         /* comment-stripped src/<stem>.c text */
 } RrxFile;
@@ -80,6 +88,7 @@ typedef struct RrxEffectHit {
 struct RrxFx {
     RrWork *top[RRX_W_DM + 1]; /* engine work-list indices */
     RrWork *end[RRX_W_DM + 1];
+    bool hidden[RRX_W_DM + 1]; /* the list holds lost works only: the run holds none of its works, the game does */
     VEC(RrxSpawned) spawned;
     CalcSet *lost;
     CalcSym preview_released_line; /* sole Web Throw line has committed its terminal miss */
@@ -98,6 +107,10 @@ struct RrxFx {
     const StrMap *base_consts;
     StrMap consts;  /* stem -> StrMap * (malloc'ed) */
     StrMap statics; /* stem -> CalcMap * (malloc'ed) */
+    /* preview only: the shot tracks and the fighter's positions; rrx_result moves them into the result */
+    RrShotTrackVec tracks;
+    RrPosTickVec fighter_pos;
+    CalcSym cur_set; /* the set routine rrx_on_spawn is running; NULL outside one */
 };
 typedef struct RrxFx RrxFx;
 
@@ -114,11 +127,16 @@ const StrMap *routine_run_effects_hit_work_defines(void);
 const RrxFile *routine_run_effects_file(const char *stem);
 /* anchored(text): whether a file's works stand at master->pos.x plus a bounded DOT_X offset. */
 bool routine_run_effects_anchored(const char *text);
+/* func_home(name): the effect file (src/shlXX_*.c or src/plsXX_*.c, XX the character of the name) that defines the
+ * routine name and does not make it static, or NULL. Cached for the process. */
+const RrxFile *routine_run_effects_func_home(const char *name);
 /* const_writes(stem, member): unique integer constants written to `->member`, or NULL when any write is non-const
  * or stem is missing. Cached for the process. */
 const IntVec *routine_run_effects_const_writes(const char *stem, const char *member);
-/* lw_writers(char_id): fighter local-work member -> CalcSet * of writer stems. Cached for the process. */
-const StrMap *routine_run_effects_lw_writers(int char_id);
+/* lw_writers(char_id, typed): fighter local-work member -> CalcSet * of writer stems. Cached for the process. With
+ * typed, a write through a pointer the file declares only as another *_LOCAL_W type (shl06_01.c: SHL06_01_LOCAL_W *lw)
+ * is that work's own local, not the fighter's, and does not count. */
+const StrMap *routine_run_effects_lw_writers(int char_id, bool typed);
 
 /* ---- internal helpers shared between routine_run_effects.c and routine_run_effects_walk.c ---- */
 
@@ -128,8 +146,14 @@ CalcVal rrx_efwk_new(RrMachine *m, RrWork *ew);
 void rrx_sync_master(RrMachine *m);
 void rrx_refresh(RrMachine *m, RrxFx *fx);
 void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why);
+/* Closes w's open track (a no-op without one, or when it is closed already); why only for RR_SHOT_LOST. */
+void rrx_track_close(RrMachine *m, RrxFx *fx, RrWork *w, RrShotEnd end, const char *why);
+/* Records one pass (preview only): a tick for every linked work with an open track, and the fighter's
+ * position when fighter is true. Reads no float a work does not already hold. */
+void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter);
 RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode);
 void rrx_unlink(RrxFx *fx, RrWork *w);
+void rrx_mark_lost_neighbours(RrxFx *fx, RrWork *w);
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
 bool rrx_stopped(const RrMachine *m);
 RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,
@@ -144,6 +168,10 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out);
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+/* get_2d_pos (src/o_sub1.c:63-92, src/scr.c:316-392): projects w->pos to the 640x480 screen when the preview holds the
+ * camera and work position; returns false with *why_out naming what is missing otherwise. */
+bool rrx_preview_project_2d(RrMachine *m, RrWork *w, bool need_x, bool need_y, float *sx_out, float *sy_out,
+                            const char **why_out);
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 
 RrStatus rrx_on_start(RrMachine *m);
@@ -152,5 +180,13 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick);
 RrStatus rr_lunch_no_contact(RrMachine *m, RrWork *w);
 RrStatus rr_camera_no_contact(RrMachine *m, RrWork *w);
 void rrx_result(RrMachine *m, RrRoutineRun *res);
+
+/* The tail (preview only): the passes after the fighter's move ended on which a shot is still alive. */
+#define RRX_TAIL_LIMIT 600
+/* Steps the shot works alone after the fighter's move ended at call t (calls t, t + 1, ... up to RRX_TAIL_LIMIT
+ * passes), recording each pass in the shot tracks; a track still open after the last pass ends RR_SHOT_CUT. Does
+ * nothing for a move with its own tail (Hyper Grav, Killer Bee Assault, Maximum Spider, the coil, Heal) or a throw or
+ * combo model. Never fails the run, and leaves every other field of the run's result as it was. */
+void rrx_shot_tail(RrMachine *m, int32_t t);
 
 #endif

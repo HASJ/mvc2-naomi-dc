@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Ruby Heart (13)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
-
-## Ruby Heart (13): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 3 | - |  |
-| rec | 16 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Ruby Heart (13): Schwarzaile (LP) `sp_schwarz:LP`
 

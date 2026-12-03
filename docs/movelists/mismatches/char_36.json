@@ -2,27 +2,6 @@
   {
     "char": "36",
     "name": "Thanos",
-    "move_id": "norm_jmp",
-    "move": "Jump MP",
-    "input": "j.MP",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "7",
-      "act": "8",
-      "rec": "8",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "36",
-    "name": "Thanos",
     "move_id": "sp_sphere:LK",
     "move": "Death Sphere (LK)",
     "input": "236+LK",

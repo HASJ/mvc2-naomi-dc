@@ -226,7 +226,7 @@ static int64_t count_re(const char *pattern, const char *s)
     return n;
 }
 
-/* "src/pl_sub.c" of "src/pl_sub.c:123" */
+/* "src/pl_sub.c" of "src/pl_sub.c:125" */
 static bool site_file_is(const char *site, const char *file)
 {
     const char *c = strchr(site, ':');

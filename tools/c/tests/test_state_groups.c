@@ -639,7 +639,7 @@ static void run_builder_case(const World *w, const char *op, const PyJson *a, St
     } else if (!strcmp(op, "build")) {
         /* the last line of build_move_tree, MoveTree(char_id, _Builder(...).build()), with the world's inputs */
         SgTree *t = state_groups_build_move_tree((int)w->cd.char_id, &w->cd, w->cat, w->moves.v, w->moves.n, &w->links, w->specs.v, w->specs.n,
-                                                 &w->kinds, &w->chains);
+                                                 &w->kinds, &w->chains, NULL);
         dump_groups_put_tree(sb, t);
         put_methods(sb, t, jget(a, "parts"));
         state_groups_tree_free(t);

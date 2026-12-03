@@ -66,6 +66,7 @@ typedef struct MVC2_TR_FIGHTER {
     float         x, y;              /* stage coordinates */
     unsigned short anim_no;          /* the animation pl_char_set() last set: group << 8 | number (CHAR_NO). A chained normal is
                                         a new animation; a later atck_no change inside one animation keeps the same value */
+    unsigned char shot_dash_cnt;     /* Morrigan (char_no 3) only, else 0: the dash cancels out of her shot moves made in this combo (PL03_SHOT_DASH_COMBO_MAX is the limit) */
 } MVC2_TR_FIGHTER;
 
 typedef struct MVC2_TR_SIDE {
@@ -140,7 +141,8 @@ typedef enum MVC2_TR_CHAR_STATE {
     MVC2_CS_SILVER_SAMURAI_INSTALL = 7,/* a = 0 off / 1 fire / 2 ice / 3 thunder */
     MVC2_CS_ZANGIEF_MECH = 8,          /* a = 0 off / 1 on */
     MVC2_CS_COLOSSUS_ARMOR = 9,        /* a = 0 off / 1 on */
-    MVC2_CS_SPIRAL_INSTALL = 10        /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_SPIRAL_INSTALL = 10,       /* a = 0 off / 1 power / 2 speed / 3 maxspeed */
+    MVC2_CS_MORRIGAN_MIRROR = 11       /* a = 0 off / 1 on (Mirror Image, at no gauge cost) */
 } MVC2_TR_CHAR_STATE;
 
 typedef struct MVC2_TRAINING_API {
@@ -168,6 +170,16 @@ typedef struct MVC2_TRAINING_API {
     /* ABI 6: the headless movelist measurement stops the speed-rate catch-up ticks (Turbo), so one displayed frame is
        one game tick. Cleared whenever the game is not in a training fight; no other code sets it. */
     void (*set_turbo_bypass)(int on);
+
+    /* ABI 7: the training menu's page of the port's training options (src/pl_sw.c training_menu_5, opened with right
+       on its first page). menu_page returns what was up since the last call (0 nothing, 1 the menu's first page, 2
+       the page), the page's tab and row, and the MVC2_TR_MENU_* keys pressed on the row, then clears them;
+       menu_page_set gives each tab's rows (row 0, the tab row, included; no tabs keeps the page shut) and, with
+       back, has the page close. Called each frame by ports/port/sdl/menu_sdl.c (menu_game_poll). */
+    int  (*menu_page)(int* tab, int* row, int* keys);
+    void (*menu_page_set)(const int* rows, int tabs, int back);
 } MVC2_TRAINING_API;
+
+enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };
 
 #endif

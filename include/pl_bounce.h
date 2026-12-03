@@ -14,6 +14,7 @@ extern void pl_bounce_reset_all( void );
 extern void pl_bounce_combo_reset( const PLAYER_WORK *pl_w );
 extern int pl_bounce_on_damage_pre( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNCE_PROP *prop_out, Uint8 *no_fly_screen_out );
 extern void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNCE_PROP prop, Uint8 no_fly_screen );
+extern int pl_bounce_on_catch_release( PLAYER_WORK *dm_w );
 extern int pl_bounce_dm_move( PLAYER_WORK *pl_w );
 
 #endif

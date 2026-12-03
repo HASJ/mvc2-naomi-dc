@@ -224,7 +224,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	atck_type_set( pl_w ) ;
 	id = nml_id( pl_w->pl_stance, pl_w->atck_pk, no, nml_dir_cls( pl_w ) ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
-	nml_atck_set( pl_w ) ;
+	pl_w->nml_chained = pl_w->act_st == N_NML_ATCK ; nml_atck_set( pl_w ) ;	/* nml_chained: the act before this normal is a normal, so it is a chain (or a rule's cancel) */
 	nml_used_set( pl_w, id ) ;
 	return 1 ;
 }

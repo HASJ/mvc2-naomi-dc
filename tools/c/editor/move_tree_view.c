@@ -87,6 +87,10 @@ StrList mtv_item_terms(const SgItem *item)
         strlist_push(&terms, "version");
         push_fmt_lower(&terms, "version %s", item->name ? item->name : "");
         push_lower(&terms, item->key);
+    } else if (!strcmp(item->kind, "shot")) {
+        strlist_push(&terms, "shot");
+        push_fmt_lower(&terms, "shot %s", item->key ? item->key : "");
+        push_lower(&terms, item->key);
     } else if (!strcmp(item->kind, "branch")) {
         strlist_push(&terms, "branch");
         push_lower(&terms, item->key);
@@ -270,6 +274,7 @@ MtvMatches mtv_match_list(const SgTree *tree, const char *query, size_t limit)
                 const char *kind = !strcmp(it->kind, "hit")      ? "hit row"
                                    : !strcmp(it->kind, "ver")    ? "version"
                                    : !strcmp(it->kind, "branch") ? "branch"
+                                   : !strcmp(it->kind, "shot")   ? "shot"
                                                                  : "animation";
                 sb_init(&sb);
                 sb_printf(&sb, "%s  /  %s  /  %s: %s  (%s)", mf->folder->name ? mf->folder->name : "", elabel, kind,
@@ -573,7 +578,8 @@ static void insert_item_row(MoveTreeView *v, const char *parent, const char *ind
 {
     Tkc *tk = v->tk;
     bool is_branch = !strcmp(it->kind, "branch");
-    const char *pfx = !strcmp(it->kind, "hit")  ? "hit  "
+    const char *pfx = !strcmp(it->kind, "hit")   ? "hit  "
+                      : !strcmp(it->kind, "shot") ? "shot  "
                       : !strcmp(it->kind, "ver") ? "version  "
                       : it->effect               ? "fx  "
                                                  : "";
@@ -955,4 +961,11 @@ bool move_tree_view_row(const MoveTreeView *v, const char *iid, const SgEntry **
     if (entry) *entry = r->entry;
     if (item) *item = r->item;
     return true;
+}
+
+const char *move_tree_view_find_item(const MoveTreeView *v, const SgItem *item)
+{
+    for (size_t i = 0; item && i < v->rows.n; i++)
+        if (v->rows.v[i].item == item) return v->rows.v[i].iid;
+    return NULL;
 }

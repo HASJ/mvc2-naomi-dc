@@ -28,6 +28,23 @@ extern void pause_bg_set( void ) ;
 extern void pause_win_set( void ) ;
 extern void pause_cursor_set( void ) ;
 
+#ifdef HOST_PORT
+/* The port's page of its training options (F1's TRAINING DISPLAYS and TRAINING DUMMY), opened with right on the
+   first page once the port has said its rows. The page keeps its tab in cursor2 and its line in cursor3 and reads
+   the pad; the port reads them through the training API (src/dc/training_api.c, menu_page), draws the page and
+   changes the options with the same calls as F1 (ports/port/sdl/menu_sdl.c, menu_game_*), so both menus show one
+   value. */
+#define TRAINING_PORT_PAGE	5	/* its page, a routine of training_menu */
+#define TRAINING_PORT_DISP	6	/* its menu_disp: none of the game's windows */
+extern int tr_menu_tabs( void ) ;				/* 0 until the port says them */
+extern int tr_menu_rows( int tab ) ;
+extern void tr_menu_shown( int what, int keys ) ;	/* 1 the first page, 2 the port's page, and its line's keys */
+extern int tr_menu_back( void ) ;				/* 1 once when the port's BACK line was chosen */
+#define TR_MENU_LEFT	1
+#define TR_MENU_RIGHT	2
+#define TR_MENU_ENTER	4
+#endif
+
 static void pause_end( PAUSE_WORK *w ) ;
 static void pause_menu( PAUSE_WORK *w, int side ) ;
 static void pause_quit( PAUSE_WORK *w, int side ) ;
@@ -1030,11 +1047,28 @@ static void training_menu_0( TRAINING_WORK *tw, int side )
 			training_rule_set( tw ) ;
 			tw->step[0] = tw->step[1] = 0 ;
 			na_req( 3 ) ;
+#ifdef TRAINING_PORT_PAGE
+		} else if( ( sw_work[side].on & KEY_RIGHT ) && tr_menu_tabs() ){
+			tw->step[0] ++ ;
+			tw->step[1] = TRAINING_PORT_PAGE ;
+			na_req( 2 ) ;
+			fade_set( 0xff000000, 10, 1 ) ;
+#endif
 		}
+#ifdef TRAINING_PORT_PAGE
+		if( tw->step[0] == 2 && tr_menu_tabs() ) tr_menu_shown( 1, 0 ) ;	/* the port's hint to its page */
+#endif
 		break ;
 	case 3 :
 		if( fade_cnt() ) break ;
 		switch( tw->step[1] ){
+#ifdef TRAINING_PORT_PAGE
+		case TRAINING_PORT_PAGE :
+			tw->menu_disp = TRAINING_PORT_DISP ;
+			tw->page = TRAINING_PORT_PAGE ;
+			tw->cursor2 = tw->cursor3 = 0 ;
+			break ;
+#endif
 		case 0 :
 			tw->menu_disp = 0 ;
 			training_rule_set( tw ) ;
@@ -1395,6 +1429,62 @@ static void training_menu_4( TRAINING_WORK *tw, int side )
 	}
 }
 
+#ifdef TRAINING_PORT_PAGE
+/*==============================================================*/
+/*			The port's page: F1's training options				*/
+/*==============================================================*/
+static void training_menu_5( TRAINING_WORK *tw, int side )
+{
+	Sint8 old ;
+	int rows, tabs, keys ;
+
+	keys = 0 ;
+	tabs = tr_menu_tabs() ;
+	switch( tw->step[0] ){
+	case 0 :
+		tw->step[0] ++ ;
+		fade_set( 0xff000000, 10, FADE_IN ) ;
+		break ;
+	case 1 :
+		if( !fade_cnt() ) tw->step[0] ++ ;
+		break ;
+	case 2 :
+		if( tr_menu_back() || !tabs || ( sw_work[side].on & KEY_HK ) ){
+			tw->step[0] ++ ;	/* HK, or the port's BACK line */
+			fade_set( 0xff000000, 10, 1 ) ;
+			na_req( 3 ) ;
+			break ;
+		}
+		tw->cursor2 = ( tw->cursor2 + tabs ) % tabs ;
+		rows = tr_menu_rows( tw->cursor2 ) ;
+		if( rows < 1 ) rows = 1 ;
+		old = tw->cursor3 ;
+		if( ( sw_work[side].on | sw_work[side].rep ) & KEY_UP ) tw->cursor3 -- ;
+		if( ( sw_work[side].on | sw_work[side].rep ) & KEY_DOWN ) tw->cursor3 ++ ;
+		tw->cursor3 = ( tw->cursor3 + rows ) % rows ;
+		if( old != tw->cursor3 ) na_req( 1 ) ;
+		if( ( sw_work[side].on | sw_work[side].rep ) & KEY_LEFT ) keys = TR_MENU_LEFT ;
+		else if( ( sw_work[side].on | sw_work[side].rep ) & KEY_RIGHT ) keys = TR_MENU_RIGHT ;
+		if( sw_work[side].on & decide_sw_get( side ) ) keys |= TR_MENU_ENTER ;
+		if( !keys ) break ;
+		if( !tw->cursor3 ){
+			tw->cursor2 = ( tw->cursor2 + ( ( keys & TR_MENU_LEFT ) ? -1 : 1 ) + tabs ) % tabs ;	/* the tab line */
+			keys = 0 ;
+		}
+		na_req( ( keys & TR_MENU_ENTER ) ? 2 : 4 ) ;
+		break ;
+	case 3 :
+		if( !fade_cnt() ){
+			tw->page = 0 ;
+			tw->menu_disp = 1 ;
+			tw->step[0] = tw->step[1] = 0 ;
+		}
+		return ;
+	}
+	tr_menu_shown( 2, keys ) ;
+}
+#endif
+
 /*==============================================================*/
 /*			The training menu, each frame: its page				*/
 /*==============================================================*/
@@ -1406,6 +1496,9 @@ static void training_menu( PAUSE_WORK *w, TRAINING_WORK *tw )
 		training_menu_2,
 		training_menu_3,
 		training_menu_4,
+#ifdef TRAINING_PORT_PAGE
+		training_menu_5,
+#endif
 	} ;
 	int side ;
 

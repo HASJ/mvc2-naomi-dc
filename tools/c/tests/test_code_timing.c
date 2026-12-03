@@ -12,7 +12,7 @@
  * RepoIndexAliasTests.test_an_alias_or_a_cast_of_the_parameter_counts, and the three RefineTests) and the sweep of
  * EveryInitTests, with the Python's literals.
  *
- * Some answers pin line numbers of src/s_pl27.c, which move whenever that file gains or loses lines. Run with CT_REPIN=1
+ * Some answers pin source line numbers, which move when the source files gain or lose lines. Run with CT_REPIN=1
  * to rewrite, in ct_cases.inc, the line numbers of every case whose answer differs from the file only in them; then
  * build and run again (the compiled array still holds the old numbers). */
 #include <stdio.h>

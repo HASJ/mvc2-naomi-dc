@@ -12,10 +12,10 @@ RES	28	norm_2lk	OK	6	4	4	11	+1	+0
 RES	28	norm_2mk	OK	7	4	4	21	-6	-11	st_from_hit,keep_act,chain
 RES	28	norm_2hk	OK	12	4	4	28	KD	-14	
 RES	28	norm_jlp	OK	4	7	7	10	+10	+9	air_low
-RES	28	norm_jmp	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0b00
+RES	28	norm_jmp	OK	9	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	28	norm_jhp	OK	13	5	5	21	+16	+11	
 RES	28	norm_jlk	OK	4	8	8	12	+8	+7	air_low
-RES	28	norm_jmk	RANGE_UNPROVEN	-	-	-	-	-	-	chain_not_air,first=0c00
+RES	28	norm_jmk	OK	8	0	0	0	-	-	st_from_hit,keep_act,keep_rec,chain,air_dummy
 RES	28	norm_jhk	OK	9	8	8	14	+15	+10	
 RES	28	throw_j_4_6_hk	SKIP	-	-	-	-	-	-	
 RES	28	sp_card:LP	OK	23	1	1	26	KD	-6	st_from_hit

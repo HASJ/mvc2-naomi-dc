@@ -34,7 +34,8 @@ Another folder can be set in `mvc2.cfg` (`dc = ...`) or given on the command lin
 
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
   or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD,
-  `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`.
+  `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`. In training, the game's own pause menu has these two pages too:
+  on its `TRAINING MENU` page press Right (see "Training Dummy" below).
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast, in a build with `-DMVC2_ARCADE=ON` that found both versions' data.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
@@ -98,7 +99,11 @@ arcade build keeps its settings and book-keeping in `eeprom.bin` and `backup.bin
 ## Training Dummy (`F1 -> TRAINING DUMMY >`)
 
 In Dreamcast training mode (`--training` or Training from the game menu), `F1 -> TRAINING DUMMY >` has three
-sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row):
+sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row). The game's own pause menu has the same options: pause with
+Start, open `TRAINING MENU`, and press Right. Its `PAGE` row picks `TRAINING DISPLAYS`, `DUMMY: SCRIPTED`,
+`DUMMY: RECORDINGS` or `DUMMY: CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
+and HK goes back. A change made there shows in F1 and the other way round. Recording and playback cannot start
+while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
 
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
   authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`

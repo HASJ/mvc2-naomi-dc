@@ -1,20 +1,6 @@
 # Computed versus measured mismatches: Captain America (0b)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
-
-## Captain America (0b): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 7 | - |  |
-| rec | 12 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+7 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Captain America (0b): Shield Slash (HP) `sp_slash:HP`
 

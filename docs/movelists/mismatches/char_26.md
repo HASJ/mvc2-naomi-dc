@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: M. Bison (26)
 
-12 move(s) where the in-game measurement differs from the computed frame data.
-
-## M. Bison (26): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 2 | - |  |
-| rec | 12 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## M. Bison (26): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 7 | - |  |
-| act | 6 | - |  |
-| rec | 12 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## M. Bison (26): Psycho Shot (LP) `sp_shot:LP`
 

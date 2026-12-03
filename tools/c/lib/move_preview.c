@@ -10,6 +10,13 @@
 void move_preview_free(MovePreview *p)
 {
     VEC_FREE(&p->spans);
+    VEC_FREE(&p->countdowns);
+    for (size_t i = 0; i < p->shots.n; i++) VEC_FREE(&p->shots.v[i].ticks);
+    VEC_FREE(&p->shots);
+    VEC_FREE(&p->fighter_pos);
+    p->tail = 0;
+    p->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
+    p->shots_anchor_why = NULL;
     p->total = 0;
     p->separate_flash = 0;
     p->forward = false;
@@ -50,20 +57,105 @@ static bool append_tick(const FdPlDatCharData *data, const RrRunTick *t, MovePre
     return true;
 }
 
+static void countdowns_from_run(const RrRoutineRun *run, const int32_t *starts, MovePreview *out)
+{
+    for (size_t i = 0; i < run->countdowns.n; i++) {
+        const RrCountdown *c = &run->countdowns.v[i];
+        if (c->steps < 2 || c->value <= 1 || c->set_tick < 1 || c->set_tick > run->total ||
+            c->end_tick < c->set_tick) continue;
+        bool ends_state = c->ends_routine || c->end_tick >= run->total;
+        for (size_t j = 0; !ends_state && j < run->states.n; j++)
+            ends_state = run->states.v[j].tick == c->end_tick;
+        if (!ends_state) continue;
+
+        int32_t end = c->end_tick < run->total ? c->end_tick : run->total;
+        int32_t held = c->end_tick > run->total ? run->total : c->end_tick - 1;
+        if (held < c->set_tick) held = c->set_tick;
+        const RrRunTick *state = &run->ticks.v[held - 1];
+        MovePreviewCountdown mark = {
+            .field = c->field, .file = c->file, .set_func = c->set_func, .end_func = c->end_func,
+            .value = c->value, .set_line = c->set_line, .end_line = c->end_line,
+            .first_tick = starts[c->set_tick - 1], .last_tick = starts[end] - 1,
+            .group = state->group, .anim = state->anim,
+        };
+        VEC_PUSH(&out->countdowns, mark);
+    }
+}
+
+/* A run tick on the preview's clock: a call of the move goes to the first preview tick of that call (a hyper flash's
+ * freeze frames follow it), a call past the move's end to the ticks after total. -1 for a tick before the move. */
+static int32_t preview_tick(const RrRoutineRun *run, const int32_t *starts, const MovePreview *out, int32_t r)
+{
+    if (r < 1) return -1;
+    if (r <= run->total) return starts[r - 1];
+    return out->total + (r - run->total - 1);
+}
+
+static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MovePreview *out)
+{
+    int32_t last = -1;
+    for (size_t i = 0; i < run->fighter_pos.n; i++) {
+        const RrPosTick *p = &run->fighter_pos.v[i];
+        if (p->tick < 1 || p->tick > run->total) continue; /* a hand-written tail's passes are not the move's */
+        MovePreviewPos q = {starts[p->tick - 1], p->x_known, p->y_known, p->x, p->y, p->dir};
+        if (out->fighter_pos.n && out->fighter_pos.v[out->fighter_pos.n - 1].tick >= q.tick) continue;
+        VEC_PUSH(&out->fighter_pos, q);
+    }
+    for (size_t i = 0; i < run->shot_tracks.n; i++) {
+        const RrShotTrack *t = &run->shot_tracks.v[i];
+        MovePreviewShot s = {0};
+        s.stem = t->stem;
+        s.set_func = t->set_func;
+        s.why = t->why;
+        s.end = t->end;
+        for (size_t k = 0; k < t->ticks.n; k++) {
+            const RrShotTick *r = &t->ticks.v[k];
+            int32_t pt = preview_tick(run, starts, out, r->tick);
+            if (pt < 0 || (s.ticks.n && s.ticks.v[s.ticks.n - 1].tick >= pt)) continue;
+            MovePreviewShotTick q = {pt, r->row, r->box_no, r->x_known, r->y_known, r->x, r->y, r->dir,
+                                     r->scale_x_known, r->scale_y_known, r->rot_known, r->rot_ofs_known,
+                                     r->scale_x, r->scale_y, r->rot, r->rot_ofs_x, r->rot_ofs_y};
+            VEC_PUSH(&s.ticks, q);
+        }
+        if (!s.ticks.n) {
+            /* A work made and dropped inside one pass, before it was ever recorded: it was alive on its spawn
+             * tick, at a place the run does not know. */
+            int32_t pt = preview_tick(run, starts, out, t->spawn_tick);
+            MovePreviewShotTick q = {pt < 0 ? 0 : pt, -1, -1, false, false, 0.0f, 0.0f, -1, false, false, false, false,
+                                     0.0f, 0.0f, 0, 0, 0};
+            VEC_PUSH(&s.ticks, q);
+        }
+        s.first_tick = s.ticks.v[0].tick;
+        s.last_tick = s.ticks.v[s.ticks.n - 1].tick;
+        if (s.last_tick > last) last = s.last_tick;
+        VEC_PUSH(&out->shots, s);
+    }
+    out->tail = last - (out->total - 1) > 0 ? last - (out->total - 1) : 0;
+}
+
 bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
                            int64_t freeze, MovePreview *out)
 {
     *out = (MovePreview){0};
     if (!data || !run || run->total <= 0 || run->ticks.n != (size_t)run->total) return false;
     if (run->freeze_ticks.n > (size_t)(INT32_MAX - run->total)) return false;
+    int32_t *starts = run->countdowns.n || run->shot_tracks.n || run->fighter_pos.n ?
+        util_xcalloc(run->ticks.n + 1, sizeof *starts) : NULL;
     size_t flash = 0;
     for (size_t i = 0; i < run->ticks.n; i++) {
+        if (starts) starts[i] = out->total;
         const RrRunTick *t = &run->ticks.v[i];
         if (t->tick != (int32_t)i + 1 || !append_tick(data, t, out)) goto bad;
         while (flash < run->freeze_ticks.n && run->freeze_ticks.v[flash].tick == t->tick)
             if (!append_tick(data, &run->freeze_ticks.v[flash++], out)) goto bad;
     }
     if (flash != run->freeze_ticks.n) goto bad;
+    if (starts) {
+        starts[run->ticks.n] = out->total;
+        countdowns_from_run(run, starts, out);
+        shots_from_run(run, starts, out);
+        free(starts);
+    }
     /* The calculator can skip an unstepped hyper flash, during which some
      * sprites actually animate. Do not invent those frames or stretch a pose
      * to fill the omitted interval. Report the separate flash duration. */
@@ -73,8 +165,96 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
     out->maximum = run->maximum;
     return true;
 bad:
+    free(starts);
     move_preview_free(out);
     return false;
+}
+
+static bool same_states(const RrRunStateVec *a, const RrRunStateVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const RrRunState *x = &a->v[i], *y = &b->v[i];
+        if (x->tick != y->tick || x->group != y->group || x->anim != y->anim || x->first_row != y->first_row ||
+            x->normal_continuation != y->normal_continuation) return false;
+    }
+    return true;
+}
+
+static bool same_ticks(const RrRunTickVec *a, const RrRunTickVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const RrRunTick *x = &a->v[i], *y = &b->v[i];
+        if (x->tick != y->tick || x->group != y->group || x->anim != y->anim || x->row != y->row ||
+            x->box_no != y->box_no) return false;
+    }
+    return true;
+}
+
+/* The shots run: when the ordinary run made shot tracks and does not know where the fighter stands, run the move
+ * once more with the fighter at its round-start x (RrRunOpts.preview_anchor_start) and take the shots, the fighter's
+ * positions and the tail from that run, only if it plays the same move (total, states, ticks and freeze ticks equal).
+ * Every other field of out stays the ordinary run's. */
+static void anchor_shots(const FdPlDatCharData *data, const GenState *states, size_t n_states, const PyJson *routines,
+                         const GenRunOpts *opts, const RrRoutineRun *run, MovePreview *out)
+{
+    out->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
+    out->shots_anchor_why = NULL;
+    if (!run->shot_tracks.n) return;
+    if (run->fighter_pos.n && run->fighter_pos.v[0].x_known) {
+        out->shots_anchor_why = calc_sym("x known");
+        return;
+    }
+    GenRunOpts o = *opts;
+    o.preview_anchor_start = true;
+    RrRoutineRun second = {0};
+    MovePreview tmp = {0};
+    size_t log_start = code_timing_unknown_log.n;
+    const char *why = NULL;
+    if (!gen_build_routine_run_of(data, states, n_states, routines, &o, &second)) {
+        why = "anchored run failed";
+        for (size_t i = code_timing_unknown_log.n; i > log_start; i--) {
+            const char *s = code_timing_unknown_log.v[i - 1].text;
+            if (util_startswith(s, "run:")) { why = s; break; }
+        }
+    } else if (second.start_anchor != RR_ANCHOR_SET) {
+        /* The runner did not move the fighter: this run is the ordinary one. */
+        out->shots_anchor_why = calc_sym(second.start_anchor == RR_ANCHOR_NO_FACING ? "no facing" :
+                                         second.start_anchor == RR_ANCHOR_X_POISONED ? "x unknowable" : "x held");
+    } else if (second.total != run->total) {
+        why = "total differs";
+    } else if (!same_states(&second.states, &run->states)) {
+        why = "states differ";
+    } else if (!same_ticks(&second.ticks, &run->ticks)) {
+        why = "ticks differ";
+    } else if (!same_ticks(&second.freeze_ticks, &run->freeze_ticks)) {
+        why = "freeze ticks differ";
+    } else if (!move_preview_from_run(data, &second, opts->freeze, &tmp)) {
+        why = "anchored preview failed";
+    } else {
+        for (size_t i = 0; i < out->shots.n; i++) VEC_FREE(&out->shots.v[i].ticks);
+        VEC_FREE(&out->shots);
+        VEC_FREE(&out->fighter_pos);
+        out->shots = tmp.shots;
+        out->fighter_pos = tmp.fighter_pos;
+        out->tail = tmp.tail;
+        tmp.shots.v = NULL; tmp.shots.n = tmp.shots.cap = 0;
+        tmp.fighter_pos.v = NULL; tmp.fighter_pos.n = tmp.fighter_pos.cap = 0;
+        out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
+    }
+    if (why) {
+        out->shots_anchor = MOVE_PREVIEW_SHOTS_DIFFERS;
+        out->shots_anchor_why = calc_sym(why);
+    }
+    move_preview_free(&tmp);
+    routine_run_result_free(&second);
+    /* The anchored run's diagnostics are not the move's. */
+    while (code_timing_unknown_log.n > log_start) {
+        CtLogLine *line = &code_timing_unknown_log.v[--code_timing_unknown_log.n];
+        free(line->name);
+        free(line->text);
+    }
 }
 
 const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick)
@@ -346,7 +526,7 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
         key && pyjson_type(key) == PYJSON_STRING && !strcmp(pyjson_get_str(key),"sp_explosion") &&
         !strcmp(pyjson_get_str(kind),"hyper") && row->input && !strcmp(row->input,"214+KK"))
         opts.sp_type = (GenOptionalInt){true,10};
-    /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1462-1465
+    /* s_pl05.c:warp_ck and jexcalibur_ck call com_sw_set; pl_com.c:1478-1481
      * selects punch/kick and level from the accepted command bits. Only
      * use the exact catalog variant, never infer from the animation. */
     if (data->char_id == 0x05 && row->input && key && pyjson_type(key) == PYJSON_STRING &&
@@ -597,7 +777,7 @@ retry_scenarios:
              !strcmp(pyjson_get_str(key), "sp_inferno") &&
              strstr(msg, "inferno_move:") && strstr(msg, "lever &"))) needs_release = true;
     }
-    /* pl_sub.c:766-770: a button released on the tick following the
+    /* pl_sub.c:781-785: a button released on the tick following the
      * activation has neither a held bit nor a new press edge. Do not
      * guess the original activation edge on tick one. No new presses,
      * no held direction, and no repeated mash/release durations invented. */
@@ -806,6 +986,7 @@ retry_scenarios:
     }
     if (ok) {
         ok = move_preview_from_run(data, &run, opts.freeze, out);
+        if (ok) anchor_shots(data, row->states.v, row->states.n, row->routines, &opts, &run, out);
         out->forward = ok && forward;
         out->neutral_jump = ok && neutral_jump;
         out->high_jump = ok && opts.preview_jump_min_height > 0;

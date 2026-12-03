@@ -4,7 +4,7 @@ RES	03	norm_5mp	OK	7	6	6	15	-2	-7	st_from_hit,keep_act,chain
 RES	03	norm_5hp	OK	9	6	6	22	-1	-8	
 RES	03	norm_5lk	OK	3	2	2	7	+3	+2	
 RES	03	norm_5mk	OK	6	1	1	0	-2	-7	st_from_hit,keep_act,keep_rec,chain
-RES	03	norm_5hk	OK	8	6	6	27	-8	-15	
+RES	03	norm_5hk	OK	8	6	6	27	KD	-15	
 RES	03	norm_2lp	OK	4	4	4	4	+6	+5	
 RES	03	norm_2mp	OK	4	1	1	0	+3	-2	st_from_hit,keep_act,keep_rec,chain
 RES	03	norm_2hp	OK	7	6	6	24	Launch	-12	
@@ -29,3 +29,11 @@ RES	03	sp_shell:*	OK	13	37	37	0	+21	+14	keep_act,until_land,keep_rec
 RES	03	sp_illusion:*	OK	30	1	1	280	KD	-39	st_from_hit,contact_cut,keep_act,keep_rec
 RES	03	sp_shower:*	OK	33	1	1	128	KD	-40	st_from_hit
 RES	03	sp_silhouette:*	OK	19	1	1	74	KD	-39	st_from_hit
+RES	03	sp_dsoul:LP	OK	16	1	1	35	+2	-	unblocked
+RES	03	sp_dsoul:HP	OK	16	1	1	35	-	-	whiffed,unblocked
+RES	03	sp_jhsoul:LP	OK	11	1	1	44	-	-	whiffed,unblocked,not_air
+RES	03	sp_jhsoul:HP	OK	11	1	1	44	-	-	whiffed,unblocked
+RES	03	sp_drain:LK	OK	26	1	1	35	+0	-7	st_from_hit
+RES	03	sp_drain:HK	OK	26	1	1	35	-	-	whiffed,unblocked
+RES	03	sp_jdrain:LK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air
+RES	03	sp_jdrain:HK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air

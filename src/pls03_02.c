@@ -297,6 +297,8 @@ static void pls03_02_main( PLAYER_WORK *ew )
 
 	ew->disp_flag = 0 ;
 	ew->prio = pl_w->prio ;
+	ew->rot[2] = 0 ;	/* only the Soul Fist mode turns the flash (pls03_02_aim_turn): no other mode inherits it */
+	ew->rot_ofs_x = ew->rot_ofs_y = 0 ;
 	pls03_02_jmp[ew->routine_0]( ew, pl_w ) ;
 }
 
@@ -981,6 +983,52 @@ static void pls03_02_soul_start( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 }
 
 /*--------------------------------------------------------------*/
+/*			A flash part's place goes round a pivot by the		*/
+/*			angle of her turned body, and the part is drawn		*/
+/*			turned by the same angle (rot[2], about its own		*/
+/*			place, which is where its sprite's origin is): the	*/
+/*			whole flash turns as one. The spot is in dots, x	*/
+/*			BEHIND her (the table is in the art's own direction,	*/
+/*			which faces left) and y down; the pivot is in dots,	*/
+/*			forward and up; ew->spd is the place in stage units,	*/
+/*			x behind her, before the mirroring. A part with no	*/
+/*			spot (0, 0) is not shown there and stays			*/
+/*--------------------------------------------------------------*/
+static void pls03_02_turn( PLAYER_WORK *ew, const PLS03_02_SPOT *spot, const PL03_AIM *aim, Float pivot_fwd, Float pivot_up )
+{
+	Float f, u ;
+
+	ew->rot[2] = aim->rot & 0xffff ;
+	ew->rot_ofs_x = 0 ;
+	ew->rot_ofs_y = 0 ;
+	if( !spot->x && !spot->y ) return ;
+	f = -spot->x - pivot_fwd ;		/* from the pivot, forward and up */
+	u = -spot->y - pivot_up ;
+	ew->spd.x = -( f * aim->cos - u * aim->sin + pivot_fwd ) * 1.6666666f ;
+	ew->spd.y = -( f * aim->sin + u * aim->cos + pivot_up ) * 2.142857f ;
+}
+
+
+/*--------------------------------------------------------------*/
+/*			The aimed Soul Fists (Diagonal Soul Fist 21:18 and	*/
+/*			21:19): the body sprites of the						*/
+/*			rows with the code 2 and up are turned about her hip	*/
+/*			(PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y), so the		*/
+/*			flash turns with them. The other rows (the wind-up,	*/
+/*			codes 0 and 1) and moves leave rot[2] as			*/
+/*			pls03_02_main set it (0)							*/
+/*--------------------------------------------------------------*/
+static void pls03_02_aim_turn( PLAYER_WORK *ew, PLAYER_WORK *pl_w, const PLS03_02_SPOT *spot )
+{
+	if( pl_w->char_no.b.grp != Char_Special || HI_BYTE( pl_w->cg_rival ) < 2 ) return ;
+	switch( pl_w->char_no.b.no ){
+	case 18:	pls03_02_turn( ew, spot, pl03_aim( 0 ), -PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y ) ; break ;
+	case 19:	pls03_02_turn( ew, spot, pl03_aim( 1 ), -PL03_AIM_PIVOT_BACK, PL03_AIM_PIVOT_Y ) ; break ;
+	}
+}
+
+
+/*--------------------------------------------------------------*/
 static void pls03_02_soul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLS03_02_LOCAL_W *lw = PLS03_02_LW( ew ) ;
@@ -1000,6 +1048,7 @@ static void pls03_02_soul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->spd.x = ( pls03_02_soul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].x << 8 ) * 1.6666666f / 256.0f ;
 	ew->spd.y = ( pls03_02_soul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].y << 8 ) * 2.142857f / 256.0f ;
 	ew->sub_prio = pls03_02_soul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].prio ;
+	pls03_02_aim_turn( ew, pl_w, &pls03_02_soul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )] ) ;
 	if( pl_w->disp_dir ){
 		ew->spd.x = -ew->spd.x ;
 		ew->disp_dir = ew->disp_dir ^ 1 ;
@@ -1060,6 +1109,8 @@ static void pls03_02_jsoul_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->spd.x = ( pls03_02_jsoul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].x << 8 ) * 1.6666666f / 256.0f ;
 	ew->spd.y = ( pls03_02_jsoul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].y << 8 ) * 2.142857f / 256.0f ;
 	ew->sub_prio = pls03_02_jsoul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )].prio ;
+	if( lw03->turn_flag )	/* the Horizontal Aerial Soul Fist: her whole body is turned, and so is the flash */
+		pls03_02_turn( ew, &pls03_02_jsoul_spot[ew->sub_type][HI_BYTE( pl_w->cg_rival )], pl03_aim( 0 ), 0.0f, PL03_JHSOUL_PIVOT_Y ) ;
 	if( pl_w->disp_dir ){
 		ew->spd.x = -ew->spd.x ;
 		ew->disp_dir = ew->disp_dir ^ 1 ;

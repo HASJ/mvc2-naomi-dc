@@ -238,15 +238,15 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "fr_atk",
         "ATK (0x80, CG_ATCK_ON): the frames of the attack where its boxes are out. The attack bits (ATK 0x80, ATE 0"
         "x40, NG 0x20) together are cg_atck_flag & CG_ATCK_ALL: while any is set the player is 'in an attack', and "
-        "commands marked COM_ATCK_NG are refused (src/pl_com.c:1242). The jump cancel and the hyper cancel on hit o"
-        "nly work while the phase is exactly ATK (src/pl_com.c:405, 1350).\n"
-        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:515,523.",
+        "commands marked COM_ATCK_NG are refused (src/pl_com.c:1258). The jump cancel and the hyper cancel on hit o"
+        "nly work while the phase is exactly ATK (src/pl_com.c:421, 1350).\n"
+        "Read by: src/pl_com.c (command checks), src/pl_act.c:242, src/pl_dmg.c:606,614.",
     },
     {
         "fr_ate",
         "ATE (0x40): the frames after the last ATK frame that still count as part of the attack (recovery). Any att"
-        "ack bit makes commands marked COM_ATCK_NG refuse (src/pl_com.c:1242), and the jump and hyper cancels that "
-        "need exactly ATK (src/pl_com.c:405, 1350) fail on ATE frames. The editor's timeline shows it green and cou"
+        "ack bit makes commands marked COM_ATCK_NG refuse (src/pl_com.c:1258), and the jump and hyper cancels that "
+        "need exactly ATK (src/pl_com.c:421, 1350) fail on ATE frames. The editor's timeline shows it green and cou"
         "nts it as recovery.\n"
         "Read by: cg_atck_flag & CG_ATCK_ALL, include/pl_work.h; src/pl_com.c.",
     },
@@ -262,7 +262,7 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "A number the animation hands to the character's move code (cg_flag1, 'set by the animation'). Most charact"
         "ers' routines read it and reset it to 0: for multi-hit moves it is the next hit's HIT_DATA number (atck_no"
         " = cg_flag1, e.g. Ryu's Shinkuu Tatsumaki, src/s_pl00.c:shinkuu_tatsu_hit); for Sentinel, Abyss and heavy-"
-        "armor forms a non-zero flag1 makes the screen shake (src/pl_sub.c:814). The shared engine gives it no othe"
+        "armor forms a non-zero flag1 makes the screen shake (src/pl_sub.c:829). The shared engine gives it no othe"
         "r meaning.\nRead by: the character files src/s_plXX.c and effect files (67 files reference cg_flag1).",
     },
     {
@@ -304,8 +304,8 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
     {
         "fr_type",
         "A signed byte the frame passes to the program (cg_type). The shared engine only tests whether the low 4 bi"
-        "ts are non-zero in a few places (src/pl_main.c:531,751, src/pl_act.c:295) and treats cg_type != 0 as a pau"
-        "se for walking heavy characters (src/pl_sub.c:819); every other meaning is character-specific (src/s_plXX."
+        "ts are non-zero in a few places (src/pl_main.c:533,753, src/pl_act.c:295) and treats cg_type != 0 as a pau"
+        "se for walking heavy characters (src/pl_sub.c:834); every other meaning is character-specific (src/s_plXX."
         "c, src/plsXX_YY.c). Bit 0x80 is the projectile or effect spawn marker the editor uses (spawn 0x80 box).\n"
         "Read by: src/pl_main.c:act_jump and act_sjump (low 4 bits), src/pl_act.c:pl_air_jump_ck, src/pl_sub.c:pl_w"
         "alk_spd_set, and each character's src/s_plXX.c / src/plsXX_YY.c (cg_type).",
@@ -629,8 +629,12 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
     },
     {
         "hd_unk1a0",
-        "Meaning not found in the source: the first of the padding bytes unk_1a[] at the end of HIT_DATA (include/p"
-        "l_data.h); no routine in src/ reads it.",
+        "Extra hit stun (stun_add, this fork's: the first of the two last bytes of HIT_DATA, include/pl_data.h): "
+        "the frames a grounded victim's hit stun is lengthened by; 0 changes nothing. "
+        "Counted only when the attacker did not chain into this normal from another normal (PLAYER_WORK.nml_chained, "
+        "src/pl_act.c:pl_nml_atck_ck): a chained normal gives the ordinary stun. Blocks, air hits and "
+        "throws do not read it. Read by: src/pl_dmg.c:dm_zuri (to the victim's timer1); "
+        "src/pl_dm.c:dm_zuri_move (holds the damage animation's last frame that long).",
     },
     {
         "hd_unk1a1",
@@ -1174,6 +1178,61 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "The source does not hold a single number for this timer (it is computed or has several lengths), so the ed"
         "itor cannot change it.",
     },
+    {
+        "proj_block",
+        "A shot this move spawns: a work made through its shlXX_YY_set or plsXX_YY_set routine. Read only: the shot is "
+        "edited from its fx rows in the move tree.",
+    },
+    {
+        "proj_appears",
+        "When the shot appears: the steps of the move whose frame has the spawn flag (0x80), the code that sets the "
+        "shot, and the tick the move's preview made it on. The tab builds that preview once when it is shown for the "
+        "move (or reads the open Preview whole move window of the move).",
+    },
+    {
+        "proj_anim",
+        "The shot's animation states, each with its steps and their ticks: its fx rows, then the states the move's "
+        "preview showed the shot in, with the steps it showed (\"seen in the preview\" when the shot has fx rows too). "
+        "Without a preview of the shot: the states its code sets with pl_char_set and two numbers; a computed number is "
+        "named with its line, without frames.",
+    },
+    {
+        "proj_boxes",
+        "The attack boxes of the shot's frames, with their HitBox as the Boxes panel shows it: each step of its fx "
+        "states (and of the states its code sets with two numbers) that has one, and each step the preview showed of "
+        "the other states.",
+    },
+    {
+        "proj_props",
+        "The attack row the shot's states use, the rows its code sets in ew->atck_no (a computed one named with its "
+        "line), and the fields of its fighter (master_w) that the shot's code writes, each with the file and line that "
+        "writes it.",
+    },
+    {
+        "proj_goto",
+        "Selects the shot's fx row in the move tree, where the shot is edited.",
+    },
+    {
+        "proj_goto_other",
+        "The move's entry has no fx row of this shot: selects a row of the move tree, under another entry, that plays "
+        "one of the shot's states (found from the move's preview or from the shot's code).",
+    },
+    {
+        "proj_goto_off",
+        "Off: no row of the move tree plays this shot. The move's entry has no fx row of it, and no state the move's "
+        "preview showed it in (or its code sets with two numbers) has a row anywhere in the tree.",
+    },
+    {
+        "proj_show",
+        "Opens Preview whole move for the selected move.",
+    },
+    {
+        "show_shots",
+        "Draws on the canvas the shots of the selected move alive on the tick of the selected frame (the first tick the "
+        "move's preview shows that frame), with their attack boxes, placed against the fighter; read-only: a click on "
+        "one selects the row of the state it shows. What the preview does not know (a position, the frame) is said on "
+        "the canvas, never drawn at a guessed place. On a shot row of the move tree, the shot plays on its own ticks.",
+    },
 };
 
 const char *const TOOLTIP_FIELD_KEYS[] = {
@@ -1206,6 +1265,8 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "whiff_L", "whiff_M", "whiff_H", "whiff_Ex", "assist_move", "assist_move_2", "assist_type", "assist_offset_label",
     "assist_jump", "thc_move", "thc_move_2", "thc_jump", "counter_move", "counter_move_2", "counter_note",
     "assist_props", "timer_title", "timer_row", "timer_unit", "timer_unpatchable",
+    "proj_block", "proj_appears", "proj_anim", "proj_boxes", "proj_props", "proj_goto", "proj_goto_other",
+    "proj_goto_off", "proj_show", "show_shots",
 };
 const size_t TOOLTIP_N_FIELDS = sizeof TOOLTIP_FIELD_KEYS / sizeof *TOOLTIP_FIELD_KEYS;
 

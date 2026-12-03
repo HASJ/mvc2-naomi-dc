@@ -1,9 +1,14 @@
-/* Ground bounce and wall bounce system mechanics and per-move trigger table. */
+/* Ground bounce and wall bounce system mechanics and per-move trigger table.
+   Entry points: pl_bounce_reset_all / pl_bounce_combo_reset (the combo's spent bounces), pl_bounce_on_damage_pre
+   and pl_bounce_on_damage_post (around an ordinary hit, src/pl_dmg.c), pl_bounce_on_catch_release (a throw's
+   release, src/pl_main.c: caught_blow_init) and pl_bounce_dm_move (the bounce's motion while the victim is in
+   PL_DAMAGE with dm_no 2). */
 #include "player.h"
 #include "pl_char.h"
 #include "pl_act.h"
 #include "effect.h"
 #include "pl_bounce.h"
+#include "pl03_def.h"
 
 extern void dm_voice_req( PLAYER_WORK *pl_w );
 
@@ -42,6 +47,8 @@ static const BOUNCE_RULE bounce_rules[] = {
 	{ PL_AKUMA          , 65            , 1, BOUNCE_PROP_GROUND      , 1, 8.00f },	/* Akuma j236p (Zankuu Hadouken level 1) */
 	{ PL_MAGNETO        , ATCK_STAND_HP , 1, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Magneto 5HP vs non-grounded opponents */
 	{ PL_KEN            , ATCK_STAND_HK , 0, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Ken 5HK: launches (launch_rules), bounces if it reaches the wall */
+	{ PL_MORRIGAN       , ATCK_STAND_HK , 1, BOUNCE_PROP_WALL        , 1, 6.50f },	/* Morrigan 5HK vs non-grounded opponents: wall bounce (launch_rules); a grounded one takes the hit's own launch (hit row 05) */
+	{ PL_MORRIGAN       , 0x16          , 0, BOUNCE_PROP_GROUND      , 1, 2.00f },	/* Morrigan 6HK, last hit only (16, pl03_at_fwd_hk_last; a number, as the move list's reader takes no name here): a very shallow ground bounce (he rises 13.7 stage units at most, measured), then the soft knockdown; she may cancel it into 2HP or a special (pl03_com_ck, s_pl03.c) */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HP  , 1, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Juggernaut 0e: ATCK_JUMP_HP */
 	{ PL_JUGGERNAUT     , ATCK_JUMP_HK  , 0, BOUNCE_PROP_WALL        , 1, 0.00f },	/* Juggernaut 11: ATCK_JUMP_HK */
 	{ PL_STRIDER        , 48            , 0, BOUNCE_PROP_GROUND      , 1, 0.00f },	/* Strider Hiryu 30 */
@@ -64,6 +71,7 @@ typedef struct LAUNCH_RULE {
 
 static const LAUNCH_RULE launch_rules[] = {
 	{ PL_KEN, ATCK_STAND_HK, 5.0f, 6.5f },	/* Ken 5HK */
+	{ PL_MORRIGAN, ATCK_STAND_HK, 5.0f, 6.5f },	/* Morrigan 5HK */
 } ;
 
 /* Hits that keep their data's launch (a reaction of BU_O: the same arc, the same KO throw) but end it
@@ -77,7 +85,24 @@ typedef struct SOFT_DOWN_RULE {
 
 static const SOFT_DOWN_RULE soft_down_rules[] = {
 	{ PL_STRIDER, 0x5d },	/* Strider Formation A, 236HK and the Gamma assist: pl05_at_formation_a_h, the bird (shl05_02 type 6) */
+	/* Morrigan Shadow Blade, ground and air, LP and HP: pl03_special_05..08 hit rows 0x30..0x35. The move's hits
+	   all share a reaction (BU_O) and any of them can be the last the opponent takes, so every row is listed. */
+	{ PL_MORRIGAN, 0x30 },
+	{ PL_MORRIGAN, 0x31 },
+	{ PL_MORRIGAN, 0x32 },
+	{ PL_MORRIGAN, 0x33 },
+	{ PL_MORRIGAN, 0x34 },
+	{ PL_MORRIGAN, 0x35 },
+	{ PL_MORRIGAN, pl03_at_dsoul_h },	/* Morrigan 214HP, the 60 degree Diagonal Soul Fist, and the double's twin of her 236HP */
 } ;
+
+/* Raises the victim's speed to at least spd_x (dots a frame, away from the attacker) and spd_y (up). */
+static void bounce_launch_apply( PLAYER_WORK *dm_w, Float dir, Float spd_x, Float spd_y )
+{
+	if( dm_w->spd.x * dir < DOT_X( spd_x ) ) dm_w->spd.x = dir * DOT_X( spd_x ) ;
+	if( dm_w->spd.y < DOT_Y( spd_y ) ) dm_w->spd.y = DOT_Y( spd_y ) ;
+	dm_w->pl_stance = STANCE_AIR ;
+}
 
 static void bounce_launch_set( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, Float dir )
 {
@@ -89,12 +114,31 @@ static void bounce_launch_set( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, Float
 		const LAUNCH_RULE *l = &launch_rules[i] ;
 
 		if( l->pl_type != at_w->pl_type || l->atck_no != atck_no ) continue ;
-		if( dm_w->spd.x * dir < DOT_X( l->spd_x ) ) dm_w->spd.x = dir * DOT_X( l->spd_x ) ;
-		if( dm_w->spd.y < DOT_Y( l->spd_y ) ) dm_w->spd.y = DOT_Y( l->spd_y ) ;
-		dm_w->pl_stance = STANCE_AIR ;
+		bounce_launch_apply( dm_w, dir, l->spd_x, l->spd_y ) ;
 		return ;
 	}
 }
+
+/* Throws that bounce the victim. A throw never passes through pl_dmg.c: the thrower hands the victim to
+   caught_blow (catch_type 1), which flings it with the throw's hit data. pl_bounce_on_catch_release, called by
+   caught_blow_init, matches the thrower's character and the throw's attack number (the victim's atck_no)
+   against this table. Kept apart from bounce_rules so the move editor's table keeps its shape, and because
+   a throw's number is not a hit's: pl_dmg.c never sees these rows. The air throw (pl03_at_air_throw_p) and
+   Vector Drain (pl03_at_vector) are catch_type 2 and release by caught_slam, never by caught_blow, so they
+   are not in it. spd_x / spd_y: the launch of a wall bounce, in dots a frame (0 = the throw's own knock-back). */
+typedef struct CATCH_BOUNCE_RULE {
+	Uint8 pl_type;
+	Uint8 atck_no;
+	Uint8 prop;				/* BOUNCE_PROP */
+	Float bounce_height;	/* rebound Y velocity in DOT_Y units (0 = default) */
+	Float spd_x;
+	Float spd_y;
+} CATCH_BOUNCE_RULE;
+
+static const CATCH_BOUNCE_RULE catch_bounce_rules[] = {
+	{ PL_MORRIGAN, pl03_at_throw_p, BOUNCE_PROP_GROUND, 8.00f, 0.0f, 0.0f },	/* Morrigan's ground punch throw (HP) */
+	{ PL_MORRIGAN, pl03_at_throw_k, BOUNCE_PROP_WALL  , 6.50f, 5.0f, 6.5f },	/* Morrigan's ground kick throw (HK): the grip's release */
+} ;
 
 static void bounce_clear_motion( Uint8 work_no )
 {
@@ -388,6 +432,68 @@ void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNC
 	default:
 		break ;
 	}
+}
+
+/* The release of a throw that bounces (catch_bounce_rules). Called by caught_blow_init, with the victim still
+   in PL_CAUGHT and its atck_no the throw's number. When catch_w (the thrower) and that number match a rule it
+   does what caught_blow_init does (the throw's damage by catch_hit_set, once, the first-hit bookkeeping, the
+   knock-back's speeds), but hands the victim to the hit state instead of keeping it in PL_CAUGHT: PL_DAMAGE
+   with dm_no 2 and the rule's bounce started through pl_bounce_on_damage_post, which pl_bounce_dm_move then
+   runs to the knockdown. Returns 1 (the caller returns at once) or 0 and changes nothing. */
+int pl_bounce_on_catch_release( PLAYER_WORK *dm_w )
+{
+	const CATCH_BOUNCE_RULE *rule = 0 ;
+	PLAYER_WORK *at_w ;
+	Uint8 atck_no ;
+	Float dir ;
+	int i ;
+	int count = ( int )( sizeof( catch_bounce_rules ) / sizeof( catch_bounce_rules[0] ) ) ;
+
+	if( !dm_w || dm_w->work_no >= 6 || dm_w->routine_1 != PL_CAUGHT ) return 0 ;
+	at_w = dm_w->catch_w ;
+	if( !at_w || dm_w->snap_partner ) return 0 ;
+	atck_no = ( Uint8 )( dm_w->atck_no & ATCK_NO_MASK ) ;
+	for( i = 0 ; i < count ; i ++ ){
+		if( catch_bounce_rules[i].pl_type == at_w->pl_type && catch_bounce_rules[i].atck_no == atck_no ){
+			rule = &catch_bounce_rules[i] ;
+			break ;
+		}
+	}
+	if( !rule ) return 0 ;
+
+	/* what caught_blow_init does before it flings the victim */
+	dm_w->catch_cnt ++ ;
+	dm_w->wall_hit_flag = 0 ;
+	first_atck_catch( dm_w ) ;
+	dm_w->hit_data_adrs = &at_w->hit_data_tbl[atck_no] ;
+	catch_hit_set( dm_w ) ;						/* the throw's damage, once; dm_dir, dm_lv, dm_atck_no, dm_at_w */
+	dm_w->recover_timer = dm_w->dm_recover_time ;
+	dm_w->disp_dir = dm_w->pl_dir ;
+	if( dm_w->atck_no & ATCK_DIR ){
+		dm_w->dm_dir = at_w->dir ;
+		if( at_w->disp_dir ) dm_w->dm_dir = ( 32 - dm_w->dm_dir ) & 31 ;
+	}
+	catch_blow_spd_set( dm_w ) ;				/* back_spd_x / back_spd_y: the throw's own knock-back, away from the thrower */
+
+	/* the hit state, as a launched hit leaves it (src/pl_dmg.c) */
+	bounce_clear_motion( dm_w->work_no ) ;
+	bounce_state[dm_w->work_no].bounce_height = rule->bounce_height ;
+	dm_w->dm_no = 2 ;							/* dm_buttobi_ng: no air recovery, no fly screen */
+	dm_w->routine_1 = PL_DAMAGE ;
+	dm_w->routine_2 = dm_w->routine_3 = 0 ;
+	dm_w->pl_stance = STANCE_AIR ;
+	dm_w->disp_flag = 1 ;
+	dm_w->rot[2] = 0 ;
+	dm_w->scale = dm_w->pl_scale ;
+	dm_w->alpha = 1.0f ;
+	dm_w->acc.y = -DOT_Y( 0.375f ) ;
+	act_st_set( dm_w, N_DAMAGE ) ;
+	pl_bounce_on_damage_post( dm_w, at_w, ( BOUNCE_PROP )rule->prop, 1 ) ;
+	if( rule->spd_x > 0.0f || rule->spd_y > 0.0f ){
+		dir = bounce_away_dir( dm_w, at_w ) ;
+		bounce_launch_apply( dm_w, dir, rule->spd_x, rule->spd_y ) ;
+	}
+	return 1 ;
 }
 
 int pl_bounce_dm_move( PLAYER_WORK *pl_w )

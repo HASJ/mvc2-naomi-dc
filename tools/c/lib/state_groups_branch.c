@@ -66,7 +66,21 @@ static void reach(const StrMap *funcs, const StrList *seen, const StrList *stop,
     strlist_free(&ids);
 }
 
-/* The brace lists `{ X, jX }` of `text` whose two routines are functions of the source. */
+/* Whether `{ g, a }` names a ground and an air version: `{ X, jX }` (sp_illusion), or a stem with a ground suffix and the
+ * same stem with `_air` (`{ bomb_ground, bomb_air }`, `{ plasma_gnd, plasma_air }`, `{ strike_stand, strike_air }`). */
+static bool ground_air_names(const char *g, const char *a)
+{
+    if (a[0] == 'j' && !strcmp(a + 1, g)) return true;
+    size_t al = strlen(a);
+    if (al <= 4 || strcmp(a + al - 4, "_air")) return false;
+    size_t stem = al - 4;
+    if (strncmp(g, a, stem)) return false;
+    const char *suf = g + stem;
+    return !strcmp(suf, "_ground") || !strcmp(suf, "_gnd") || !strcmp(suf, "_stand");
+}
+
+/* The brace lists `{ X, jX }` (or `{ X_ground, X_air }`, see ground_air_names) of `text` whose two routines are functions
+ * of the source. */
 static void find_pairs(const char *text, const StrMap *funcs, StrList *roots)
 {
     for (const char *p = strchr(text, '{'); p; p = strchr(p + 1, '{')) {
@@ -87,7 +101,7 @@ static void find_pairs(const char *text, const StrMap *funcs, StrList *roots)
             if (*q == ',') q++;
             else if (*q != '}') ok = false;
         }
-        if (ok && *q == '}' && words.n == 2 && words.v[1][0] == 'j' && !strcmp(words.v[1] + 1, words.v[0]) &&
+        if (ok && *q == '}' && words.n == 2 && ground_air_names(words.v[0], words.v[1]) &&
             csrc_func_get(funcs, words.v[0]) && csrc_func_get(funcs, words.v[1]) && !in_list(roots, words.v[0])) {
             strlist_push(roots, words.v[0]);
             strlist_push(roots, words.v[1]);

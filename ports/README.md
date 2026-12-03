@@ -82,7 +82,9 @@ decompilation, pass `-DMVC2_DECOMP=FOLDER` and make its tables with `tools/point
 `-DMVC2_ARCADE=ON`), SDL's DLL, the signed patch folder, the movelists, `PLAYING.md` and a sample `mvc2.cfg` (kept if
 the folder has one), from `port/dist`, and `licenses/unifont/`. On Windows the install signs the patch folder with
 `tools/c/build/sign_patch_manifest.exe`: build `tools/c` first (`tools/c/README.md`), or the install stops and names the
-missing program.
+missing program. When the prefix has a `disc` folder, the install also runs `tools/c/build/char_dat_build.exe` for every
+character with a sprite recipe (`data/sprites/char_XX.txt`): it rebuilds that character's `PLxx_DAT.BIN` from `data/`
+and the recipe, and writes it only when it differs (`docs/SPRITE_TOOLS.md`).
 
 Native Windows builds compile `gen_unifont` and `gen_patch_api` under the port's build directory.
 They use `tools/c` with `MVC2_EDITOR=OFF` and require the MSYS2 MinGW32 packages for PCRE2, zlib and GNU libunistring.
@@ -172,7 +174,40 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   ground: the fighter can act out of it, but the frames are shown as their own kind and not counted as recovery, so the
   startup/active/recovery numbers do not change). A landing never starts a new sequence and never clears the held one: its frames are
   appended to the sequence it belongs to (an air attack that recovered in the air, a jump's take-off). With `MVC2_MEASURE_TRACE=1` the measurement prints the P1 row of each pass
-  as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle);
+  as letters (`S` startup, `A` active, `G` gap, `R` recovery, `L` landing, `F` hitstop, `f` freeze, `h`/`b` stun, `i` idle).
+  A measurement draws no frames, so `MVC2_SHOT` alone saves nothing in one: `MVC2_MEASURE_SHOT=n[,limit]` draws every
+  nth tick of the first special P1 performs in each job (at most `limit` frames in the run, 40 by default), and
+  `MVC2_SHOT=1,2,3,...` then saves them in order as `shot_1.bmp`, `shot_2.bmp` and so on. `MVC2_MEASURE_REFIRE=1` has P1
+  put the job's motion in again after the job's passes and prints `REFIRE` lines saying whether the move started. `MVC2_MEASURE_P2=03,05,27`
+  sets P2's team (three hex ids; Ryu, Strider and Ken by default), for a mirror match. The setup token `cs:<kind>:<a>[:<b>]` sets P1's
+  `MVC2_CS_*` character state at the job's start (`cs:11:1` turns Morrigan's Mirror Image on), and the trace reads it back as a
+  `FORM cs=` line. `MVC2_DRAIN_TRACE=1` logs a `DRAIN` line each time a Morrigan Soul Drain shot ends (hit, guard or no hit) with both gauges before and after and the points taken;
+  The **throw probe** is a measurement job whose setup has the token `probe` (`tm_run_probe` in `port/training/training_measure.c`): it
+  runs one pass with P2 unguarded, prints `PROBE <id> start/end` lines (positions, P2's vitality, P1's throw boxes and P2's catch boxes as
+  `PROBE box` lines) and, with `MVC2_MEASURE_TRACE`, a `P2 k=.. r1=.. r2=.. dm=.. st=.. vit=.. x=.. y=.. gb=.. wb=.. hs=.. at=.. gt=.. g1=..` line each tick (`r1` 2 is
+  caught and 3 hit, `dm` the hit reaction, `gb`/`wb` the ground and wall bounces the combo has spent, `at`/`gt` 1 while P2 can air recover / ground recover, `g1` P1's gauge in points). With `MVC2_MEASURE_SHOT=n[,limit]` a probe
+  draws every nth tick from the input on (`SHOT` lines say which tick each shot is). Two more setup tokens serve it: `close_in` walks P1
+  forward until the two fighters are pushed together (a throw's reach), and `p2:<digit>` has P2 hold that direction on the pad (1, 2, 3, 4, 6, and 7, 8, 9, which jump him: `p2:8` straight up, so a normal can be tried on an airborne P2;
+  forward being toward P1) until he is caught or hit, which takes his pad off the idle default for the pass. `gap:<n>` walks P1 toward P2 (or away from him) until the two stand `n` stage units apart, within one walking step of about 4 units, so a normal can be tried at its tip: with `mid` (the center placement, a 427 gap) P2 is off the wall and slides back when hit, and the `PROBE <id> start x=` line gives the gap actually reached. Morrigan's ground throws (HP
+  and HK) end in a bounce (`pl_bounce_on_catch_release`, `src/pl_bounce.c`); the probe shows it as `r1` going from 2 to 3 with `dm` 2 and `gb` or `wb` set.
+  A probe also takes `guard:<n>` (the dummy's guard option, 0 off, 3 auto; default off). Morrigan's Mirror Image double hits are damage only (no stun, push or reaction), scaled at the combo's current step and then counted in it (the combo count, the scaling step and the totals go up; a guarded one gives chip only and is not counted; its twin shots hit as ordinary shots): with `MVC2_MIRROR_TRACE` each double hit prints a `MIRROR_HIT` line (`how` 1 damage only, 2 guarded chip, 0 the ordinary path, taken when the hit would knock out). Test switches: `MVC2_MIRROR_ONLY_DOUBLE` makes her own attacks never strike so the double's hits can be read alone, and `MVC2_MIRROR_LOW_VITAL` leaves the opponent 3 points of vital and turns the training's knock-out on.
+  A probe also serves any input that is not a throw (its row ends `NO_ATTACK`; read the trace): with `MVC2_MEASURE_TRACE` it prints a `P1 k=.. act=.. x=.. y=..`
+  line each tick (P1's act_st, position to two decimals; the `T` line rounds to whole units). The input language has a token `h:<D>:<N>` that holds the
+  direction D (1..9, as in a motion) for N frames with no button, for a move that reads the stick some frames after the input that started it: Morrigan's
+  air dash takes its direction when the dash begins, so a six-way test is `8,w:12,4PP,h:4:40` (jump, wait 12 frames, back with both punches, keep back held).
+  Air dashes in a probe job: `PP` with a direction is the two-punch dash, `44` or `66` the double tap, and a run of `<D>PP,h:<D>:36` repeats the dash for
+  a count test (one dash lasts about 38 frames); the dashes are the runs of `act=26` (`N_AIR_DASH`) in the `P1` lines.
+  Morrigan's air dash cancels into the next one (`pl_air_dash_ck`, `src/pl_com.c`) from the tick she starts to move (about 6 ticks after the press; a press during
+  the start-up does nothing): `8,w:12,6PP,h:6:8,4PP,h:4:60` is a forward dash and a back dash 12 ticks after it, and then the runs of `act=26` join into one, so count the
+  dashes by the start-up pose (`anim=0204` in the `T` lines) or by the `x`/`y` turns. `66,w:8,44` is the double-tap version. `h:<D>:<N>:<BTN>` also holds buttons (`h:6:60:PP` keeps both
+  punches down: one dash, not a second by itself).
+  `dash_at:<N>` (any job, probe or not) puts the dash button (`HOST_DASH`, one tick) into P1's pad so that the game reads it while
+  P1's special (`act_st` 21) is on its frame N: frame 1 is the tick the move starts in, frame N the Nth tick the special is seen, and
+  the press goes in with the tick after it (the game reads an input before it runs the frame, so the pose it sees is frame N's).
+  The press is one tick; `dash_again:<K>` adds a second one K ticks after the first (the dash button is read on its press, so K 1 is a held button, not a second press: use 2 or more).
+  `gauge_off` (any job) turns the training option "auto gauge" off for that job, so the hyper gauge stays where the reset left it (empty) instead of filling by 4 points a tick.
+  Morrigan's ground LP Shadow Blade cancels into a dash on frames 3, 4 and 5 (`blade_dash_ck`, `src/s_pl03.c`); the trace's `T` lines show P1's `act`, `anim` and `y`.
+  Her six shot moves (Soul Fist, Diagonal Soul Fist and Soul Drain, on the ground and in the air) cancel into a dash from the tick the shot is out (`lw->shot_out`) to the end of the move (`shot_dash_ck`): a fresh `PP` with the stick (`8PP`, `4PP`, `1PP`...) or `dash_at:N` in a job. On the ground the stick picks the forward, back, up or up-back dash (the two up ones are air dashes that do not count as one of the jump's three), in the air any of the six air dashes, each counted. The cancel frees the next ground shot at once (`lw->shot_gen`, `shl03_00_flag_free`). A special's command is read again about 10 ticks after an air dash starts (`sp_ng_timer`), so a chain in one job is `236+LP,w:24,8PP,w:6,214+LP,w:24,7PP,...`. A `2PP` leaves the stick on the 2 of the next 236, which the game keeps for 12 to 17 ticks (random): start the next motion within 11 ticks of it (`2PP,w:4,h:3:3,6+LP`) or after 17, or the command can be lost. In a combo (her combo count above 0) she may make only `PL03_SHOT_DASH_COMBO_MAX` (3) of these cancels, ground and air together (`lw->shot_dash_cnt`); a fourth is refused and the move plays to its end. The count goes back to 0 when her combo count is 0 (`pl03_main`) and when she tags in (`pl03_tlocal_init`); out of a combo there is no limit. With `MVC2_MEASURE_TRACE` the `P1` line ends with `cc=` (the combo P1 is making: its side's combo total) and `sd=` (Morrigan's `shot_dash_cnt`, 0 for any other character; `MVC2_TR_FIGHTER.shot_dash_cnt` in the training API).
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal
@@ -363,9 +398,10 @@ and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs
 guard/pushblock/air & ground tech/incoming/variable counter/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
 for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS RECORDED`/`INSTANT` timing,
 `MANUAL`/`ON BLOCK`/`ON HIT`/`ON WAKEUP`/`ON TECH` reversal triggers, per-slot weights `0..10` as `td_rec_*`, and
-`.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 10
+`.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 11
 character-specific states `MVC2_CS_*` — Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine
-charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install — logged as
+charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install, Morrigan's Mirror
+Image (on at no gauge cost, the drain still running; `src/pls03_mirror.c`) — logged as
 `TRSESS_EV_CHAR_STATE` via ABI 5 `port/include/mvc2_training_api.h` / `src/dc/training_api.c`, with native dummy
 bypass `tr_dummy_bypass_host` in `src/pl_sw.c`, `src/pl_dmg.c`, and `src/pl_com.c`, tested by
 `port/training/training_dummy_check.c` and `port/training/training_dummy_rec_check.c`), and opens `EXTRA BUTTONS` (where Left/Right
@@ -373,6 +409,18 @@ cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`
 `up+a1`, `down+a1`, `up+a2`, `down+a2`, `dash`, `superjump`, `lp+hp`, `lk+hk`, `lp+lk`, `hp+hk`, `a1+a2`, `taunt`,
 `coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and
 `p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
+
+The game's own training pause menu has the same training options. On its first page (`TRAINING MENU`), Right opens
+a page (`training_menu_5` in `src/pl_sw.c`, port only) with four tabs: `TRAINING DISPLAYS` (the four displays and
+the movelist) and `DUMMY: SCRIPTED`, `DUMMY: RECORDINGS`, `DUMMY: CHARACTERS` (page 3's sub-pages). Row 0 picks the
+tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT, BACK)
+and HK goes back to the first page. REC and PLAY start only in a live fight (`training_dummy_rec_start`,
+`training_dummy_rec_play`), and the pause holds it: on this page they answer with a message, and `Ctrl+R` /
+`Ctrl+P` or F1 start them. The game keeps the tab and row and reads the pad; the host acts through the same
+row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` in
+`port/include/mvc2_training_api.h`, so the two menus show and set the same values. F1's Delete (put the default back)
+has no in-game key. The character states are read and set while the game is paused too (`tr_fight_or_held` in
+`src/dc/training_api.c`), on both menus.
 
 ## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)
 
@@ -391,6 +439,7 @@ the measurement jobs, one file per character (`tools/movelist_measure_jobs/char_
 (`port/training/training_measure.c`), in batches with no window focus, and merges the results into one file per character, `tools/movelist_measured/char_XX.txt`, which the generator reads.
 With `--moves` only the rows asked are measured and replaced, and only their characters are regenerated; with `--chars` the regeneration rebuilds the measured characters and every other character whose inputs changed (`gen_movelists --changed`), with `--all` all 59.
 A measured value wins over the computed one. A move the harness cannot measure keeps its computed value.
+An air chain row (j.LP / j.LK, then j.MP / j.MK) whose chained press never touches a standing P2 (the light normal reaches him only on the last frame of the fall) falls back to an airborne P2 (`p2:8`, `tm_air_dummy_chain`): it measures the chained normal's startup only (note `air_dummy`; `chain_whiffed` when the chained box found nothing and its first box is taken without a contact), and its hit and block advantage stay `-` and its active frames and recovery the generator's.
 All 56 playable characters have curated `[FULL]` pages (`full_page: true` in their override file) with in-game `[M]` measurement; the 3 unselectable Abyss forms (18..1a) keep the automatic `[C]` pages. `mvc2dc.exe --movelist-check` is the headless self-test.
 
 `unlock = all` in `mvc2.cfg` (or `MVC2_UNLOCK=1`) offers every character, colour and stage. Only the select

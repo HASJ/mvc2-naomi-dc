@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Guile (02)
 
-11 move(s) where the in-game measurement differs from the computed frame data.
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Guile (02): Back Light Kick `cmd_4_lk`
 
@@ -13,20 +13,6 @@ Input `4+LK`, status OK.
 | rec | 3 | 20 | +17 |
 | hit | +15 | -2 | -17 |
 | blk | +8 | -9 | -17 |
-
-## Guile (02): Jump MK, stick up `cmd_j_8mk`
-
-Input `j.8MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | - |  |
-| act | 2 | - |  |
-| rec | 14 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
 
 ## Guile (02): Sonic Boom (LP) `sp_sonic:LP`
 

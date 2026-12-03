@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: Storm (2a)
 
-10 move(s) where the in-game measurement differs from the computed frame data.
-
-## Storm (2a): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 2 | - |  |
-| rec | 15 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
-
-## Storm (2a): Jump MP (stick down) `cmd_j_2mp`
-
-Input `j.2MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 11 | - |  |
-| act | 4 | - |  |
-| rec | 39 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
+8 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Storm (2a): Lightning Attack `cmd_hp_lk`
 

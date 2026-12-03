@@ -6,7 +6,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Plasma Beam (Specials, `sp_plasma`)
 
-- Versions told apart by: the catalog's stances
+- Versions told apart by: the catalog's stances and the jump table `{ plasma_gnd, plasma_air }`
 - Ground only: `21:00` Plasma Beam: gnd start-up
 - Air only: `21:01` Plasma Beam: air start-up; `21:02` Plasma Beam: air move
 - Ground strip now: `21:00` Plasma Beam: gnd start-up
@@ -14,7 +14,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Photon Shot (Specials, `sp_photon`)
 
-- Versions told apart by: the catalog's stances
+- Versions told apart by: the catalog's stances and the jump table `{ photon_gnd, photon_air }`
 - Ground only: `21:03` Photon Shot: gnd start-up
 - Air only: `21:04` Photon Shot: air start-up
 - Ground strip now: `21:03` Photon Shot: gnd start-up
@@ -22,7 +22,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Photon Array (Hypers, `sp_array`)
 
-- Versions told apart by: the catalog's stances
+- Versions told apart by: the catalog's stances and the jump table `{ array_gnd, array_air }`
 - Ground only: `22:00` Photon Array: gnd start-up; `22:07` Photon Array: gnd move
 - Air only: `22:01` Photon Array: air start-up; `22:08` Photon Array: air move
 - Ground strip now: `22:00` Photon Array: gnd start-up; `22:07` Photon Array: gnd move

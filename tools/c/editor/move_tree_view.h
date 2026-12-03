@@ -91,6 +91,8 @@ void move_tree_view_pick(MoveTreeView *v, const char *iid);
 /* find(key, kind, ref, prefer_entry): each NULL is the Python's None; the iid, or NULL. */
 const char *move_tree_view_find(const MoveTreeView *v, const char *key, const char *kind, const int64_t *ref,
                                 const SgEntry *prefer_entry);
+/* The row of this very item (a row of the rendered tree), or NULL. */
+const char *move_tree_view_find_item(const MoveTreeView *v, const SgItem *item);
 /* The "ver" row of `entry` whose item key is `version_key`, or NULL. */
 const char *move_tree_view_find_version(const MoveTreeView *v, const SgEntry *entry, const char *version_key);
 /* The "branch" row of a split `entry` for SG_BRANCH_GROUND or SG_BRANCH_AIR, or NULL. */

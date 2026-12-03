@@ -2,48 +2,6 @@
   {
     "char": "2a",
     "name": "Storm",
-    "move_id": "norm_jmk",
-    "move": "Jump MK",
-    "input": "j.MK",
-    "kind": "NORM",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "9",
-      "act": "2",
-      "rec": "15",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0c00",
-    "code_timers": []
-  },
-  {
-    "char": "2a",
-    "name": "Storm",
-    "move_id": "cmd_j_2mp",
-    "move": "Jump MP (stick down)",
-    "input": "j.2MP",
-    "kind": "CMD",
-    "air": true,
-    "status": "RANGE_UNPROVEN",
-    "computed": {
-      "st": "11",
-      "act": "4",
-      "rec": "39",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": null,
-    "deltas": {},
-    "note": "chain_not_air,first=0b00",
-    "code_timers": []
-  },
-  {
-    "char": "2a",
-    "name": "Storm",
     "move_id": "cmd_hp_lk",
     "move": "Lightning Attack",
     "input": "HP+LK",

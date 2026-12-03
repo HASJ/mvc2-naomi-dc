@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: Gambit (28)
 
-11 move(s) where the in-game measurement differs from the computed frame data.
-
-## Gambit (28): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 9 | - |  |
-| act | 6 | - |  |
-| rec | 20 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Gambit (28): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 5 | - |  |
-| rec | 18 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+9 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Gambit (28): Kinetic Card (LP) `sp_card:LP`
 

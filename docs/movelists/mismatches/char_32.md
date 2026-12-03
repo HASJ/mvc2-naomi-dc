@@ -1,34 +1,6 @@
 # Computed versus measured mismatches: Colossus (32)
 
-8 move(s) where the in-game measurement differs from the computed frame data.
-
-## Colossus (32): Jump MP `norm_jmp`
-
-Input `j.MP`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 8 | - |  |
-| act | 5 | - |  |
-| rec | 19 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0b00
-
-## Colossus (32): Jump MK `norm_jmk`
-
-Input `j.MK`, status RANGE_UNPROVEN.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | 6 | - |  |
-| act | 5 | - |  |
-| rec | 23 | - |  |
-| hit | - | - |  |
-| blk | - | - |  |
-
-Harness note: chain_not_air,first=0c00
+6 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Colossus (32): Power Tackle (LK) `sp_tackle:LK`
 

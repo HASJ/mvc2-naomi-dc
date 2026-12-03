@@ -35,6 +35,18 @@ static const SgEntry *entry_named(const App *app, const char *name)
     return NULL;
 }
 
+/* The move entry whose key starts with `prefix` (a catalog move's "key@form"), NULL for none. */
+static const SgEntry *entry_keyed(const App *app, const char *prefix)
+{
+    const SgTree *t = app->sg_tree;
+    for (size_t f = 0; t && f < t->folders.n; f++)
+        for (size_t i = 0; i < t->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = t->folders.v[f]->entries.v[i];
+            if (!strcmp(e->kind, "move") && util_startswith(e->key, prefix)) return e;
+        }
+    return NULL;
+}
+
 static bool members_have(const SgItem *b, int64_t group, int64_t anim)
 {
     for (size_t i = 0; b && i < b->n_members; i++)
@@ -299,6 +311,28 @@ static void test_shadow_blade_has_an_air_branch(void)
     app_test_shared_end();
 }
 
+/* Iron Man's Smart Bomb dispatches through `{ bomb_ground, bomb_air }` from pl_stance: the Ground strip is the ground
+ * start-up 21:10 (bomb_init), the Air strip the air start-up 21:11 (bomb_air_init), neither holds the other's state. */
+static void test_smart_bomb_splits_by_its_ground_and_air_table(void)
+{
+    OPEN(app, 0x33);
+    app_populate_move_tree(app);
+    const SgEntry *e = entry_keyed(app, "sp_bomb@");
+    CHECK(e != NULL);
+    const SgItem *g = e ? state_groups_entry_branch(e, SG_BRANCH_GROUND) : NULL;
+    const SgItem *a = e ? state_groups_entry_branch(e, SG_BRANCH_AIR) : NULL;
+    CHECK(g != NULL && a != NULL);
+    if (g && a) {
+        CHECK(members_have(g, 21, 10) && !members_have(g, 21, 11));
+        CHECK(members_have(a, 21, 11) && !members_have(a, 21, 10));
+        CHECK(app_open_tree_branch(app, e, SG_BRANCH_AIR, false));
+        CHECK(strip_has(app, 21, 11) && !strip_has(app, 21, 10));
+        CHECK(app_open_tree_branch(app, e, SG_BRANCH_GROUND, false));
+        CHECK(strip_has(app, 21, 10) && !strip_has(app, 21, 11));
+    }
+    app_test_shared_end();
+}
+
 /* Ken's air specials are moves of their own (sp_jshouryuu beside sp_shouryuu): each has its own entry and none is split. */
 static void test_ken_keeps_his_air_versions_as_entries_of_their_own(void)
 {
@@ -341,6 +375,7 @@ void suite_move_branches(void)
     test_darkness_illusion_splits_into_a_ground_and_an_air_strip();
     test_the_branch_rows_list_their_states();
     test_shadow_blade_has_an_air_branch();
+    test_smart_bomb_splits_by_its_ground_and_air_table();
     test_ken_keeps_his_air_versions_as_entries_of_their_own();
     app_test_shared_close();
 }

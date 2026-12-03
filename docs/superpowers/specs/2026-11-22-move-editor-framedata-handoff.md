@@ -40,10 +40,10 @@ This handoff documents everything we learned about UMvSC2's frame data, move pro
 
 ### 3.2 Active Hitbox Detection (`atck_box2` Sign Bit & `ATK` Flag)
 1. **`FRAME_BOX.atck_box2` is a signed `Sint16` (`0x8000` = Throw / Proximity / Counter Box)**:
-   - In `src/hit.c:84,91`, the engine checks `ab->atck_box2 > 0` before testing a second attack hitbox.
+   - In `src/hit.c:88,95`, the engine checks `ab->atck_box2 > 0` before testing a second attack hitbox.
    - When bit 15 (`0x8000`) is set (`fb.atck_box2 >= 0x8000`, negative as `Sint16`), the box is a **throw range, proximity trigger, or counter box** read by `hit_check_catch` / move-specific code — **never an attack hitbox**.
    - Example: Strider's Ame no Murakumo (`Char_Su:0`, frame 0 `box=1`, `atck_box2 = 0x8070 = -32656`), Strider's Ouroboros (`0x8005`), and Akuma's `6+HK` (`0x8037`). Counting `atck_box2 & BOX_MASK` without checking `atck2_signed > 0` falsely reports `Startup: 1F` on wind-up frames.
-   - Both `src/dc/training_api.c:476`, `tools/move_editor/frame_data.py:364`, and `tools/move_editor/app.py:1341` (`_has_attack_hitbox`) now enforce `atck2_signed > 0`.
+   - Both `src/dc/training_api.c:477`, `tools/move_editor/frame_data.py:364`, and `tools/move_editor/app.py:1341` (`_has_attack_hitbox`) now enforce `atck2_signed > 0`.
 2. **`CGFrame.atck & ATK (0x01)` vs Active Hitboxes**:
    - Capcom frequently sets `ATK` on startup/wind-up frames before any `atck_box` appears (to open special/hyper cancel windows or mark the fighter as attacking).
    - True active frames are frames where `_has_attack_hitbox(fb) and not (fr.atck & ATE)`.
@@ -117,7 +117,7 @@ Across the 1,621 measured rows on the 56 playable characters, 1,528 rows show at
 
 ### 3.7 Invincibility, Armor, Timed Installs (`Timer_Gauge_Set`) & Rich Assists
 1. **Hurtbox-Free Invincibility (`invuln_spans` in `frame_data.py:538`)**:
-   - Any tick in a move's fighter state chain (`move_chain`) whose `FrameBox` has `body_box0..3 & BOX_MASK == 0` has no hurtbox (`src/hit.c:104-122`).
+   - Any tick in a move's fighter state chain (`move_chain`) whose `FrameBox` has `body_box0..3 & BOX_MASK == 0` has no hurtbox (`src/hit.c:108-126`).
    - Computed automatically across all 59 characters for normals, command normals, specials, hypers, non-attack teleports/warps (e.g., Ryu Shoryuken LP `1-13F` / HP `1-14F`, Strider Warp `18-32F`, Akuma Ashura Senkuu `1-56F`, Dhalsim Yoga Teleport `1-50F`, M. Bison Warp `6-34F`), and assists.
    - Guard rule: placeholder normals that have no attack hitbox and are completely empty (`not is_attack` on a plain normal, e.g. Abyss Form 3's unimplemented normals) must **not** be tagged with bogus `Invuln`.
 2. **Code-Level Defense (`code_defense` in `frame_data.py:582`)**:
