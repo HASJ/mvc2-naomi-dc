@@ -2,7 +2,7 @@
 
 Some moves, or the shots they spawn, read a value that the fighter's earlier actions in the round have changed: a counter of shots already out, a power taken from the opponent, an install that is still running. The move then does something different from what it does as the first action of a round.
 
-The move editor's ordinary preview shows a move as the fighter's first action of a round, against a still opponent, so it shows only the round-start version of these moves (user ruling, 2026-12-03: round start is enough for now). The values and the game source that sets each are in `tools/c/lib/routine_run_round.c`.
+The move editor's ordinary preview shows a move as the fighter's first action of a round, against a still opponent, so it shows only the round-start version of these moves (user ruling, 2026-12-03: round start is enough for now). The values and the game source that sets each are in `tools/c/lib/routine_run_round.c`. The preview also has no input after the move, so these values stay as they are while the move's shots go on after its end.
 
 This file lists every such move found so far, so that the other versions can be added to the preview later. When a new one comes up, add a row.
 
@@ -10,6 +10,7 @@ This file lists every such move found so far, so that the other versions can be 
 
 | Character | Move or shot | Value it reads | What changes the value | The preview shows |
 |---|---|---|---|---|
+| Morrigan (03) | Soul Fist, Diagonal Soul Fist and Soul Drain: the shot's end (`shl03_00_flag_free`, `src/shl03_00.c:83-86`) | `shot_gen` (`include/pl03_def.h:126`), which says whose `shot_flag` it is; one ground Soul Fist may be out at a time (`src/s_pl03.c:227,247,307`) | a dash cancel of a shot move counts it (`src/s_pl03.c:1848-1872`) | `shot_gen` 0: no shot was dash-cancelled before |
 | Wolverine (07) | the shot of Berserker Barrage X (`shl07_00_init`, `src/shl07_00.c:64`) | `pl_w->type` | the special barrage (`src/s_pl07.c:1906-1924`); escape and win (`src/pl_act.c:531,545,1687`) | `type` 0 |
 | Iceman (09) | `shl09_00_move` (`src/shl09_00.c:188`) | `pl_w->speed_up_flag`, made every frame from `speed_up_timer` and `speed_plus_timer` (`src/pl_main.c:285-288`) | a speed-up set in a character's own file (`src/s_pl07.c:2714-2715`, `src/s_pl0a.c:364`, `src/s_pl31.c:1539`, `src/s_pl39.c:2682`) | no speed-up |
 | Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:121`), and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers `tlocal[11..19]` (`include/pl0a_def.h:35-58`) | the drains and the Dive Punch (`src/s_pl0a.c:1397-1452,2283-2310`), the catches that take a power (`:1432-1433,2041-2042`, `power_set` `:3410-3514`) | no power taken |
@@ -43,6 +44,9 @@ These do not come from an earlier move but from a tag or an assist call. The ord
 | Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:98`) | the owner's `be_flag` (`include/pl_work.h:39`) | 1, in the fight |
 | Jill (11) | `shl11_01_a_move` (`src/shl11_01.c:164`) | `pl_w->team_no` (`include/pl_work.h:371`) | 0, on point |
 | B.B. Hood (1f) | Apple for You's scrap (`shl1f_03_scrap_move`, `src/shl1f_03.c:298`) | `pl_w->team_no` | 0, on point |
+| Strider (05) | Ouroboros (`shl05_00_move`, `src/shl05_00.c:128`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:656`) | the owner's `disp_flag` (`include/pl_work.h:100`) | 1, in the fight |
+| Jin (37) | Blodia Vulcan (`shl37_01_0_ride`, `src/shl37_01.c:246`) | `pl_w->disp_flag` | 1, in the fight |
+| Cable (17) | Viper Beam as an assist (`shl17_00_curve`, `src/shl17_00.c:281`) | `beam_lv[0]`, the beam's level: on point `beam_lv_ck` raises and lowers it with the buttons (`src/s_pl17.c:1811-1826`); an assist's partner keeps its round-start 0 until it has acted on point (`src/pl_sub.c:168-181,408`) | level 0 |
 
 ## Not shown yet
 
@@ -50,9 +54,10 @@ The preview still loses these shots, because the value has no round-start rule y
 
 | Character | Move or shot | Value it reads | What changes the value |
 |---|---|---|---|
-| Morrigan (03) | Diagonal Soul Fist (LP), (HP) (`shl03_00_flag_free`, `src/shl03_00.c:83-86`) | `shot_flag` and `shot_gen` (`include/pl03_def.h:122,126`): one Soul Fist may be out at a time (`src/s_pl03.c:227,247,307`) | each Soul Fist sets the flag (`src/s_pl03.c:1726,1775,2088`); `src/s_pl03.c:1871-1872` clears it and counts `shot_gen` |
 | Jill (11) | Zombie Escape (HK) (`shl11_01_c_fly`, `src/shl11_01.c:732`) | `voice_timer` of the shot's shared work | counted down by the shot itself; set to 180 when it reaches 0 |
-| Cable (17) | Viper Beam as an assist (`shl17_00_curve`, `src/shl17_00.c:281`) | `beam_lv[0]`, the beam's level | `beam_lv_ck` raises and lowers it (`src/s_pl17.c:1811-1826`); `src/s_pl17.c:142,188` clear it, and an assist returns before the checks that clear it |
+| Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen` | as on point; the round-start value is not given to an assist's partner yet |
+| Strider (05) | Ouroboros (`shl05_00_circle`, `src/shl05_00.c:143`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:660`) | the owner's `vital_new`, his life | the opponent's hits (`src/pl_dmg.c:443,1199,2227-2228,2252-2253`) |
+| Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main` `:209`; `shl15_00_head_move` `:283`) | `pl_w->team_no` | a tag or a change (`src/pl_team.c`); an assist's place is not the point's 0 and the preview does not hold it |
 
 ## Adding a move
 
