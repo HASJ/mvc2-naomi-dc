@@ -429,6 +429,17 @@ CalcVal routine_run_work_get(const RrWork *w, CalcSym name)
 {
     CalcVal v;
     if (calc_map_get(w->fields, name, &v)) return v;
+    /* include/pl_work.h:18-22: CHAR_NO union views (.w, .s, .b.grp, .b.no). */
+    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s")) {
+        CalcVal wv = calc_none(), grp = calc_none(), no = calc_none();
+        if (calc_map_get(w->fields, calc_sym("char_no.w"), &wv) && wv.kind == CV_INT)
+            return calc_int(routine_run_wrap(wv.u.i, 16, name[8] == 's'));
+        if (calc_map_get(w->fields, calc_sym("char_no.b.grp"), &grp) && grp.kind == CV_INT &&
+            calc_map_get(w->fields, calc_sym("char_no.b.no"), &no) && no.kind == CV_INT) {
+            int64_t raw = ((grp.u.i & 0xff) << 8) | (no.u.i & 0xff);
+            return calc_int(routine_run_wrap(raw, 16, name[8] == 's'));
+        }
+    }
     return w->zero_default ? calc_int(0) : calc_none();
 }
 
@@ -471,11 +482,8 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         return RS_OK;
     }
     if (m->preview && !m->preview_throw_target && !m->preview_combo_target &&
-        w == m->fighter && !strcmp(name,"hit_box_no") &&
-        ((m->data->char_id == 0x2d && !strcmp(m->cur_func,"shl2d_00_init")) ||
-         (m->preview_corner_whiff && m->data->char_id == 0x2b && !strcmp(m->cur_func,"shl2b_00_move")) ||
-         (m->data->char_id == 0x13 && !strcmp(m->cur_func,"ef_rafale_link_move")))) {
-        /* The preview is a whiff with no incoming hits. */
+        w == m->fighter && !strcmp(name, "hit_box_no") && m->fx && m->fx->cur_file) {
+        /* Whiff preview has no incoming hits on the fighter (src/hit.c). */
         *out = calc_int(0);
         return RS_OK;
     }
@@ -617,7 +625,35 @@ void routine_run_local_set(RrLocal *l, CalcSym name, CalcVal v)
     int64_t t;
     if (v.kind == CV_INT && width_of(l->work->ltypes, base_name(name), &t))
         v = calc_int(routine_run_wrap(v.u.i, routine_run_width_bits(t), routine_run_width_signed(t)));
-    calc_map_set(l->work->local, name, v.kind == CV_INT ? v : calc_none());
+    CalcVal stored = v.kind == CV_INT ? v : calc_none();
+    calc_map_set(l->work->local, name, stored);
+    /* include/pl_work.h:18-22: keep CHAR_NO union views (.w, .s, .b.grp, .b.no) synced on local structs. */
+    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s")) {
+        if (stored.kind == CV_INT) {
+            int64_t w = routine_run_wrap(stored.u.i, 16, false);
+            calc_map_set(l->work->local, calc_sym("char_no.w"), calc_int(w));
+            calc_map_set(l->work->local, calc_sym("char_no.s"), calc_int(routine_run_wrap(w, 16, true)));
+            calc_map_set(l->work->local, calc_sym("char_no.b.no"), calc_int(w & 0xff));
+            calc_map_set(l->work->local, calc_sym("char_no.b.grp"), calc_int((w >> 8) & 0xff));
+        } else {
+            calc_map_set(l->work->local, calc_sym("char_no.w"), calc_none());
+            calc_map_set(l->work->local, calc_sym("char_no.s"), calc_none());
+            calc_map_set(l->work->local, calc_sym("char_no.b.no"), calc_none());
+            calc_map_set(l->work->local, calc_sym("char_no.b.grp"), calc_none());
+        }
+    } else if (!strcmp(name, "char_no.b.grp") || !strcmp(name, "char_no.b.no")) {
+        CalcVal grp = calc_none(), no = calc_none();
+        calc_map_get(l->work->local, calc_sym("char_no.b.grp"), &grp);
+        calc_map_get(l->work->local, calc_sym("char_no.b.no"), &no);
+        if (grp.kind == CV_INT && no.kind == CV_INT) {
+            int64_t w = ((grp.u.i & 0xff) << 8) | (no.u.i & 0xff);
+            calc_map_set(l->work->local, calc_sym("char_no.w"), calc_int(w));
+            calc_map_set(l->work->local, calc_sym("char_no.s"), calc_int(routine_run_wrap(w, 16, true)));
+        } else {
+            calc_map_set(l->work->local, calc_sym("char_no.w"), calc_none());
+            calc_map_set(l->work->local, calc_sym("char_no.s"), calc_none());
+        }
+    }
 }
 
 RrScratch *routine_run_scratch_new(CalcArena *a)

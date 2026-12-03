@@ -271,6 +271,75 @@ static void test_sabretooth(const StRows *g)
     move_preview_free(&p);
 }
 
+/* Step 4: general effect struct/float tables, dir_spd_move, CHAR_NO local union aliasing, and no phantom
+ * join_unknown spawns. */
+static void test_silver_samurai(const StRows *g)
+{
+    static const char *const shape[] = {"SHL2F_02_SHAPE", NULL};
+    test_followed(g, "Hypers", "Raimeiken", "shl2f_02", shape);
+}
+
+static void test_iceman(const StRows *g)
+{
+    static const char *const ice[] = {"shl09_01_spd", "pls09_01_ofs_tbl", NULL};
+    /* shl09_01_part_set inserts child pieces at LIST_TOP of W_SHL (src/shl09_01.c:48) ahead of the walking
+     * spawner, so their shl09_01_init sets the animation row on the tick after spawn (ticks 1..N-1). */
+    const EdMove *m = rows_find(g, "Hypers", "Arctic Attack");
+    CHECK(m != NULL);
+    if (m) {
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+        bool freed = false;
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (!s->stem || strncmp(s->stem, "shl09_01", 8)) continue;
+            for (const char *const *r = ice; *r; r++)
+                CHECK(!(s->why && strstr(s->why, *r)));
+            if (s->end != RR_SHOT_FREED || s->ticks.n < 2) continue;
+            bool rows = true;
+            for (size_t k = 1; k < s->ticks.n; k++) rows = rows && s->ticks.v[k].row >= 0;
+            freed = freed || rows;
+        }
+        CHECK(freed);
+        move_preview_free(&p);
+    }
+    /* Stand LK must not leak speculative pl09_main pls09_01 works. */
+    m = rows_find(g, "Normals", "Stand LK");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(p.shots.n, 0);
+    move_preview_free(&p);
+}
+
+static void test_doom(const StRows *g)
+{
+    static const char *const photon[] = {"dir_spd_move", NULL};
+    static const char *const shield[] = {"char_no.b.grp", NULL};
+    test_followed(g, "Hypers", "Photon Array", "shl0f_02", photon);
+    test_followed(g, "Specials", "Molecular Shield", "shl0f_05", shield);
+}
+
+static void test_megaman(const StRows *g)
+{
+    static const char *const buster[] = {"PLS1C_00_DATA", "PL1C_SHOT_DATA", "ef_char_set", NULL};
+    test_followed(g, "Specials", "Mega Buster (charged)", "pls1c_00", buster);
+    test_followed(g, "Specials", "Mega Buster (charged)", "shl1c_01", buster);
+}
+
+static void test_jin(const StRows *g)
+{
+    static const char *const dyn[] = {"shl37_00_spark_tbl", NULL};
+    test_followed(g, "Specials", "Saotome Dynamite (LP)", "shl37_00", dyn);
+}
+
+static void test_psylocke(const StRows *g)
+{
+    static const char *const kocho[] = {"a float member of a pointer", "dir_spd_move", NULL};
+    test_followed(g, "Hypers", "Kocho-Gakure", "shl08_01", kocho);
+}
+
 /* Step 2: a file's copy macros, the Sint8 locals of effect code and the EF_WK( w )->work accessor. */
 static void test_gambit(const StRows *g)
 {
@@ -343,6 +412,24 @@ void suite_shot_tracks(void)
     StRows sabretooth;
     if (rows_open(&sabretooth, 0x2b)) test_sabretooth(&sabretooth);
     rows_close(&sabretooth);
+    StRows samurai;
+    if (rows_open(&samurai, 0x2f)) test_silver_samurai(&samurai);
+    rows_close(&samurai);
+    StRows iceman;
+    if (rows_open(&iceman, 0x09)) test_iceman(&iceman);
+    rows_close(&iceman);
+    StRows doom;
+    if (rows_open(&doom, 0x0f)) test_doom(&doom);
+    rows_close(&doom);
+    StRows megaman;
+    if (rows_open(&megaman, 0x1c)) test_megaman(&megaman);
+    rows_close(&megaman);
+    StRows jin;
+    if (rows_open(&jin, 0x37)) test_jin(&jin);
+    rows_close(&jin);
+    StRows psylocke;
+    if (rows_open(&psylocke, 0x08)) test_psylocke(&psylocke);
+    rows_close(&psylocke);
     StRows ryu;
     if (rows_open(&ryu, 0x00)) {
         test_shinkuu(&ryu);

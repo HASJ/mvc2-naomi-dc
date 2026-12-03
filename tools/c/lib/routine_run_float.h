@@ -20,9 +20,24 @@
 
 #define RRF_MAX_DIMS 4 /* RrfRef.dims holds four; a table with more stops the program (no table of the source has more) */
 
-/* FTable: a float table of the file. items are the item texts in C's row order; members is the struct's member names
- * (has_members false for a plain float table, the Python's None); values is FTable.values (index -> CV_F32), made on the
- * first read (Part B). Tables live for the process (the Python's lru_cache of _file_tables), or as long as their owner. */
+typedef enum {
+    RRF_MT_FLOAT = 0,
+    RRF_MT_S8,
+    RRF_MT_U8,
+    RRF_MT_S16,
+    RRF_MT_U16,
+    RRF_MT_S32,
+    RRF_MT_U32
+} RrfMemberType;
+
+typedef struct RrfStructDef {
+    StrList members;
+    uint8_t *types; /* RrfMemberType per member, length members.n */
+} RrfStructDef;
+
+/* FTable: a float or typed-struct table of the file. items are the item texts in C's row order; members is the struct's
+ * member names (has_members false for a plain float table); member_types holds RrfMemberType per member when non-NULL
+ * (else all float unless integer_bits is set); values is index -> CV_F32/CV_INT, made on first read (Part B). */
 typedef struct RrfTable {
     CalcSym name;
     StrList items;
@@ -32,6 +47,7 @@ typedef struct RrfTable {
     bool automatic_readonly; /* preview-local constant initializer, no escaping pointer */
     unsigned integer_bits; /* reviewed homogeneous signed integer struct table */
     StrList members;
+    uint8_t *member_types;
     CalcIntMap *values;
 } RrfTable;
 typedef VEC(RrfTable *) RrfTableList;
@@ -78,6 +94,12 @@ int rrf_dim(const char *text, int64_t *out);
  * rrf_structs_free. */
 StrMap rrf_float_structs(const char *text);
 void rrf_structs_free(StrMap *structs);
+/* General scalar struct definitions (Float and sized integer fields) and tables using them, plus anonymous struct
+ * tables (`static struct { ... } name[] = { ... };`). */
+StrMap rrf_typed_structs(const char *text);
+void rrf_typed_structs_free(StrMap *structs);
+StrMap rrf_typed_tables_in(const char *text, const StrMap *typed_structs);
+StrMap rrf_anon_struct_tables(const char *text);
 /* tables_in(text, structs): table name -> RrfTableList * (malloc'ed, with malloc'ed tables), in the dict's order. Free with
  * rrf_tables_free. */
 StrMap rrf_tables_in(const char *text, const StrMap *structs);

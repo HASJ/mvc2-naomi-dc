@@ -4018,15 +4018,48 @@ RrStatus routine_run_call(RrMachine *m, RrWork *work, CalcSym name, const CalcVa
     if (m->depth >= ROUTINE_RUN_MAX_DEPTH) return rr_unknown("calls nested too deep");
     params = code_timing_params(fn);
     vars = calc_map_new();
+    /* In C, passing an integer to a sized-type parameter (Uint8/Sint8/Uint16/Sint16/Uint32/Sint32)
+     * converts to that parameter's width on entry (e.g. src/s_pl09.c:256 -> src/pls09_01.c:11 Uint8 no;
+     * src/shl0b_00.c Uint8 no). Keep that width in vars for any subsequent store to the parameter. */
+    StrList param_decls = {0};
+    if (m->preview && m->fx_ops && m->fx_ops->in_effect(m) && fn->head) {
+        PyReMatch *pm = pyre_search(pyre_cached("\\((.*)\\)", 0), fn->head, 0, PYRE_END);
+        if (pm) {
+            char *g = pyre_m_group(pm, 1);
+            param_decls = util_py_split(g, ",");
+            free(g);
+            pyre_match_free(pm);
+        }
+    }
     for (size_t i = 0; i < params.n; i++) {
         CalcVal arg = i < n ? args[i] : calc_none();
-        /* shl0b_00_throw_init passes sub_type + 255 to Uint8 no. */
-        if (m->preview && m->fx && m->fx->cur_file &&
-            !strcmp(m->fx->cur_file->stem,"shl0b_00") && !strcmp(name,"shl0b_00_hit_set") &&
-            !strcmp(params.v[i],"no") && arg.kind == CV_INT)
-            arg = calc_int(routine_run_wrap(arg.u.i,8,false));
-        calc_map_set(vars, calc_sym(params.v[i]), arg);
+        CalcSym psym = calc_sym(params.v[i]);
+        if (i < param_decls.n && !strchr(param_decls.v[i], '*') && !strchr(param_decls.v[i], '[')) {
+            char *p = util_py_strip(param_decls.v[i]);
+            const char *q = p;
+            if (util_startswith(q, "const") && isspace((unsigned char)q[5])) {
+                q += 5;
+                while (isspace((unsigned char)*q)) q++;
+            }
+            const char *e = q;
+            while (isalnum((unsigned char)*e) || *e == '_') e++;
+            char tbuf[32];
+            size_t tlen = (size_t)(e - q);
+            if (tlen > 0 && tlen < sizeof tbuf) {
+                memcpy(tbuf, q, tlen);
+                tbuf[tlen] = 0;
+                int pbits = 0;
+                bool psigned = false;
+                if (type_width(tbuf, &pbits, &psigned)) {
+                    if (arg.kind == CV_INT) arg = calc_int(routine_run_wrap(arg.u.i, pbits, psigned));
+                    calc_map_set(vars, rr_lwidth_key(psym), calc_int(psigned ? pbits : -pbits));
+                }
+            }
+            free(p);
+        }
+        calc_map_set(vars, psym, arg);
     }
+    strlist_free(&param_decls);
     strlist_free(&params);
     ct_st = code_timing_tree(fn, &tree);
     if (ct_st == CT_UNSUPPORTED) {
@@ -4225,7 +4258,7 @@ static RrStatus rr_declare_int_matrix(RrMachine *m, const char *ty, const char *
         dims[nd++] = d;
         while (isspace((unsigned char)*p)) p++;
     }
-    if (nd < 2 || p != eq) { free(name); return RS_OK; }
+    if (nd < 1 || p != eq) { free(name); return RS_OK; }
     *handled = true;
     p = eq + 1;
     while (isspace((unsigned char)*p)) p++;

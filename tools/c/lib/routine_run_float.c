@@ -445,14 +445,130 @@ void rrf_structs_free(StrMap *structs)
     smap_free(structs);
 }
 
+static bool parse_member_type(const char *ty, RrfMemberType *out)
+{
+    if (!strcmp(ty, "Float") || !strcmp(ty, "float")) { *out = RRF_MT_FLOAT; return true; }
+    if (!strcmp(ty, "Sint8") || !strcmp(ty, "char") || !strcmp(ty, "signed char")) { *out = RRF_MT_S8; return true; }
+    if (!strcmp(ty, "Uint8") || !strcmp(ty, "unsigned char")) { *out = RRF_MT_U8; return true; }
+    if (!strcmp(ty, "Sint16") || !strcmp(ty, "short") || !strcmp(ty, "signed short")) { *out = RRF_MT_S16; return true; }
+    if (!strcmp(ty, "Uint16") || !strcmp(ty, "unsigned short")) { *out = RRF_MT_U16; return true; }
+    if (!strcmp(ty, "Sint32") || !strcmp(ty, "int") || !strcmp(ty, "signed int") ||
+        !strcmp(ty, "long") || !strcmp(ty, "signed long")) { *out = RRF_MT_S32; return true; }
+    if (!strcmp(ty, "Uint32") || !strcmp(ty, "unsigned int") || !strcmp(ty, "unsigned long")) { *out = RRF_MT_U32; return true; }
+    return false;
+}
+
+static bool parse_struct_body(const char *body, RrfStructDef *out)
+{
+    PyRe *decl = pyre_cached("^(?:const\\s+)?(Float|float|Sint8|Uint8|Sint16|Uint16|Sint32|Uint32|"
+                             "(?:unsigned\\s+|signed\\s+)?(?:char|short|int|long))\\s+(\\w+(?:\\s*,\\s*\\w+)*)$", 0);
+    StrList stmts = util_py_split(body, ";");
+    StrList names = {0};
+    VEC(uint8_t) types = {0};
+    bool ok = true;
+    for (size_t i = 0; i < stmts.n && ok; i++) {
+        char *s = util_py_strip(stmts.v[i]);
+        PyReMatch *dm;
+        if (!*s) { free(s); continue; }
+        dm = pyre_fullmatch(decl, s, 0, PYRE_END);
+        if (!dm) {
+            ok = false;
+        } else {
+            char *ty_raw = pyre_m_group(dm, 1), *g = pyre_m_group(dm, 2);
+            /* Collapse any internal whitespace (e.g. "unsigned  int") to a single space. */
+            char ty_norm[32];
+            size_t ti = 0;
+            bool sp = false;
+            for (const char *p = ty_raw; *p && ti + 1 < sizeof ty_norm; p++) {
+                if (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') {
+                    if (!sp && ti) { ty_norm[ti++] = ' '; sp = true; }
+                } else {
+                    ty_norm[ti++] = *p;
+                    sp = false;
+                }
+            }
+            if (ti && ty_norm[ti - 1] == ' ') ti--;
+            ty_norm[ti] = 0;
+            RrfMemberType mt = RRF_MT_FLOAT;
+            if (!parse_member_type(ty_norm, &mt)) {
+                ok = false;
+            } else {
+                StrList parts = util_py_split(g, ",");
+                for (size_t k = 0; k < parts.n; k++) {
+                    char *x = util_py_strip(parts.v[k]);
+                    strlist_push(&names, x);
+                    VEC_PUSH(&types, (uint8_t)mt);
+                    free(x);
+                }
+                strlist_free(&parts);
+            }
+            free(ty_raw);
+            free(g);
+            pyre_match_free(dm);
+        }
+        free(s);
+    }
+    strlist_free(&stmts);
+    if (ok && names.n) {
+        out->members = names;
+        out->types = types.v;
+        return true;
+    }
+    strlist_free(&names);
+    VEC_FREE(&types);
+    return false;
+}
+
+StrMap rrf_typed_structs(const char *text)
+{
+    StrMap out;
+    PyReIter *it = pyre_finditer(pyre_cached("typedef\\s+struct\\s*\\w*\\s*\\{([^{}]*)\\}\\s*(\\w+)\\s*;", 0),
+                                 text, 0, PYRE_END);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(it))) {
+        char *body = pyre_m_group(m, 1), *name = pyre_m_group(m, 2);
+        RrfStructDef def = {0};
+        if (parse_struct_body(body, &def)) {
+            SmapVal old;
+            RrfStructDef *keep = util_xmalloc(sizeof *keep);
+            *keep = def;
+            if (smap_get(&out, name, &old)) {
+                RrfStructDef *od = old.p;
+                strlist_free(&od->members);
+                free(od->types);
+                free(od);
+            }
+            smap_set(&out, name, smap_val_p(keep));
+        }
+        free(body);
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    return out;
+}
+
+void rrf_typed_structs_free(StrMap *structs)
+{
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(structs, &it, &k, &v)) {
+        RrfStructDef *d = v.p;
+        strlist_free(&d->members);
+        free(d->types);
+        free(d);
+    }
+    smap_free(structs);
+}
+
 int64_t rrf_stride(const RrfTable *t) { return t->has_members ? (int64_t)t->members.n : 1; }
 
-/* One match of _TABLE_RE: true with the table in *out, false where the Python loop goes on to the next match. */
-static bool table_of(const char *text, const PyReMatch *m, const StrMap *structs, RrfTable **out)
+static bool table_build(const char *text, size_t brace_pos, const char *name, const char *br,
+                        const StrList *members, const uint8_t *member_types, RrfTable **out)
 {
-    char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *br = pyre_m_group(m, 3);
-    const StrList *members = NULL;
-    size_t i = (size_t)pyre_m_end(m, 0) - 1, j, len = strlen(text);
+    size_t i = brace_pos, j, len = strlen(text);
     int64_t depth = 0, stride, rest = 1;
     StrList items = {0}, pieces;
     VEC(int64_t) dims = {0};
@@ -460,11 +576,6 @@ static bool table_of(const char *text, const PyReMatch *m, const StrMap *structs
     PyReFindall fa;
     bool ok = false;
     char *seg;
-    if (strcmp(ty, "Float") && strcmp(ty, "float")) {
-        SmapVal v;
-        if (!smap_get(structs, ty, &v)) goto done;
-        members = v.p;
-    }
     for (j = i; j < len; j++) {
         if (text[j] == '{') depth++;
         else if (text[j] == '}') {
@@ -518,8 +629,13 @@ static bool table_of(const char *text, const PyReMatch *m, const StrMap *structs
             t->dims[k] = (int32_t)dims.v[k];
         }
         t->has_members = members != NULL;
-        if (members)
+        if (members) {
             for (size_t k = 0; k < members->n; k++) strlist_push(&t->members, members->v[k]);
+            if (member_types && members->n) {
+                t->member_types = util_xmalloc(members->n);
+                memcpy(t->member_types, member_types, members->n);
+            }
+        }
         *out = t;
         ok = true;
     }
@@ -527,6 +643,35 @@ done:
     strlist_free(&items);
     VEC_FREE(&dims);
     VEC_FREE(&has);
+    return ok;
+}
+
+static void tables_push(StrMap *out, RrfTable *t)
+{
+    SmapVal v;
+    RrfTableList *l;
+    if (smap_get(out, t->name, &v)) {
+        l = v.p;
+    } else {
+        l = util_xcalloc(1, sizeof *l);
+        smap_set(out, t->name, smap_val_p(l));
+    }
+    VEC_PUSH(l, t);
+}
+
+/* One match of _TABLE_RE: true with the table in *out, false where the Python loop goes on to the next match. */
+static bool table_of(const char *text, const PyReMatch *m, const StrMap *structs, RrfTable **out)
+{
+    char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *br = pyre_m_group(m, 3);
+    const StrList *members = NULL;
+    bool ok = false;
+    if (strcmp(ty, "Float") && strcmp(ty, "float")) {
+        SmapVal v;
+        if (!smap_get(structs, ty, &v)) goto done;
+        members = v.p;
+    }
+    ok = table_build(text, (size_t)pyre_m_end(m, 0) - 1, name, br, members, NULL, out);
+done:
     free(ty);
     free(name);
     free(br);
@@ -537,23 +682,77 @@ StrMap rrf_tables_in(const char *text, const StrMap *structs)
 {
     StrMap out;
     PyReIter *it = pyre_finditer(
-        pyre_cached("(?:\\bstatic\\s+)?(?:\\bconst\\s+)?\\b(Float|float|[A-Z_][A-Z0-9_]*)\\s+(\\w+)\\s*((?:\\[[^\\]]*\\]\\s*)+)=\\s*\\{", 0),
+        pyre_cached("(?:\\bstatic\\s+|\\bSD\\s+)?(?:\\bconst\\s+)?\\b(Float|float|[A-Z_][A-Z0-9_]*)\\s+(\\w+)\\s*((?:\\[[^\\]]*\\]\\s*)+)=\\s*\\{", 0),
         text, 0, PYRE_END);
     PyReMatch *m;
     smap_init(&out);
     while ((m = pyre_iter_next(it))) {
         RrfTable *t = NULL;
-        if (table_of(text, m, structs, &t)) {
+        if (table_of(text, m, structs, &t)) tables_push(&out, t);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    return out;
+}
+
+StrMap rrf_typed_tables_in(const char *text, const StrMap *typed_structs)
+{
+    StrMap out;
+    PyReIter *it = pyre_finditer(
+        pyre_cached("(?:\\bstatic\\s+|\\bSD\\s+)?(?:\\bconst\\s+)?\\b(Float|float|[A-Z_][A-Z0-9_]*)\\s+(\\w+)\\s*((?:\\[[^\\]]*\\]\\s*)+)=\\s*\\{", 0),
+        text, 0, PYRE_END);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(it))) {
+        char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *br = pyre_m_group(m, 3);
+        const StrList *members = NULL;
+        const uint8_t *mtypes = NULL;
+        bool want = true;
+        if (strcmp(ty, "Float") && strcmp(ty, "float")) {
             SmapVal v;
-            RrfTableList *l;
-            if (smap_get(&out, t->name, &v)) {
-                l = v.p;
+            if (!typed_structs || !smap_get(typed_structs, ty, &v)) {
+                want = false;
             } else {
-                l = util_xcalloc(1, sizeof *l);
-                smap_set(&out, t->name, smap_val_p(l));
+                const RrfStructDef *def = v.p;
+                members = &def->members;
+                mtypes = def->types;
             }
-            VEC_PUSH(l, t);
         }
+        if (want) {
+            RrfTable *t = NULL;
+            if (table_build(text, (size_t)pyre_m_end(m, 0) - 1, name, br, members, mtypes, &t))
+                tables_push(&out, t);
+        }
+        free(ty);
+        free(name);
+        free(br);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    return out;
+}
+
+StrMap rrf_anon_struct_tables(const char *text)
+{
+    StrMap out;
+    PyReIter *it = pyre_finditer(
+        pyre_cached("(?:\\bstatic\\s+|\\bSD\\s+)?(?:\\bconst\\s+)?\\bstruct\\s*\\{([^{}]*)\\}\\s*(\\w+)\\s*((?:\\[[^\\]]*\\]\\s*)+)=\\s*\\{", 0),
+        text, 0, PYRE_END);
+    PyReMatch *m;
+    smap_init(&out);
+    while ((m = pyre_iter_next(it))) {
+        char *body = pyre_m_group(m, 1), *name = pyre_m_group(m, 2), *br = pyre_m_group(m, 3);
+        RrfStructDef def = {0};
+        if (parse_struct_body(body, &def)) {
+            RrfTable *t = NULL;
+            if (table_build(text, (size_t)pyre_m_end(m, 0) - 1, name, br, &def.members, def.types, &t))
+                tables_push(&out, t);
+            strlist_free(&def.members);
+            free(def.types);
+        }
+        free(body);
+        free(name);
+        free(br);
         pyre_match_free(m);
     }
     pyre_iter_free(it);
@@ -564,6 +763,7 @@ static void table_free(RrfTable *t)
 {
     strlist_free(&t->items);
     strlist_free(&t->members);
+    free(t->member_types);
     calc_intmap_free(t->values);
     free(t);
 }

@@ -413,6 +413,9 @@ RrStatus rrx_on_start(RrMachine *m)
 
 RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
 {
+    /* Speculative main-routine path exploration (routine_run_machine.c:4655-4679): rr_run_main rejects any path
+     * that spawns a shot and discards its state, so do not allocate live effect works or tracks here. */
+    if (m->join_unknown) return RS_OK;
     RrxFx *fx = rrx_fx(m);
     PyReMatch *sm = pyre_match(re_stem(), name, 0, PYRE_END);
     char *stem_buf = m->preview && !strcmp(name, "Shl38_set") ? util_xstrdup("shl38_00") :
