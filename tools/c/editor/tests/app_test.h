@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "app.h"
+#include "key_event_fixture.h"
 #include "test.h"
 
 static inline void app_test_on_error(void *ctx, const char *msg)
@@ -31,7 +32,7 @@ static inline Tkc *app_test_open_tk(int *errors)
 {
     *errors = 0;
     char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
+    Tkc *tk = key_event_open_tk(&err);
     if (!tk) {
         fprintf(stderr, "app_test: Tk did not start: %s\n", err ? err : "?");
         free(err);

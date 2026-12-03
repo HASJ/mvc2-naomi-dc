@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include "move_tree_view.h"
+#include "key_event_fixture.h"
 #include "test.h"
 #include "theme.h"
 #include "tkc.h"
@@ -30,7 +31,7 @@ static bool fake_dark(void) { return true; }
 static Tkc *open_tk(void)
 {
     char *err = NULL;
-    Tkc *tk = tkc_new(true, &err);
+    Tkc *tk = key_event_open_tk(&err);
     if (!tk) {
         fprintf(stderr, "move_tree_view: Tk did not start: %s\n", err ? err : "?");
         free(err);
@@ -359,23 +360,6 @@ static void test_render_writes_the_rows_as_the_python(void)
 }
 
 /* A withdrawn Tk root cannot acquire keyboard focus; invoke the bound bridge command if Tk drops the key event. */
-static void fire_key(Tkc *tk, const char *widget, const char *key)
-{
-    TKC(tk, "focus", "-displayof", widget);
-    if (!strcmp(tkc_result(tk), widget)) {
-        TKC(tk, "event", "generate", widget, key);
-        return;
-    }
-    TKC(tk, "bind", widget, key);
-    StrList words = tkc_result_list(tk);
-    CHECK(words.n > 0);
-    if (words.n) {
-        TKC(tk, "catch", words.v[0]);
-        CHECK_STR_EQ(tkc_result(tk), "0");
-    }
-    strlist_free(&words);
-}
-
 static void test_typing_renders_after_120_ms(void)
 {
     Tkc *tk = open_tk();
@@ -420,7 +404,9 @@ static void test_typing_renders_after_120_ms(void)
     CHECK_INT_EQ(still_one.n, 1);
     strlist_free(&still_one);
 
-    fire_key(tk, move_tree_view_ent_search(v), "<Escape>");
+    TKC(tk, "wm", "deiconify", ".");
+    tkc_update(tk);
+    key_event_send(tk, move_tree_view_ent_search(v), "<Escape>");
     CHECK_STR_EQ(tkc_var_get(tk, move_tree_view_var_search(v)), "");
 
     tips_free(tips);
@@ -847,7 +833,7 @@ static void test_theme_special_chars_and_destroy_while_waiting(void)
 void suite_move_tree_view(void)
 {
     test_render_writes_the_rows_as_the_python();
-    test_typing_renders_after_120_ms();
+    key_event_suite(test_typing_renders_after_120_ms);
     test_a_search_is_trimmed_and_ignores_case_and_empty();
     test_a_move_entry_lists_the_sequences_of_its_strip();
     test_the_match_list_stops_at_its_limit();

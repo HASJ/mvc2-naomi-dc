@@ -211,8 +211,9 @@ static bool patch_import(HMODULE mod, const char *name, AnyFn stub, AnyFn *real)
     if (!dir.VirtualAddress) return false;
     for (IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir.VirtualAddress); d->Name; d++) {
         if (_stricmp(base + d->Name, "user32.dll") != 0) continue;
-        IMAGE_THUNK_DATA *names =
-            (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        /* The loader has already replaced the IAT entries with function addresses. */
+        if (!d->OriginalFirstThunk || !d->FirstThunk) return false;
+        IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + d->OriginalFirstThunk);
         IMAGE_THUNK_DATA *addrs = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
         for (; names->u1.AddressOfData; names++, addrs++) {
             if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;

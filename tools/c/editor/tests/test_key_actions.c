@@ -95,17 +95,24 @@ static void unmount_tree(App *app, MoveTreeView *mtv)
     free(path);
 }
 
-/* A withdrawn Tk root cannot acquire keyboard focus; invoke the bound bridge command returning break ("3"). */
-static void fire_key_break(Tkc *tk, const char *widget, const char *key)
+static void press_popup_key(Tkc *tk, const char *widget, const char *key)
+{
+    TKC(tk, "winfo", "toplevel", widget);
+    char *popup = util_xstrdup(tkc_result(tk));
+    TKC(tk, "wm", "deiconify", ".");
+    TKC(tk, "wm", "deiconify", popup);
+    free(popup);
+    tkc_update(tk);
+    key_event_send(tk, widget, key);
+    TKC(tk, "wm", "withdraw", ".");
+}
+
+/* Tk's event generate does not accept Double. The mouse case still invokes the registered command. */
+static void invoke_double_click(Tkc *tk, const char *widget)
 {
     CHECK(widget != NULL);
     if (!widget) return;
-    TKC(tk, "focus", "-displayof", widget);
-    if (!strcmp(tkc_result(tk), widget)) {
-        TKC(tk, "event", "generate", widget, key);
-        return;
-    }
-    TKC(tk, "bind", widget, key);
+    TKC(tk, "bind", widget, "<Double-Button-1>");
     StrList words = tkc_result_list(tk);
     CHECK(words.n > 0);
     if (words.n) {
@@ -521,34 +528,34 @@ static void test_the_arrows_move_the_highlight(void)
 
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "0");
-    fire_key_break(tk, app->goto_entry, "<Up>");
+    press_popup_key(tk, app->goto_entry, "<Up>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "0");
-    fire_key_break(tk, app->goto_entry, "<Down>");
+    press_popup_key(tk, app->goto_entry, "<Down>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "1");
-    fire_key_break(tk, app->goto_entry, "<Next>");
+    press_popup_key(tk, app->goto_entry, "<Next>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "9");
-    fire_key_break(tk, app->goto_entry, "<Next>");
+    press_popup_key(tk, app->goto_entry, "<Next>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "11");
-    fire_key_break(tk, app->goto_entry, "<Down>");
+    press_popup_key(tk, app->goto_entry, "<Down>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "11");
-    fire_key_break(tk, app->goto_entry, "<Prior>");
+    press_popup_key(tk, app->goto_entry, "<Prior>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "3");
-    fire_key_break(tk, app->goto_entry, "<Prior>");
+    press_popup_key(tk, app->goto_entry, "<Prior>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "0");
 
     tkc_var_set(tk, app->goto_var, "zzzz-no-such");
     CHECK_INT_EQ(app->goto_rows.n, 0);
-    fire_key_break(tk, app->goto_entry, "<Down>");
-    fire_key_break(tk, app->goto_entry, "<Up>");
-    fire_key_break(tk, app->goto_entry, "<Next>");
-    fire_key_break(tk, app->goto_entry, "<Prior>");
+    press_popup_key(tk, app->goto_entry, "<Down>");
+    press_popup_key(tk, app->goto_entry, "<Up>");
+    press_popup_key(tk, app->goto_entry, "<Next>");
+    press_popup_key(tk, app->goto_entry, "<Prior>");
     TKC(tk, app->goto_list, "curselection");
     CHECK_STR_EQ(tkc_result(tk), "");
 
@@ -565,22 +572,22 @@ static void test_enter_goes_to_the_row_and_says_so(void)
 
     /* <Return> in entry picks entry row 0 ("Standing LP"). */
     key_goto(app);
-    fire_key_break(tk, app->goto_entry, "<Return>");
+    press_popup_key(tk, app->goto_entry, "<Return>");
     CHECK(app->goto_win == NULL);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Standing LP.");
 
     /* <Return> in list on an item row ("Stand LP", row 1 after parent entry "Standing LP"). */
     key_goto(app);
     tkc_var_set(tk, app->goto_var, "Stand LP");
-    fire_key_break(tk, app->goto_entry, "<Down>");
-    fire_key_break(tk, app->goto_list, "<Return>");
+    press_popup_key(tk, app->goto_entry, "<Down>");
+    press_popup_key(tk, app->goto_list, "<Return>");
     CHECK(app->goto_win == NULL);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Standing LP / Stand LP.");
 
     /* <Double-Button-1> in list. */
     key_goto(app);
     tkc_var_set(tk, app->goto_var, "Hadouken");
-    fire_key_break(tk, app->goto_list, "<Double-Button-1>");
+    invoke_double_click(tk, app->goto_list);
     CHECK(app->goto_win == NULL);
     CHECK_STR_EQ(tkc_var_get(tk, app->var_status), "Went to Hadouken.");
 
@@ -606,7 +613,7 @@ static void test_escape_runs_once_though_two_bindings_see_it(void)
     char *gwin = util_xstrdup(app->goto_win);
     TKC(tk, "bind", gwin, "<Escape>");
     CHECK(tkc_result(tk)[0] != '\0');
-    fire_key_break(tk, app->goto_entry, "<Escape>");
+    press_popup_key(tk, app->goto_entry, "<Escape>");
     CHECK(app->goto_win == NULL);
     TKC(tk, "winfo", "exists", gwin);
     CHECK_STR_EQ(tkc_result(tk), "0");
@@ -616,7 +623,7 @@ static void test_escape_runs_once_though_two_bindings_see_it(void)
     char *hwin1 = util_xstrdup(app->help_win);
     TKC(tk, "bind", hwin1, "<Escape>");
     CHECK(tkc_result(tk)[0] != '\0');
-    fire_key_break(tk, app->help_text, "<Escape>");
+    press_popup_key(tk, app->help_text, "<Escape>");
     CHECK(app->help_win == NULL);
     TKC(tk, "winfo", "exists", hwin1);
     CHECK_STR_EQ(tkc_result(tk), "0");
@@ -626,7 +633,7 @@ static void test_escape_runs_once_though_two_bindings_see_it(void)
     char *hwin2 = util_xstrdup(app->help_win);
     TKC(tk, "bind", hwin2, "<F1>");
     CHECK(tkc_result(tk)[0] != '\0');
-    fire_key_break(tk, app->help_text, "<F1>");
+    press_popup_key(tk, app->help_text, "<F1>");
     CHECK(app->help_win == NULL);
     TKC(tk, "winfo", "exists", hwin2);
     CHECK_STR_EQ(tkc_result(tk), "0");
@@ -822,7 +829,7 @@ static void test_help_and_goto_have_the_title_bar_of_the_theme(void)
     app_test_close(app, &errors);
 }
 
-void suite_key_actions(void)
+static void test_key_actions(void)
 {
     test_ctrl_1_to_5_select_the_workspaces();
     test_ctrl_f_shows_the_move_workspace_and_focuses_the_search();
@@ -845,4 +852,9 @@ void suite_key_actions(void)
     app_test_shared_close();
     test_no_tree();
     test_help_and_goto_have_the_title_bar_of_the_theme();
+}
+
+void suite_key_actions(void)
+{
+    key_event_suite(test_key_actions);
 }

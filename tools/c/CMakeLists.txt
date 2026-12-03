@@ -157,13 +157,15 @@ if(MVC2_EDITOR)
   if(NOT "${EDITOR_SUITES_OLD}" STREQUAL "${EDITOR_SUITE_LINES}")
     file(WRITE ${EDITOR_SUITES_INC} "${EDITOR_SUITE_LINES}")
   endif()
-  add_executable(move_editor_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner.c ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner_shares.c ${MVC2EDITOR_TESTS})
+  add_executable(move_editor_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner.c ${CMAKE_CURRENT_SOURCE_DIR}/tests/runner_shares.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/editor/tests/key_event_fixture.c ${MVC2EDITOR_TESTS})
   target_include_directories(move_editor_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/editor_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   target_compile_definitions(move_editor_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROOT_DIR}"
     MVC2_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
   target_link_libraries(move_editor_tests PRIVATE mvc2editor)
   add_test(NAME move_editor_tests COMMAND move_editor_tests)
+  target_include_directories(move_editor_tests SYSTEM PRIVATE ${MVC2_TCL_INCLUDE_DIR})
 
   # The program: the Windows GUI subsystem, so that no console window opens.
   add_executable(move_editor WIN32 ${CMAKE_CURRENT_SOURCE_DIR}/editor/main.c)

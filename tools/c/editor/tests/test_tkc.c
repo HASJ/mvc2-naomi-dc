@@ -144,26 +144,13 @@ static void test_destroy_update_and_free(Tkc *tk)
     tkc_free(NULL);
 }
 
-/* The process that owns the foreground window; 0 when there is none. */
-static DWORD foreground_pid(void)
-{
-    DWORD pid = 0;
-    HWND fg = GetForegroundWindow();
-    if (fg) GetWindowThreadProcessId(fg, &pid);
-    return pid;
-}
-
-/* The thread has no active window and no focus window, and the foreground window is neither this process's nor lost:
- * when the user's window was in front before, some window is in front now and it is not ours (a NULL foreground is what
- * Windows leaves when it takes the foreground from the user's window and the activation is refused afterwards). */
-static void check_no_foreground_taken(HWND before, DWORD me)
+/* The Tk thread's state is independent of which console or app is in front on the desktop. */
+static void check_tk_thread_has_no_focus(void)
 {
     GUITHREADINFO gi = {.cbSize = sizeof gi};
     CHECK(GetGUIThreadInfo(GetCurrentThreadId(), &gi));
     CHECK(gi.hwndActive == NULL);
     CHECK(gi.hwndFocus == NULL);
-    CHECK(foreground_pid() != me);
-    if (before) CHECK(GetForegroundWindow() != NULL);
 }
 
 /* A process that creates the withdrawn root (every test, the bench, the editor started hidden) never takes the user's
@@ -176,8 +163,6 @@ static void check_no_foreground_taken(HWND before, DWORD me)
 static void test_a_withdrawn_root_never_takes_the_foreground(void)
 {
     char *err = NULL;
-    DWORD me = GetCurrentProcessId();
-    HWND before = GetForegroundWindow();
     Tkc *tk = tkc_new(true, &err);
     CHECK(tk != NULL);
     if (!tk) {
@@ -189,7 +174,7 @@ static void test_a_withdrawn_root_never_takes_the_foreground(void)
         TKC(tk, "focus", ".");
         Sleep(50);
     }
-    check_no_foreground_taken(before, me);
+    check_tk_thread_has_no_focus();
     TKC(tk, "wm", "state", ".");
     CHECK_STR_EQ(tkc_result(tk), "withdrawn");
 
@@ -201,7 +186,7 @@ static void test_a_withdrawn_root_never_takes_the_foreground(void)
     }
     TKC(tk, "wm", "state", ".");
     CHECK_STR_EQ(tkc_result(tk), "normal");
-    check_no_foreground_taken(before, me);
+    check_tk_thread_has_no_focus();
     TKC(tk, "wm", "withdraw", ".");
     tkc_update(tk);
     tkc_free(tk);

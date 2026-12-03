@@ -1,8 +1,8 @@
 #include "fold_group.h"
+#include "key_event_fixture.h"
 #include "test.h"
 
 #include <stdlib.h>
-#include <string.h>
 
 void suite_fold_group(void);
 
@@ -38,31 +38,10 @@ static void record_error(void *ctx, const char *message)
     CHECK_STR_EQ(message, "");
 }
 
-/* A withdrawn Tk root cannot acquire keyboard focus. Invoke its registered bridge command if Tk drops the event. */
-static void event_key(Tkc *tk, const char *widget, const char *key)
-{
-    CHECK(widget);
-    if (!widget)
-        return;
-    TKC(tk, "focus", "-displayof", widget);
-    if (strcmp(tkc_result(tk), widget) == 0) {
-        TKC(tk, "event", "generate", widget, key);
-        return;
-    }
-    TKC(tk, "bind", widget, key);
-    StrList words = tkc_result_list(tk);
-    CHECK(words.n > 0);
-    if (words.n) {
-        TKC(tk, "catch", words.v[0]);
-        CHECK_STR_EQ(tkc_result(tk), "3"); /* Tcl's break stops later bindtags. */
-    }
-    strlist_free(&words);
-}
-
-void suite_fold_group(void)
+static void test_fold_group(void)
 {
     char *error = NULL;
-    Tkc *tk = tkc_new(true, &error);
+    Tkc *tk = key_event_open_tk(&error);
     CHECK_STR_EQ(error, NULL);
     free(error);
     if (!tk)
@@ -106,13 +85,18 @@ void suite_fold_group(void)
 
     int enter_count = 0;
     tkc_bind(tk, "all", "<Return>", false, all_enter, &enter_count);
-    event_key(tk, header, "<Return>");
+    TKC(tk, "pack", path);
+    TKC(tk, "wm", "deiconify", ".");
+    tkc_update(tk);
+    key_event_send(tk, header, "<Return>");
     CHECK(!fold_group_folded(g));
     CHECK_INT_EQ(enter_count, 0);
-    event_key(tk, header, "<KP_Enter>");
+    key_event_check_keypad_enter(tk, header);
     CHECK(fold_group_folded(g));
-    event_key(tk, header, "<space>");
+    key_event_send(tk, header, "<space>");
     CHECK(!fold_group_folded(g));
+    key_event_send(tk, ".", "<Return>");
+    CHECK_INT_EQ(enter_count, 1);
 
     change.changes = 0;
     fold_group_set_folded(g, true, true);
@@ -130,4 +114,9 @@ void suite_fold_group(void)
     CHECK_STR_EQ(tkc_result(tk), "0");
     tkc_destroy(tk, fold_group_path(change.other));
     tkc_free(tk);
+}
+
+void suite_fold_group(void)
+{
+    key_event_suite(test_fold_group);
 }

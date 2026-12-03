@@ -1,4 +1,5 @@
 #include "movelist_table.h"
+#include "key_event_fixture.h"
 #include "test.h"
 
 #include <stdio.h>
@@ -78,27 +79,6 @@ static void expect_edit(MovelistTable *table, const char *row, const char *colum
     CHECK(movelist_table_editing(table, &iid, &id));
     CHECK_STR_EQ(iid, row);
     CHECK_STR_EQ(id, column);
-}
-
-/* A withdrawn Tk root cannot acquire keyboard focus. Invoke its registered bridge command if Tk drops the event. */
-static void event_key(Tkc *tk, const char *widget, const char *key)
-{
-    CHECK(widget);
-    if (!widget)
-        return;
-    TKC(tk, "focus", "-displayof", widget);
-    if (strcmp(tkc_result(tk), widget) == 0) {
-        TKC(tk, "event", "generate", widget, key);
-        return;
-    }
-    TKC(tk, "bind", widget, key);
-    StrList words = tkc_result_list(tk);
-    CHECK(words.n > 0);
-    if (words.n) {
-        TKC(tk, "catch", words.v[0]);
-        CHECK_STR_EQ(tkc_result(tk), "3"); /* Tcl's break stops later bindtags. */
-    }
-    strlist_free(&words);
 }
 
 static void expect_identified_column(Tkc *tk, const char *view, const char *column, const char *option,
@@ -213,12 +193,15 @@ static void test_edits(Tkc *tk, Calls *calls)
     MovelistTable *table = calls->table;
     const char *view = movelist_table_view(table);
     movelist_table_select_key(table, "b", false);
-    const char *keys[] = {"<Return>", "<KP_Enter>", "<F2>"};
-    for (size_t i = 0; i < 3; i++) {
-        event_key(tk, view, keys[i]);
-        expect_edit(table, "row1", "name");
-        movelist_table_cancel_edit(table);
-    }
+    key_event_send(tk, view, "<Return>");
+    expect_edit(table, "row1", "name");
+    movelist_table_cancel_edit(table);
+    key_event_check_keypad_enter(tk, view);
+    expect_edit(table, "row1", "name");
+    movelist_table_cancel_edit(table);
+    key_event_send(tk, view, "<F2>");
+    expect_edit(table, "row1", "name");
+    movelist_table_cancel_edit(table);
 
     CHECK(!movelist_table_begin_edit(table, "missing", "name"));
     CHECK(!movelist_table_begin_edit(table, "row0", "missing"));
@@ -229,7 +212,7 @@ static void test_edits(Tkc *tk, Calls *calls)
     CHECK_STR_EQ(calls->key, "c");
     CHECK_STR_EQ(calls->column, "properties");
 
-    event_key(tk, view, "<F2>");
+    key_event_send(tk, view, "<F2>");
     expect_edit(table, "row1", "properties");
     movelist_table_cancel_edit(table);
 
@@ -263,7 +246,7 @@ static void test_edits(Tkc *tk, Calls *calls)
     CHECK_INT_EQ(calls->edits, 1);
     CHECK(movelist_table_begin_edit(table, "row1", "name"));
     movelist_table_set_entry_text(table, "cancelled");
-    event_key(tk, movelist_table_editor(table), "<Escape>");
+    key_event_send(tk, movelist_table_editor(table), "<Escape>");
     CHECK(!movelist_table_editing(table, NULL, NULL));
     CHECK_INT_EQ(calls->edits, 1);
 
@@ -282,16 +265,16 @@ static void test_edits(Tkc *tk, Calls *calls)
     CHECK(movelist_table_begin_edit(table, "row0", "name"));
     const char *order[] = { "properties", "input", "setup" };
     for (size_t i = 0; i < 3; i++) {
-        event_key(tk, movelist_table_editor(table), "<Tab>");
+        key_event_send(tk, movelist_table_editor(table), "<Tab>");
         TKC(tk, "update", "idletasks");
         expect_edit(table, "row0", order[i]);
     }
-    event_key(tk, movelist_table_editor(table), "<Tab>");
+    key_event_send(tk, movelist_table_editor(table), "<Tab>");
     TKC(tk, "update", "idletasks");
     CHECK(!movelist_table_editor(table));
 
     CHECK(movelist_table_begin_edit(table, "row2", "name"));
-    event_key(tk, movelist_table_editor(table), "<Tab>");
+    key_event_send(tk, movelist_table_editor(table), "<Tab>");
     TKC(tk, "update", "idletasks");
     expect_edit(table, "row2", "input");
     movelist_table_cancel_edit(table);
@@ -299,22 +282,22 @@ static void test_edits(Tkc *tk, Calls *calls)
     calls->replace_rows = 1;
     CHECK(movelist_table_begin_edit(table, "row0", "name"));
     movelist_table_set_entry_text(table, "reorder");
-    event_key(tk, movelist_table_editor(table), "<Tab>");
+    key_event_send(tk, movelist_table_editor(table), "<Tab>");
     TKC(tk, "update", "idletasks");
     expect_edit(table, "row1", "properties");
     calls->replace_rows = 2;
     movelist_table_set_entry_text(table, "clear");
-    event_key(tk, movelist_table_editor(table), "<Tab>");
+    key_event_send(tk, movelist_table_editor(table), "<Tab>");
     TKC(tk, "update", "idletasks");
     CHECK(!movelist_table_editor(table));
     CHECK_STR_EQ(movelist_table_selected_key(table), NULL);
     calls->replace_rows = 0;
 }
 
-void suite_movelist_table(void)
+static void test_movelist_table(void)
 {
     char *error = NULL;
-    Tkc *tk = tkc_new(true, &error);
+    Tkc *tk = key_event_open_tk(&error);
     CHECK_STR_EQ(error, NULL);
     free(error);
     if (!tk)
@@ -325,6 +308,9 @@ void suite_movelist_table(void)
     calls.table = table;
     TKC(tk, "update", "idletasks");
     test_columns_and_rows(tk, &calls);
+    TKC(tk, "pack", movelist_table_path(table), "-fill", "both", "-expand", "1");
+    TKC(tk, "wm", "deiconify", ".");
+    tkc_update(tk);
     test_edits(tk, &calls);
 
     movelist_table_set_rows(table, rows, 3);
@@ -346,12 +332,19 @@ void suite_movelist_table(void)
     calls.table = table;
     calls.destroy = true;
     const char *path = movelist_table_path(table);
+    TKC(tk, "pack", path, "-fill", "both", "-expand", "1");
+    tkc_update(tk);
     movelist_table_set_rows(table, rows, 3);
     CHECK(movelist_table_begin_edit(table, "row0", "name"));
     movelist_table_set_entry_text(table, "destroy");
-    event_key(tk, movelist_table_editor(table), "<Tab>");
+    key_event_send(tk, movelist_table_editor(table), "<Tab>");
     TKC(tk, "update", "idletasks");
     TKC(tk, "winfo", "exists", path);
     CHECK_STR_EQ(tkc_result(tk), "0");
     tkc_free(tk);
+}
+
+void suite_movelist_table(void)
+{
+    key_event_suite(test_movelist_table);
 }
