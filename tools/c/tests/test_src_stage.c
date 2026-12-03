@@ -915,9 +915,8 @@ static void test_the_sweep_spares_a_stage_of_another_process(void)
     free(dir);
 }
 
-/* The exit waits for the worker: the helper opens 40 stages, closes five of them and leaves the others to the exit handler,
- * then exits; the removal of 40 mirrors of 72 files takes longer than the 250 ms of an earlier cap, and no folder of the
- * helper's temp folder is left when the process is gone. */
+/* The helper opens 40 stages, closes five and leaves the others to the exit handler. The test checks that no mirrors
+ * remain when the helper exits. MVC2_TIMING records the exit handler's wait separately from the test assertions. */
 static void stage_exit_helper(void)
 {
     const char *dir = getenv("SRC_STAGE_GUARD_DIR"), *repo = getenv("SRC_STAGE_GUARD_REPO");

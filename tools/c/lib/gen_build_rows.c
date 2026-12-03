@@ -11,6 +11,7 @@
 #include "pyre.h"
 #include "rearm.h"
 #include "routine_run.h"
+#include "span.h"
 
 typedef VEC(GenRow) BuildRows;
 typedef VEC(GenState) BuildStates;
@@ -1539,6 +1540,7 @@ bool gen_build_page(const GenBuildOptions *options, int64_t character, const FdP
     if (!gen_build_validate_busy_timers(overrides, (int)character, &issue)) goto done;
     int64_t freeze;
     if (!gen_build_super_freeze_ticks(options->root, &freeze, &issue)) goto done;
+    span_begin("gen.page.setup");
     char hex[24];
     gen_page_format_id(character, hex);
     char *src_name = format("src/s_pl%s.c", hex), *src_path = util_path_join(options->root, src_name);
@@ -1554,13 +1556,17 @@ bool gen_build_page(const GenBuildOptions *options, int64_t character, const FdP
     free(src_name);
     free(src_path);
     read_command_acts(&build);
+    span_end();
 
     char *name = gen_page_char_name(character);
     GenCharPage page = gen_page_new(character, name);
     page.full = truth(get(overrides, "full_page"));
     free(name);
     append_clean(&page.traits, get(overrides, "traits"));
+    span_begin("gen.page.assists");
     build_assists(&build, catalog, overrides, &page);
+    span_end();
+    span_begin("gen.page.normals");
     FdPlainNormalVec plain = frame_data_extract_plain_normals(options->root, character);
     FdCommandNormalVec commands = frame_data_extract_command_normals(options->root, character);
     FdTargetComboVec combos = frame_data_extract_target_combos(options->root, character, &commands);
@@ -1570,7 +1576,10 @@ bool gen_build_page(const GenBuildOptions *options, int64_t character, const FdP
     build_command_normals(&build, overrides, &commands, &rows);
     build_combo_rows(&build, &combos, str_or(get(overrides, "combo_name"), "Target Combo"), &rows);
     build_throw_rows(&throws, get(overrides, "throw_names"), &rows);
+    span_end();
+    span_begin("gen.page.moves");
     build_moves(&build, catalog, overrides, &rows);
+    span_end();
 
     for (size_t i = 0; i < rows.n; i++) {
         const StrList *notes = &rows.v[i].notes;

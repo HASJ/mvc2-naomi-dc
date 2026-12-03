@@ -360,7 +360,9 @@ static void remove_mirrors(void)
         free(mirrors.v[i].path);
     }
     VEC_FREE(&mirrors);
+    span_begin("src_stage.exit_trash_wait");
     src_stage_trash_wait(10000);
+    span_end();
 }
 
 /* ---- the sweep of orphans ---- */
