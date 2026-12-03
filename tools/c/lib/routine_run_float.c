@@ -3,6 +3,7 @@
  * The evaluator (FloatEval, float_expr, the engine calls, install) is in routine_run_float_eval.c. */
 #include "routine_run_float.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -827,6 +828,92 @@ const RrfFileTables *rrf_file_tables(int char_id)
     return ft;
 }
 
+/* text at *p after blanks, then the word w; moves *p past it */
+static bool hdr_word(const char **p, const char *w)
+{
+    size_t n = strlen(w);
+    while (isspace((unsigned char)**p)) (*p)++;
+    if (strncmp(*p, w, n)) return false;
+    if ((isalnum((unsigned char)w[n - 1]) || w[n - 1] == '_') &&
+        (isalnum((unsigned char)(*p)[n]) || (*p)[n] == '_')) return false;
+    *p += n;
+    return true;
+}
+
+/* an identifier at *p after blanks, copied to out */
+static bool hdr_ident(const char **p, char *out, size_t cap)
+{
+    size_t n = 0;
+    while (isspace((unsigned char)**p)) (*p)++;
+    if (!(isalpha((unsigned char)**p) || **p == '_')) return false;
+    while ((isalnum((unsigned char)(*p)[n]) || (*p)[n] == '_') && n + 1 < cap) { out[n] = (*p)[n]; n++; }
+    if (isalnum((unsigned char)(*p)[n]) || (*p)[n] == '_') return false;
+    out[n] = 0;
+    *p += n;
+    return true;
+}
+
+const RrfTable *rrf_header_inline_table(int char_id, const char *fn)
+{
+    static StrMap cache[256];
+    static bool init[256];
+    SmapVal got;
+    char rel[64];
+    if (char_id < 0 || char_id > 255 || !fn) return NULL;
+    snprintf(rel, sizeof rel, "include/pl%02x_def.h", char_id);
+    input_log_note_join(calc_root(), rel);
+    if (!init[char_id]) { smap_init(&cache[char_id]); init[char_id] = true; }
+    if (smap_get(&cache[char_id], fn, &got)) return got.p;
+    const RrfTable *found = NULL;
+    char *path = util_path_join(calc_root(), rel), *raw = util_read_text(path);
+    free(path);
+    char *text = raw ? csrc_strip_comments(raw) : NULL;
+    free(raw);
+    /* static inline const T *fn( int P ) { static const T TABLE[N] = { ... } ; return &TABLE[P] ; } */
+    for (const char *s = text ? strstr(text, "static") : NULL; s && !found; s = strstr(s + 1, "static")) {
+        const char *p = s;
+        char ty[64], ty2[64], name[64], par[64], tab[64], tab2[64], par2[64];
+        if (!hdr_word(&p, "static") || !hdr_word(&p, "inline") || !hdr_word(&p, "const") ||
+            !hdr_ident(&p, ty, sizeof ty) || !hdr_word(&p, "*") || !hdr_ident(&p, name, sizeof name) ||
+            strcmp(name, fn) || !hdr_word(&p, "(") || !hdr_word(&p, "int") || !hdr_ident(&p, par, sizeof par) ||
+            !hdr_word(&p, ")") || !hdr_word(&p, "{")) continue;
+        const char *decl = p;
+        if (!hdr_word(&p, "static") || !hdr_word(&p, "const") || !hdr_ident(&p, ty2, sizeof ty2) || strcmp(ty, ty2) ||
+            !hdr_ident(&p, tab, sizeof tab) || !hdr_word(&p, "[")) continue;
+        const char *brace = strchr(p, '{');
+        if (!brace) continue;
+        int depth = 0;
+        const char *q = brace;
+        for (; *q; q++) {
+            if (*q == '{') depth++;
+            else if (*q == '}' && --depth == 0) break;
+        }
+        if (!*q) continue;
+        p = q + 1;
+        if (!hdr_word(&p, ";")) continue;
+        const char *decl_end = p;
+        if (!hdr_word(&p, "return") || !hdr_word(&p, "&") || !hdr_ident(&p, tab2, sizeof tab2) || strcmp(tab, tab2) ||
+            !hdr_word(&p, "[") || !hdr_ident(&p, par2, sizeof par2) || strcmp(par, par2) || !hdr_word(&p, "]") ||
+            !hdr_word(&p, ";") || !hdr_word(&p, "}")) continue;
+        char *one = util_xstrndup(decl, (size_t)(decl_end - decl));
+        /* the struct may hold sized integers beside its Floats (include/pl03_def.h:64-68 PL03_AIM: cos, sin, rot) */
+        StrMap structs = rrf_typed_structs(text);
+        StrMap tabs = rrf_typed_tables_in(one, &structs);
+        rrf_typed_structs_free(&structs);
+        free(one);
+        SmapVal tv;
+        if (smap_len(&tabs) == 1 && smap_get(&tabs, tab, &tv) && ((RrfTableList *)tv.p)->n == 1 &&
+            ((RrfTableList *)tv.p)->v[0]->ndims == 1 && ((RrfTableList *)tv.p)->v[0]->has_members) {
+            found = ((RrfTableList *)tv.p)->v[0];
+            ((RrfTableList *)tv.p)->n = 0; /* kept for the process, as rrf_file_tables keeps its tables */
+        }
+        rrf_tables_free(&tabs);
+    }
+    free(text);
+    smap_set(&cache[char_id], fn, smap_val_p((void *)found));
+    return found;
+}
+
 /* ---- references ---- */
 
 RrfRef *rrf_ref_new(CalcArena *a, const RrfTable *t, int64_t off, int ndims, const int32_t *dims)
@@ -860,9 +947,11 @@ RrStatus rrf_decay(CalcArena *a, const RrfRef *arr, CalcVal *out)
 {
     if (arr->tab->automatic_readonly) return rr_unknown("pointer into an automatic float table");
     if (arr->ndims != 1) return rr_unknown("a pointer to a row of the float table %s", arr->tab_name);
+    /* A row of a static table lies inside the table's one block, its rows stored one after another, so a pointer
+     * to a row may move over the whole table, as the game's do (src/shl22_00.c:139,158,169-170 move a pointer to
+     * shl22_00_fire_spd_tbl[0] into its later rows; src/s_pl0e.c:954 walks fang_spd from its first float).
+     * rrf_ref_new bounds it by the table, and only a move past the table stays unknown. */
     RrfRef *p = rrf_ref_new(a, arr->tab, arr->off, 0, NULL);
-    p->lower = arr->off;
-    p->upper = arr->off + (int64_t)arr->dims[0] * rrf_stride(arr->tab);
     *out = rrf_val_fptr(p);
     return RS_OK;
 }

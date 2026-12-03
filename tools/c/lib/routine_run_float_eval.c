@@ -1,6 +1,7 @@
 /* routine_run_float_eval.c: part B of the float stage (routine_run_float.py): the floats of a work, the float tables a
  * routine sees, FloatEval, float_expr, the landing and brake calls, _after_fighter, _result and install. Part A (the
  * numbers, the names, the tables of the file and touches_float) is in routine_run_float.c. */
+#include <ctype.h>
 #include <stdio.h>
 #include <math.h>
 #include <float.h>
@@ -584,6 +585,19 @@ static bool preview_trig_expr(const RrExpr *n)
     return false;
 }
 
+/* A call of a header inline that returns the address of an element of its own Float struct table
+ * (include/pl03_def.h:64-78 pl03_aim, src/shl03_00.c:212-213) */
+static bool header_table_expr(int char_id, const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_CALL && n->a && n->a->kind == RX_ID && n->n == 1 &&
+        rrf_header_inline_table(char_id, n->a->s)) return true;
+    if (header_table_expr(char_id, n->a) || header_table_expr(char_id, n->b) || header_table_expr(char_id, n->c))
+        return true;
+    for (size_t i = 0; i < n->n; i++) if (header_table_expr(char_id, n->items[i])) return true;
+    return false;
+}
+
 /* Screen edges are Float members, including when nested in an expression
  * with no other Float operand (e.g. the two-edge sum in fly_move). */
 static bool camera_edge_expr(const RrExpr *n)
@@ -632,8 +646,82 @@ static bool preview_scr_float_member(const RrExpr *n)
     return false;
 }
 
+/* the tokens of one line: identifiers and numbers whole, the operators of two characters whole, else one character */
+static size_t line_tokens(const char *s, char tok[][48], size_t cap)
+{
+    static const char *const two[] = {"++", "--", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "->", "&&", "||",
+                                      "<<", ">>", "%=", "&=", "|=", "^="};
+    size_t n = 0;
+    while (*s && n < cap) {
+        if (isspace((unsigned char)*s)) { s++; continue; }
+        size_t k = 0;
+        if (isalnum((unsigned char)*s) || *s == '_') {
+            while ((isalnum((unsigned char)s[k]) || s[k] == '_' || s[k] == '.') && k < 47) k++;
+        } else {
+            k = 1;
+            for (size_t i = 0; i < sizeof two / sizeof *two; i++)
+                if (s[0] == two[i][0] && s[1] == two[i][1]) { k = 2; break; }
+        }
+        memcpy(tok[n], s, k);
+        tok[n][k] = 0;
+        n++;
+        s += k;
+    }
+    return n;
+}
+
+/* *ID that names a file static: the function declares `Float *ID = &NAME ;` once, NAME is a static of the file and
+ * not a local, and every other use of ID is a plain *ID (no move, index, write, call argument or address), so the
+ * pointer never leaves NAME (src/shl35_01.c:8,81,96-98,110 xp = &shl35_01_x) */
+static bool fe_static_alias(const Fe *e, const RrExpr *ptr, CalcSym *out)
+{
+    if (!e->m->preview || !e->fn || !ptr || ptr->kind != RX_ID || !ptr->s) return false;
+    const char *id = ptr->s;
+    CalcSym name = NULL;
+    int decls = 0;
+    char (*tok)[48] = util_xmalloc(256 * sizeof *tok);
+    bool ok = true;
+    for (size_t l = 0; l < e->fn->lines.n && ok; l++) {
+        size_t n = line_tokens(e->fn->lines.v[l].text, tok, 256);
+        if (n >= 256) { ok = false; break; }
+        for (size_t i = 0; i < n && ok; i++) {
+            if (strcmp(tok[i], id)) continue;
+            if (i >= 2 && !strcmp(tok[i - 1], "*") && !strcmp(tok[i - 2], "Float") &&
+                (i < 3 || !strcmp(tok[i - 3], "{") || !strcmp(tok[i - 3], ";")) && i + 4 < n &&
+                !strcmp(tok[i + 1], "=") && !strcmp(tok[i + 2], "&") && !strcmp(tok[i + 4], ";")) {
+                decls++;
+                name = calc_sym(tok[i + 3]);
+                i += 4;
+                continue;
+            }
+            /* a '*' before a pointer is its dereference: C does not multiply by a pointer */
+            bool deref = i >= 1 && !strcmp(tok[i - 1], "*");
+            bool moved = i + 1 < n && (!strcmp(tok[i + 1], "++") || !strcmp(tok[i + 1], "--") ||
+                                       !strcmp(tok[i + 1], "[") || !strcmp(tok[i + 1], "+=") ||
+                                       !strcmp(tok[i + 1], "-="));
+            if (!deref || moved) ok = false;
+        }
+    }
+    free(tok);
+    if (!ok || decls != 1 || !name || calc_map_get(e->vars, name, NULL) || !calc_map_get(e->m->statics, name, NULL))
+        return false;
+    *out = name;
+    return true;
+}
+
+static bool static_alias_expr(const Fe *e, const RrExpr *n)
+{
+    CalcSym s;
+    if (!n) return false;
+    if (n->kind == RX_DEREF && fe_static_alias(e, n->a, &s)) return true;
+    if (static_alias_expr(e, n->a) || static_alias_expr(e, n->b) || static_alias_expr(e, n->c)) return true;
+    for (size_t i = 0; i < n->n; i++) if (static_alias_expr(e, n->items[i])) return true;
+    return false;
+}
+
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    if (e->m->preview && static_alias_expr(e, n)) return true;
     if (e->m->preview && e->m->fx && e->m->fx->cur_file && preview_scr_float_member(n)) return true;
     if (rrf_own_vec3_member(n, e->vars)) return true;
     if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID && e->m->preview && e->m->fx && e->m->fx->cur_file) {
@@ -680,6 +768,7 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
           !strcmp(e->m->fx->cur_file->stem,"dm00_01")))) return true;
     return rrf_touches_float(n, e->vars, e->tables) ||
         (e->m->preview && preview_trig_expr(n)) ||
+        (e->m->preview && header_table_expr(e->m->data->char_id, n)) ||
         (e->m->preview_corner_whiff && (e->m->data->char_id == 0x16 || e->m->data->char_id == 0x05 ||
           e->m->data->char_id == 0x26 || e->m->data->char_id == 0x11 ||
           (e->m->data->char_id == 0x14 && e->m->entry && !strcmp(e->m->entry,"sp_wall")) ||
@@ -1323,6 +1412,54 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_int(preview_arctan(xf));
         return RS_OK;
     }
+    /* An inline of the character's header that returns &TABLE[param] of its own static const table
+     * (include/pl03_def.h:70-78 pl03_aim, read as pl03_aim( ang )->cos at src/shl03_00.c:212-213): the address
+     * of that element, bounded by the table. */
+    if (m->preview && n->n == 1) {
+        const RrfTable *t = rrf_header_inline_table(m->data->char_id, name);
+        if (t) {
+            CalcVal a, arr;
+            int64_t i = 0;
+            if ((st = fe_ev(e, n->items[0], &a)) != RS_OK) return st;
+            if (a.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
+            if ((st = fe_int(a, &i)) != RS_OK) return st;
+            if ((st = rrf_decay(m->arena, rrf_ref_new(m->arena, t, 0, t->ndims, t->dims), &arr)) != RS_OK) return st;
+            return fe_move_pointer(m, arr.u.fref, i, false, out);
+        }
+    }
+    /* src/lib/libnaomi/nlmath.c:321-349 nlPow( Float x, Float y ): x == 0 gives 0 or 1;
+     * a whole y multiplies by squaring in Float; a y that is not whole goes
+     * through nlExp( y * nlLog( x ) ), which the run does not model. The port
+     * links the same function (ports/port/ctr/ctr_game_zones.c:177-182 only times it). */
+    if (m->preview && !strcmp(name, "nlPow") && n->n == 2) {
+        CalcVal xv, yv;
+        if ((st = fe_ev(e, n->items[0], &xv)) != RS_OK ||
+            (st = fe_ev(e, n->items[1], &yv)) != RS_OK) return st;
+        if (xv.kind == CV_NONE || yv.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
+        if (!routine_run_is_num(xv) || !routine_run_is_num(yv))
+            return rr_unknown("nlPow of a value that is not a number");
+        volatile float x = (float)as_float(xv), y = (float)as_float(yv);
+        if (!isfinite(x) || !isfinite(y)) return rr_unknown("nlPow of a value that is not finite");
+        if (x == 0.0f) { *out = calc_f32(y > 0.0f ? 0.0f : 1.0f); return RS_OK; }
+        if (!(y > -2147483648.0f && y < 2147483648.0f))
+            return rr_unknown("nlPow with an exponent outside Sint32");
+        int32_t k = (int32_t)y;
+        if (y != (float)k) return rr_unknown("nlPow with an exponent that is not whole (nlExp of nlLog)");
+        if (k < 0) {
+            if (k == INT32_MIN) return rr_unknown("nlPow with an exponent outside Sint32");
+            x = 1.0f / x;
+            k = -k;
+        }
+        volatile float r = 1.0f;
+        for (;;) {
+            if (k & 1) r = r * x;
+            k /= 2;
+            if (k == 0) break;
+            x = x * x;
+        }
+        *out = calc_f32(r);
+        return RS_OK;
+    }
     if (m->preview && !strcmp(name, "fabs") && n->n == 1) {
         CalcVal v;
         if ((st = fe_ev(e, n->items[0], &v)) != RS_OK) return st;
@@ -1799,6 +1936,17 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         *out = iv;
         return RS_OK;
     }
+    if (lhs->kind == RX_DEREF) {
+        CalcSym alias;
+        if (fe_static_alias(e, lhs->a, &alias)) {
+            /* *ID = v of `Float *ID = &NAME ;` stores the Float file static NAME (src/shl35_01.c:8,96-97,110) */
+            CalcVal x = calc_none();
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &x)) != RS_OK) return st;
+            calc_map_set(m->statics, alias, x);
+            *out = x;
+            return RS_OK;
+        }
+    }
     return rr_unknown("a float stored where the run does not read");
 }
 
@@ -2072,7 +2220,14 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = fe_ev(e, n->a, &base)) != RS_OK || (st = fe_ev(e, n->b, &iv)) != RS_OK) return st;
         return fe_index(e, base, iv, out);
     }
-    case RX_DEREF:
+    case RX_DEREF: {
+        CalcSym alias;
+        if (fe_static_alias(e, n->a, &alias)) {
+            /* *ID of `Float *ID = &NAME ;` reads the file static NAME (src/shl35_01.c:97-98) */
+            if (!calc_map_get(m->statics, alias, out)) *out = calc_none();
+            return RS_OK;
+        }
+    }
         if ((st = fe_ev(e, n->a, &v)) != RS_OK) return st;
         if (v.kind == CV_FARR && (st = rrf_decay(m->arena, v.u.fref, &v)) != RS_OK) return st;
         if (v.kind == CV_FPTR) return fe_pointer_element(m, v.u.fref, out);
@@ -2099,25 +2254,8 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 int64_t i = 0;
                 if (base.kind == CV_FARR && (st = rrf_decay(m->arena, base.u.fref, &base)) != RS_OK) return st;
                 if ((st = fe_int(iv, &i)) != RS_OK) return st;
-                /* fang_jump intentionally traverses the complete contiguous
-                 * [air][strength][axis] Float table from its first scalar.
-                 * Only that exact address expression can obtain the eight
-                 * element extent; other row pointers keep their row bounds. */
-                const RrfTable *t = base.u.fref->tab;
-                if (m->preview && m->data->char_id == 0x0e && e->fn &&
-                    !strcmp(e->fn->name, "fang_jump") && !strcmp(t->name, "fang_spd") &&
-                    !t->has_members && !t->automatic_readonly && t->ndims == 3 &&
-                    t->dims[0] == 2 && t->dims[1] == 2 && t->dims[2] == 2 &&
-                    t->items.n == 8 && base.u.fref->off == 0 && i == 0 &&
-                    inner->a->kind == RX_IDX && inner->a->a->kind == RX_IDX &&
-                    inner->a->a->a->kind == RX_ID &&
-                    !strcmp(inner->a->a->a->s, "fang_spd") &&
-                    inner->a->b->kind == RX_NUM && inner->a->b->num == 0 &&
-                    inner->a->a->b->kind == RX_NUM && inner->a->a->b->num == 0 &&
-                    inner->b->kind == RX_NUM && inner->b->num == 0) {
-                    *out = rrf_val_fptr(rrf_ref_new(m->arena, t, 0, 0, NULL));
-                    return RS_OK;
-                }
+                /* the pointer keeps the whole table's bounds (rrf_decay: src/s_pl0e.c:954 &fang_spd[0][0][0]
+                 * walks all eight floats) */
                 return fe_move_pointer(m, base.u.fref, i, false, out);
             }
         }

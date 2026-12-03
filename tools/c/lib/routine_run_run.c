@@ -1215,6 +1215,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "alpha", 1.0f); /* round-start alpha (src/pl_sub.c:213,311,401) */
         }
         if (st == RS_OK && (help || timeflip))
             st = routine_run_work_set(m,m->fighter,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:132,151 */
@@ -1377,6 +1378,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                 if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
                 if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
                 if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
+                if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "alpha", 1.0f); /* round-start alpha (src/pl_sub.c:213,311,401) */
                 if (st == RS_OK) {
                     float self_top = 0.0f;
                     m->preview_cam_x_ok = true;
@@ -1425,6 +1427,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "alpha", 1.0f); /* round-start alpha (src/pl_sub.c:213,311,401) */
         }
     }
     if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.preview ? opts.normal_init : NULL,

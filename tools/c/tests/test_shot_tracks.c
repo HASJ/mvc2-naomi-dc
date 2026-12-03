@@ -711,6 +711,41 @@ static void test_screen_06_14(void)
     rows_close(&r);
 }
 
+/* Float calls and values: nlPow by squaring for a whole power (src/lib/libnaomi/nlmath.c:321-349,
+ * src/pls03_00.c:285); pl03_aim's own table (include/pl03_def.h:70-78, src/shl03_00.c:212); alpha copied with the
+ * drawing block (include/pl_work.h:644, round-start 1 at src/pl_sub.c:401); a row pointer moved into the table's
+ * later rows (src/shl22_00.c:139,169-170); *xp of `Float *xp = &shl35_01_x` (src/shl35_01.c:81,96-98). */
+static void test_floats_g4(void)
+{
+    StRows r;
+    if (rows_open(&r, 0x03)) {
+        static const char *const pw[] = {"nlPow", NULL};
+        test_followed(&r, "Hypers", "Finishing Shower", "pls03_00", pw);
+        test_not_lost_on(&r, "Specials", "Diagonal Soul Fist (LP)", "shl03_00", "pl03_aim");
+    }
+    rows_close(&r);
+    static const char *const alpha[] = {"alpha", NULL};
+    if (rows_open(&r, 0x3a)) test_followed(&r, "Normals", "Crouch LP", "shl3a_03", alpha);
+    rows_close(&r);
+    if (rows_open(&r, 0x12)) test_followed(&r, "Hypers", "Engetsu", "shl12_00", alpha);
+    rows_close(&r);
+    if (rows_open(&r, 0x13)) test_followed(&r, "Specials", "Sublimation", "pls13_00", alpha);
+    rows_close(&r);
+    if (rows_open(&r, 0x16)) test_followed(&r, "Hypers", "Stinger Bones", "pls16_04", alpha);
+    rows_close(&r);
+    if (rows_open(&r, 0x22)) {
+        static const char *const b[] = {"float pointer outside its array bounds", NULL};
+        test_followed(&r, "Specials", "Dark Hadouken (HP)", "shl22_00", b);
+        test_not_lost_on(&r, "Specials", "Dark Air Hadouken (LP)", "shl22_00", "float pointer outside");
+    }
+    rows_close(&r);
+    if (rows_open(&r, 0x35)) {
+        static const char *const x[] = {"a float stored where the run does not read", NULL};
+        test_followed(&r, "Specials", "Dark Thunder (LP)", "shl35_01", x);
+    }
+    rows_close(&r);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -733,6 +768,7 @@ void suite_shot_tracks(void)
     rows_close(&p2);
     test_quake_04();
     test_screen_06_14();
+    test_floats_g4();
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);

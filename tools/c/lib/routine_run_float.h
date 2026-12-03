@@ -110,6 +110,10 @@ typedef struct RrfFileTables {
     StrMap tables;  /* name -> RrfTableList * */
 } RrfFileTables;
 const RrfFileTables *rrf_file_tables(int char_id);
+/* header_inline_table(char_id, fn): the table of an inline function of include/pl<id>_def.h whose whole body is one
+ * static const table and `return &TABLE[param] ;` (include/pl03_def.h:70-78 pl03_aim), else NULL. Cached for the
+ * process. */
+const RrfTable *rrf_header_inline_table(int char_id, const char *fn);
 
 /* ---- references into tables (FArr, FPtr, FStruct) ---- */
 

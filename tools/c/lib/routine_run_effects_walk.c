@@ -151,6 +151,28 @@ RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const
         free(base_owned);
     }
     VEC_FREE(&keys);
+    /* The copied block holds Float members too (include/pl_work.h:91-102 disp_x .. disp_v1 and alpha at 0x108,
+     * copied whole by include/pl_work.h:644): each float of the block the destination holds is replaced by the
+     * source's, and becomes unknown when the source's is. */
+    {
+        CalcMap *df = rrf_floats(m, d), *sf = rrf_floats(m, s);
+        VEC(CalcSym) fk = {0};
+        it = 0;
+        while (calc_map_next(df, &it, &k, NULL)) VEC_PUSH(&fk, k);
+        it = 0;
+        while (calc_map_next(sf, &it, &k, NULL)) VEC_PUSH(&fk, k);
+        for (size_t i = 0; i < fk.n; i++) {
+            const char *dot = strchr(fk.v[i], '.');
+            char *base = dot ? util_xstrndup(fk.v[i], (size_t)(dot - fk.v[i])) : NULL;
+            SmapVal ov;
+            if (smap_get(offs, base ? base : fk.v[i], &ov) && RRX_CHAR_PART_LO <= ov.i && ov.i < RRX_CHAR_PART_HI) {
+                RrStatus st = rrf_fset(m, d, fk.v[i], rrf_fget(m, s, fk.v[i]));
+                if (st != RS_OK) { free(base); VEC_FREE(&fk); return st; }
+            }
+            free(base);
+        }
+        VEC_FREE(&fk);
+    }
     d->cur = s->cur;
     *out = calc_none();
     return RS_OK;
