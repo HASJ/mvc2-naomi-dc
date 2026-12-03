@@ -135,13 +135,13 @@ static void copy_ms_files(const char *from, const char *to)
  * MVC2_TEST_TMP never empty each other's store; it is emptied before the run, so no page of an earlier run stands in, and
  * removed after the pages are loaded. The char_XX.ms times that balance the jobs live in <build>/suite_times/gen_ms/: copied
  * into the folder before the run and, after an exit 0 or 1, back. */
-static void store_fill(void)
+static void store_fill(const char *test_chars)
 {
     char *exe = util_path_join(test_build_dir(), "gen_movelists.exe");
     char name[64];
     char *dir;
     char *times = util_path_join(test_build_dir(), "suite_times/gen_ms");
-    const char *argv[8];
+    const char *argv[10];
     size_t argc = 0;
     ProcOptions opt = {0};
     ProcResult res;
@@ -152,18 +152,30 @@ static void store_fill(void)
     dir = util_path_join(test_tmp(), name);
     np_rmtree(dir); /* a page left by an earlier run must not stand in for one that this run failed to write */
     util_mkdirs(dir);
-    copy_ms_files(times, dir);
-    argv[argc++] = exe;
+    if (!test_chars) copy_ms_files(times, dir);
+    char *exe_utf8 = proc_utf8_from_ansi(exe);
+    char *dir_utf8 = proc_utf8_from_ansi(dir);
+    char *root_utf8 = proc_utf8_from_ansi(test_root());
+    argv[argc++] = exe_utf8;
     argv[argc++] = "--dump-pages";
-    argv[argc++] = dir;
+    argv[argc++] = dir_utf8;
     argv[argc++] = "--no-measured";
     argv[argc++] = "--repo-root";
-    argv[argc++] = test_root();
+    argv[argc++] = root_utf8;
+    if (test_chars) {
+        argv[argc++] = "--chars";
+        argv[argc++] = test_chars;
+        argv[argc++] = "--jobs";
+        argv[argc++] = "2";
+    }
     opt.timeout_ms = 600000; /* 10 minutes: a hang shows its own message before the runner's share timeout */
     opt.use_show_window = true;
     opt.show_window = 7; /* SW_SHOWMINNOACTIVE; the run is also CREATE_NO_WINDOW */
     opt.kill_tree_on_close = true;
     ran = proc_run(argv, argc, &opt, &res, &err, NULL);
+    free(root_utf8);
+    free(dir_utf8);
+    free(exe_utf8);
     if (!ran) {
         fprintf(stderr, "pages_shared: cannot run %s: %s\n", exe, err ? err : "");
         free(err);
@@ -189,7 +201,7 @@ static void store_fill(void)
         }
         free(path);
     }
-    if (loadable) copy_ms_files(dir, times);
+    if (loadable && !test_chars) copy_ms_files(dir, times);
     np_rmtree(dir);
     free(times);
     free(dir);
@@ -203,7 +215,7 @@ const GenCharPage *pages_shared_page(int cid)
         CHECK(false);
         return NULL;
     }
-    if (!store.filled) store_fill();
+    if (!store.filled) store_fill(NULL);
     if (store.state[cid] < 0) {
         fprintf(stderr, "pages_shared: character %02x has no page\n", (unsigned)cid);
         CHECK(false);
@@ -630,8 +642,110 @@ static void test_page_invariants(void)
     check_measured_chain_rows();
 }
 
+/* Run the real generator in a fresh copy of the runner, since the normal store is populated once per process. */
+static void pages_store_failure_helper(bool partial)
+{
+    store_fill(partial ? "00,05" : "00");
+    bool missing = pages_shared_page(0) == NULL;
+    bool other_loaded = !partial || pages_shared_page(5) != NULL;
+    exit(missing && other_loaded && test_failures == 1 ? 0 : 2);
+}
+
+static void test_pages_store_failure(void)
+{
+    char exe[MAX_PATH * 2];
+    DWORD len = GetModuleFileNameA(NULL, exe, sizeof exe);
+    CHECK(len && len < sizeof exe);
+    if (!len || len >= sizeof exe) return;
+    char *exe_utf8 = proc_utf8_from_ansi(exe);
+    StrList env = proc_env_current();
+    proc_env_set(&env, "MVC2_GEN_TEST_FAIL_CHAR", "00");
+    ProcOptions opt = {.env = (const char *const *)env.v, .nenv = env.n, .timeout_ms = 60000, .kill_tree_on_close = true};
+    const struct { const char *flag, *exit_text; } cases[] = {
+        {"--pages-store-partial-helper", "failed (exit 1)"},
+        {"--pages-store-fatal-helper", "failed (exit 2)"},
+    };
+    for (size_t i = 0; i < N_OF(cases); i++) {
+        const char *argv[] = {exe_utf8, "pages_generated", cases[i].flag};
+        ProcResult res;
+        char *error = NULL;
+        bool ran = proc_run(argv, N_OF(argv), &opt, &res, &error, NULL);
+        CHECK(ran);
+        if (ran) {
+            if (res.code || res.timed_out) fprintf(stderr, "%s%s", res.out, res.err);
+            CHECK(!res.timed_out);
+            CHECK_INT_EQ(res.code, 0);
+            CHECK(strstr(res.err, cases[i].exit_text) != NULL);
+            CHECK(strstr(res.err, "pages_shared: character 00 has no page") != NULL);
+            proc_result_free(&res);
+        } else if (error) {
+            fprintf(stderr, "%s\n", error);
+        }
+        free(error);
+    }
+    strlist_free(&env);
+    free(exe_utf8);
+}
+
+static void test_parallel_dump_with_ansi_paths(void)
+{
+    bool cp1252 = GetACP() == 1252;
+    char *dir = util_path_join(test_tmp(), cp1252 ? "parallel g\xe9n\xe9ration" : "parallel generation");
+    char *source = util_path_join(test_build_dir(), "gen_movelists.exe");
+    char *exe = util_path_join(dir, "gen_movelists.exe");
+    char *dump = util_path_join(dir, "pages");
+    bool ready = util_mkdirs(dir) && CopyFileA(source, exe, FALSE);
+    CHECK(ready);
+    if (ready) {
+        char *exe_utf8 = proc_utf8_from_ansi(exe);
+        char *dir_utf8 = proc_utf8_from_ansi(dir);
+        char *dump_utf8 = proc_utf8_from_ansi(dump);
+        char *root_utf8 = proc_utf8_from_ansi(test_root());
+        StrList env = proc_env_current();
+        proc_env_set(&env, "TEMP", dir_utf8);
+        proc_env_set(&env, "TMP", dir_utf8);
+        proc_env_remove(&env, "MVC2_GEN_TEST_FAIL_CHAR");
+        ProcOptions opt = {.env = (const char *const *)env.v, .nenv = env.n, .timeout_ms = 60000,
+                           .kill_tree_on_close = true};
+        const char *argv[] = {exe_utf8, "--dump-pages", dump_utf8, "--chars", "00,05", "--jobs", "2",
+                              "--repo-root", root_utf8, "--no-measured"};
+        ProcResult res;
+        char *error = NULL;
+        bool ran = proc_run(argv, N_OF(argv), &opt, &res, &error, NULL);
+        CHECK(ran);
+        if (ran) {
+            if (res.code || res.timed_out) fprintf(stderr, "%s%s", res.out, res.err);
+            CHECK(!res.timed_out);
+            CHECK_INT_EQ(res.code, 0);
+            proc_result_free(&res);
+        } else if (error) {
+            fprintf(stderr, "%s\n", error);
+        }
+        char *first = gen_outputs_char_file(dump, 0, ".json");
+        char *second = gen_outputs_char_file(dump, 5, ".json");
+        CHECK(util_file_exists(first));
+        CHECK(util_file_exists(second));
+        free(first);
+        free(second);
+        free(error);
+        strlist_free(&env);
+        free(root_utf8);
+        free(dump_utf8);
+        free(dir_utf8);
+        free(exe_utf8);
+    }
+    free(dump);
+    free(exe);
+    free(source);
+    free(dir);
+}
+
 void suite_pages_generated(void)
 {
+    if (__argc == 3 && !strcmp(__argv[2], "--pages-store-partial-helper")) pages_store_failure_helper(true);
+    if (__argc == 3 && !strcmp(__argv[2], "--pages-store-fatal-helper")) pages_store_failure_helper(false);
+    test_pages_store_failure();
+    test_parallel_dump_with_ansi_paths();
     calc_root_set(test_root());
     gen_build_set_src_root(test_root());
     test_generated_files_equal_the_tracked_ones();

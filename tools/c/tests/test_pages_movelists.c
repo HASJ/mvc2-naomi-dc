@@ -273,6 +273,7 @@ static void test_merge_measured(GenCharPage *ryu_page)
 void suite_pages_movelists(void)
 {
     GenCharPage ryu;
+    calc_root_set(test_root());
     test_refill();
     if (pages_shared_copy(0x00, &ryu)) {
         test_merge_measured(&ryu);
