@@ -73,6 +73,29 @@ The preview presses the move's own command and then nothing. A move that reads a
 |---|---|---|---|
 | Cable (17) | Electrap: the trap (`src/shl17_01.c:144-147`) | `sw_hold[0]`, the kicks of the command while they stay held (`electrap_ck`, `src/s_pl17.c:216-217`; `pl17_main`, `:301`) | the kicks let go: the trap bursts when its timer ends. Held, they keep it for up to 60 more frames |
 
+## Shots shown in one version
+
+Some shots read the game's frame counter (`Sys->game_timer0`, which `src/sys_task.c:239-243` counts on every frame of the game) or draw a random number (`nlRand`, `nlRandom`, `src/lib/libnaomi/nlmath.c:352-362`). Nothing ties either to the move: in a round the counter and the generator are wherever the frames before the move left them, so the same move comes out in several versions.
+
+The preview shows one of them (user ruling, 2026-12-03). In a shot's code the frame counter is 0 on the move's first frame and counts every frame from there, hit stop and hyper flash included. A shot's random numbers come from the game's own generator, started at its start value 1 on the move's first frame; only the shots' draws are counted, not those of the fighter's own code, the smoke and dust, the stage or the opponent. The code is `rrx_preview_clock` and `rrx_preview_rand` in `tools/c/lib/routine_run_effects.c`.
+
+| Character | Move | Shot routine | Reads | What it decides |
+|---|---|---|---|---|
+| Magneto (2c) | Magnetic Tempest | `shl2c_01_wait`, `src/shl2c_01.c:90` | frame counter (`& 3`) | which of two attacks a spark carries: one on three frames of four, the other on the fourth |
+| Blackheart (35) | Judgement Day | `shl35_04_judgement_init`, `src/shl35_04.c:1318` | frame counter (`& 1`) | which of two attacks a spirit carries |
+| Blackheart (35) | Armageddon | `shl35_02_drop_stay`, `src/shl35_02.c:299` | frame counter (`& 7`) | on which frames the drop makes a bat (every 8th) |
+| Blackheart (35) | Armageddon | `shl35_02_bat_fly`, `src/shl35_02.c:447` | frame counter (`& 31`) | on which frames a bat sets its attack again |
+| Kobun (3a) | Paper Planes (L), (H) | `shl3a_02_move`, `src/shl3a_02.c:99,106` | frame counter (`& 4`) | on which frames the plane shakes and turns, and its blink after its timer |
+| Sentinel (34) | Stand HP, Crouch HP | `shl34_03_part_move`, `src/shl34_03.c:197` | frame counter (`& 1`) | on which frames an arm part sets its hit (every other frame) |
+| Ruby Heart (13) | Sublimation | `ef_sublimation_rise`, `src/shl13_00.c:1059,1072` | frame counter (`% 14`, `& 1`) | on which frames the rise sets its attack again, and its width |
+| Strider (05) | Legion | `shl05_02_init1`, `shl05_02_init2`, `src/shl05_02.c:154,182` | random number | how fast each of the 16 soldiers falls |
+| Gambit (28) | Cajun Explosion | `shl28_01_2_init`, `src/shl28_01.c:245` | random number | which of two animations a blast shows |
+| Psylocke (08) | Psy-Blast, all four | `src/shl08_00.c:105,143,171` | random number | when the shot drops each spark: the first after 1 to 8 frames, the next every 1 to 4 |
+| Psylocke (08) | Psy-Blast, all four | the spark, `src/pls08_01.c:57,61` | random number | how each spark looks |
+| Cable (17) | Electrap | the trap's sparks, `src/shl17_01.c:421-426` | random number | each spark's angle and which of two animations it shows |
+
+A shot that reads the counter only to pick its look (a blink, a palette, one of two sprites with the same boxes) follows the same counter and is not listed.
+
 ## Not shown yet
 
 The preview still loses these shots, because the value has no round-start rule yet.
