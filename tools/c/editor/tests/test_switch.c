@@ -147,14 +147,43 @@ static App *open_on(const char *repo_root, int char_id, int *errors)
     return app;
 }
 
-/* the first load of A, dump; load B, load A, dump: the same text, right after the load and with a move picked. The
- * real data. */
+/* B's move that the first case picks before the switch back: its attack row, the hitbox slot its pick selects and its
+ * Live readout are none of what A's load starts with, so a load of A that keeps any of them differs from a fresh one.
+ * On 0e: Venom Web, whose pick shows row 0x38 (the dive's hit) and the slot body_box0. */
+#define WEB_LABEL "Venom Web"
+
+/* the first move of the shown character with this label, an attack row and a frame data row; NULL when there is none */
+static const EdMove *move_labelled(const App *app, const char *label)
+{
+    for (size_t i = 0; i < app->editor_moves.n; i++) {
+        const EdMove *em = &app->editor_moves.v[i];
+        if (em->label && !strcmp(em->label, label) && em->atck_no.present && em->row) return em;
+    }
+    return NULL;
+}
+
+/* true when the line of dump that starts with key ("hb_slot=") is the same in both texts; a key missing from either is
+ * not the same */
+static bool same_line(const char *a, const char *b, const char *key)
+{
+    char nkey[64];
+    snprintf(nkey, sizeof nkey, "\n%s", key);
+    const char *la = strstr(a, nkey), *lb = strstr(b, nkey);
+    if (!la || !lb) return false;
+    size_t na = strcspn(la + 1, "\n"), nb = strcspn(lb + 1, "\n");
+    return na == nb && !memcmp(la + 1, lb + 1, na);
+}
+
+/* the first load of A, dump; load B, pick WEB_LABEL, load A, dump: the same text, right after the load (the attack
+ * row, hitbox slot and Live readout too: app_test_dump_picked before any pick, against the first load's) and with a
+ * move picked. The real data. */
 static void test_a_switch_back_shows_what_a_load_shows(void)
 {
     int errors = 0;
     App *app = open_on(test_root(), CHAR_A, &errors);
     if (!app) return;
     CHECK_INT_EQ(app->char_id, CHAR_A);
+    char *fresh_picked = app_test_dump_picked(app); /* what the first load left selected, before any pick */
     Shown first = shown_take(app);
     check_shown_is_full(&first, CHAR_A);
     if (app_test_load_char(app, CHAR_B)) {
@@ -165,14 +194,30 @@ static void test_a_switch_back_shows_what_a_load_shows(void)
         CHECK(strstr(first.loaded, "[timers widgets]\n/0 ") != NULL || strstr(other.loaded, "[timers widgets]\n/0 ") != NULL);
         CHECK_INT_EQ(app_keep_hits(app), 0); /* the first load of B came from the files */
         shown_free(&other);
+        const EdMove *web = move_labelled(app, WEB_LABEL);
+        CHECK(web != NULL);
+        if (web) app_pick_editor_move(app, web);
+        app_flush_live_readout(app);
+        { /* the pick left a row, a slot and a Live readout that A's first load did not show: the comparison has teeth */
+            char *web_picked = app_test_dump_picked(app);
+            CHECK(!same_line(fresh_picked, web_picked, "atck_no="));
+            CHECK(!same_line(fresh_picked, web_picked, "hb_slot="));
+            CHECK(!same_line(fresh_picked, web_picked, "live_props="));
+            CHECK(!same_line(fresh_picked, web_picked, "hd_comment="));
+            free(web_picked);
+        }
         if (app_test_load_char(app, CHAR_A)) {
             CHECK_INT_EQ(app_keep_hits(app), 1); /* the switch back took the kept character */
+            char *back_picked = app_test_dump_picked(app); /* right after the load: nothing of B's pick is left */
+            CHECK(same_dump("real_after_load", fresh_picked, back_picked));
+            free(back_picked);
             Shown back = shown_take(app);
             check_same_shown("real", &first, &back);
             shown_free(&back);
         }
     }
     shown_free(&first);
+    free(fresh_picked);
     app_test_close(app, &errors);
 }
 

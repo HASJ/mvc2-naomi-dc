@@ -14,6 +14,10 @@
  *   action list selects one; the Python keeps the old objects when the new character has no action), the action rows,
  *   the Move dropdown rows, _em_by_key and _cat_by_key, edited_whiffs (cleared earlier than the Python) and _box_burst
  *   (made inactive: its snapshot left with the undo stack, so the Python's burst could not match again either);
+ * - a load starts on attack row 0 and the first hitbox slot, with the Live readout empty and no refresh of it pending,
+ *   as an editor's first load does, and fills the hit data fields from that row; the Python's load_char keeps the old
+ *   character's row, slot, readout and hit data fields (with Sync Action <-> Hit Data off, the load leaves a hit data
+ *   edit active, and it would write those fields into the new character's row of the old number);
  * - the unsaved prompt is the Python's tkc_msg_yesno: a hook's TKC_MSG_CANCEL counts as No (askyesno has no Cancel);
  * - app_sync_hit_from_action also sets var_hd_summary to the "No Attack Hitbox" text when no_active_hit_data becomes
  *   true (the Python's _update_physics_readouts sets it, a later stage here);
@@ -510,6 +514,46 @@ static void refresh_form_selector(App *app)
     }
 }
 
+/* The Live [C] vs [M] readout as an editor shows it before its first refresh: no refresh pending (a timer set by the
+ * old character's pick would fill it for the new one), no row, empty texts and "-" in every cell at the default
+ * colors. */
+static void clear_live_readout(App *app)
+{
+    tkc_after_cancel(app->tk, &app->live_after_id);
+    if (app->live_c) {
+        gen_row_free(app->live_c);
+        free(app->live_c);
+        app->live_c = NULL;
+    }
+    app->live_m = NULL;
+    memset(app->live_diff, 0, sizeof app->live_diff);
+    tkc_var_set(app->tk, app->var_live_props, "");
+    tkc_var_set(app->tk, app->var_live_measured, "");
+    tkc_var_set(app->tk, app->var_live_recipe, "");
+    const char *bg = app->live_default_bg ? app->live_default_bg : theme_c(app->theme, "field_bg");
+    const char *fg = theme_c(app->theme, "field_fg");
+    for (int r = 0; r < 2; r++)
+        for (int c = 0; c < 5; c++)
+            if (app->live_cells[r][c]) TKC(app->tk, app->live_cells[r][c], "configure", "-text", "-", "-bg", bg, "-fg", fg);
+}
+
+/* The hit data fields of a load: those of the row the Attack choice shows (current_atck_no), with their chip, guard time,
+ * meter and physics texts, as after a pick of that row. They held the old character's row (on a first load, the
+ * variables' defaults), which a hit data edit reads in whole. When the selected state has no attack hitbox (no_active_hit_data, the standing state of a load),
+ * the summary and the cancel options then say so again, as when a state without one is picked after an attack: the
+ * fields keep the row, the summary says "No Attack Hitbox". */
+static void load_sync_hit_fields(App *app)
+{
+    bool inactive = app->no_active_hit_data;
+    app->no_active_hit_data = false;
+    app_sync_hit_data_to_ui(app);
+    app->no_active_hit_data = inactive;
+    if (inactive) {
+        app_sync_cancel_to_ui(app);
+        app_update_physics_readouts(app);
+    }
+}
+
 bool app_load_char(App *app, int char_id, bool prompt_dirty)
 {
     /* Never reload from temporary on-disk data while a test or publication is active. */
@@ -587,6 +631,12 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     app_cancel_free(app);
     app->current_move = NULL;
     app->current_editor_move = NULL;
+    /* what the old character had selected: the new one starts on attack row 0 and the first hitbox slot (the action
+     * list's pick below then moves the slot to one the frame has, as on a first load), its Live readout empty */
+    app->current_atck_no = 0;
+    app->selected_box_slot = APP_BOX_SLOT_ORDER[0];
+    tkc_var_set(app->tk, app->var_hb_slot, APP_BOX_SLOT_ORDER[0]);
+    clear_live_readout(app);
     /* then the old character, replaced by the new one: its data leaves the App as a NavLoad, which is kept or freed below */
     NavLoad *old = nav_detach(app);
     app->editor_moves = ld->moves;
@@ -664,6 +714,7 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     span_begin("load.actions"); /* the Action / State list and the attack dropdown */
     app_refresh_action_list(app, false);
     app_refresh_atck_dropdown(app);
+    load_sync_hit_fields(app);
     span_end();
     span_begin("load.canvas");
     app_center_canvas(app);
