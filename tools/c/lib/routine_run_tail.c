@@ -14,8 +14,9 @@
  * goes on into pl_stand_ret (src/pl_act.c:142-149). pl_stand_ret (src/pl_act.c:47-85) with nothing pressed:
  *   - in a flight it starts N_FLY (:54-57): not modelled, every field unknown;
  *   - pl_turn_ck (:59, :553-565) turns the fighter if it has gone past the opponent by DOT_X( 14 ): with the fighter's
- *     pos.x, its pl_dir and the still opponent's x held, a turn is not modelled (every field unknown), and no turn goes
- *     on into the rest; without them every field is unknown;
+ *     pos.x, its pl_dir and the still opponent's x held, a turn starts N_TURN, or N_CROUCH_TURN from a crouch, and
+ *     flips pl_dir and disp_dir (pl_dir_set, :570-579; turn_end gives the frames after), and no turn goes on into the
+ *     rest; without them every field is unknown;
  *   - pl_guard_req_ck (:60, :800-832) starts a guard only with the stick held away from the opponent
  *     (pl_new_lvbt, :810 and :828): never with nothing pressed;
  *   - with pl_sw_new 0 the jump, crouch, walk and attack checks (:61-81) start nothing, so a crouch goes on into
@@ -29,7 +30,9 @@
  * char_no.b.grp and char_no.b.no (src/pl_char.c:116-121).
  *
  * A move started on the ground in a stance the run does not tell (stand or crouch, which the player's input before the
- * move decides) gives the fields both ways share, and leaves act_st and char_no unknown.
+ * move decides) gives the fields both ways share, and leaves act_st and char_no unknown until both ways stand: from the
+ * frame N_STAND_UP's animation ends N_STAND is the act_st either way, and its pose too when act_stand gives the same
+ * pose after either action.
  *
  * The frames after it. Each frame pl_move_fight (src/pl_main.c:222-300) runs the character's main (TBL_MAIN, :257),
  * counts cancel_timer down while it is above 0 (:293), and pl_normal (:323-341) runs the action's per-frame routine.
@@ -47,12 +50,13 @@
  * (pl_jump_ret), which is not modelled here. A hovering stance (float_flag, src/pl_main.c:385-397) is not modelled. The
  * stand animation's own end changes the pose of Rogue and Captain Commando (act_stand_end, src/pl_main.c:423-433), and
  * Captain America's shield_look sets his pose every frame (src/pl_main.c:398, src/s_pl0b.c:3379-3391): their char_no is
- * unknown on those frames. A field the character's main may write (routine_run_main_routine_writes, or a call that
- * sets an action or a pose) is unknown on those frames too. The opponent stands still and the fight goes on
- * (vs_st below VS_WIN, src/pl_main.c:361-367).
+ * unknown on those frames. A field the character's main may write (the field-write scan, or a call that sets an action
+ * or a pose, on a line that may run with nothing pressed, no hit and the opponent still: main_scan) is unknown on those
+ * frames too. The opponent stands still and the fight goes on (vs_st below VS_WIN, src/pl_main.c:361-367).
  *
  * The air end calls of the fighter's own code (rr_c_end_jump, rr_c_end_air and rr_c_end_sjump, routine_run_engine.c,
- * set end_air_call; see air_end). pl_jump_ret runs pl_dir_set first (src/pl_act.c:90-94): a turn is not modelled.
+ * set end_air_call; see air_end). pl_jump_ret runs pl_dir_set first (src/pl_act.c:90-94): it gives pl_dir and
+ * disp_dir, and the fall after a turn is not modelled.
  * pl_jump_ret2 (:99-109) starts N_FLY in a flight (not modelled) and goes on into pl_sjump_ret with sjump_flag; else
  * N_JUMP_AIR, routine_2 1 and jump_ret_set (:126-137): STANCE_AIR, acc.y -DOT_Y( 0.375f ), routine_1 PL_NORM and the
  * pose Char_Jump 9, 10 or 11 by jump_dir. The fighter then falls (act_jump_air, src/pl_main.c:548-567: pl_jump_move,
@@ -68,10 +72,14 @@
  * from the frame it depends on: a super jump's fall (act_sjump_air, :764-780), hit stop, a fall the character's main
  * may change, a wall or speed timer not held at 0.
  * After a shot's pl_jump_ret the tail keeps what rr_c_end_air gives (routine_1 and act_st on the end call's frame, from
- * the next frame unknown). An assist leaves the fight by itself (routine_run_effects_walk.c, rrx_shot_tail): its tail
- * is unchanged.
- * pl_turn_ck's turn (N_TURN, N_CROUCH_TURN) changes pl_dir and disp_dir too (pl_dir_set, src/pl_act.c:570-579),
- * which are not in after_end: a turn leaves every field unknown. */
+ * the next frame unknown).
+ * An assist leaves the fight by itself after pl_stand_ret (team_end_ck, src/pl_team.c:1108-1121): N_CHANGE with
+ * act_change_assist_end (src/pl_main.c:1772-1797), then act_change_out's hop out until it leaves the screen, be_flag
+ * and disp_flag 0 (src/pl_main.c:1381-1511): assist_end.
+ * A move that ends at the fighter's own pl_land_set (end_land: a jump normal's landing, a jumping special's) goes on
+ * into N_LAND and act_land's N_STAND as after an air end call's landing (land_end).
+ * pl_dir and disp_dir are kept as the move left them unless the end call's code gives them: only a turn writes them
+ * with nothing pressed (pl_turn_ck's N_TURN or N_CROUCH_TURN, pl_dir_set, src/pl_act.c:553-579). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -94,10 +102,13 @@ enum { CHAR_STAND = 0, CHAR_JUMP = 1, CHAR_CROUCH = 3 }; /* include/pl_def.h:106
 
 static const char *const after_end[] = {"char_no.w", "char_no.s", "char_no.b.grp", "char_no.b.no",
                                         "act_st", "old_act_st", "team_type", "cancel_timer",
-                                        "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag", "team_no",
-                                        "be_flag", "disp_flag"};
-/* The last three entries of after_end are the assist's only (rrx_shot_tail). */
+                                        "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag", "pl_dir",
+                                        "disp_dir", "team_no", "be_flag", "disp_flag"};
+/* The last three entries of after_end are the assist's only (rrx_shot_tail). pl_dir and disp_dir (F_DIR, F_DISP_DIR)
+ * are kept as the move left them unless the end call's code is modelled (ground_end, air_end): only a turn writes them
+ * with nothing pressed (pl_turn_ck and pl_dir_set, src/pl_act.c:553-579). */
 #define N_AFTER (sizeof after_end / sizeof after_end[0])
+enum { F_FLY = 12, F_DIR = 13, F_DISP_DIR = 14 };
 
 static void field_set(RrTailField *f, int32_t until, int64_t v, const char *why)
 {
@@ -106,53 +117,257 @@ static void field_set(RrTailField *f, int32_t until, int64_t v, const char *why)
     f->why = why;
 }
 
-/* The character's main may change the field (see the top): a write the field-write scan finds, or a call of the
- * common code that sets an action or a pose. Cached for the run. */
-static bool main_may_write(RrMachine *m, const char *name, bool *calls_scanned, bool *calls_act, bool *calls_char)
+/* pl_dir and disp_dir are unknown from frame k on for why; before it they keep the value the move left, when the run
+ * holds it (else they stay as they are: unknown already). */
+static void dirs_until(RrMachine *m, RrTailField *fs, int32_t k, const char *why)
 {
-    char base[32];
-    const char *dot;
-    if (!m->main || m->main_failed) return true;
-    if (!*calls_scanned) {
-        CalcSet *reach = routine_run_reach_of(m->funcs, m->main);
-        PyRe *act = pyre_cached("\\b(?:pl_act_set|act_st_set|pl_stand_ret|pl_stop_stand_ret|pl_jump_ret2?|pl_sjump_ret|"
-                                "pl_fall_ck|pl_land_set|pl_catch_set|pl_\\w*_ck|pl_\\w*_set)\\s*\\(",
-                                0);
-        PyRe *chr = pyre_cached("\\bpl_char_set2?\\s*\\(", 0);
-        size_t it = 0;
-        CalcSym n;
-        *calls_scanned = true;
+    for (size_t i = F_DIR; i <= F_DISP_DIR; i++) {
+        int64_t v;
+        if (fs[i].keep) {
+            if (!rrv_get_int(m->fighter, after_end[i], &v)) continue;
+            fs[i].keep = false;
+            fs[i].known_from = 0;
+            fs[i].known_until = RRX_TAIL_LIMIT;
+            fs[i].val = v;
+        }
+        if (fs[i].known_until > k) {
+            fs[i].known_until = k;
+            fs[i].why = fs[i].later_why = why;
+        }
+    }
+}
+
+/* pl_dir and disp_dir given: dir and disp on frames 0 .. until - 1, unknown after for why. */
+static void dirs_set(RrTailField *fs, int32_t until, int64_t dir, int64_t disp, const char *why)
+{
+    fs[F_DIR].keep = fs[F_DISP_DIR].keep = false;
+    field_set(&fs[F_DIR], until, dir, why);
+    field_set(&fs[F_DISP_DIR], until, disp, why);
+    fs[F_DIR].later_why = fs[F_DISP_DIR].later_why = why;
+}
+
+/* The parts of cond cut at && outside brackets, in order. */
+static StrList and_parts(const char *cond)
+{
+    StrList out = {0};
+    int depth = 0;
+    size_t from = 0, n = strlen(cond);
+    for (size_t i = 0; i <= n; i++) {
+        char c = cond[i];
+        if (c == '(' || c == '[') depth++;
+        else if (c == ')' || c == ']') depth--;
+        if (!c || (!depth && c == '&' && cond[i + 1] == '&')) {
+            char *p = util_xstrndup(cond + from, i - from), *s = util_py_strip(p);
+            strlist_push(&out, s);
+            free(s);
+            free(p);
+            from = i + 2;
+            if (c) i++;
+        }
+    }
+    return out;
+}
+
+/* A part of a guard that is false on every frame of the tail, for the fighter pointer fp (the routine's PLAYER_WORK
+ * parameter) and the fighter's values at the move's end (f):
+ *   - a test of hit_flag: the preview holds no hit (rr_on_hit, as the move's own run does);
+ *   - fp->hit_stop with hit_stop held at 0: hit stop comes only from a hit (main_writes_float_out_of_hit_stop);
+ *   - fp->vital_new < N with vital_new held at N or more: only damage lowers it, and the preview holds no hit;
+ *   - fp->fly_flag with fly_flag held at 0: a flight starts only on the player's command (the character's fly_ck,
+ *     src/s_pl26.c:126 for one), and nothing is pressed in the tail. */
+static bool part_never(RrWork *f, const char *fp, const char *part)
+{
+    CGuards one = {0};
+    CGuard g = {(char *)part, true};
+    char pat[160];
+    int64_t v;
+    PyReMatch *z;
+    bool never;
+    VEC_PUSH(&one, g);
+    never = rr_on_hit(&one);
+    VEC_FREE(&one);
+    if (never || !fp[0]) return never;
+    snprintf(pat, sizeof pat, "\\(*\\s*%s\\s*->\\s*hit_stop\\s*\\)*", fp);
+    if (csrc_re_fullmatch(pat, 0, part)) return rrv_get_int(f, "hit_stop", &v) && !v;
+    snprintf(pat, sizeof pat, "\\(*\\s*%s\\s*->\\s*fly_flag\\s*\\)*", fp);
+    if (csrc_re_fullmatch(pat, 0, part)) return rrv_get_int(f, "fly_flag", &v) && !v;
+    snprintf(pat, sizeof pat, "^\\(*\\s*%s\\s*->\\s*vital_new\\s*<\\s*(\\d+)\\s*\\)*$", fp);
+    if ((z = pyre_match(pyre_cached(pat, 0), part, 0, PYRE_END))) {
+        char *k = pyre_m_group(z, 1);
+        never = rrv_get_int(f, "vital_new", &v) && v >= strtoll(k, NULL, 10);
+        free(k);
+        pyre_match_free(z);
+    }
+    return never;
+}
+
+/* Whether the code at pos of line i of fn never runs in the tail: a guard of the line (rr_line_guards) has a part
+ * part_never makes false. Of the line's own if, only the parts before the one that holds pos count (&& stops at the
+ * first false part, src/s_pl3a.c's pl3a_main calls pls3a_02_set in its condition). */
+static bool line_never(RrWork *f, const CFunc *fn, size_t i, size_t pos)
+{
+    const char *text = fn->lines.v[i].text;
+    CGuards g = rr_line_guards(fn, fn->lines.v[i].line, text);
+    PyReMatch *z = pyre_match(pyre_cached("\\s*(?:else\\s+)?if\\s*\\(", 0), text, 0, PYRE_END);
+    PyReMatch *pm = pyre_search(pyre_cached("PLAYER_WORK\\s*\\*\\s*(\\w+)", 0), fn->head ? fn->head : "", 0, PYRE_END);
+    char *fp = pm ? pyre_m_group(pm, 1) : util_xstrndup("", 0);
+    size_t own_end = 0;
+    bool never = false;
+    if (z) {
+        int64_t e = csrc_balanced_paren(text, pyre_m_end(z, 0) - 1);
+        own_end = e > 0 ? (size_t)e : 0;
+        pyre_match_free(z);
+    }
+    for (size_t j = 0; j < g.n && !never; j++) {
+        StrList parts;
+        size_t upto, at = 0;
+        if (!g.v[j].truth) continue;
+        parts = and_parts(g.v[j].cond);
+        upto = parts.n;
+        /* the line's own if is the last guard (rr_line_guards); pos inside it limits the parts */
+        if (j + 1 == g.n && z && own_end && pos < own_end) {
+            const char *in = strstr(text, g.v[j].cond);
+            size_t off = in ? (size_t)(in - text) : 0;
+            upto = 0;
+            for (size_t k = 0; k < parts.n; k++) {
+                const char *p = in ? strstr(in + at, parts.v[k]) : NULL;
+                if (!p) break;
+                at = (size_t)(p - in) + strlen(parts.v[k]);
+                if (pos < off + at) break;
+                upto = k + 1;
+            }
+        }
+        for (size_t k = 0; k < upto && !never; k++) never = part_never(f, fp, parts.v[k]);
+        strlist_free(&parts);
+    }
+    if (pm) pyre_match_free(pm);
+    free(fp);
+    csrc_guards_free(&g);
+    return never;
+}
+
+/* The routines the character's main may run in the tail: its reach (routine_run_reach_of) less a routine every
+ * mention of which, in the routines left, is on a line that never runs (line_never). Main itself always runs. */
+static CalcSet *main_live_reach(RrMachine *m)
+{
+    CalcSet *reach = routine_run_reach_of(m->funcs, m->main), *live = calc_set_new();
+    bool changed = true;
+    size_t it = 0;
+    CalcSym n;
+    calc_set_update(live, reach);
+    while (changed) {
+        changed = false;
+        it = 0;
         while (calc_set_next(reach, &it, &n)) {
-            SmapVal fv;
-            char *text;
+            char pat[96];
+            PyRe *re;
+            bool used = false;
+            size_t it2 = 0;
+            CalcSym c;
+            if (!calc_set_has(live, n) || !strcmp(n, m->main)) continue;
+            snprintf(pat, sizeof pat, "\\b%s\\b", n);
+            re = pyre_cached(pat, 0);
+            while (!used && calc_set_next(live, &it2, &c)) {
+                SmapVal fv;
+                const CFunc *fn;
+                if (c == n || !smap_get(m->funcs, c, &fv)) continue;
+                fn = fv.p;
+                for (size_t i = 0; i < fn->lines.n && !used; i++) {
+                    size_t from = 0;
+                    PyReMatch *z;
+                    while (!used && (z = pyre_search(re, fn->lines.v[i].text, from, PYRE_END))) {
+                        used = !line_never(m->fighter, fn, i, (size_t)pyre_m_start(z, 0));
+                        from = (size_t)pyre_m_end(z, 0);
+                        pyre_match_free(z);
+                    }
+                }
+            }
+            if (!used) {
+                calc_set_discard(live, n);
+                changed = true;
+            }
+        }
+    }
+    calc_set_free(reach);
+    return live;
+}
+
+/* What the character's main may do in the tail, scanned once per tail (main_scan): a call of the common code that
+ * sets an action (act) or a pose (chr), and the fields the field-write scan finds (writes, as
+ * routine_run_main_routine_writes does for the whole reach), on the lines that may run (main_live_reach,
+ * line_never). pl_color_set writes the palette only (src/pl_char.c:215-300): no action or pose. */
+static struct {
+    const RrMachine *m;
+    unsigned serial;
+    bool act, chr;
+    CalcSet *writes;
+} main_scan_cache;
+static unsigned tail_serial;
+
+static void main_scan(RrMachine *m)
+{
+    PyRe *act = pyre_cached("\\b(?:pl_act_set|act_st_set|pl_stand_ret|pl_stop_stand_ret|pl_jump_ret2?|pl_sjump_ret|"
+                            "pl_fall_ck|pl_land_set|pl_catch_set|pl_\\w*_ck|pl_(?!color_set\\b)\\w*_set)\\s*\\(",
+                            0);
+    PyRe *chr = pyre_cached("\\bpl_char_set2?\\s*\\(", 0);
+    CalcSet *live;
+    size_t it = 0;
+    CalcSym n;
+    if (main_scan_cache.m == m && main_scan_cache.serial == tail_serial) return;
+    calc_set_free(main_scan_cache.writes);
+    main_scan_cache.m = m;
+    main_scan_cache.serial = tail_serial;
+    main_scan_cache.act = main_scan_cache.chr = false;
+    main_scan_cache.writes = calc_set_new();
+    live = main_live_reach(m);
+    while (calc_set_next(live, &it, &n)) {
+        SmapVal fv;
+        const CFunc *fn;
+        if (!smap_get(m->funcs, n, &fv)) continue;
+        fn = fv.p;
+        for (size_t i = 0; i < fn->lines.n; i++) {
+            const char *text = fn->lines.v[i].text;
+            CalcSet *w = routine_run_field_writes(text);
+            size_t wi = 0;
+            CalcSym wn;
             PyReMatch *z;
-            if (!smap_get(m->funcs, n, &fv)) continue;
-            text = csrc_func_text(fv.p);
             if ((z = pyre_search(act, text, 0, PYRE_END))) {
-                *calls_act = true;
+                if (!line_never(m->fighter, fn, i, (size_t)pyre_m_start(z, 0))) main_scan_cache.act = true;
                 pyre_match_free(z);
             }
             if ((z = pyre_search(chr, text, 0, PYRE_END))) {
-                *calls_char = true;
+                if (!line_never(m->fighter, fn, i, (size_t)pyre_m_start(z, 0))) main_scan_cache.chr = true;
                 pyre_match_free(z);
             }
-            free(text);
+            while (calc_set_next(w, &wi, &wn)) {
+                const char *at = strstr(text, wn);
+                if (!line_never(m->fighter, fn, i, at ? (size_t)(at - text) : strlen(text)))
+                    calc_set_add(main_scan_cache.writes, wn);
+            }
+            calc_set_free(w);
         }
-        calc_set_free(reach);
     }
-    if (*calls_act) return true;
-    if (!strncmp(name, "char_no", 7) && *calls_char) return true;
-    if (calc_set_has(m->main_writes, calc_sym(name))) return true;
-    dot = strchr(name, '.');
-    if (dot && (size_t)(dot - name) < sizeof base) {
-        memcpy(base, name, (size_t)(dot - name));
-        base[dot - name] = 0;
-        if (calc_set_has(m->main_writes, calc_sym(base))) return true;
-    }
+    calc_set_free(live);
+}
+
+/* The character's main may change the field (see the top and main_scan). The scan reads the main's code, not the
+ * move's run of it: a main that run could not hold (main_failed, routine_run_machine.c:5222-5226, which leaves the
+ * fields the main writes unknown at the end call) is scanned the same. */
+static bool main_may_write(RrMachine *m, const char *name)
+{
+    char base[32] = "";
+    const char *dot = strchr(name, '.');
+    const CalcSet *w;
+    if (!m->main) return true;
+    main_scan(m);
+    w = main_scan_cache.writes;
+    if (main_scan_cache.act || (!strncmp(name, "char_no", 7) && main_scan_cache.chr)) return true;
+    if (dot && (size_t)(dot - name) < sizeof base) memcpy(base, name, (size_t)(dot - name)), base[dot - name] = 0;
+    if (calc_set_has(w, calc_sym(name)) || (base[0] && calc_set_has(w, calc_sym(base)))) return true;
     /* char_no is written as a whole or by its parts */
     if (!strncmp(name, "char_no", 7))
-        for (size_t i = 0; i < 4; i++)
-            if (calc_set_has(m->main_writes, calc_sym(after_end[i]))) return true;
+        for (size_t k = 0; k < 4; k++)
+            if (calc_set_has(w, calc_sym(after_end[k]))) return true;
     return false;
 }
 
@@ -286,8 +501,13 @@ static bool stand_pose(RrMachine *m, RrWork *f, int id, bool hb, int64_t wb, int
 {
     int64_t armor;
     (void)m;
-    if (id == 0x38 || id == 0x3a) {
-        *why = "act_stand runs Captain Commando's and Servbot's own stand routine (src/pl_act.c:1334-1339)";
+    if (id == 0x38) {
+        *why = "act_stand's pose for Captain Commando is picked by Rnd() (TBL_EX2, pl38_char_rnd_set_3, src/pl_act.c:1334-1336, "
+               "src/s_pl38.c:2180-2190)";
+        return false;
+    }
+    if (id == 0x3a) {
+        *why = "act_stand runs Servbot's own stand routine (src/pl_act.c:1337-1339)";
         return false;
     }
     if (id == 0x17) {
@@ -380,47 +600,255 @@ static bool start_size_bottom(RrMachine *m, RrWork *f, int64_t *v)
     return ok;
 }
 
+/* The fighter has gone past the still opponent by DOT_X( 14 ): pl_turn_ck turns it and pl_dir_set flips pl_dir
+ * (src/pl_act.c:553-565,570-579; the opponent's x is the round start's, routine_run_round.c). */
+static bool past_rival(const RrMachine *m, float x, int64_t dir)
+{
+    float ofs = dir ? 14.0f * 1.6666666f : -(14.0f * 1.6666666f);
+    float tx = m->preview_cam_rival_x + ofs;
+    return !((x <= tx && dir) || (x > tx && !dir));
+}
+
+#define MAIN_WHY "the character's main may change it every frame (TBL_MAIN, src/pl_main.c:257)"
+
+/* pl_dir and disp_dir given from frame 0: the character's main may write them from frame 1 (main_may_write). */
+static void dirs_main(RrMachine *m, RrTailField *fs)
+{
+    for (size_t i = F_DIR; i <= F_DISP_DIR; i++)
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
+            fs[i].known_until = 1;
+            fs[i].later_why = MAIN_WHY;
+        }
+}
+
+/* act_st_set's old_act_st and team_type (src/pl_act.c:1219-1225) for the first action an end call sets, none of
+ * N_SPECIAL, N_SUPER, 31 and 32, and cancel_timer, which it does not touch, on the end call's frame. */
+static void act_set_first(RrWork *f, RrTailField *fs)
+{
+    int64_t act, tt, ct;
+    if (!rrv_get_int(f, "act_st", &act)) {
+        field_set(&fs[5], 0, 0, "the act_st before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1219)");
+        field_set(&fs[6], 0, 0, "the act_st before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1222-1224)");
+    } else {
+        bool has_tt = rrv_get_int(f, "team_type", &tt);
+        field_set(&fs[5], 1, act, NULL);
+        if (act == A_SPECIAL || act == A_SUPER || act == A_CATCH) {
+            if (has_tt) field_set(&fs[6], 1, tt == 8 ? 8 : 0, NULL);
+            else field_set(&fs[6], 0, 0, "team_type before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1222-1224)");
+        } else if (has_tt) field_set(&fs[6], 1, tt, NULL);
+        else field_set(&fs[6], 0, 0, "team_type is unknown");
+    }
+    if (rrv_get_int(f, "cancel_timer", &ct)) field_set(&fs[7], 1, ct, NULL);
+    else field_set(&fs[7], 0, 0, "cancel_timer is unknown");
+}
+
+/* A field unknown on the tail's first frames that is val from frame k on: its why stays. */
+static void known_from(RrTailField *f, int32_t k, int64_t val)
+{
+    f->known_from = k;
+    f->known_until = 1; /* raised with the others below */
+    f->val = val;
+}
+
+/* A value from frame k on, after the ones set before (switch_k, switch2_k, switch3_k, switch4_k in turn). */
+static void field_then(RrTailField *f, int32_t k, int64_t v)
+{
+    if (!f->switch_k) f->switch_k = k, f->val_switch = v;
+    else if (!f->switch2_k) f->switch2_k = k, f->val_switch2 = v;
+    else if (!f->switch3_k) f->switch3_k = k, f->val_switch3 = v;
+    else f->switch4_k = k, f->val_switch4 = v;
+}
+
+/* char_no's four views of the pose w from frame k on (field_then). */
+static void char_then(RrTailField *fs, int32_t k, int64_t w)
+{
+    field_then(&fs[0], k, w);
+    field_then(&fs[1], k, w >= 0x8000 ? w - 0x10000 : w);
+    field_then(&fs[2], k, w >> 8);
+    field_then(&fs[3], k, w & 255);
+}
+
+/* pl_stand_ret's turn: the fighter has gone past the still opponent (src/pl_act.c:59). pl_turn_ck (:553-565) reads
+ * pl_stance after pl_stand_ret's own check (:50-53): N_TURN at STANCE_STAND, else N_CROUCH_TURN. pl_act_set
+ * (:1291-1311): act_st_set, routine_1..3 0, then act_turn (:1436-1445: STANCE_STAND, the speeds 0, pl_dir_set, the pose
+ * Char_Turn 0) or act_crouch_turn (:1448-1457: STANCE_CROUCH, Char_Turn 1). pl_dir_set (:570-579) flips pl_dir on the
+ * same test pl_turn_ck made and sets disp_dir to it; with the flipped pl_dir neither finds a turn again, and nothing
+ * moves the fighter or the still opponent past each other (see the top), so pl_dir and disp_dir keep it.
+ * Each later frame (pl_main.c:658-678) with nothing pressed act_turn and act_crouch_turn start nothing (the checks of the
+ * top) but pl_fall_ck, which leaves the fighter only at pos.y == ground_y. On the frame act_turn's pl_char_move passes
+ * Char_Turn 0's end it starts N_STAND (:666). act_crouch_turn's starts N_CROUCHING (:677; pl_new_lvbt 0): act_crouching
+ * (src/pl_act.c:1412-1421: STANCE_CROUCH, pl_brake_set and sjump_ck leave the fighter as it is at speed 0 on the
+ * ground, src/pl_act.c:987-1012 and its sjump_ck, Char_Crouch 1). The next frame N_CROUCHING's routine
+ * (src/pl_main.c:614-632) finds no turn and pl_crouch_end_ck (src/pl_act.c:956-961) starts N_STAND_UP with KEY_DOWN not
+ * held (act_stand_up, src/pl_act.c:1425-1433: STANCE_STAND, Char_Crouch 2), which ends in N_STAND as after a ground end
+ * call. A stance the run does not tell leaves act_st, char_no and pl_stance unknown until both ways agree. */
+static void turn_end(RrMachine *m, RrTailField *fs, int64_t dir, bool either, int64_t stance)
+{
+    enum { A_CROUCHING = 6, A_TURN = 8, A_CROUCH_TURN = 9, CHAR_TURN = 4 }; /* include/pl_def.h:74-77,110 */
+    static const char either_why[] = "pl_turn_ck starts N_TURN or N_CROUCH_TURN as the fighter stood or crouched "
+                                     "before the move, which the player's input decides (src/pl_act.c:562-563)";
+    RrWork *f = m->fighter;
+    int id = m->data->char_id;
+    float y = 0.0f, gy = 0.0f;
+    bool has_y = rrv_get_float(m, f, "pos.y", &y) && rrv_get_float(m, f, "ground_y", &gy);
+    bool air = stance == ST_AIR || (has_y && y > gy), ct = false, has_char;
+    const char *kind_why = NULL, *later_why = NULL, *char_why = NULL;
+    int32_t d_t = anim_end_frame(m->data, CHAR_TURN, 0), d_c = anim_end_frame(m->data, CHAR_TURN, 1);
+    int32_t d_u = anim_end_frame(m->data, CHAR_CROUCH, 2), s_t = d_t, s_c = d_c && d_u ? d_c + 1 + d_u : 0;
+    int32_t all = RRX_TAIL_LIMIT, s_first, s_last;
+    int64_t flt, hs, stand_w = 0;
+
+    if (air) ct = true; /* STANCE_AIR is no STANCE_STAND (src/pl_act.c:562) */
+    else if (either) kind_why = either_why;
+    else if (stance == ST_CROUCH) ct = true;
+    else if (!has_y)
+        kind_why = "pl_stand_ret makes the stance STANCE_AIR above ground_y, which picks N_CROUCH_TURN, and pos.y or "
+                   "ground_y is unknown (src/pl_act.c:50-53,562-563)";
+
+    /* Frame 0. */
+    act_set_first(f, fs);
+    field_set(&fs[8], 1, 0, NULL);
+    field_set(&fs[9], 1, 0, NULL);
+    field_set(&fs[10], 1, 0, NULL);
+    has_char = stand_pose(m, f, id, true, (CHAR_TURN << 8) | (ct ? 1 : 0), &stand_w, &char_why);
+    if (kind_why) {
+        field_set(&fs[4], 0, 0, kind_why);
+        field_set(&fs[11], 0, 0, kind_why);
+        set_char(fs, 0, 0, kind_why);
+    } else {
+        field_set(&fs[4], 1, ct ? A_CROUCH_TURN : A_TURN, NULL);
+        field_set(&fs[11], 1, ct ? ST_CROUCH : ST_STAND, NULL);
+        set_char(fs, 1, (CHAR_TURN << 8) | (ct ? 1 : 0), NULL);
+    }
+    dirs_set(fs, RRX_TAIL_LIMIT, dir ^ 1, dir ^ 1, NULL);
+
+    /* The frames after. */
+    s_first = kind_why ? (s_t < s_c ? s_t : s_c) : ct ? s_c : s_t;
+    s_last = kind_why ? (s_t > s_c ? s_t : s_c) : s_first;
+    if (!rrv_get_int(f, "float_flag", &flt)) flt = id == 0x2a || id == 0x2c; /* see ground_end */
+    if (!has_y || y != gy) {
+        all = 1;
+        later_why = "act_turn's and act_crouch_turn's pl_fall_ck needs pos.y equal to ground_y (src/pl_main.c:665,676, "
+                    "src/pl_act.c:966-971)";
+    } else if (!s_first || (kind_why && !(s_t && s_c))) {
+        all = 1;
+        later_why = "the turn's animations (Char_Turn 0, or Char_Turn 1 and Char_Crouch 2) have no end within the tail "
+                    "in the character's data (src/pl_main.c:666,677,654)";
+    } else if (flt) {
+        all = s_first + 1;
+        later_why = "a hovering stand (float_flag, src/pl_main.c:385-397) is not modelled";
+    }
+    if (all > 1) {
+        if (!kind_why && !ct) {
+            /* N_STAND on frame s_t: act_st_set (old_act_st N_TURN), act_stand's pose. */
+            field_then(&fs[4], s_t, A_STAND);
+            if (fs[5].known_until > 0) field_then(&fs[5], s_t, A_TURN);
+            else known_from(&fs[5], s_t, A_TURN);
+            if (has_char) char_then(fs, s_t, stand_w);
+        } else if (!kind_why) {
+            field_then(&fs[4], d_c, A_CROUCHING);
+            field_then(&fs[4], d_c + 1, A_STAND_UP);
+            field_then(&fs[4], s_c, A_STAND);
+            if (fs[5].known_until > 0) field_then(&fs[5], d_c, A_CROUCH_TURN);
+            else known_from(&fs[5], d_c, A_CROUCH_TURN);
+            field_then(&fs[5], d_c + 1, A_CROUCHING);
+            field_then(&fs[5], s_c, A_STAND_UP);
+            field_then(&fs[11], d_c + 1, ST_STAND);
+            char_then(fs, d_c, (CHAR_CROUCH << 8) | 1);
+            char_then(fs, d_c + 1, (CHAR_CROUCH << 8) | 2);
+            if (has_char) char_then(fs, s_c, stand_w);
+        } else {
+            /* Both ways: N_STAND from the later one's start, STANCE_STAND once N_CROUCH_TURN's way stands up. */
+            known_from(&fs[4], s_last, A_STAND);
+            known_from(&fs[11], d_c + 1, ST_STAND);
+            if (has_char)
+            {
+                known_from(&fs[0], s_last, stand_w);
+                known_from(&fs[1], s_last, stand_w >= 0x8000 ? stand_w - 0x10000 : stand_w);
+                known_from(&fs[2], s_last, stand_w >> 8);
+                known_from(&fs[3], s_last, stand_w & 255);
+            }
+        }
+    }
+    for (size_t i = 0; i < 12; i++) {
+        if (fs[i].known_until < 1) continue;
+        fs[i].known_until = all;
+        fs[i].later_why = later_why;
+    }
+    if (all <= 1) {
+        dirs_main(m, fs);
+        return;
+    }
+    if (kind_why && fs[5].known_until > (d_t < d_c ? d_t : d_c)) {
+        fs[5].known_until = d_t < d_c ? d_t : d_c; /* old_act_st is N_TURN or N_CROUCH_TURN from then on */
+        fs[5].later_why = either_why;
+    }
+    if (!has_char) {
+        int32_t s = kind_why ? s_first : ct ? s_c : s_t;
+        for (size_t i = 0; i < 4; i++)
+            if (fs[i].known_until > s) fs[i].known_until = s, fs[i].later_why = char_why;
+    }
+    /* cancel_timer counts down while above 0 (src/pl_main.c:293); a frame in hit stop skips it (:259-268). */
+    if (fs[7].known_until > 0 && (int8_t)fs[7].val > 0) {
+        if (!rrv_get_int(f, "hit_stop", &hs) || hs) {
+            fs[7].known_until = 1;
+            fs[7].later_why = "cancel_timer counts down outside hit stop, and hit_stop is not held at 0 (src/pl_main.c:259,293)";
+        } else
+            fs[7].count_down = true;
+    }
+    /* The pose of Rogue, Captain America and Captain Commando in the per-frame act_stand (see ground_end). */
+    if (id == 0x0a || id == 0x38 || id == 0x0b)
+        for (size_t i = 0; i < 4; i++)
+            if (fs[i].known_until > s_first + 1) {
+                fs[i].known_until = s_first + 1;
+                fs[i].later_why = id == 0x0b ? "Captain America's shield_look sets his pose every frame (src/pl_main.c:398, src/s_pl0b.c:3379-3391)"
+                                             : "the stand animation's end runs the character's own act_stand_end (src/pl_main.c:390,423-433)";
+            }
+    for (size_t i = 0; i < 12; i++)
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
+            fs[i].known_until = fs[i].known_from > 0 ? fs[i].known_from : 1;
+            fs[i].later_why = MAIN_WHY;
+        }
+    dirs_main(m, fs);
+}
+
 /* The ground end call (see the top). */
 static void ground_end(RrMachine *m, RrTailField *fs)
 {
     RrWork *f = m->fighter;
-    int64_t fly, stance, dir, act, tt, ct, flt, hs, stand_w = 0;
+    int64_t fly, stance, dir, flt, hs, stand_w = 0;
     float x, y, gy;
-    bool air, either = false, scanned = false, calls_act = false, calls_char = false;
+    bool air, turn, either = false;
     int64_t next_act;
-    bool has_tt, has_ct, has_char;
+    bool has_char, both_char = false;
     int32_t d = 0, all = RRX_TAIL_LIMIT;
     const char *later_why = NULL, *char_why = NULL;
     static const char either_why[] = "pl_stand_ret goes to N_STAND or N_STAND_UP as the fighter stood or crouched "
                                      "before the move, which the player's input decides (src/pl_act.c:65-68,84)";
     int id = m->data->char_id;
 
-    /* src/pl_act.c:54-57: a flight's N_FLY is not modelled. */
+    /* src/pl_act.c:54-57: a flight's N_FLY is not modelled. pl_stand_ret leaves pl_dir and disp_dir before it
+     * (:58), act_fly does not write them (src/pl_act.c:1477-1488), and the flight's pl_dir_set may from the next frame
+     * (src/pl_fly.c:62). */
     if (!start_flag(m, f, "fly_flag", &fly) || fly) {
+        const char *why = fly ? "pl_stand_ret starts the flight's N_FLY (src/pl_act.c:54-57), not modelled"
+                              : "pl_stand_ret's fly_flag is unknown (src/pl_act.c:54)";
         for (size_t i = 0; i < N_AFTER; i++)
-            field_set(&fs[i], 0, 0, fly ? "pl_stand_ret starts the flight's N_FLY (src/pl_act.c:54-57), not modelled"
-                                         : "pl_stand_ret's fly_flag is unknown (src/pl_act.c:54)");
+            if (i != F_DIR && i != F_DISP_DIR) field_set(&fs[i], 0, 0, why);
+        dirs_until(m, fs, fly ? 1 : 0, why);
         return;
     }
-    fs[12].known_until = RRX_TAIL_LIMIT; /* fly_flag 0 stays */
-    fs[12].val = 0;
+    fs[F_FLY].known_until = RRX_TAIL_LIMIT; /* fly_flag 0 stays */
+    fs[F_FLY].val = 0;
     /* src/pl_act.c:59, :553-565: pl_turn_ck against the still opponent. */
     if (!rrv_get_int(f, "pl_dir", &dir) || !rrv_get_float(m, f, "pos.x", &x) || !m->preview_cam_x_ok) {
+        static const char why[] = "pl_stand_ret's pl_turn_ck needs the fighter's pos.x and pl_dir (src/pl_act.c:59,553-565)";
         for (size_t i = 0; i < N_AFTER; i++)
-            if (i != 12)
-                field_set(&fs[i], 0, 0, "pl_stand_ret's pl_turn_ck needs the fighter's pos.x and pl_dir (src/pl_act.c:59,553-565)");
+            if (i != F_FLY && i != F_DIR && i != F_DISP_DIR) field_set(&fs[i], 0, 0, why);
+        dirs_until(m, fs, 0, why);
         return;
     }
-    {
-        float ofs = dir ? 14.0f * 1.6666666f : -(14.0f * 1.6666666f);
-        float tx = m->preview_cam_rival_x + ofs;
-        if (!((x <= tx && dir) || (x > tx && !dir))) {
-            for (size_t i = 0; i < N_AFTER; i++)
-                if (i != 12)
-                    field_set(&fs[i], 0, 0, "pl_stand_ret's pl_turn_ck turns the fighter (src/pl_act.c:59,553-565), not modelled");
-            return;
-        }
-    }
+    turn = past_rival(m, x, dir);
     /* A move started on the ground keeps the stance it started in, stand or crouch (routine_run_machine.c: GROUND):
      * which one is the player's input before the move. pl_stand_ret then goes to N_STAND_UP or N_STAND
      * (src/pl_act.c:65-68,84): act_st and char_no differ, the other fields are the same in both. */
@@ -428,16 +856,29 @@ static void ground_end(RrMachine *m, RrTailField *fs)
         either = true;
         stance = ST_CROUCH;
     } else if (!rrv_get_int(f, "pl_stance", &stance) || stance < ST_STAND || stance > ST_AIR) {
+        static const char why[] = "pl_stand_ret's pl_stance is unknown (src/pl_act.c:50,65)";
         for (size_t i = 0; i < N_AFTER; i++)
-            if (i != 12) field_set(&fs[i], 0, 0, "pl_stand_ret's pl_stance is unknown (src/pl_act.c:50,65)");
+            if (i != F_FLY && i != F_DIR && i != F_DISP_DIR) field_set(&fs[i], 0, 0, why);
+        /* the turn writes pl_dir and disp_dir whatever the stance (pl_dir_set in act_turn and act_crouch_turn) */
+        if (turn) dirs_set(fs, RRX_TAIL_LIMIT, dir ^ 1, dir ^ 1, NULL);
+        else dirs_set(fs, RRX_TAIL_LIMIT, dir, dir, NULL);
+        dirs_main(m, fs);
         return;
     }
+    if (turn) {
+        turn_end(m, fs, dir, either, stance);
+        return;
+    }
+    /* No turn: pl_stand_ret's disp_dir = pl_dir (src/pl_act.c:58), and pl_turn_ck finds no turn on the later frames
+     * either: the fighter and the still opponent do not move (see the top). */
+    dirs_set(fs, RRX_TAIL_LIMIT, dir, dir, NULL);
+    dirs_main(m, fs);
     air = stance == ST_AIR;
     if (!air) {
         if (!rrv_get_float(m, f, "pos.y", &y) || !rrv_get_float(m, f, "ground_y", &gy)) {
             if (stance == ST_CROUCH) {
                 for (size_t i = 0; i < N_AFTER; i++)
-                    if (i != 12)
+                    if (i != F_FLY && i != F_DIR && i != F_DISP_DIR)
                         field_set(&fs[i], 0, 0, "pl_stand_ret's crouch needs pos.y and ground_y (src/pl_act.c:50-53,65)");
                 return;
             }
@@ -454,33 +895,23 @@ static void ground_end(RrMachine *m, RrTailField *fs)
     /* act_stand and act_stand_up both stand (src/pl_act.c:1326,1427). */
     field_set(&fs[11], 1, ST_STAND, NULL);
     /* act_st_set (src/pl_act.c:1219-1225) */
-    if (!rrv_get_int(f, "act_st", &act)) {
-        field_set(&fs[5], 0, 0, "the act_st before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1219)");
-        field_set(&fs[6], 0, 0, "the act_st before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1222-1224)");
-        has_tt = false;
-    } else {
-        field_set(&fs[5], 1, act, NULL);
-        has_tt = rrv_get_int(f, "team_type", &tt);
-        if (act == A_SPECIAL || act == A_SUPER || act == A_CATCH) {
-            if (has_tt) field_set(&fs[6], 1, tt == 8 ? 8 : 0, NULL);
-            else field_set(&fs[6], 0, 0, "team_type before pl_stand_ret is unknown (act_st_set, src/pl_act.c:1222-1224)");
-        } else if (has_tt) field_set(&fs[6], 1, tt, NULL);
-        else field_set(&fs[6], 0, 0, "team_type is unknown");
-    }
-    has_ct = rrv_get_int(f, "cancel_timer", &ct);
-    if (has_ct) field_set(&fs[7], 1, ct, NULL);
-    else field_set(&fs[7], 0, 0, "cancel_timer is unknown");
+    act_set_first(f, fs);
     /* char_no: act_stand (src/pl_act.c:1329-1344) for N_STAND, act_stand_up (:1432) for N_STAND_UP. N_STAND_UP's end
      * starts N_STAND (src/pl_main.c:654), whose act_stand then reads Cable's char_no Char_Crouch 2. */
     {
         int64_t wb = 0, g, nn;
         bool hb = rrv_get_int(f, "char_no.w", &wb) ||
                   (rrv_get_int(f, "char_no.b.grp", &g) && rrv_get_int(f, "char_no.b.no", &nn) && (wb = (g << 8) | nn, true));
+        int64_t w0;
+        const char *why0;
+        /* the way that stood before the move: act_stand's pose from the char_no the move left */
+        both_char = either && stand_pose(m, f, id, hb, wb, &w0, &why0);
         if (next_act == A_STAND_UP) {
             hb = true;
             wb = (CHAR_CROUCH << 8) | 2;
         }
         has_char = stand_pose(m, f, id, hb, wb, &stand_w, &char_why);
+        both_char = both_char && has_char && w0 == stand_w;
     }
     if (next_act == A_STAND_UP) set_char(fs, 1, (CHAR_CROUCH << 8) | 2, NULL);
     else set_char(fs, has_char ? 1 : 0, stand_w, char_why);
@@ -492,6 +923,17 @@ static void ground_end(RrMachine *m, RrTailField *fs)
     /* The frames after (see the top). pl_fall_ck runs in both actions (act_stand_up, src/pl_main.c:647; act_stand,
      * :399). */
     if (next_act == A_STAND_UP || either) d = anim_end_frame(m->data, CHAR_CROUCH, 2);
+    /* Both ways stand from N_STAND_UP's end on: act_st N_STAND, and act_stand's pose when both ways give the same one
+     * (only Cable's may differ, src/pl_act.c:1330-1333). */
+    if (either && d) {
+        known_from(&fs[4], d, A_STAND);
+        if (both_char) {
+            known_from(&fs[0], d, stand_w);
+            known_from(&fs[1], d, stand_w >= 0x8000 ? stand_w - 0x10000 : stand_w);
+            known_from(&fs[2], d, stand_w >> 8);
+            known_from(&fs[3], d, stand_w & 255);
+        }
+    }
     /* float_flag, when not held: only pl_work_init writes it, 1 for Storm and Magneto (FLOAT_CK, include/pl_def.h:56;
      * src/pl_sub.c:404-407; PL_STORM 0x2a, PL_MAGNETO 0x2c, include/fighter.h:47,49). */
     if (!rrv_get_int(f, "float_flag", &flt)) flt = id == 0x2a || id == 0x2c;
@@ -564,19 +1006,10 @@ static void ground_end(RrMachine *m, RrTailField *fs)
             }
     }
     for (size_t i = 0; i < 12; i++)
-        if (fs[i].known_until > 1 && main_may_write(m, after_end[i], &scanned, &calls_act, &calls_char)) {
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
             fs[i].known_until = 1;
             fs[i].later_why = "the character's main may change it every frame (TBL_MAIN, src/pl_main.c:257)";
         }
-}
-
-/* The fighter has gone past the still opponent by DOT_X( 14 ): pl_turn_ck turns it and pl_dir_set flips pl_dir
- * (src/pl_act.c:553-565,570-579; the opponent's x is the round start's, routine_run_round.c). */
-static bool past_rival(const RrMachine *m, float x, int64_t dir)
-{
-    float ofs = dir ? 14.0f * 1.6666666f : -(14.0f * 1.6666666f);
-    float tx = m->preview_cam_rival_x + ofs;
-    return !((x <= tx && dir) || (x > tx && !dir));
 }
 
 /* The still opponent's push box (pl_push, src/pl_sub.c:603-615): its character is not held, so every character's
@@ -674,14 +1107,6 @@ static bool jump_bounds(const RrMachine *m, int64_t dir, float *lo, float *hi)
     VEC_FREE(&limits);
     src_patch_err_free(&err);
     return ok;
-}
-
-/* A field unknown on the tail's first frames that is val from frame k on: its why stays. */
-static void known_from(RrTailField *f, int32_t k, int64_t val)
-{
-    f->known_from = k;
-    f->known_until = 1; /* raised with the others below */
-    f->val = val;
 }
 
 /* Fall float i (pos.y, spd.y, acc.y, pos.x, spd.x): set on frames set_from .. set_until - 1, unknown from lose_from
@@ -826,9 +1251,10 @@ static void air_end(RrMachine *m, RrTail *t)
     RrWork *f = m->fighter;
     int call = m->end_air_call, id = m->data->char_id;
     int64_t fly, sj, dir = 0, act = 0, tt, ct, r3, jd, hs, flt, stand_w = 0;
+    bool dir_held = false, turned = false;
     float x = 0.0f, y = 0.0f, v = 0.0f, gy = 0.0f;
     bool sjump = call == RR_END_SJUMP_RET, has_act, has_jd, has_r3, has_char = false;
-    bool scanned = false, calls_act = false, calls_char = false, x_needed = false;
+    bool x_needed = false;
     int32_t land = 0, d = 0, all = RRX_TAIL_LIMIT;
     const char *stop = NULL, *later_why = NULL, *char_why = NULL;
     volatile float a = 0.375f;
@@ -842,16 +1268,19 @@ static void air_end(RrMachine *m, RrTail *t)
         else if (!start_flag(m, f, "sjump_flag", &sj)) stop = "pl_jump_ret2's sjump_flag is unknown (src/pl_act.c:103)";
         else sjump = sj != 0;
     }
-    /* pl_jump_ret's pl_dir_set (src/pl_act.c:92, :570-579) against the still opponent: a turn is not modelled. */
-    if (!stop && call == RR_END_JUMP_RET) {
-        if (!rrv_get_int(f, "pl_dir", &dir) || !rrv_get_float(m, f, "pos.x", &x) || !m->preview_cam_x_ok)
+    /* pl_jump_ret's pl_dir_set (src/pl_act.c:92, :570-579) against the still opponent: it gives pl_dir and disp_dir on
+     * the end call's frame (dir_held); the fall after a turn is not modelled. */
+    if (call == RR_END_JUMP_RET) {
+        dir_held = rrv_get_int(f, "pl_dir", &dir) && rrv_get_float(m, f, "pos.x", &x) && m->preview_cam_x_ok;
+        turned = dir_held && past_rival(m, x, dir);
+        if (!stop && !dir_held)
             stop = "pl_jump_ret's pl_dir_set needs the fighter's pos.x and pl_dir (src/pl_act.c:92,570-579)";
-        else if (past_rival(m, x, dir))
+        else if (!stop && turned)
             stop = "pl_jump_ret's pl_dir_set turns the fighter (src/pl_act.c:92,570-579), not modelled";
     }
     /* fly_flag 0 at the end call stays: no air end call, fall, landing or stand sets it (src/pl_act.c:88-137,
      * 1100-1121,1314-1345, src/pl_main.c:548-583), only a flight's own routine (start_flag), unless the main may. */
-    if (start_flag(m, f, "fly_flag", &fly) && !fly && !main_may_write(m, "fly_flag", &scanned, &calls_act, &calls_char))
+    if (start_flag(m, f, "fly_flag", &fly) && !fly && !main_may_write(m, "fly_flag"))
         field_set(&fs[12], RRX_TAIL_LIMIT, 0, NULL);
     fl->on = true;
     fl->a = a;
@@ -865,6 +1294,10 @@ static void air_end(RrMachine *m, RrTail *t)
             field_set(&fs[4], 1, m->end_act, stop);
             fs[4].later_why = stop;
         }
+        /* pl_dir and disp_dir: pl_jump_ret's pl_dir_set on the end call's frame; from the next frame a landing's turn
+         * (act_land's pl_turn_ck, src/pl_main.c:576) or a flight's pl_dir_set (src/pl_fly.c:62) may change them. */
+        if (dir_held) dirs_set(fs, 1, turned ? dir ^ 1 : dir, turned ? dir ^ 1 : dir, stop);
+        else dirs_until(m, fs, call == RR_END_JUMP_RET ? 0 : 1, stop);
         fall_plan(fl, 0, 0, 0, 1, stop);
         fall_plan(fl, 1, 0, 0, 0, stop);
         fall_plan(fl, 2, 0, 0, 0, stop);
@@ -925,6 +1358,8 @@ static void air_end(RrMachine *m, RrTail *t)
         stop = "the character's main may change the fall every frame (TBL_MAIN, src/pl_main.c:257)";
     if (stop) {
         for (size_t i = 0; i < 12; i++) fs[i].later_why = stop;
+        if (dir_held) dirs_set(fs, 1, dir, dir, stop); /* the landing's turn may change them (see below) */
+        else dirs_until(m, fs, 1, stop);
         fall_plan(fl, 0, 0, 0, 1, stop);
         fall_plan(fl, 1, 0, 0, 1, stop);
         fall_plan(fl, 2, 0, 1, 1, stop);
@@ -1028,13 +1463,512 @@ static void air_end(RrMachine *m, RrTail *t)
                 fs[i].later_why = id == 0x0b ? "Captain America's shield_look sets his pose every frame (src/pl_main.c:398, src/s_pl0b.c:3379-3391)"
                                              : "the stand animation's end runs the character's own act_stand_end (src/pl_main.c:390,423-433)";
             }
+    /* pl_dir and disp_dir: pl_jump_ret's pl_dir_set gives them, pl_jump_ret2 and pl_sjump_ret leave them, and the fall
+     * keeps them (act_jump_air turns only a CPU, src/pl_main.c:563). After the landing act_land's and act_stand's
+     * pl_turn_ck may turn the fighter (src/pl_main.c:412,576): x_step checks it from turn_from on (tail_cut); without
+     * that check they are unknown from where the other fields end. */
+    if (dir_held) dirs_set(fs, RRX_TAIL_LIMIT, dir, dir, NULL);
+    else dirs_until(m, fs, RRX_TAIL_LIMIT, NULL);
+    if (land && !fl->xs.turn_from) dirs_until(m, fs, all, later_why);
+    dirs_main(m, fs);
     /* cancel_timer counts down while above 0 (src/pl_main.c:293); hit_stop is 0 here. */
     if (fs[7].known_until > 0 && (int8_t)fs[7].val > 0) fs[7].count_down = true;
     for (size_t i = 0; i < 12; i++)
-        if (fs[i].known_until > 1 && main_may_write(m, after_end[i], &scanned, &calls_act, &calls_char)) {
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
             fs[i].known_until = fs[i].known_from > 0 ? fs[i].known_from : 1;
             fs[i].later_why = "the character's main may change it every frame (TBL_MAIN, src/pl_main.c:257)";
         }
+}
+
+/* The move ended at the fighter's own pl_land_set( pl_w ) (end_land, c_land_set in routine_run_float_eval.c), which
+ * the run does not run: its frame is the tail's frame 0. pl_land_ck (src/pl_act.c:1043-1064) has put pos.y at ground_y
+ * and pl_stance at STANCE_STAND before it (the run checks both for Smile & Missile and the drill's landing; a jump
+ * normal's too, below). pl_land_set (src/pl_act.c:1100-1121): spd.x, spd.y, acc.x and acc.y 0, act_st_set( N_LAND )
+ * (old_act_st, team_type and cancel_timer as act_set_first), routine_1 PL_NORM, routine_2 2, routine_3 the move's, and
+ * the pose Char_Jump 3, 4 or 5 for jump_dir -1, 0 or 1. From frame 1 act_land (src/pl_main.c:569-583) runs as after an
+ * air end call's landing (air_end): with nothing pressed it starts nothing but pl_turn_ck's turn (x_step, from frame
+ * 1), and on the frame its pl_char_move passes the end of the landing pose it starts N_STAND; pos.y stays at ground_y
+ * (pl_fall_ck, src/pl_act.c:966-971) with the speeds 0, and pos.x moves only by pl_wall_ck and pl_push (x_step). */
+static void land_end(RrMachine *m, RrTail *t)
+{
+    RrTailField *fs = t->f;
+    RrTailFall *fl = &t->fall;
+    RrWork *f = m->fighter;
+    int id = m->data->char_id;
+    int64_t st, jd, r3, fly, flt, hs, stand_w = 0;
+    float y, gy;
+    int32_t d = 0, all = RRX_TAIL_LIMIT;
+    bool has_char = false, has_r3, x_needed = false;
+    const char *stop = NULL, *later_why = NULL, *char_why = NULL;
+    if (!rrv_get_float(m, f, "pos.y", &y) || !rrv_get_float(m, f, "ground_y", &gy) || y != gy ||
+        !rrv_get_int(f, "pl_stance", &st) || st != ST_STAND)
+        stop = "pl_land_set's landing needs pos.y at ground_y and STANCE_STAND, which pl_land_ck gives "
+               "(src/pl_act.c:1043-1064), and the run does not hold them";
+    else if (!rrv_get_int(f, "jump_dir", &jd) || jd < -1 || jd > 1)
+        stop = "pl_land_set's pose follows jump_dir, which is unknown (src/pl_act.c:1116-1119)";
+    else if (!rrv_get_int(f, "hit_stop", &hs) || hs)
+        stop = "act_land runs outside hit stop, and hit_stop is not held at 0 (src/pl_main.c:259-268)";
+    else if (main_writes_float(m, "pos.y") || main_writes_float(m, "spd.y") || main_writes_float(m, "acc.y") ||
+             main_writes_float(m, "ground_y"))
+        stop = "the character's main may change the fighter's height every frame (TBL_MAIN, src/pl_main.c:257)";
+    if (stop) {
+        for (size_t i = 0; i < 12; i++) field_set(&fs[i], 0, 0, stop);
+        dirs_until(m, fs, 1, stop);
+        /* pl_land_set changes the speeds on the end call's frame */
+        fl->on = true;
+        for (size_t i = 0; i < 5; i++) fall_plan(fl, i, 0, 0, 0, stop);
+        return;
+    }
+    /* fly_flag: pl_land_ck returns 0 in a flight (src/pl_act.c:1059), so it is 0 here; nothing sets it with nothing
+     * pressed (air_end) unless the main may. */
+    if (!(start_flag(m, f, "fly_flag", &fly) && !fly)) field_set(&fs[F_FLY], 0, 0, "fly_flag is unknown");
+    else if (!main_may_write(m, "fly_flag")) field_set(&fs[F_FLY], RRX_TAIL_LIMIT, 0, NULL);
+    else field_set(&fs[F_FLY], 1, 0, MAIN_WHY);
+
+    /* frame 0: pl_land_set */
+    field_set(&fs[4], 1, A_LAND, NULL);
+    act_set_first(f, fs);
+    field_set(&fs[8], 1, 0, NULL);
+    field_set(&fs[9], 1, 2, NULL);
+    has_r3 = rrv_get_int(f, "routine_3", &r3);
+    if (has_r3) field_set(&fs[10], 1, r3, NULL);
+    else field_set(&fs[10], 0, 0, "routine_3 is unknown");
+    field_set(&fs[11], 1, ST_STAND, NULL);
+    set_char(fs, 1, (CHAR_JUMP << 8) | (3 + jd + 1), NULL);
+
+    /* the floats: pos.y ground_y and the speeds 0 on every frame (fall_one with spd.y and acc.y 0 keeps pos.y) */
+    fl->on = true;
+    fl->y = gy;
+    fl->v = 0.0f;
+    fl->a = 0.0f;
+    fl->gy = gy;
+    fl->land_k = 0;
+    /* pl_land_set's spd.x 0 (src/pl_act.c:1102) is what x_setup reads; rr_tail_end puts back the move's */
+    calc_map_set(rrf_floats(m, f), fl->f[4].s, calc_f32(0.0f));
+    calc_set_discard(f->poisoned, fl->f[4].s);
+    x_setup(m, t, true, NULL);
+    fl->xs.stances = 1u << ST_STAND;
+
+    /* From frame 1 act_land: pl_turn_ck from frame 1 (x_step), N_STAND on the frame the landing pose ends. */
+    if (!fl->xs.on || fl->xs.dir < 0 || !m->preview_cam_x_ok) {
+        all = 1;
+        later_why = TURN_LAND_NEEDS;
+        x_needed = true;
+    } else if (!(d = anim_end_frame(m->data, CHAR_JUMP, 3 + jd + 1))) {
+        all = 1;
+        later_why = "N_LAND's animation has no end within the tail in the character's data (src/pl_main.c:582)";
+    } else {
+        fl->xs.turn_from = 1;
+        fl->xs.stand_k = d + 1;
+        if (!rrv_get_int(f, "float_flag", &flt)) flt = id == 0x2a || id == 0x2c; /* see ground_end */
+        if (flt) {
+            all = d + 1;
+            later_why = "a hovering stand (float_flag, src/pl_main.c:385-397) is not modelled";
+        }
+        has_char = stand_pose(m, f, id, true, (CHAR_JUMP << 8) | (3 + jd + 1), &stand_w, &char_why);
+        fs[4].switch_k = d, fs[4].val_switch = A_STAND;
+        fs[5].switch_k = d, fs[5].val_switch = A_LAND;
+        for (size_t i = 8; i <= 11; i++) fs[i].switch_k = d, fs[i].val_switch = 0;
+        if (!has_r3) known_from(&fs[10], d, 0);
+        if (has_char) char_then(fs, d, stand_w);
+    }
+    for (size_t i = 0; i < 12; i++) {
+        if (i == F_FLY || fs[i].known_until < 1) continue;
+        fs[i].known_until = all;
+        fs[i].later_why = later_why;
+    }
+    fall_plan(fl, 0, 0, all, all, later_why);
+    fall_plan(fl, 1, 0, all, all, later_why);
+    fall_plan(fl, 2, 0, all, all, later_why);
+    /* pos.x and spd.x go on past a turn and the hovering stand as after an air end call's landing (air_end) */
+    fl->xs.loose_ok = fl->xs.on && !x_needed && !main_writes_float(m, "act_st");
+    if (fl->xs.loose_ok) {
+        fl->xs.loose_from = all < RRX_TAIL_LIMIT ? all : 0;
+        x_plans(fl, RRX_TAIL_LIMIT, NULL);
+    } else x_plans(fl, all, later_why);
+    if (d && !has_char)
+        for (size_t i = 0; i < 4; i++)
+            if (fs[i].known_until > d) fs[i].known_until = d, fs[i].later_why = char_why;
+    if (d && (id == 0x0a || id == 0x38 || id == 0x0b))
+        for (size_t i = 0; i < 4; i++)
+            if (fs[i].known_until > d + 1) {
+                fs[i].known_until = d + 1;
+                fs[i].later_why = id == 0x0b ? "Captain America's shield_look sets his pose every frame (src/pl_main.c:398, src/s_pl0b.c:3379-3391)"
+                                             : "the stand animation's end runs the character's own act_stand_end (src/pl_main.c:390,423-433)";
+            }
+    /* pl_dir and disp_dir: pl_land_set keeps them; act_land's and act_stand's pl_turn_ck may turn the fighter
+     * (src/pl_main.c:412,576): x_step checks it from frame 1 (tail_cut). */
+    if (fl->xs.turn_from) dirs_until(m, fs, RRX_TAIL_LIMIT, NULL);
+    else dirs_until(m, fs, all, later_why);
+    dirs_main(m, fs);
+    if (fs[7].known_until > 0 && (int8_t)fs[7].val > 0) fs[7].count_down = true;
+    for (size_t i = 0; i < 12; i++)
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
+            fs[i].known_until = fs[i].known_from > 0 ? fs[i].known_from : 1;
+            fs[i].later_why = MAIN_WHY;
+        }
+}
+
+/* The frame the assist's hop out (act_change_out_hop, src/pl_main.c:1492-1511) leaves the screen, from act_change_out's
+ * first frame ko on, or 0 with *why. The assist stands still at the end call's pos.x until ko: pl_stand_ret's action and
+ * act_change_assist_end set the speeds 0 (src/pl_act.c:1315-1318,1428,1439, src/pl_main.c:1777-1781), so only pl_wall_ck and
+ * pl_push_ck could move it (src/pl_main.c:298, src/pl_team.c:223); pl_wall_ck acts only out of 285 from the camera's
+ * eye.x (src/pl_sub.c:1089-1120, rrv_wall_ck), and pl_push only when the push boxes meet (src/pl_sub.c:589-641,
+ * push_may). The camera follows the two points (src/scr.c:842-890), which stand still. On frame ko
+ * act_change_out_init (src/pl_main.c:1394-1423) finds STANCE_STAND, so the hop's act_change_out_bound
+ * (:1479-1489): pos.y ground_y, spd.x DOT_X( 10 ) away from the way it faces (pl_dir), spd.y DOT_Y( 8 ), acc.y
+ * -DOT_Y( 0.375 ), and scale = pl_scale (:1399), the round start's 1.0 (src/pl_sub.c:386-388,402; only round start writes
+ * pl_scale; pl_act_set did the same on the end call's frame, src/pl_act.c:1305). Each later frame the hop moves it
+ * (:1497-1503), bounds again on landing (pl_land_ck, src/pl_act.c:1043-1064: act_st N_CHANGE, so ofs is ground_y), and
+ * leaves on the first frame scr_in_ck fails (:1505, src/o_sub1.c:98-115, rrx_preview_scr_in_ck). act_change_out sets
+ * wall_ng_timer and push_ng_timer 2 every frame (:1387-1389), so neither pl_wall_ck nor pl_push moves the hop
+ * (src/pl_sub.c:1095,601); pl_wall_wide_ck needs wall_wide_timer (:1132), which round start clears (pl_work_init's
+ * memset, src/pl_sub.c:354) and only Cable's own code sets (src/s_pl25.c:1656), and player_move counts it down
+ * (src/pl_main.c:296). */
+/* The fighter's size_top, size_bottom, size_front and size_back, pl_size_tbl's row for the character: pl_work_init
+ * (src/pl_sub.c:377-380) is the only code that writes a player's (src/chrdef.c pl_size_tbl). */
+static bool body_size(const RrMachine *m, int64_t out[4])
+{
+    static bool loaded, ok;
+    static int64_t tbl[59 * 4];
+    int id = m->data->char_id;
+    if (!loaded) {
+        CharPropsInts body = {0};
+        SrcPatchErr err = {0};
+        loaded = true;
+        if (char_props_table_values(m->preview_source_root ? m->preview_source_root : calc_root(), "src/chrdef.c",
+                                    "pl_size_tbl", &body, &err) && body.n == 59 * 4) {
+            ok = true;
+            for (size_t i = 0; i < 59 * 4; i++) tbl[i] = body.v[i];
+        }
+        VEC_FREE(&body);
+        src_patch_err_free(&err);
+    }
+    if (!ok || id < 0 || id >= 59 || (id >= 0x18 && id <= 0x1a)) return false;
+    for (int i = 0; i < 4; i++) out[i] = tbl[id * 4 + i];
+    return true;
+}
+
+static int32_t assist_exit(RrMachine *m, int32_t ko, int64_t dir, int64_t ddir, const char **why)
+{
+    RrWork *f = m->fighter;
+    static const char *const fl_names[] = {"pos.x", "pos.y", "scale.x", "scale.y"};
+    static const char *const sz_names[] = {"size_top", "size_bottom", "size_front", "size_back"};
+    CalcSym fsym[4], dsym = calc_sym("disp_dir"), ssym[4];
+    CalcVal fold[4], dold, sold[4];
+    bool fhad[4], fpois[4], dhad, dpois, shad[4], spois[4];
+    int64_t size[4];
+    float x, gy, wx;
+    int64_t ww;
+    int flag, id = m->data->char_id;
+    int32_t out_k = 0;
+    volatile float px, py, sx, sy, ay;
+    if (!m->preview_cam_x_ok || !m->preview_cam_fixed) {
+        *why = "the assist's exit (scr_in_ck, src/pl_main.c:1505) needs the camera's x, which the run does not hold";
+        return 0;
+    }
+    if (dir < 0 || ddir < 0 || !rrv_get_float(m, f, "pos.x", &x) || !rrv_get_float(m, f, "ground_y", &gy)) {
+        *why = "the assist's exit (act_change_out_hop and scr_in_ck, src/pl_main.c:1479-1511) needs its pos.x, ground_y, "
+               "pl_dir and disp_dir";
+        return 0;
+    }
+    wx = x;
+    rrv_wall_ck(m->preview_cam_eye_x, &wx, &flag);
+    if (flag) {
+        *why = "pl_wall_ck may move the assist before its hop out (src/pl_main.c:298, src/pl_sub.c:1089-1120), not "
+               "modelled";
+        return 0;
+    }
+    {
+        RrTailX xs = {0};
+        xs.dir = dir;
+        xs.scx = xs.scy = 1.0f;
+        if (push_may(m, &xs, ST_STAND, x, false, 0.0f) || push_may(m, &xs, ST_CROUCH, x, false, 0.0f)) {
+            *why = "pl_push may move the assist before its hop out: its push box meets the still opponent's "
+                   "(src/pl_sub.c:589-641), not modelled";
+            return 0;
+        }
+    }
+    if (!rrv_get_int(f, "wall_wide_timer", &ww)) {
+        if (id == 0x25) {
+            *why = "the assist's wall_wide_timer is unknown (pl_wall_wide_ck, src/pl_sub.c:1132)";
+            return 0;
+        }
+        ww = 0;
+    }
+    if (ww > ko) {
+        *why = "pl_wall_wide_ck may hold the assist's hop out (wall_wide_timer, src/pl_sub.c:1132), not modelled";
+        return 0;
+    }
+    if (!body_size(m, size)) {
+        *why = "scr_in_ck of the assist's hop out needs pl_size_tbl (src/pl_sub.c:377-380, src/o_sub1.c:105-112)";
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        ssym[i] = calc_sym(sz_names[i]);
+        shad[i] = calc_map_get(f->fields, ssym[i], &sold[i]);
+        spois[i] = calc_set_has(f->poisoned, ssym[i]);
+        calc_set_discard(f->poisoned, ssym[i]);
+        calc_map_set(f->fields, ssym[i], calc_int(size[i]));
+    }
+    for (int i = 0; i < 4; i++) {
+        fsym[i] = calc_sym(fl_names[i]);
+        fhad[i] = calc_map_get(rrf_floats(m, f), fsym[i], &fold[i]);
+        fpois[i] = calc_set_has(f->poisoned, fsym[i]);
+        calc_set_discard(f->poisoned, fsym[i]);
+    }
+    dhad = calc_map_get(f->fields, dsym, &dold);
+    dpois = calc_set_has(f->poisoned, dsym);
+    calc_set_discard(f->poisoned, dsym);
+    calc_map_set(f->fields, dsym, calc_int(ddir));
+    calc_map_set(rrf_floats(m, f), fsym[2], calc_f32(1.0f));
+    calc_map_set(rrf_floats(m, f), fsym[3], calc_f32(1.0f));
+    /* act_change_out_bound on frame ko */
+    px = x;
+    py = gy;
+    sx = 10.0f * 1.6666666f;
+    if (dir) sx = -sx;
+    sy = 8.0f * 2.142857f;
+    ay = -(0.375f * 2.142857f);
+    *why = "the assist's hop out does not leave the screen within the tail (src/pl_main.c:1492-1511)";
+    for (int32_t k = ko + 1; k < RRX_TAIL_LIMIT; k++) {
+        CalcVal in;
+        RrStatus st;
+        px = px + sx;
+        py = py + sy;
+        sy = sy + ay;
+        if (!(py > gy)) {
+            py = gy;
+            sx = 10.0f * 1.6666666f;
+            if (dir) sx = -sx;
+            sy = 8.0f * 2.142857f;
+        }
+        calc_map_set(rrf_floats(m, f), fsym[0], calc_f32(px));
+        calc_map_set(rrf_floats(m, f), fsym[1], calc_f32(py));
+        st = rrx_preview_scr_in_ck(m, f, &in);
+        if (st != RS_OK || in.kind != CV_INT) {
+            *why = "scr_in_ck of the assist's hop out needs its size and the camera, which the run does not hold "
+                   "(src/pl_main.c:1505, src/o_sub1.c:98-115)";
+            break;
+        }
+        if (!in.u.i) {
+            out_k = k;
+            *why = NULL;
+            break;
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        if (fhad[i]) calc_map_set(rrf_floats(m, f), fsym[i], fold[i]);
+        else calc_map_del(rrf_floats(m, f), fsym[i]);
+        if (fpois[i]) calc_set_add(f->poisoned, fsym[i]);
+    }
+    if (dhad) calc_map_set(f->fields, dsym, dold);
+    else calc_map_del(f->fields, dsym);
+    if (dpois) calc_set_add(f->poisoned, dsym);
+    for (int i = 0; i < 4; i++) {
+        if (shad[i]) calc_map_set(f->fields, ssym[i], sold[i]);
+        else calc_map_del(f->fields, ssym[i]);
+        if (spois[i]) calc_set_add(f->poisoned, ssym[i]);
+    }
+    return out_k;
+}
+
+/* Field i of an assist's tail: frame 0 as ground_end gave it, then vs[j] from frame ks[j] on (ks[0] is 1), known until
+ * until (later_why from then). A frame 0 ground_end did not give stays unknown, for its why. */
+static void assist_field(RrTailField *fs, const int32_t *ks, const int64_t *vs, size_t n, int32_t until,
+                         const char *later_why)
+{
+    bool k0 = !fs->keep && fs->known_from == 0 && fs->known_until >= 1;
+    fs->keep = false;
+    fs->count_down = false;
+    fs->switch_k = fs->switch2_k = fs->switch3_k = fs->switch4_k = 0;
+    if (k0) {
+        for (size_t j = 0; j < n; j++) field_then(fs, ks[j], vs[j]);
+    } else {
+        fs->known_from = ks[0];
+        fs->val = vs[0];
+        for (size_t j = 1; j < n; j++) field_then(fs, ks[j], vs[j]);
+        if (!fs->why) fs->why = "pl_stand_ret's action on the end call's frame is not given";
+    }
+    fs->known_until = until;
+    fs->later_why = later_why;
+}
+
+/* An assist's tail after pl_stand_ret or pl_stop_stand_ret (end_ground). The end call's frame (the tail's frame 0) is
+ * the fighter's (ground_end): pl_stand_ret's N_STAND, N_STAND_UP, N_TURN or N_CROUCH_TURN, routine_1..3 0, disp_flag 1
+ * (src/pl_act.c:47-85,1291-1306). From the next frame the assist leaves by itself:
+ *  - frame 1: pl_work_move runs team_end_ck before any player moves (src/pl_team.c:185-190,1149-1162). For an on-screen
+ *    partner with routine_1 PL_NORM and act_st neither N_CHANGE nor N_DOWN, partner_neutral_ck (:1056-1077) passes a
+ *    grounded N_STAND, N_STAND_UP, N_TURN or N_CROUCH_TURN with fly_flag 0, and an assist (team_type 8, which act_st_set
+ *    keeps, src/pl_act.c:1222-1223) with no counter tag pending gets change_type 11: act_st_set( N_CHANGE ),
+ *    routine_2 = routine_3 = 0 (src/pl_team.c:1110-1121). Its player_move then runs act_change (src/pl_main.c:329,
+ *    1319-1327) into act_change_assist_end (:1772-1797): routine_2 1, pos.y ground_y, STANCE_STAND, speeds 0, timer0 40
+ *    (120 only after an active tag, pl_active_tag_out_ck, src/pl_team.c:88-91, which needs input), the pose
+ *    Char_Change 4;
+ *  - frames 2 .. kc: pl_char_move (which does not write char_no, src/pl_char.c:97-111) and --timer0; on frame kc = 42
+ *    timer0 goes below 0: change_type 2, routine_2 = routine_3 = 0 (src/pl_main.c:1791-1795);
+ *  - frame ko = kc + 1: act_change_out (src/pl_main.c:1381-1391) runs act_change_out_init (:1394-1423): fly_flag 0, on
+ *    the ground routine_2 3 and act_change_out_hop's first call (:1492-1497): routine_3 1, act_change_out_bound's
+ *    STANCE_AIR and the pose Char_Change 2 (:1479-1489);
+ *  - the hop (assist_exit) until scr_in_ck fails: be_flag 0, disp_flag 0 and pl_change_out (src/pl_main.c:1505-1510,
+ *    src/pl_sub.c:455-486: act_st and old_act_st N_STAND, routine_1..3 0, STANCE_STAND; char_no, team_type and team_no
+ *    stay). With be_flag 0 no list holds the work (pl_list_set, src/pl_team.c:260-292), so it is not moved again, and
+ *    team_end_ck passes it by (src/pl_team.c:1108).
+ * team_no stays as the run holds it: nothing here writes it. cancel_timer counts down in each player_move outside hit
+ * stop (src/pl_main.c:293) until the exit. pl_dir and disp_dir keep the end call frame's: only pl_turn_ck, which none
+ * of these actions call, would turn it. pos.y, spd.y, acc.y and spd.x are ground_y, 0, 0 and 0 from frame 1 (the
+ * same writes) to ko; pos.x stays the end call's to ko (assist_exit); from ko the hop moves them (unknown).
+ * Premises: nothing is pressed and the two points stand still (the preview's), and the character's main writes none of
+ * the fields these steps read or write (main_may_write; it runs before the action, src/pl_main.c:257). */
+static void assist_end(RrMachine *m, RrTail *t)
+{
+    RrTailField *fs = t->f;
+    RrTailFall *fl = &t->fall;
+    RrWork *f = m->fighter;
+    static const char *const reads[] = {"act_st", "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag",
+                                        "timer0", "change_type", "be_flag", "team_type"};
+    int64_t fly, tt, hs, be, st = -1, dir = -1, ddir = -1;
+    float y = 0.0f, gy = 0.0f;
+    const char *stop = NULL, *exit_why = NULL;
+    const int32_t kc = 2 + 40, ko = kc + 1;
+    int32_t ex, until;
+    CalcVal stv;
+
+    if (!m->end_ground) {
+        for (size_t i = 0; i < t->n; i++)
+            t->f[i].why = "an assist's action after an air end call, or with no end call of its own code, is not "
+                          "modelled (act_change_assist_end, src/pl_main.c:1772-1797)";
+        return;
+    }
+    ground_end(m, fs);
+    stv = routine_run_work_get(f, calc_sym("pl_stance"));
+    if (stv.kind != CV_GROUND && rrv_get_int(f, "pl_stance", &st) && (st < ST_STAND || st > ST_CROUCH)) st = -1;
+    if (!rrv_get_int(f, "fly_flag", &fly) || fly)
+        stop = "partner_neutral_ck needs the assist's fly_flag at 0 (src/pl_team.c:1056-1069)";
+    else if (!rrv_get_float(m, f, "pos.y", &y) || !rrv_get_float(m, f, "ground_y", &gy) || y != gy ||
+             (stv.kind != CV_GROUND && st < 0))
+        stop = "team_end_ck sends the assist out only on the ground (pl_stand_ret, src/pl_act.c:50-53; "
+               "partner_neutral_ck, src/pl_team.c:1071), and the run does not hold it there";
+    else if (!rrv_get_int(f, "hit_stop", &hs) || hs)
+        stop = "the assist's act_change_assist_end runs outside hit stop, and hit_stop is not held at 0 "
+               "(src/pl_main.c:259-268)";
+    else if (!rrv_get_int(f, "team_type", &tt) || tt != 8)
+        stop = "team_end_ck sends a partner out as an assist only with team_type 8 (src/pl_team.c:1111)";
+    else if (!rrv_get_int(f, "be_flag", &be) || be != 1)
+        stop = "team_end_ck needs the assist's be_flag (src/pl_team.c:1108)";
+    for (size_t i = 0; !stop && i < sizeof reads / sizeof *reads; i++)
+        if (main_may_write(m, reads[i])) stop = MAIN_WHY;
+    /* pl_dir and disp_dir on the end call's frame */
+    if (fs[F_DIR].keep) rrv_get_int(f, "pl_dir", &dir);
+    else if (fs[F_DIR].known_from == 0 && fs[F_DIR].known_until >= 1) dir = fs[F_DIR].val;
+    if (fs[F_DISP_DIR].keep) rrv_get_int(f, "disp_dir", &ddir);
+    else if (fs[F_DISP_DIR].known_from == 0 && fs[F_DISP_DIR].known_until >= 1) ddir = fs[F_DISP_DIR].val;
+    if (dir != 0 && dir != 1) dir = -1;
+    if (ddir != 0 && ddir != 1) ddir = -1;
+    fs[15].keep = true; /* team_no */
+    if (stop) {
+        for (size_t i = 0; i < 12; i++)
+            if (fs[i].known_until > 1) fs[i].known_until = 1, fs[i].later_why = stop;
+        field_set(&fs[16], 1, 1, NULL);
+        fs[16].later_why = stop;
+        field_set(&fs[17], 1, 1, NULL); /* pl_stand_ret, src/pl_act.c:49 */
+        fs[17].later_why = stop;
+        return;
+    }
+    ex = assist_exit(m, ko, dir, ddir, &exit_why);
+    until = ex ? RRX_TAIL_LIMIT : ko + 1;
+    {
+        int64_t a0 = -1, ct;
+        bool has_a0 = fs[4].known_from == 0 && fs[4].known_until >= 1;
+        static const int64_t chg4 = (24 << 8) | 4, chg2 = (24 << 8) | 2; /* Char_Change, include/pl_def.h:130 */
+        int32_t k_act[] = {1, ex}, k_r2[] = {1, kc, ko, ex}, k_r3[] = {1, ko, ex}, k_one[] = {1}, k_ch[] = {1, ko};
+        int64_t v_act[] = {28, 0}, v_r2[] = {1, 0, 3, 0}, v_r3[] = {0, 1, 0}, v_st[] = {ST_STAND, ST_AIR, ST_STAND};
+        size_t ne = ex ? 1 : 0; /* the exit's step, when its frame is known */
+        if (has_a0) a0 = fs[4].val;
+        assist_field(&fs[4], k_act, v_act, 1 + ne, until, exit_why); /* N_CHANGE, then pl_change_out's N_STAND */
+        if (has_a0) {
+            int64_t v_old[] = {a0, 0};
+            assist_field(&fs[5], k_act, v_old, 1 + ne, until, exit_why);
+        } else if (fs[5].known_until > 1) {
+            fs[5].known_until = 1;
+            fs[5].later_why = fs[4].why;
+        }
+        assist_field(&fs[6], k_one, &tt, 1, RRX_TAIL_LIMIT, NULL);
+        {
+            int64_t z = 0;
+            assist_field(&fs[8], k_one, &z, 1, RRX_TAIL_LIMIT, NULL);
+            assist_field(&fs[F_FLY], k_one, &z, 1, RRX_TAIL_LIMIT, NULL);
+        }
+        assist_field(&fs[9], k_r2, v_r2, 3 + ne, until, exit_why);
+        assist_field(&fs[10], k_r3, v_r3, 2 + ne, until, exit_why);
+        assist_field(&fs[11], k_r3, v_st, 2 + ne, until, exit_why);
+        for (size_t i = 0; i < 4; i++) {
+            int64_t v[2];
+            v[0] = i == 0 ? chg4 : i == 1 ? (chg4 >= 0x8000 ? chg4 - 0x10000 : chg4) : i == 2 ? chg4 >> 8 : chg4 & 255;
+            v[1] = i == 0 ? chg2 : i == 1 ? (chg2 >= 0x8000 ? chg2 - 0x10000 : chg2) : i == 2 ? chg2 >> 8 : chg2 & 255;
+            assist_field(&fs[i], k_ch, v, 2, RRX_TAIL_LIMIT, NULL);
+        }
+        /* cancel_timer: ground_end's count down, frozen from the exit */
+        if (fs[7].known_from == 0 && fs[7].known_until >= 1) {
+            ct = fs[7].val;
+            fs[7].count_down = (int8_t)ct > 0;
+            fs[7].switch_k = fs[7].switch2_k = fs[7].switch3_k = fs[7].switch4_k = 0;
+            if (!fs[7].count_down || (ex && ct - ex <= 0)) fs[7].known_until = RRX_TAIL_LIMIT;
+            else {
+                fs[7].known_until = ex ? ex + 1 : ko + 1;
+                fs[7].later_why = ex ? "cancel_timer stops counting when the assist leaves (pl_list_set, src/pl_team.c:260-292)"
+                                     : exit_why;
+            }
+        }
+        {
+            int32_t k_be[] = {0, ex};
+            int64_t v_be[] = {1, 0};
+            field_set(&fs[16], until, 1, NULL);
+            field_set(&fs[17], until, 1, NULL);
+            fs[16].known_from = fs[17].known_from = 0;
+            if (ex) {
+                field_then(&fs[16], k_be[1], v_be[1]);
+                field_then(&fs[17], k_be[1], v_be[1]);
+            }
+            fs[16].later_why = fs[17].later_why = exit_why;
+        }
+    }
+    /* pl_dir and disp_dir: the end call frame's, for the whole tail */
+    for (size_t i = F_DIR; i <= F_DISP_DIR; i++) fs[i].known_from = 0, fs[i].switch_k = fs[i].switch2_k = fs[i].switch3_k = fs[i].switch4_k = 0;
+    if (dir >= 0) dirs_set(fs, RRX_TAIL_LIMIT, dir, ddir >= 0 ? ddir : dir, NULL);
+    if (ddir < 0) {
+        fs[F_DISP_DIR].keep = false;
+        fs[F_DISP_DIR].known_until = 0;
+        fs[F_DISP_DIR].why = "disp_dir on the end call's frame is not given";
+    }
+    dirs_main(m, fs);
+    for (size_t i = 0; i < 12; i++)
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
+            fs[i].known_until = fs[i].known_from > 0 ? fs[i].known_from : 1;
+            fs[i].later_why = MAIN_WHY;
+        }
+    for (size_t i = 16; i < 18; i++)
+        if (fs[i].known_until > 1 && main_may_write(m, after_end[i])) {
+            fs[i].known_until = 1;
+            fs[i].later_why = MAIN_WHY;
+        }
+    /* pos.y, spd.y, acc.y and spd.x from frame 1 to ko; pos.x as the run left it to ko; all five unknown from ko. */
+    fl->on = true;
+    fl->y = gy;
+    fl->v = 0.0f;
+    fl->a = 0.0f;
+    fl->gy = gy;
+    fl->land_k = 0;
+    fl->xs.on = false;
+    fl->xs.sx = 0.0f;
+    {
+        static const char hop_why[] = "act_change_out's hop moves the assist (src/pl_main.c:1479-1503), not given";
+        fall_plan(fl, 0, 1, ko, ko, hop_why);
+        fall_plan(fl, 1, 1, ko, ko, hop_why);
+        fall_plan(fl, 2, 1, ko, ko, hop_why);
+        fall_plan(fl, 3, 0, 0, ko, hop_why);
+        fall_plan(fl, 4, 1, ko, ko, hop_why);
+    }
 }
 
 void rr_tail_begin(RrMachine *m, RrTail *t)
@@ -1043,6 +1977,7 @@ void rr_tail_begin(RrMachine *m, RrTail *t)
     size_t n = N_AFTER - (m->preview_assist ? 0 : 3);
     static const char *const fall_names[] = {"pos.y", "spd.y", "acc.y", "pos.x", "spd.x"};
     memset(t, 0, sizeof *t);
+    tail_serial++; /* main_scan reads this tail's end values */
     m->preview_cam_x_lost_pos = false; /* a camera x lost before the end call is not the tail's */
     t->n = n;
     for (size_t i = 0; i < n; i++) {
@@ -1053,13 +1988,23 @@ void rr_tail_begin(RrMachine *m, RrTail *t)
         fs->known_until = 0;
         fs->why = NULL;
     }
+    /* pl_dir and disp_dir stay as the move left them unless ground_end or air_end gives them (see after_end). */
+    t->f[F_DIR].keep = t->f[F_DISP_DIR].keep = true;
     for (size_t i = 0; i < 5; i++) {
         t->fall.f[i].s = calc_sym(fall_names[i]);
         t->fall.f[i].had = calc_map_get(rrf_floats(m, f), t->fall.f[i].s, &t->fall.f[i].old);
         t->fall.f[i].was_poisoned = calc_set_has(f->poisoned, t->fall.f[i].s);
     }
+    if (m->preview_assist) {
+        assist_end(m, t);
+        return;
+    }
     if (m->end_ground && !m->preview_assist) {
         ground_end(m, t->f);
+        return;
+    }
+    if (m->end_land && !m->preview_assist) {
+        land_end(m, t);
         return;
     }
     if (m->end_air_call && !m->preview_assist) air_end(m, t);
@@ -1167,6 +2112,8 @@ static void tail_cut(RrTail *t, int32_t k, const char *why)
 {
     for (size_t i = 0; i < 12 && i < t->n; i++)
         if (t->f[i].known_until > k) t->f[i].known_until = k, t->f[i].later_why = why;
+    for (size_t i = F_DIR; i <= F_DISP_DIR; i++) /* pl_dir_set in act_turn and act_crouch_turn (src/pl_act.c:1443,1455) */
+        if (!t->f[i].keep && t->f[i].known_until > k) t->f[i].known_until = k, t->f[i].later_why = why;
     for (size_t i = 0; i < (t->fall.xs.loose_ok ? 3 : 5); i++) {
         if (t->fall.f[i].set_until > k) t->fall.f[i].set_until = k;
         if (t->fall.f[i].lose_from > k) t->fall.f[i].lose_from = k, t->fall.f[i].why = why;
@@ -1284,6 +2231,8 @@ void rr_tail_frame(RrMachine *m, RrTail *t, int32_t k)
             int64_t v = fs->val;
             if (fs->switch_k > 0 && k >= fs->switch_k) v = fs->val_switch;
             if (fs->switch2_k > 0 && k >= fs->switch2_k) v = fs->val_switch2;
+            if (fs->switch3_k > 0 && k >= fs->switch3_k) v = fs->val_switch3;
+            if (fs->switch4_k > 0 && k >= fs->switch4_k) v = fs->val_switch4;
             if (fs->count_down) v = v - k > 0 ? v - k : 0;
             fs->last = calc_int(v);
             fs->set_last = true;

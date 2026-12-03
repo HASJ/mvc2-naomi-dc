@@ -2899,11 +2899,22 @@ static RrStatus c_land_ck3(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     return RS_OK;
 }
 
+/* The move ends at pl_land_set( pl_w ) (src/pl_act.c:1100-1121), not run here: end_land tells routine_run_tail.c,
+ * which gives the landing, when the fighter's own code calls it on itself (not a shot's code, as rr_c_end,
+ * routine_run_engine.c). */
+static RrStatus land_end_mark(RrMachine *m, RrWork *w, const CalcVal *a)
+{
+    if (w == m->fighter && routine_run_is_work(a[0]) && a[0].u.work == w &&
+        !(m->fx && m->fx_ops && m->fx_ops->in_effect(m)))
+        m->end_land = true;
+    return RS_MOVE_END;
+}
+
 static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self, (void)m, (void)w, (void)a, (void)n, (void)out;
     /* Landing transfers to N_LAND, outside the selected attack's timeline. */
-    if (m->preview_jump && w == m->fighter && n == 1) return RS_MOVE_END;
+    if (m->preview_jump && w == m->fighter && n == 1) return land_end_mark(m, w, a);
     if (m->preview_corner_whiff && ((m->preview_assist && m->data->char_id == 0x07) || m->preview_drill_cmd) &&
         w == m->fighter && n == 1 && routine_run_is_work(a[0]) && a[0].u.work == w &&
         m->cur_func && !strcmp(m->cur_func,"drill_fall")) {
@@ -2917,7 +2928,7 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
             if (v.kind != CV_F32 || v.u.f != 0.0f) stopped = false;
         }
         if (stopped && y.kind == CV_F32 && g.kind == CV_F32 && y.u.f == g.u.f &&
-            jump_field_is(w,"pl_stance",STANCE_STAND)) return RS_MOVE_END;
+            jump_field_is(w,"pl_stance",STANCE_STAND)) return land_end_mark(m, w, a);
     }
     if (m->preview_corner_whiff && m->data->char_id==0x0c && w==m->fighter && n==1 &&
         routine_run_is_work(a[0]) && a[0].u.work==w &&
@@ -2926,7 +2937,7 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
         CalcVal y=rrf_fget(m,w,"pos.y"),g=rrf_fget(m,w,"ground_y");
         if (y.kind==CV_F32 && g.kind==CV_F32 && y.u.f==g.u.f &&
             routine_run_val_eq(routine_run_work_get(w,calc_sym("pl_stance")),calc_int(STANCE_STAND)))
-            return RS_MOVE_END;
+            return land_end_mark(m, w, a);
     }
     if (m->preview && m->data->char_id == 0x1f && w == m->fighter && n == 1 &&
         routine_run_is_work(a[0]) && a[0].u.work == w &&
@@ -2935,7 +2946,7 @@ static RrStatus c_land_set(const RrCall *self, RrMachine *m, RrWork *w, const Ca
         CalcVal y=rrf_fget(m,w,"pos.y"), g=rrf_fget(m,w,"ground_y");
         if (y.kind == CV_F32 && g.kind == CV_F32 && y.u.f == g.u.f &&
             routine_run_val_eq(routine_run_work_get(w,calc_sym("pl_stance")),calc_int(STANCE_STAND)))
-            return RS_MOVE_END;
+            return land_end_mark(m, w, a);
     }
     return rr_unknown("pl_land_set hands the fighter to the engine's landing state (N_LAND), which the run does not play");
 }

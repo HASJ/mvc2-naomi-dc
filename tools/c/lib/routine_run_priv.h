@@ -112,15 +112,16 @@ RrStatus rr_record_freeze_tick(RrMachine *m);
 /* ---- routine_run_tail.c ---- */
 
 /* One fighter field of the shot tail's list after_end: its value on the tail's frames known_from .. known_until - 1
- * (val, val_switch from frame switch_k and val_switch2 from frame switch2_k when they are above 0; count_down: minus
- * the frame, floored at 0), unknown before known_from and from known_until on; keep: left as the move left it. why
- * names the cause of the unknown on frame 0 and before known_from, later_why from known_until on. */
+ * (val, val_switch from frame switch_k, val_switch2 from frame switch2_k, val_switch3 from frame switch3_k and val_switch4
+ * from frame switch4_k when they are above 0; count_down: minus the frame, floored at 0), unknown before known_from and
+ * from known_until on; keep: left as the move left it. why names the cause of the unknown on frame 0 and before
+ * known_from, later_why from known_until on. */
 typedef struct RrTailField {
     CalcSym s;
     bool had, was_poisoned, keep, set_last, count_down;
     CalcVal old, last;
-    int32_t known_from, known_until, switch_k, switch2_k;
-    int64_t val, val_switch, val_switch2;
+    int32_t known_from, known_until, switch_k, switch2_k, switch3_k, switch4_k;
+    int64_t val, val_switch, val_switch2, val_switch3, val_switch4;
     const char *why, *later_why;
 } RrTailField;
 /* The fighter's fall after an air end call: pos.y, spd.y and acc.y (y, v and a on frame 0, pl_jump_move's steps after it,
@@ -160,7 +161,7 @@ typedef struct RrTailFall {
 } RrTailFall;
 typedef struct RrTail {
     size_t n;
-    RrTailField f[16];
+    RrTailField f[18];
     RrTailFall fall;
 } RrTail;
 void rr_tail_begin(RrMachine *m, RrTail *t);

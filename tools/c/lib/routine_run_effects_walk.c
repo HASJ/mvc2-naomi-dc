@@ -1045,8 +1045,9 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * tag for team_no, be_flag and disp_flag, pl_com.c:607, change_tag at pl_team.c:701-709 and its change_out at
      * pl_main.c:1505-1508; another special or hyper for the rest, named in each entry's comment), and a preview shows
      * the move alone, with no input after it. An assist is different: it leaves the fight by itself on that change_out
-     * once its attack is over (act_change_assist_end, pl_main.c:1772-1797, change_type 2), on a frame the tail does
-     * not step to, so its team_no, be_flag and disp_flag are unknown in the tail. */
+     * once its attack is over (team_end_ck, pl_team.c:1108-1121; act_change_assist_end, pl_main.c:1772-1797,
+     * change_type 2; act_change_out's hop, pl_main.c:1381-1511), which routine_run_tail.c (assist_end) steps through
+     * to the frame it leaves the screen: be_flag and disp_flag 0. */
     RrTail tail;
     rr_tail_begin(m, &tail);
     fx->tail = &tail;

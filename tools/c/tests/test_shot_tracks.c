@@ -1204,6 +1204,97 @@ static void test_gale_same_twice(const StRows *g, const char *category, const ch
     move_preview_free(&b);
 }
 
+/* Fern: pl_stand_ret's pl_turn_ck past the still opponent starts N_TURN (src/pl_act.c:59,553-565,1436-1445) and
+ * pl_dir_set flips pl_dir and disp_dir (:570-579); act_turn then starts N_STAND when Char_Turn 0 ends
+ * (src/pl_main.c:658-666). The shots that read the fighter's action or facing are followed: Captain Storm's
+ * (src/shl38_01.c), Venom Fang's (src/pls0e_00.c), Berserker Claw's (src/pls2b_02.c) and Dive Punch's
+ * (src/pls0a_02.c). */
+static const char *const fern_turn_gone[] = {"turns the fighter", NULL};
+static void test_fern_turn_38(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Captain Storm", "shl38_01", RR_SHOT_FREED, 3, "turns the fighter");
+}
+static void test_fern_turn_0e(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Venom Fang (HP)", "pls0e_00", RR_SHOT_FREED, 3, "turns the fighter");
+}
+static void test_fern_turn_2b(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Berserker Claw (HP)", "pls2b_02", RR_SHOT_FREED, 2, "turns the fighter");
+    test_briar_ends(g, "Hypers", "Berserker Claw X", "pls2b_02", RR_SHOT_FREED, 2, "turns the fighter");
+}
+static void test_fern_turn_0a(const StRows *g)
+{
+    test_followed(g, "Specials", "Dive Punch (LK)", "pls0a_02", fern_turn_gone);
+    test_followed(g, "Specials", "Dive Punch (HK)", "pls0a_02", fern_turn_gone);
+}
+/* The character's main may write a field only on a line that may run in the tail: a line under a hit test, under
+ * hit_stop held at 0, under fly_flag held at 0 or under vital_new < N with vital_new held at N or more runs never, nor
+ * do the routines called only from such lines, and pl_color_set writes only the palette (routine_run_tail.c,
+ * main_scan). Kobun's pls3a_02_set needs vital_new < 32 (src/s_pl3a.c, pl3a_main): his standing normals' Kobun
+ * (src/shl3a_03.c:89) is freed; Hsien-Ko's sword_ck and glow_ck change no action (src/s_pl31.c): the swords stay
+ * beside her to the tail's limit (src/shl31_00.c:171-200); M. Bison's pl_char_set needs a hit and his fly_end a flight
+ * (src/s_pl26.c:380-397): Psycho Field and Knee Press Nightmare are freed. */
+static const char *const fern_main_gone[] = {"the character's main may change it", NULL};
+static void test_fern_main_3a(const StRows *g)
+{
+    test_followed(g, "Normals", "Stand LP", "shl3a_03", fern_main_gone);
+    test_followed(g, "Normals", "Stand HK", "shl3a_03", fern_main_gone);
+}
+static void test_fern_main_31(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Dancing Sword: the swords come out", "shl31_00", RR_SHOT_CUT, 6,
+                    "the character's main may change it");
+}
+static void test_fern_main_26(const StRows *g)
+{
+    test_followed(g, "Specials", "Psycho Field", "shl26_00", fern_main_gone);
+    test_followed(g, "Hypers", "Knee Press Nightmare", "shl26_01", fern_main_gone);
+}
+/* A jump normal ends at pl_land_set (c_land_set, routine_run_float_eval.c): the tail gives N_LAND (src/pl_act.c:
+ * 1100-1121) and act_land's N_STAND (src/pl_main.c:569-583). Blackheart's Jump HP and Jump HK marks read routine_1
+ * (src/shl35_04.c:1884) and are freed. */
+static void test_fern_land_35(const StRows *g)
+{
+    test_briar_ends(g, "Normals", "Jump HP", "shl35_04", RR_SHOT_FREED, 3, "did not end in a ground or air end call");
+    test_briar_ends(g, "Normals", "Jump HK", "shl35_04", RR_SHOT_FREED, 2, "did not end in a ground or air end call");
+}
+/* An assist leaves the fight by itself after pl_stand_ret: team_end_ck starts N_CHANGE (src/pl_team.c:1108-1121),
+ * act_change_assist_end stands 40 frames (src/pl_main.c:1772-1797), act_change_out hops off the screen and ends with
+ * be_flag and disp_flag 0 (src/pl_main.c:1381-1511). The tail steps it there, so the shots that read the assist's
+ * act_st, routine_1, char_no or be_flag are followed to their own end; an empty reason part fails on any loss. */
+static void test_fern_assist_0e(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Venom Fang (L)", "pls0e_00", RR_SHOT_FREED, 5, "");
+}
+static void test_fern_assist_0b(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Charging Star (H)", "pls0b_00", RR_SHOT_FREED, 4, "");
+}
+static void test_fern_assist_1f(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Smile & Missile (H)", "shl1f_01", RR_SHOT_FREED, 1, "");
+    test_briar_ends(g, "Assists", "Smile & Missile (H)", "pls1f_00", RR_SHOT_FREED, 17, "");
+}
+static void test_fern_assist_26(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Psycho Field (H)", "shl26_00", RR_SHOT_FREED, 3, "");
+}
+static void test_fern_assist_2b(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Berserker Claw (H)", "pls2b_02", RR_SHOT_FREED, 2, "");
+    test_briar_ends(g, "Assists", "Birdie (L)", "shl2b_00", RR_SHOT_FREED, 1, "");
+}
+static void test_fern_assist_33(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Repulsor Blast (H)", "shl33_01", RR_SHOT_FREED, 4, "");
+}
+/* Death Sphere's shot reads routine_1 (src/shl36_03.c:111) and goes on until its screen check fails. */
+static void test_fern_assist_36(const StRows *g)
+{
+    test_briar_ends(g, "Assists", "Death Sphere (L)", "shl36_03", RR_SHOT_LEFT_SCREEN, 1, "");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1441,5 +1532,35 @@ void suite_shot_tracks(void)
         test_gale_rand_08(&p2);
         test_gale_same_twice(&p2, "Specials", "Psy-Blast (HP)");
     }
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_fern_turn_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0e)) test_fern_turn_0e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2b)) test_fern_turn_2b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0a)) test_fern_turn_0a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x3a)) test_fern_main_3a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x31)) test_fern_main_31(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x26)) test_fern_main_26(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_fern_land_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0e)) test_fern_assist_0e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0b)) test_fern_assist_0b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_fern_assist_1f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x26)) test_fern_assist_26(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2b)) test_fern_assist_2b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x33)) test_fern_assist_33(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x36)) test_fern_assist_36(&p2);
     rows_close(&p2);
 }
