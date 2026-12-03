@@ -432,11 +432,12 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
 - [-] VS CPU with a chosen opponent and difficulty
   - [-] Improve the CPU opponent's AI
     - [] The game's CPU system revamped: the computer's side plays by the human's rules
-      - Today the computer's side (`cpu_flag`) cannot use active tag, extra assists or counter-tag, skips the stick motions of special moves, and has its damage and defence scaled by the level of play (`src/pl_com.c`, `src/pl_dmg.c`)
+      - Today the computer's side (`cpu_flag`) cannot use active tag, extra assists or counter-tag, skips the stick motions of special moves, and deals and takes 75% damage at every level of play (`src/pl_com.c`, `src/pl_dmg.c`)
       - [] It can use every mechanic a player can
-      - [] Its damage and defence are not scaled
+      - [] It deals and takes full damage: the 75% goes
       - [] Its inputs go through the stick, as a player's do
-      - [] The part that decides what to press can be replaced: today's scripts first, the adaptable AI of v1.5 later
+      - [] The part that decides what to press can be replaced. Today's script lists are dropped: a policy generated from each character's measured moves plays, and the adaptable AI of v1.5 later
+      - Arcade keeps its level of play climbing with the time a fight lasts
     - [] Utilize match telemetry to improve the AI
       - [] Use player's character combos
       - [] Common situations that the players find themselves in and attempted solutions the AI could replicate
