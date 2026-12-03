@@ -690,6 +690,56 @@ static bool compared_fn(void *vctx, int64_t t)
     return move_catalog_sp_type_compared(c->stripped, c->defs, t);
 }
 
+/* A move routine of the special table that s_plXX.c names but does not define (Morrigan's Mirror Image,
+ * pl03_sp_mirror_move, is in pls03_mirror.c) is looked for in the character's other files, src/plsXX_*.c. The file that
+ * defines it lends src its functions that src lacks, so the move's walk reaches its states; the functions keep the
+ * line numbers of their own file. */
+static void borrow_move_routines(McSrc *src, const char *root, int char_id, const McSpTable *table)
+{
+    StrList missing = {0}, files;
+    char pat[32], *dir;
+    for (size_t r = 0; r < table->rows.n; r++)
+        for (size_t i = 0; i < table->rows.v[r].n; i++) {
+            const char *nm = table->rows.v[r].v[i];
+            if (!smap_get(&src->funcs, nm, NULL) && !move_catalog_strset_has(&missing, nm)) move_catalog_strset_add(&missing, nm);
+        }
+    if (!missing.n) return;
+    dir = util_path_join(root, "src");
+    snprintf(pat, sizeof pat, "pls%02x_*.c", (unsigned)char_id);
+    files = util_list_dir(dir, pat);
+    for (size_t f = 0; f < files.n && missing.n; f++) {
+        char *path = util_path_join(dir, files.v[f]);
+        McSrc *other = move_catalog_src_load(path);
+        bool lends = false;
+        free(path);
+        if (!other) continue;
+        for (size_t i = 0; i < missing.n && !lends; i++) lends = smap_get(&other->funcs, missing.v[i], NULL);
+        if (lends) {
+            StrList names = {0};
+            size_t it = 0;
+            const char *key;
+            SmapVal val;
+            while (smap_next(&other->funcs, &it, &key, &val))
+                if (!smap_get(&src->funcs, key, NULL)) strlist_push(&names, key);
+            for (size_t i = 0; i < names.n; i++) {
+                smap_get(&other->funcs, names.v[i], &val);
+                smap_set(&src->funcs, names.v[i], val);
+                smap_del(&other->funcs, names.v[i]);
+            }
+            for (size_t i = 0; i < missing.n;)
+                if (smap_get(&src->funcs, missing.v[i], NULL)) {
+                    free(missing.v[i]);
+                    missing.v[i] = missing.v[--missing.n];
+                } else i++;
+            strlist_free(&names);
+        }
+        move_catalog_src_free(other);
+    }
+    strlist_free(&files);
+    strlist_free(&missing);
+    free(dir);
+}
+
 McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McActions *actions, bool use_overrides, const PyJson *overrides,
                                       const char *override_dir, char **err)
 {
@@ -732,6 +782,7 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
         if (!raw) util_die("build_catalog: cannot read %s", path);
         table = move_catalog_parse_sp_table(raw, src->stripped);
         free(raw);
+        borrow_move_routines(src, root, char_id, &table);
         commands = move_catalog_parse_commands(src->stripped, defs, &src->funcs, &alt_cmds, NULL, NULL);
         cc.stripped = src->stripped;
         cc.defs = defs;
