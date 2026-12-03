@@ -16,12 +16,14 @@ This file lists every such move found so far, so that the other versions can be 
 | Iceman (09) | `shl09_00_move` (`src/shl09_00.c:188`) | `pl_w->speed_up_flag`, made every frame from `speed_up_timer` and `speed_plus_timer` (`src/pl_main.c:285-288`) | a speed-up set in a character's own file (`src/s_pl07.c:2714-2715`, `src/s_pl0a.c:364`, `src/s_pl31.c:1539`, `src/s_pl39.c:2682`) | no speed-up |
 | Iceman (09) | Ice Fist (LP), (HP): the ice arm (`pls09_02_move`, `src/pls09_02.c:113`); the move is refused while the arm is on (`fist_ck`, `src/s_pl09.c:193`) and his punches change with it (`src/s_pl09.c:583-667`) | `arm_flag` and `arm_hit_cnt` (`include/pl09_def.h:33`) | Ice Fist sets the arm with three hits (`src/s_pl09.c:1253-1254`); each punch that hits uses one (`src/shl09_04.c:99`) and his main takes the arm off at none (`src/s_pl09.c:246`) | the round's first Ice Fist: the arm stays on, and the preview stops following it after 600 frames |
 | Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:121`), and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers `tlocal[11..19]` (`include/pl0a_def.h:35-58`) | the drains and the Dive Punch (`src/s_pl0a.c:1397-1452,2283-2310`), the catches that take a power (`:1432-1433,2041-2042`, `power_set` `:3410-3514`) | no power taken |
+| Captain America (0b) | Shield Slash (LP), (HP): the shield's two parts (`shl0b_01_move`, `src/shl0b_01.c:118`); the move is refused while the shield is out (`src/s_pl0b.c:202`) and several normals change with it (`src/s_pl0b.c:329,336,360,367,379`) | `shield_st` (`include/pl0b_def.h:52`) | the shield sets it when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) | the shield in his hand when the move begins: `shield_st` 0. The shield is followed after the throw; where its parts are drawn is not known yet |
 | Tron (10) | Kobun Launch: the Servbot's landing (`shl10_01_land`, `src/shl10_01.c:210`; `shl10_01_safe_land`, `:344`); the move is refused while a Servbot is out (`kobun_ck`, `src/s_pl10.c:168`) | `throw_cnt` (`include/pl10_def.h:41`) | each Servbot launched counts it (`src/shl10_01.c:35`) and takes it back when it lands | no Servbot out before |
 | Jill (11) | Zombie Escape (LK) (`shl11_01_a_move`, `src/shl11_01.c:164`; `shl11_01_b_move`, `:604`): her main acts after the move's end only with the value set (`src/s_pl11.c:365`) | `charge_flag` (`include/pl11_def.h:58`) | a Stars charge held from before the move (`stars_ck`, `src/s_pl11.c:200-226`) | no charge held |
 | Ruby Heart (13) | the Fantome effects (`src/shl13_00.c:790,863,2837`) | `mille_shot_flag` (`include/pl13_def.h:52`) | Mille Fantomes sets it (`src/shl13_00.c:632-646`) and clears it at its end (`:2628-2658`) | Fantome without Mille Fantomes running |
 | Roll (1d) | Flowers and Flowers (H) as an assist: each flower's end (`shl1d_00_end`, `src/shl1d_00.c:184`); on the ground the move is refused while one is out (`flower_ck`, `src/s_pl1d.c:488`) | `shot_cnt` (`include/pl1d_def.h:70`) | each flower counts it up when it is made (`src/shl1d_00.c:36`) and down at its end | no flower out before |
 | B.B. Hood (1f) | Smile & Missile (LP), (HP): the pose she lands in after the move, which its shot compares with its own copy (`shl1f_01_move`, `src/shl1f_01.c:122`; `pl_land_set`, `src/pl_act.c:1116-1119`) | `jump_dir` | the action before the command: a walk sets it (`src/pl_act.c:1360`), and holding back for the charge walks back, which gives 1 (`src/pl_main.c:489`) | -1, from the stand (`act_stand`, `src/pl_act.c:1328`): `Char_Jump` 3 |
 | Charlie (21) | Moonsault Slash (LK), (HK): the pose he falls in after the move, which its shot compares with its own copy (`shl21_00_follow_move`, `src/shl21_00.c:192`; `jump_ret_set`, `src/pl_act.c:131-133`) | `jump_dir` | the jump before this air special: the stick at takeoff sets it (`act_jump`, `src/pl_act.c:1380-1383`: neutral -1, forward 0, back 1) | -1, a neutral jump: `Char_Jump` 9 |
+| Gambit (28) | Cajun Explosion: the pose he falls in after the move, which its first shot compares with its own copy (`shl28_00_t2_main`, `src/shl28_00.c:135`; `jump_ret_set`, `src/pl_act.c:131-133`) | `jump_dir` | the action before the command: a walk sets it (`src/pl_act.c:1360`), the stand sets -1 (`:1328`) | -1, from the stand |
 | Dhalsim (25) | `shl25_04_init` (`src/shl25_04.c:75,106`) | `flame_no` (`include/pl25_def.h:12`) | Yoga Inferno (`src/s_pl25.c:1849-1850`) | `flame_no` 0 |
 | Spiral (31) | Dancing Sword and its assists (`shl31_00_out`, `src/shl31_00.c:144`; `shl31_00_follow`, `:176`); the move is refused with all six swords out (`src/s_pl31.c:144-145`) | `sword_flag[6]` (`include/pl31_def.h:44`) | the move sets a flag for each sword it makes (`src/s_pl31.c:1280,1999`); a sword clears its own when it is fired or she is hit (`src/shl31_00.c:150,184,207,214`) | no sword out before: six swords come out |
 | Silver Samurai (2f) | every move the element changes: see "Silver Samurai's element" below | `elem` (`include/pl2f_def.h`) | a Toki hyper combo sets it (`src/s_pl2f.c:1680`); it returns to 0 when the element runs out (`src/s_pl2f.c:361,373-376`) | no element |
@@ -59,6 +61,17 @@ These do not come from an earlier move but from a tag or an assist call. The ord
 | Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen`, as on point above; an assist's partner keeps its round-start 0 until it has acted on point | 0: no shot was dash-cancelled before |
 | Rogue (0a) | Power Drain (H) as an assist (`pls0a_02_move`, `src/pls0a_02.c:121`) and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers, as on point above; a partner that has not acted on point has taken no power | no power taken |
 | Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main`, `:209`; `shl15_00_head_move`, `:283`) | `pl_w->team_no`, the partner's slot (1 or 2), which the shot only compares with its own copy (`src/shl15_00.c:19,37`); a tag changes it | slot 1, the first partner: the same shot as for slot 2 |
+
+## Air specials: the jump before the move
+
+An air special or air hyper needs a jump before it. The preview shows it from a neutral normal jump out of the round-start place, with the move's command on the jump's top frame: the first frame on which the fighter no longer rises (user ruling, 2026-12-03: "jump's peak"). The code is `rrf_preview_jump_to_peak` in `tools/c/lib/routine_run_float_eval.c`, and `tools/c/lib/move_preview.c` picks the scenario. Jump normals, air throws and the air rows with a scenario of their own (Strider's Excalibur, Iceman's air Ice Beam, Omega Red's air Coil, Sentinel's Hard Drive) keep theirs.
+
+| Value | What changes it | The preview shows |
+|---|---|---|
+| the height and the fall speed when the command is entered (`pos.y`, `spd.y`) | when in the jump the command is entered | the top of the jump. A move that keeps the jump's speed falls at once from there (Akuma's air Tatsumaki Zankuukyaku lasts 30 frames), one that rises first falls farther (Sakura's Air Shououken lasts 57 and 81 frames), and a shot made higher flies longer |
+| `jump_dir` | the stick at takeoff (`act_jump`, `src/pl_act.c:1380-1383`: neutral -1, forward 0, back 1) | a neutral jump, -1 |
+| the kind of jump | a super jump sets `sjump_flag` and has its own speeds (`act_sjump`, `src/pl_act.c:1543`) | a normal jump |
+| what the fighter's own main, its animation and its timers did during the rise | the rise is played only for the fighter's place and the camera | their round-start values |
 
 ## After the move's end
 
@@ -108,14 +121,18 @@ The preview shows one of them (user ruling, 2026-12-03). In a shot's code the fr
 
 A shot that reads the counter only to pick its look (a blink, a palette, one of two sprites with the same boxes) follows the same counter and is not listed.
 
+An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) fires a beam whose screen check (`shl06_01_in_view`, `src/shl06_01.c:581`) reads the camera, and the camera's height at the catch follows from when in the two jumps he catches the opponent (`scr_y_normal`, `src/scr.c:461-467,873-890`). The preview shows the pair of jumps its throw scenario plays (`rr_ground_throw_start`, `tools/c/lib/routine_run_throw.c`).
+
 ## Not shown yet
 
-The preview still loses these shots, because the value has no round-start rule yet.
+The preview still loses these shots: the value has no round-start rule yet, or the preview does not follow it after the move's end.
 
 | Character | Move or shot | Value it reads | What changes the value |
 |---|---|---|---|
-| Captain America (0b) | Shield Slash (LP), (HP) and as an assist (`shl0b_01_move`, `src/shl0b_01.c:118`); the move is refused while the shield is out (`src/s_pl0b.c:202`) and several normals change with it (`src/s_pl0b.c:329,336,360,367,379`) | `shield_st` (`include/pl0b_def.h:52`) | the shield sets it when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) |
+| Captain America (0b) | Shield Slash (L) as an assist: the shield's catch after his move (`shl0b_00_dm_ck`, `src/shl0b_00.c:1131`), and with it the two parts (`shl0b_01_move`, `src/shl0b_01.c:118`) | the places and the facing of the assist and of his shield after the move, then `shield_st` | the shield sets `shield_st` when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) |
 | Iron Man (2e) | Flight (`pls2e_00_fly_move`, `src/pls2e_00.c:315`; `pls2e_00_fly_ground_move`, `:497`) | `fly_flag` after the move's end: the flight goes on until its timer runs out | the flight's timer, which the preview does not step after the move's end |
+| Morrigan (03) | Aerial Soul Drain (LK): the drain when the shot touches the floor (`shl03_00_drain`, `src/shl03_00.c:38-39`) | both fighters' hyper gauges (`gauge_level`, `gauge`) | every attack and every hit fills them, a hyper combo spends them |
+| Magneto (2c) | Magnetic Blast from the top of the jump: the blast's screen check after the move's end (`shl2c_00_jblast`, `src/shl2c_00.c:94`) | the camera's x, which follows his x in the fall | his own main may change his sideways speed on every frame of the fall (`src/pl_main.c:257`); the preview does not step it after the move's end |
 
 ## Adding a move
 
