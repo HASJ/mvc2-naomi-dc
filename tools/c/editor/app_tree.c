@@ -517,6 +517,9 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     const char *kind = item->kind; /* a string literal */
     int64_t ref0 = item->ref[0], ref1 = item->ref[1];
     char *ikey = util_xstrdup(item->key ? item->key : "");
+    /* a shot row keeps the version picked before the click when its entry is that move's (below) */
+    const McMove *was_move = app->current_move;
+    char *was_vkey = util_xstrdup(app->current_version_key ? app->current_version_key : "");
     adopt_entry(app, key);
     if (!strcmp(kind, "anim")) {
         /* a state of a move's strip: the strip of its entry or of the branch it is listed under, the cursor on its first frame */
@@ -533,10 +536,16 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
         SmapVal v;
         if (smap_get(&app->em_by_key, key, &v)) app_pick_editor_move(app, v.p);
         else if (smap_get(&app->cat_by_key, key, &v)) app_select_catalog_move(app, v.p);
+        /* the pick of the entry opened its own version (Bone-merang's entry holds LP and HP and opens LP): the row
+         * plays the shot of the version that was picked */
+        if (was_move && app->current_move == was_move && *was_vkey && app->current_version_key &&
+            strcmp(was_vkey, app->current_version_key))
+            app_set_version(app, was_vkey);
         app_shots_open_row(app, entry, item);
     } else app_select_atck_no(app, ref0, false);
     if (!strcmp(kind, "anim")) pick_ground_throw_preview(app, key, input);
     app_move_preview_summary(app, NULL);
+    free(was_vkey);
     free(input);
     free(ikey);
     free(key);

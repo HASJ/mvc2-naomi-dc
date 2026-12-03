@@ -736,6 +736,28 @@ static void test_bone_merang_draws_its_turned_shot(void)
             stem, q->tick, q->row, (unsigned)turn, q->scale_x, q->scale_y, n, hit, ew, eh, pw, ph, nt);
     free(nt);
     drop_model(tmp);
+    /* the entry holds LP and HP and a pick of it opens LP: a click on its shot row keeps HP picked, and the row plays
+     * HP's turned bone (src/shl16_00.c:91-110 turns only HP's) */
+    char *vk = util_xstrdup(app->current_version_key ? app->current_version_key : "");
+    char st[32];
+    snprintf(st, sizeof st, "%s", stem);
+    int32_t qt = q->tick;
+    const SgEntry *e = app_current_tree_entry(app);
+    const SgItem *row = shot_item(e, st, NULL);
+    CHECK(e != NULL && row != NULL);
+    if (e && row && app->move_tree) {
+        select_row(app, e, row);
+        CHECK(app_shots_row_active(app));
+        CHECK_STR_EQ(app->current_version_key ? app->current_version_key : "", vk);
+        d = NULL, tmp = NULL;
+        m = model_of(app, &d, &tmp);
+        const MovePreviewShotTick *t2 = NULL;
+        for (size_t i = 0; m && i < m->shots.n && !t2; i++)
+            if (m->shots.v[i].stem && !strcmp(m->shots.v[i].stem, st)) t2 = shot_on(&m->shots.v[i], qt);
+        CHECK(t2 != NULL && t2->rot_known && (t2->rot & 0xffff) != 0);
+        drop_model(tmp);
+    }
+    free(vk);
     go_frame(app, 0);
     app_test_shared_end();
 }
