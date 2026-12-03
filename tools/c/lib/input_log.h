@@ -72,6 +72,13 @@ void input_log_reset_states(void);
  * holds (every read of it is a fresh read, so the state taken at the read is never newer than the content, whatever was read before);
  * with a cache that keeps its content for the life of the process the first state is what keeps a stamp honest. */
 void input_log_forget_state(const char *path);
+/* Forgets the first state of every path in the folder dir or under it, and the tag scans and recent-note entries kept for them
+ * (no path outside dir: a sibling such as dir_other stays). For a folder that is gone for good, as a closed stage's mirror (src_stage_close):
+ * each stage reads its own new folder, so without it the table would keep the paths of every mirror the process made. On Windows
+ * the folder is compared without case. */
+void input_log_forget_prefix(const char *dir);
+/* The number of paths whose first state the thread keeps (for the tests). */
+size_t input_log_state_count(void);
 /* The running program's own executable: a build made by another version of it is not the same build. */
 void input_log_note_exe(void);
 /* The path of the running program (as GetModuleFileName gives it) into out; false when it is not known or does not fit in cap. */

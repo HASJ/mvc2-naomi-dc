@@ -305,6 +305,70 @@ void input_log_forget_state(const char *path)
     free(norm);
 }
 
+/* path is prefix itself or a path inside it (prefix of plen bytes, no trailing '/' unless it is a root). Windows compares
+ * without case, so another spelling of the same temporary folder still matches. */
+static bool path_under_prefix(const char *path, const char *prefix, size_t plen)
+{
+#ifdef _WIN32
+    if (_strnicmp(path, prefix, plen)) return false;
+#else
+    if (strncmp(path, prefix, plen)) return false;
+#endif
+    return !path[plen] || path[plen] == '/' || prefix[plen - 1] == '/';
+}
+
+/* Removes (and frees the value of) every key of m under prefix; with normalize the keys are spelled as callers gave them. */
+static void forget_matching(StrMap *m, const char *prefix, size_t plen, bool normalize)
+{
+    StrList keys = {0};
+    size_t it = 0;
+    const char *k;
+    SmapVal v;
+    while (smap_next(m, &it, &k, &v)) {
+        char *norm = normalize ? input_log_normalize(k) : NULL;
+        if (path_under_prefix(norm ? norm : k, prefix, plen)) strlist_push(&keys, k);
+        free(norm);
+    }
+    for (size_t i = 0; i < keys.n; i++)
+        if (smap_get(m, keys.v[i], &v)) {
+            free(v.p);
+            smap_del(m, keys.v[i]);
+        }
+    strlist_free(&keys);
+}
+
+static _Thread_local StrMap tag_memo; /* path -> TagMemo * */
+static _Thread_local bool tag_memo_ready;
+
+void input_log_forget_prefix(const char *dir)
+{
+    char *prefix;
+    size_t plen;
+    if (!dir || !*dir) return;
+    prefix = input_log_normalize(dir);
+    plen = strlen(prefix);
+    /* a trailing '/' goes, except on a root ("/" or "c:/") */
+    while (plen > 1 && prefix[plen - 1] == '/' && !(plen == 3 && prefix[1] == ':')) prefix[--plen] = '\0';
+    if (fill_states_ready) forget_matching(&fill_states, prefix, plen, false);
+    if (tag_memo_ready) forget_matching(&tag_memo, prefix, plen, true);
+    for (size_t i = 0; i < NOTE_MEMO; i++)
+        if (note_memo[i].path) {
+            char *norm = input_log_normalize(note_memo[i].path);
+            if (path_under_prefix(norm, prefix, plen)) {
+                free(note_memo[i].path);
+                note_memo[i].path = NULL;
+                note_memo[i].gen = 0;
+            }
+            free(norm);
+        }
+    free(prefix);
+}
+
+size_t input_log_state_count(void)
+{
+    return fill_states_ready ? smap_len(&fill_states) : 0;
+}
+
 /* The state the logs of the stack take for norm: the first state of this thread's reads (from the table; when there is none, the
  * state now), for a private log the state now. Lazy: the stat is made only when a log lacks the file and needs it. */
 typedef struct {
@@ -751,8 +815,6 @@ typedef struct {
     unsigned long long time;
     uint8_t mask[32];
 } TagMemo;
-static _Thread_local StrMap tag_memo; /* path -> TagMemo * */
-
 static int hex_digit(int c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -781,6 +843,10 @@ static const uint8_t *file_tag_mask(const char *path)
     TagMemo *m;
     char *text;
     input_log_file_state(path, &size, &time);
+    if (!tag_memo_ready) {
+        smap_init(&tag_memo);
+        tag_memo_ready = true;
+    }
     if (smap_get(&tag_memo, path, &v)) {
         m = v.p;
         if (m->size == size && m->time == time) return m->mask;

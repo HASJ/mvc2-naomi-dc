@@ -18,6 +18,7 @@
 #include "backup_git.h"
 #include "char_props.h"
 #include "frame_data.h"
+#include "input_log.h"
 #include "nml_cancels.h"
 #include "proc.h"
 #include "pyre.h"
@@ -309,6 +310,65 @@ static void test_close_forgets_the_mirror_files(void)
     src_stage_close(&stage);
     CHECK_INT_EQ(char_props_cache_count(), own);
     char_props_clear_cache();
+    rm_tree(tmp);
+    free(tmp);
+}
+
+/* Closing a stage forgets the thread's first-read states of its mirror's files (input_log_forget_prefix): every open makes a new
+ * folder, so five reloads leave the table as it was. The first-read state of a repository file stays: after an edit of it, a log
+ * that notes it still takes the state of the first read. */
+static void test_closing_a_stage_forgets_its_mirror_states(void)
+{
+    char *tmp = cp_temp_repo(0x05, "state_forget"), *repo_file = backup_git_path_join(tmp, "src/chrdef.c"), *norm;
+    SrcStage stage;
+    CharProps cp = {0};
+    size_t base, len = 0, n;
+    unsigned char *orig = read_all(repo_file, &len), *bytes;
+    InputLog *log = input_log_new();
+    long long size = 0;
+    unsigned long long time = 0;
+    CHECK(char_props_read_character(tmp, 0x05, &cp, &E));
+    char_props_free(&cp);
+    /* one cycle first, so every repository file an open or a reader touches has its state in the table */
+    CHECK(src_stage_open(&stage, tmp, 0x05, &E));
+    CHECK(src_stage_properties(&stage, &cp, &E));
+    char_props_free(&cp);
+    src_stage_close(&stage);
+    base = input_log_state_count();
+    CHECK(base > 0);
+    for (int round = 0; round < 5; round++) {
+        char *mirror_file;
+        CHECK(src_stage_open(&stage, tmp, 0x05, &E));
+        CHECK(src_stage_properties(&stage, &cp, &E));
+        char_props_free(&cp);
+        mirror_file = backup_git_path_join(stage.mirror, "src/chrdef.c");
+        bytes = util_read_bytes(mirror_file, &n);
+        CHECK(bytes != NULL);
+        free(bytes);
+        free(mirror_file);
+        CHECK(input_log_state_count() > base);
+        src_stage_close(&stage);
+        CHECK_INT_EQ(input_log_state_count(), base);
+    }
+    {
+        unsigned char *bigger = malloc(len + 1);
+        memcpy(bigger, orig, len);
+        bigger[len] = '\n';
+        put_bytes(repo_file, bigger, len + 1);
+        free(bigger);
+    }
+    input_log_push(log);
+    input_log_note_file(repo_file);
+    input_log_pop();
+    norm = input_log_normalize(repo_file);
+    CHECK(input_log_file_recorded(log, norm, &size, &time));
+    CHECK_INT_EQ(size, (long long)len);
+    free(norm);
+    input_log_free(log);
+    input_log_forget_prefix(tmp);
+    char_props_clear_cache();
+    free(orig);
+    free(repo_file);
     rm_tree(tmp);
     free(tmp);
 }
@@ -1314,6 +1374,7 @@ void suite_src_stage(void)
     test_20_stage_op_preflight_commit();
     test_coil_drain_staging();
     test_close_forgets_the_mirror_files();
+    test_closing_a_stage_forgets_its_mirror_states();
     test_the_stage_reads_its_mirror();
     test_25_stage_preflight_backup_commit_on_a_scratch_repo();
     test_timer_op_and_a_refusal_stages_nothing();

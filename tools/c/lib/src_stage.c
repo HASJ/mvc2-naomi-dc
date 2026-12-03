@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include "backup_git.h"
+#include "input_log.h"
 #include "pyfloat.h"
 #include "sha256.h"
 #include "span.h"
@@ -707,16 +708,22 @@ bool src_stage_ops_equal(const SrcStageOp *a, size_t na, const SrcStageOp *b, si
 
 void src_stage_close(SrcStage *st)
 {
-    if (st->mirror) {
-        char_props_forget_root(st->mirror);
-        forget_mirror(st->mirror); /* closes the guard: a guarded folder cannot be renamed */
+    char *mirror = st->mirror;
+    st->mirror = NULL;
+    if (mirror) {
+        char_props_forget_root(mirror);
+        forget_mirror(mirror); /* closes the guard: a guarded folder cannot be renamed */
         span_begin("stage.discard");
-        discard_folder(st->mirror);
+        discard_folder(mirror);
         span_end();
-        free(st->mirror);
-        st->mirror = NULL;
     }
     frame_data_clear_source_caches();
+    if (mirror) {
+        /* after the readers' caches are gone: the first-read states of the retired folder's files (each open makes a new folder, so
+         * they would pile up at every reload); a parked mirror (src_stage_park) keeps them, it is read again */
+        input_log_forget_prefix(mirror);
+        free(mirror);
+    }
     src_stage_ops_free(&st->ops);
     strlist_free(&st->touched);
     for (size_t i = 0; i < st->stamps.n; i++) free(st->stamps.v[i].rel);

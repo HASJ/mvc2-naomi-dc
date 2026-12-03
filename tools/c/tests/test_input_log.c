@@ -1333,6 +1333,67 @@ static void test_first_read_without_log(void)
     free(f);
 }
 
+/* input_log_forget_prefix forgets the first states of the files in a folder and under it, whatever the case of the folder's
+ * spelling on Windows and with a trailing separator, and keeps those of a sibling whose name starts the same and of any other folder. */
+static void test_forget_prefix(void)
+{
+    char *dir = tmp_path("forget"), *other = tmp_path("forget_other"), *repo = tmp_path("forget_repo"), *sub = util_path_join(dir, "sub");
+    char *a = util_path_join(dir, "a.c"), *b = util_path_join(sub, "b.c"), *c = util_path_join(other, "c.c"), *d = util_path_join(repo, "d.c");
+    const char *files[4] = {a, b, c, d};
+    char *upper = util_xstrdup(dir);
+    StrBuf sb;
+    size_t before, n;
+    InputLog *log = input_log_new();
+    util_mkdirs(sub);
+    util_mkdirs(other);
+    util_mkdirs(repo);
+    for (int i = 0; i < 4; i++) {
+        unsigned char *bytes;
+        write_file(files[i], "aaaa");
+        input_log_forget_state(files[i]); /* a run before this one in the process may have read them */
+        bytes = util_read_bytes(files[i], &n);
+        free(bytes);
+    }
+    before = input_log_state_count();
+    for (char *p = upper; *p; p++)
+        if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32);
+    sb_init(&sb);
+    sb_printf(&sb, "%s/", upper);
+    input_log_forget_prefix(sb.s);
+    CHECK_INT_EQ(input_log_state_count(), before - 2);
+    input_log_forget_prefix(dir); /* nothing more under it */
+    CHECK_INT_EQ(input_log_state_count(), before - 2);
+    for (int i = 0; i < 4; i++) {
+        write_file(files[i], "aaaaaaaa");
+        bump_time(files[i], 5);
+    }
+    input_log_push(log);
+    for (int i = 0; i < 4; i++) {
+        unsigned char *bytes = util_read_bytes(files[i], &n);
+        free(bytes);
+    }
+    input_log_pop();
+    for (int i = 0; i < 4; i++) {
+        char *norm = input_log_normalize(files[i]);
+        long long size = 0;
+        unsigned long long time = 0;
+        CHECK(input_log_file_recorded(log, norm, &size, &time));
+        CHECK_INT_EQ(size, i < 2 ? 8 : 4); /* the forgotten ones take the state now, the others their first state */
+        free(norm);
+    }
+    for (int i = 0; i < 4; i++) input_log_forget_state(files[i]);
+    input_log_free(log);
+    sb_free(&sb);
+    free(upper);
+    free(a);
+    free(b);
+    free(c);
+    free(d);
+    free(sub);
+    free(dir);
+    free(other);
+    free(repo);
+}
 
 /* T entries in a check run: a file that gains or loses the tag makes the stamp stale in the next run, a malformed tag is never
  * current (PL0a_L and XX0A_L), and the tag of another character is another answer from the same listing. */
@@ -1504,6 +1565,7 @@ void suite_input_log(void)
     test_stamp_dir();
     test_check_run();
     test_first_read_without_log();
+    test_forget_prefix();
     test_check_run_tags();
     test_check_run_index();
     test_check_run_stored_state();

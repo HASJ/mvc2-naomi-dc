@@ -114,7 +114,9 @@ bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPat
 bool src_stage_reset(SrcStage *st, const SrcOp *ops, size_t n, SrcPatchErr *err);
 /* close: free the stage and take the mirror away: the folder is renamed to a trash name in its parent (so it is gone from its
  * name at once) and a worker thread removes it; the exit waits until the worker has emptied its queue (at most 10 s as a guard
- * against a hang). */
+ * against a hang). After the readers' caches for the mirror are cleared (char_props_forget_root, frame_data_clear_source_caches),
+ * the thread's first-read states of the mirror's files are forgotten (input_log_forget_prefix): every open makes a new folder,
+ * so they would otherwise pile up at each reload. The states of the repository's files stay. src_stage_park keeps them. */
 void src_stage_close(SrcStage *st);
 /* Waits until the worker has removed everything given to it, at most ms; true when it has (the tests use it). */
 bool src_stage_trash_wait(unsigned ms);
