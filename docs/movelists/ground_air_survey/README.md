@@ -16,9 +16,9 @@ Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c
 | Character | Split entries | Missing air states | Own air entries |
 |---|---|---|---|
 | [00 Ryu](char_00.md) | Shinkuu Hadouken | - | 2 |
-| [01 Zangief](char_01.md) | - | - | 0 |
+| [01 Zangief](char_01.md) | Double Lariat [Zangief], Quick Double Lariat [Zangief] | Double Lariat [Mecha Zangief], Quick Double Lariat [Mecha Zangief] | 0 |
 | [02 Guile](char_02.md) | - | - | 1 |
-| [03 Morrigan](char_03.md) | Soul Fist, Shadow Blade, Darkness Illusion | - | 0 |
+| [03 Morrigan](char_03.md) | Soul Fist, Shadow Blade, Darkness Illusion | - | 1 |
 | [04 Anakaris](char_04.md) | Coffin Dance, Cobra Blow, Mummy Drop, Pharaoh Magic, Coffin Fall | - | 0 |
 | [05 Strider Hiryu](char_05.md) | Formation B (Send Robot) | - | 1 |
 | [06 Cyclops](char_06.md) | Optic Blast, Super Optic Blast, Mega Optic Blast | - | 0 |
@@ -28,11 +28,11 @@ Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c
 | [0A Rogue](char_0a.md) | - | - | 0 |
 | [0B Captain America](char_0b.md) | Shield Slash | - | 0 |
 | [0C Spider-Man](char_0c.md) | Web Ball, Web Swing, Maximum Spider | - | 0 |
-| [0D Hulk](char_0d.md) | - | - | 0 |
+| [0D Hulk](char_0d.md) | Gamma Charge | - | 0 |
 | [0E Venom](char_0e.md) | - | - | 0 |
 | [0F Doctor Doom](char_0f.md) | Plasma Beam, Photon Shot, Photon Array | - | 0 |
 | [10 Tron Bonne](char_10.md) | Bonne Strike | - | 0 |
-| [11 Jill](char_11.md) | - | - | 0 |
+| [11 Jill](char_11.md) | Charging Stars, Hyper Charging Stars | - | 0 |
 | [12 Hayato](char_12.md) | Plasma Field | - | 0 |
 | [13 Ruby Heart](char_13.md) | - | - | 0 |
 | [14 SonSon](char_14.md) | Shienbu, Fuusetsu Zan, Seiten Rengeki, Tenchi Tsuukan | - | 0 |
@@ -44,13 +44,13 @@ Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c
 | [1D Roll](char_1d.md) | Roll Buster, Flowers, Hyper Roll | - | 0 |
 | [1E Akuma](char_1e.md) | - | - | 1 |
 | [1F B.B. Hood](char_1f.md) | - | - | 0 |
-| [20 Felicia](char_20.md) | - | - | 0 |
+| [20 Felicia](char_20.md) | Delta Kick | - | 0 |
 | [21 Charlie](char_21.md) | - | - | 0 |
 | [22 Sakura](char_22.md) | - | - | 5 |
 | [23 Dan](char_23.md) | - | - | 2 |
 | [24 Cammy](char_24.md) | - | - | 0 |
 | [25 Dhalsim](char_25.md) | Yoga Fire, Yoga Inferno in the air | - | 1 |
-| [26 M. Bison](char_26.md) | - | - | 0 |
+| [26 M. Bison](char_26.md) | Double Knee Press, Psycho Crusher | - | 0 |
 | [27 Ken](char_27.md) | - | - | 3 |
 | [28 Gambit](char_28.md) | Kinetic Card | - | 0 |
 | [29 Juggernaut](char_29.md) | - | - | 0 |
@@ -58,12 +58,12 @@ Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c
 | [2B Sabretooth](char_2b.md) | - | - | 0 |
 | [2C Magneto](char_2c.md) | - | - | 0 |
 | [2D Shuma-Gorath](char_2d.md) | - | - | 0 |
-| [2E War Machine](char_2e.md) | Shoulder Cannon | - | 0 |
+| [2E War Machine](char_2e.md) | Shoulder Cannon, Smart Bomb | - | 0 |
 | [2F Silver Samurai](char_2f.md) | Cho-Shuriken | - | 1 |
 | [30 Omega Red](char_30.md) | - | - | 2 |
 | [31 Spiral](char_31.md) | - | - | 0 |
 | [32 Colossus](char_32.md) | Giant Swing | - | 0 |
-| [33 Iron Man](char_33.md) | Unibeam | - | 0 |
+| [33 Iron Man](char_33.md) | Unibeam, Smart Bomb | - | 0 |
 | [34 Sentinel](char_34.md) | - | - | 0 |
 | [35 Blackheart](char_35.md) | Judgement Day | - | 0 |
 | [36 Thanos](char_36.md) | - | - | 0 |

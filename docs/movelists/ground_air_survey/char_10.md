@@ -6,12 +6,11 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ### Bonne Strike (Specials, `sp_strike`)
 
-- Versions told apart by: the catalog's stances
-- Ground only: `21:03` Bonne Strike: start-up
+- Versions told apart by: the catalog's stances and the jump table `{ strike_stand, strike_air }`
+- Ground only: `21:03` Bonne Strike: start-up; `21:04` Bonne Strike: rush
 - Air only: `21:05` Bonne Strike: air start-up; `21:06` Bonne Strike: air rush
-- Not placed by the code (in both strips): `21:04` Bonne Strike: rush
 - Ground strip now: `21:03` Bonne Strike: start-up; `21:04` Bonne Strike: rush
-- Air strip now: `21:05` Bonne Strike: air start-up; `21:06` Bonne Strike: air rush; `21:04` Bonne Strike: rush
+- Air strip now: `21:05` Bonne Strike: air start-up; `21:06` Bonne Strike: air rush
 
 ## Air states the entry does not list
 
