@@ -1958,6 +1958,54 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
     return routine_run_write(m, obj, name, v);
 }
 
+/* Whether the cast ( T * ) of &w->field names the file's own struct over its works: T is a `*_LOCAL_W` the file declares,
+ * field is obj_flag or obj_mtx (include/pl_work.h:76-77), and every &w->obj_flag and &w->obj_mtx of the file, in its
+ * code and its macros, is that one cast, so no other struct is laid over the area (src/shl11_01.c:10-23,86,
+ * src/shl25_04.c:8-12,42,63, src/pls11_00.c:85). Cached for the process. */
+static bool rr_own_area_cast(const RrxFile *f, const CalcSym *words, size_t nwords, const char *field)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal sv;
+    StrBuf key, pat;
+    bool ok;
+    size_t tl;
+    if (!f || !f->stripped || nwords != 2 || strcmp(words[1], "*") || (strcmp(field, "obj_flag") && strcmp(field, "obj_mtx")))
+        return false;
+    tl = strlen(words[0]);
+    if (tl <= 8 || strcmp(words[0] + tl - 8, "_LOCAL_W")) return false;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    sb_init(&key);
+    sb_printf(&key, "%s:%s:%s", f->stem, words[0], field);
+    if (smap_get(&cache, key.s, &sv)) {
+        sb_free(&key);
+        return sv.i != 0;
+    }
+    sb_init(&pat);
+    sb_printf(&pat, "\\}\\s*%s\\s*;", words[0]);
+    PyReMatch *decl = pyre_search(pyre_cached(pat.s, 0), f->stripped, 0, PYRE_END);
+    ok = decl != NULL;
+    pyre_match_free(decl);
+    sb_free(&pat);
+    if (ok) {
+        PyReFindall all = pyre_findall(pyre_cached("&\\s*\\(?\\s*\\w+\\s*\\)?\\s*->\\s*(?:obj_flag|obj_mtx)\\b", 0),
+                                       f->stripped, 0, PYRE_END);
+        sb_init(&pat);
+        sb_printf(&pat, "\\(\\s*%s\\s*\\*\\s*\\)\\s*\\(?\\s*&\\s*\\(?\\s*\\w+\\s*\\)?\\s*->\\s*%s\\b", words[0], field);
+        PyReFindall own = pyre_findall(pyre_cached(pat.s, 0), f->stripped, 0, PYRE_END);
+        ok = own.n > 0 && own.n == all.n;
+        pyre_findall_free(&own);
+        pyre_findall_free(&all);
+        sb_free(&pat);
+    }
+    smap_set(&cache, key.s, smap_val_i(ok));
+    sb_free(&key);
+    return ok;
+}
+
 bool rr_own_view_base(RrMachine *m, const RrExpr *e, CalcMap *vars, const CFunc *fn, CalcVal *view)
 {
     if (!m->preview || !e) return false;
@@ -2385,6 +2433,18 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     }
     case RX_CAST: {
         CalcVal v;
+        /* ( T * )&ew->obj_flag of the file's own struct T over a work that runs the file: the work's own area, as its
+         * SHLxx_yy_LW macro gives it (src/shl11_01.c:86, src/shl25_04.c:42,63, src/pls11_00.c:85). */
+        if (m->preview && m->fx && m->fx->cur_file && n->a && n->a->kind == RX_ADDR && n->a->a &&
+            n->a->a->kind == RX_MEM && n->a->a->a && n->a->a->a->kind == RX_ID &&
+            rr_own_area_cast(m->fx->cur_file, n->words, n->nwords, n->a->a->s)) {
+            if ((st = routine_run_ev(m, n->a->a->a, vars, fn, &v)) != RS_OK) return st;
+            if (v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked && v.u.work->fx->own &&
+                v.u.work->fx->stem && !strcmp(v.u.work->fx->stem, m->fx->cur_file->stem)) {
+                *out = routine_run_val_local(routine_run_local_new(m->arena, v.u.work->fx->own));
+                return RS_OK;
+            }
+        }
         if ((st = routine_run_ev(m, n->a, vars, fn, &v)) != RS_OK) return st;
         *out = routine_run_cast(n->words, n->nwords, v);
         return RS_OK;
@@ -2487,19 +2547,6 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (inner->kind == RX_IDX && inner->a->kind == RX_MEM && !strcmp(inner->a->s, "tlocal") &&
             inner->b->kind == RX_NUM && inner->b->num == 0) {
             return routine_run_ev(m, inner->a, vars, fn, out);
-        }
-        /* shl11_02_main casts &ew->obj_flag to SHL11_02_LOCAL_W.
-         * Its animation identity is persistent storage on that effect. */
-        if (m->preview && fn &&
-            (!strcmp(fn->name, "shl11_02_main") || !strcmp(fn->name, "shl11_03_main")) &&
-            inner->kind == RX_MEM && !strcmp(inner->s, "obj_flag")) {
-            if ((st = routine_run_ev(m, inner->a, vars, fn, &v)) != RS_OK) return st;
-            if (v.kind == CV_WORK && v.u.work->fx && v.u.work->fx->linked &&
-                ((!strcmp(fn->name,"shl11_02_main") && !strcmp(v.u.work->fx->stem,"shl11_02")) ||
-                 (!strcmp(fn->name,"shl11_03_main") && !strcmp(v.u.work->fx->stem,"shl11_03")))) {
-                *out = routine_run_val_local(routine_run_local_new(m->arena, v.u.work->fx->own));
-                return RS_OK;
-            }
         }
         if (m->preview && inner->kind == RX_IDX && inner->a->kind == RX_ID) {
             SmapVal known;
@@ -3922,6 +3969,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_int(1);
         return RS_OK;
     }
+    /* src/lib/sh4nlfzn/abs.c:3-8 int abs( int n ): n when n > 0, else -n, in the SH-4's 32-bit int (the negation of
+     * 0x80000000 wraps to itself); called at src/pls03_00.c:164 on Sint32 members. */
+    if (m->preview && !strcmp(name, "abs") && n == 1) {
+        if (args[0].kind != CV_INT) return rr_unknown("abs of a value the run does not hold");
+        int64_t v = routine_run_wrap(args[0].u.i, 32, true);
+        *out = calc_int(v > 0 ? v : routine_run_wrap(-v, 32, true));
+        return RS_OK;
+    }
     /* pl_act.c: act_st_set(N_SPECIAL) at the end of assist selection.
      * The normal string is reset; its unused array remains conservatively
      * unknown in the model. Team type stays 8. */
@@ -4552,6 +4607,33 @@ static RrStatus rr_declare_int_matrix(RrMachine *m, const char *ty, const char *
     return RS_OK;
 }
 
+/* Whether the function uses its automatic array name only as name[i] read: every use but the declaration indexes it
+ * and none is written (=, op=, ++, --), has its address taken or is passed or kept whole (src/shl2f_00.c:59,87 spd_tbl). */
+static bool rr_local_array_read_only(const CFunc *fn, const char *name)
+{
+    StrBuf all_p, read_p;
+    size_t all = 0, reads = 0;
+    if (!fn) return false;
+    char *esc = pyre_escape(name);
+    sb_init(&all_p);
+    sb_init(&read_p);
+    sb_printf(&all_p, "(?<![\\w.>])%s\\b", esc);
+    sb_printf(&read_p, "(?<![\\w.>&])(?<!\\+\\+)(?<!--)%s\\s*\\[[^\\[\\]]*\\](?!\\s*(?:[-+*/%%|&^]|<<|>>)?=(?!=))"
+                       "(?!\\s*(?:\\+\\+|--))(?!\\s*\\[)", esc);
+    for (size_t i = 0; i < fn->lines.n; i++) {
+        PyReFindall a = pyre_findall(pyre_cached(all_p.s, 0), fn->lines.v[i].text, 0, PYRE_END);
+        PyReFindall r = pyre_findall(pyre_cached(read_p.s, 0), fn->lines.v[i].text, 0, PYRE_END);
+        all += a.n;
+        reads += r.n;
+        pyre_findall_free(&a);
+        pyre_findall_free(&r);
+    }
+    sb_free(&all_p);
+    sb_free(&read_p);
+    free(esc);
+    return reads > 0 && all == reads + 1;
+}
+
 static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_outer, CalcMap *vars, const CFunc *fn)
 {
     PyReMatch *st_m = pyre_match(pyre_cached("^\\s*static\\b", 0), text, 0, PYRE_END);
@@ -4569,6 +4651,19 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
     if (m->preview && (!strcmp(ty, "Float") || !strcmp(ty, "float")) &&
         strchr(rest, '{')) {
         PyReMatch *array = pyre_match(pyre_cached("^\\s*\\w+\\s*(?:\\[[^\\]]*\\]\\s*){2,4}=\\s*\\{.*\\}\\s*$", PYRE_S), rest, 0, PYRE_END);
+        /* `Float spd_tbl[3] = { -DOT_X( 6.5f ), ... } ;` (src/shl2f_00.c:59,87): a one-dimensional array the function
+         * only reads by index, held as the same read-only table */
+        if (!array) {
+            array = pyre_match(pyre_cached("^\\s*(\\w+)\\s*\\[[^\\]]*\\]\\s*=\\s*\\{.*\\}\\s*$", PYRE_S), rest, 0, PYRE_END);
+            if (array) {
+                char *an = pyre_m_group(array, 1);
+                if (!rr_local_array_read_only(fn, an)) {
+                    pyre_match_free(array);
+                    array = NULL;
+                }
+                free(an);
+            }
+        }
         if (array) {
             pyre_match_free(array);
             st = rrf_preview_local_table(m, text, vars);

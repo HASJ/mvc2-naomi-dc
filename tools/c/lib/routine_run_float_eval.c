@@ -858,7 +858,7 @@ RrStatus rrf_preview_local_table(RrMachine *m, const char *text, CalcMap *vars)
     if (!smap_next(tables, &it, &key, &v)) return rr_unknown("invalid automatic float initializer");
     RrfTableList *list = v.p;
     RrfTable *t = list->v[0];
-    if (list->n != 1 || smap_next(tables, &it, &key, &v) || t->ndims < 2 || t->has_members)
+    if (list->n != 1 || smap_next(tables, &it, &key, &v) || t->ndims < 1 || t->has_members)
         return rr_unknown("unsupported automatic float declaration");
     for (size_t i = 0; i < t->items.n; ++i) {
         const RrExpr *n;

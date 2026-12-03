@@ -872,6 +872,31 @@ static void test_round_start_assist_17(const StRows *g)
     static const char *const lv[] = {"shl17_00_curve:281", "shl17_00_curve:318", NULL};
     test_followed(g, "Assists", "Viper Beam (L)", "shl17_00", lv);
 }
+/* Alder: calls, pointers and arrays. abs of an int (src/lib/sh4nlfzn/abs.c:3-8) turns the bats of Finishing Shower to
+ * their place (src/pls03_00.c:164); every bat is followed to its free. */
+static void test_alder_03(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Finishing Shower", "pls03_00", 17);
+}
+/* ( T * )&ew->obj_flag of the file's own struct is the work's own area, kept in a file static (src/shl11_01.c:23,86,
+ * src/shl25_04.c:28,42,63): the zombies of Zombie Escape (HK) and the flames of Yoga Inferno are followed to their free. */
+static void test_alder_11(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Zombie Escape (HK)", "shl11_01", 3);
+    test_not_lost_on(g, "Specials", "Zombie Escape (LK)", "shl11_01", "shl11_01_ew_w");
+    test_all_freed(g, "Hypers", "Tyrant Escape", "shl11_03", 2);
+}
+static void test_alder_25(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Yoga Inferno", "shl25_04", 24);
+}
+/* A one-dimensional automatic Float array the routine only reads (src/shl2f_00.c:59,87 spd_tbl): the shuriken flies. */
+static void test_alder_2f(const StRows *g)
+{
+    static const char *const x[] = {"scr_in_x_ck", NULL};
+    test_followed(g, "Specials", "Shuriken", "shl2f_00", x);
+    test_followed(g, "Assists", "Shuriken (H)", "shl2f_00", x);
+}
 
 void suite_shot_tracks(void)
 {
@@ -1019,4 +1044,13 @@ void suite_shot_tracks(void)
     StRows magneto;
     if (rows_open(&magneto, 0x2c)) test_grav(&magneto);
     rows_close(&magneto);
+    StRows alder;
+    if (rows_open(&alder, 0x03)) test_alder_03(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x11)) test_alder_11(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x25)) test_alder_25(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x2f)) test_alder_2f(&alder);
+    rows_close(&alder);
 }
