@@ -447,8 +447,98 @@ static void test_psycho_explosion_scale(const StRows *g)
     move_preview_free(&p);
 }
 
+/* No track of stem_prefix in the move lives to the tail limit (RR_SHOT_CUT) on a value the game changes: the fighter's
+ * state after the move's end call (src/pl_act.c:47-109,1291-1306), or a lost work it reads through a pointer. Each such
+ * track is lost instead, and its reason names why_part. */
+static void test_not_cut(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                         const char *why_part)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t lost = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        if (s->end == RR_SHOT_CUT) {
+            fprintf(stderr, "shot_tracks: %s %s: %s lives to the tail limit\n", category, label, s->stem);
+            CHECK(false);
+        }
+        if (s->end == RR_SHOT_LOST && s->why && strstr(s->why, why_part)) lost++;
+    }
+    if (!lost) fprintf(stderr, "shot_tracks: %s %s: no %s track lost on %s\n", category, label, stem_prefix, why_part);
+    CHECK(lost > 0);
+    move_preview_free(&p);
+}
+
+/* War Machine's War Destroyer (pls2e_00 type 5, src/pls2e_00.c:415-424) lives while his char_no's group is Char_Super;
+ * after the move's end call the run does not know his next animation, so the column is lost there, not kept for 600
+ * passes on the hyper's last char_no. The flight picture's own state is a struct over spd (src/pls2e_00.c:10-14,298). */
+static void test_war_destroyer(const StRows *g)
+{
+    test_not_cut(g, "Hypers", "War Destroyer", "pls2e_00", "pl_w->char_no.b.grp == Char_Super");
+    test_not_cut(g, "Specials", "Flight", "pls2e_00", "pl_w->fly_flag");
+    static const char *const anim[] = {"struct_view->anim_no", NULL};
+    test_followed(g, "Normals", "Crouch HP", "pls2e_00", anim);
+}
+
+/* Servbot's Smile & Missile: a type 2 mark rides its parent shl1f_01 (src/pls1f_00.c:364-380); when the parent is
+ * lost, the mark is lost on the parent's fields rather than kept alive on their last values. */
+static void test_servbot(const StRows *g)
+{
+    test_not_cut(g, "Specials", "Smile & Missile (LP)", "pls1f_00", "pls1f_00_t2_move:368");
+}
+
+/* A shot file's own function-like macros expand as the preprocessor does (SHL22_00_FLY src/shl22_00.c:28-32,
+ * PLS10_00_POS src/pls10_00.c:24-27, DEG_ANG src/shl13_00.c:8), dir_move of an effect (src/o_sub1.c:223-232),
+ * nlArcTan (src/lib/libnaomi/nlmath.c:86-104) and a struct of the file over another work's own area. */
+static void test_file_macros_22(const StRows *g)
+{
+    static const char *const fly[] = {"SHL22_00_FLY", NULL};
+    test_followed(g, "Hypers", "Shinkuu Hadouken", "shl22_00", fly);
+}
+static void test_file_macros_10(const StRows *g)
+{
+    static const char *const pos[] = {"PLS10_00_POS", NULL};
+    test_followed(g, "Specials", "Beacon Bomb (LP)", "pls10_00", pos);
+}
+static void test_file_macros_13(const StRows *g)
+{
+    static const char *const deg[] = {"DEG_ANG", NULL};
+    test_followed(g, "Hypers", "Mille Fantomes", "shl13_00", deg);
+}
+static void test_dir_move_36(const StRows *g)
+{
+    static const char *const dm[] = {"dir_move", NULL};
+    test_followed(g, "Hypers", "Power Gem", "pls36_03", dm);
+}
+static void test_viper_beam(const StRows *g)
+{
+    static const char *const cv[] = {"nlArcTan", "k0", "own_view", NULL};
+    test_followed(g, "Hypers", "Hyper Viper Beam", "shl17_03", cv);
+    static const char *const cv0[] = {"nlArcTan", "own_view", NULL};
+    test_followed(g, "Specials", "Viper Beam (LP)", "shl17_00", cv0);
+}
+
 void suite_shot_tracks(void)
 {
+    StRows p2;
+    if (rows_open(&p2, 0x2e)) test_war_destroyer(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_servbot(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x22)) test_file_macros_22(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x10)) test_file_macros_10(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x13)) test_file_macros_13(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x36)) test_dir_move_36(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_viper_beam(&p2);
+    rows_close(&p2);
     StRows bison;
     if (rows_open(&bison, 0x26)) test_psycho_explosion_scale(&bison);
     rows_close(&bison);

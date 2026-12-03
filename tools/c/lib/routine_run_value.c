@@ -617,7 +617,7 @@ CalcVal routine_run_local_get(const RrLocal *l, CalcSym name)
     CalcSym base = base_name(name);
     CalcVal v;
     if ((l->work->foreign && calc_set_has(l->work->foreign, base)) || calc_set_has(l->work->poisoned, base)) return calc_none();
-    bool is_float = l->work->ftypes && name == base && smap_get(l->work->ftypes, base, NULL);
+    bool is_float = l->work->ftypes && smap_get(l->work->ftypes, base, NULL);
     if (calc_map_get(l->work->local, name, &v))
         return is_float && v.kind == CV_INT ? calc_f32((float)v.u.i) : v; /* C converts an integer stored in a Float */
     /* src/hit_work.c:92: a fresh effect work is cleared; a member of its own struct never written reads 0, or 0.0f for a

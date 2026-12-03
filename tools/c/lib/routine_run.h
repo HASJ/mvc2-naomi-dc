@@ -309,6 +309,7 @@ typedef struct RrViewStruct {
         CalcSym name;
         int64_t off;   /* byte offset in the struct */
         int64_t width; /* ROUTINE_RUN_WIDTH of an element */
+        bool scalar;   /* declared without [n]: view->name is its value, not an array */
     } m[8];
 } RrViewStruct;
 typedef struct RrOpaque {
@@ -391,7 +392,7 @@ struct RrWork {
     int32_t lists_pos;
     CalcMap *floats;      /* routine_run_float's w.__dict__["floats"]; NULL while it does not exist */
     bool zero_default;    /* _Zero: a missing field reads 0 through get (an effect work) */
-    const StrMap *ftypes; /* an effect's own work in a preview: its file's scalar Float members, held as floats */
+    const StrMap *ftypes; /* an effect's own work in a preview: its file's Float members and arrays, held as floats */
     const RrWorkOps *ops; /* NULL for a plain work */
     RrxWorkFx *fx;
 };

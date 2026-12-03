@@ -996,8 +996,11 @@ static bool rr_struct_view(CalcVal v)
     return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->vs && !strcmp(v.u.opaque->label, "struct_view");
 }
 
-/* view->member of a pointer to a struct laid over a work's fields: the member's elements, as a field view. */
-static RrStatus rr_struct_member(RrMachine *m, CalcVal v, const char *name, CalcVal *out)
+static RrStatus rr_field_view_get(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal *out);
+
+/* view->member of a pointer to a struct laid over a work's fields: the member's elements, as a field view (*scalar
+ * false), or the field view of a scalar member (*scalar true), whose element 0 is its value. */
+static RrStatus rr_struct_member_view(RrMachine *m, CalcVal v, const char *name, CalcVal *out, bool *scalar)
 {
     const RrViewStruct *vs = v.u.opaque->vs;
     for (size_t i = 0; i < vs->n; i++) {
@@ -1010,9 +1013,20 @@ static RrStatus rr_struct_member(RrMachine *m, CalcVal v, const char *name, Calc
         o->row += vs->m[i].off;
         o->width = vs->m[i].width;
         *out = routine_run_val_opaque(o);
+        *scalar = vs->m[i].scalar;
         return RS_OK;
     }
     return rr_unknown("a member the struct view does not have: %s", name);
+}
+
+/* view->member read: an array member is its field view; a scalar member is its value (src/pls2e_00.c:10-14
+ * PLS2E_00_W over spd, lw->anim_no). */
+static RrStatus rr_struct_member(RrMachine *m, CalcVal v, const char *name, CalcVal *out)
+{
+    bool scalar = false;
+    RrStatus st = rr_struct_member_view(m, v, name, out, &scalar);
+    if (st != RS_OK || !scalar) return st;
+    return rr_field_view_get(m, out->u.opaque, 0, out);
 }
 
 /* view->member[k] in an expression: the base of an index that may be a field view. */
@@ -1713,6 +1727,9 @@ CalcVal routine_run_cast(const CalcSym *words, size_t nwords, CalcVal v)
         int bits;
         bool is_signed;
         if (type_width(words[i], &bits, &is_signed)) {
+            /* A work pointer kept in a 32-bit integer keeps all its bits on the target, whose pointers are 32 bits
+             * (src/shl36_00.c:64 w->work3 = ( Sint32 )ew, read back as a pointer at :24) */
+            if (v.kind == CV_WORK && bits == 32) return v;
             return v.kind == CV_INT ? calc_int(routine_run_wrap(v.u.i, bits, is_signed)) : calc_none();
         }
     }
@@ -1790,8 +1807,38 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
             return rr_field_view_set(m, obj.u.opaque, idx.u.i, v);
         }
     }
+    /* view->member = v of a scalar member of a struct laid over a work's fields (src/pls2e_00.c:298 lw->anim_no = 0,
+     * PLS2E_00_W over spd at :10-14): its bytes in the field take it */
+    if (m->preview && target->kind == RX_MEM && target->a && target->a->kind == RX_ID &&
+        calc_map_get(vars, target->a->s, &obj) && rr_struct_view(obj)) {
+        CalcVal fv;
+        bool scalar = false;
+        if ((st = rr_struct_member_view(m, obj, target->s, &fv, &scalar)) != RS_OK) return st;
+        if (scalar) return routine_run_view_store(m, fv, calc_int(0), v);
+    }
+    /* view->member = v and view->member[k] = v of a struct laid over a work's own area (src/shl17_00.c:257-300
+     * SHL17_00_CV( ew )): the own members at its bytes take it */
+    if (m->preview && target->kind == RX_MEM && rr_own_view_base(m, target->a, vars, fn, &obj))
+        return rr_own_view_set(m, obj, target->s, -1, v);
+    if (m->preview && target->kind == RX_IDX && target->a->kind == RX_MEM &&
+        rr_own_view_base(m, target->a->a, vars, fn, &obj)) {
+        CalcVal idx;
+        if ((st = routine_run_ev(m, target->b, vars, fn, &idx)) != RS_OK) return st;
+        if (idx.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
+        return rr_own_view_set(m, obj, target->a->s, idx.u.i, v);
+    }
     if ((st = routine_run_key(m, target, vars, fn, &obj, &name)) != RS_OK) return st;
     return routine_run_write(m, obj, name, v);
+}
+
+bool rr_own_view_base(RrMachine *m, const RrExpr *e, CalcMap *vars, const CFunc *fn, CalcVal *view)
+{
+    if (!m->preview || !e) return false;
+    if (e->kind == RX_ID) return calc_map_get(vars, e->s, view) && rr_own_view(*view);
+    if (e->kind != RX_CALL || !e->a || e->a->kind != RX_ID) return false;
+    for (const char *c = e->a->s; *c; c++)
+        if (islower((unsigned char)*c)) return false;
+    return routine_run_ev(m, e, vars, fn, view) == RS_OK && rr_own_view(*view);
 }
 
 static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out)
@@ -1992,6 +2039,15 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
     }
     case RX_IDX: {
         const RrExpr *inner = n->a;
+        /* view->member[k] of a struct over a work's own area (src/shl17_00.c:257-300 cv->step[k]) */
+        if (m->preview && n->a->kind == RX_MEM) {
+            CalcVal view, iv;
+            if (rr_own_view_base(m, n->a->a, vars, fn, &view)) {
+                if ((st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
+                if (iv.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
+                return rr_own_view_elem(m, view, n->a->s, iv.u.i, out);
+            }
+        }
         /* view->member[k] of a struct view over a work's fields (shl33_02.c: trail->x[i]) */
         if (m->preview && rr_struct_member_expr(n->a, vars)) {
             CalcVal base, iv;

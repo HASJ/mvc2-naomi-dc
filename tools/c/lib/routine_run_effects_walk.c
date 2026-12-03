@@ -875,6 +875,27 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
     int32_t stop_lo = m->stop_lo, stop_hi = m->stop_hi;
     CalcVal flash_tick = m->flash_tick;
 
+    /* The move ended in an end call (pl_stand_ret, pl_jump_ret, pl_jump_ret2, pl_sjump_ret, pl_stop_stand_ret), which
+     * the run does not step: pl_act.c:47-109 picks the fighter's next action by its stance, flight, facing and
+     * stick, and pl_act_set (pl_act.c:1291-1306, act_st_set at :1215-1225) sets act_st, old_act_st, team_type,
+     * cancel_timer and routine_1..3 and its action's char_set the char_no. A flight goes on in the character's
+     * own main, which ends it on a timer (s_pl2e.c:283-290, pl_fly.c:103-108) the tail does not run either. So
+     * those fighter fields are unknown to a shot in the tail, and a shot that reads them is lost there. */
+    static const char *const after_end[] = {"char_no.w", "char_no.s", "char_no.b.grp", "char_no.b.no",
+                                            "act_st", "old_act_st", "team_type", "cancel_timer",
+                                            "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag"};
+    CalcSym added[sizeof after_end / sizeof after_end[0]];
+    size_t n_added = 0;
+    for (size_t i = 0; i < sizeof after_end / sizeof after_end[0]; i++) {
+        CalcSym s = calc_sym(after_end[i]);
+        CalcVal v = routine_run_work_get(m->fighter, s);
+        /* fly_flag 0 stays: only a flight's own routine sets it (s_pl2e.c:1829), and the fighter is not stepped. */
+        if (!strcmp(after_end[i], "fly_flag") && v.kind == CV_INT && v.u.i == 0) continue;
+        if (calc_set_has(m->fighter->poisoned, s)) continue;
+        calc_set_add(m->fighter->poisoned, s);
+        added[n_added++] = s;
+    }
+
     for (int32_t k = 0; k < RRX_TAIL_LIMIT && tracked_alive(fx); k++) {
         RrStatus st;
         m->tick = t + k;
@@ -936,6 +957,7 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
     m->stop_lo = stop_lo;
     m->stop_hi = stop_hi;
     m->flash_tick = flash_tick;
+    for (size_t i = 0; i < n_added; i++) calc_set_discard(m->fighter->poisoned, added[i]);
     m->tick = t;
 }
 

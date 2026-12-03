@@ -252,6 +252,7 @@ static RrViewStruct *rrx_view_struct(CalcArena *arena, const char *text, const c
             vs->m[vs->n].name = calc_sym(mn);
             vs->m[vs->n].off = off;
             vs->m[vs->n].width = ROUTINE_RUN_WIDTH(bits, !uns);
+            vs->m[vs->n].scalar = cnt == NULL;
             vs->n++;
             off += sz * n;
         }
@@ -518,36 +519,149 @@ static bool own_float(RrMachine *m, const RrOpaque *o, int64_t off, CalcVal *out
     return true;
 }
 
-RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVal *out)
+/* The view's member name, element idx (-1: the member itself, which must not be an array), and its byte offset. */
+static RrStatus own_view_at(const RrOpaque *o, const char *name, int64_t idx, const RrLayMember **vm_out, int64_t *off)
 {
-    const RrOpaque *o = view.u.opaque;
     const RrLayMember *vm = NULL;
     for (size_t i = 0; i < o->lay->n && !vm; i++)
         if (!strcmp(o->lay->m[i].name, name)) vm = &o->lay->m[i];
     if (!vm) return rr_unknown("a member the struct view does not have: %s", name);
-    if (vm->count != 1) return rr_unknown("an array of a struct over another work's own area: %s", name);
+    if (idx < 0 && vm->count != 1) return rr_unknown("an array of a struct over a work's own area used whole: %s", name);
+    if (idx >= vm->count) return rr_unknown("an index past the array of a struct over a work's own area: %s", name);
+    *vm_out = vm;
+    *off = vm->off + (idx < 0 ? 0 : idx) * vm->size;
+    return RS_OK;
+}
+
+RrStatus rr_own_view_elem(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal *out)
+{
+    const RrOpaque *o = view.u.opaque;
+    const RrLayMember *vm;
+    int64_t off;
+    RrStatus st = own_view_at(o, name, idx, &vm, &off);
+    if (st != RS_OK) return st;
     if (vm->kind == LAY_INT) {
         uint32_t bits;
-        if (!own_bytes(m, o, vm->off, vm->size, &bits))
-            return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+        if (!own_bytes(m, o, off, vm->size, &bits))
+            return rr_unknown("a member over a work's own area the run does not hold: %s", name);
         *out = calc_int(routine_run_wrap((int64_t)bits, routine_run_width_bits(vm->width), routine_run_width_signed(vm->width)));
         return RS_OK;
     }
     if (vm->kind == LAY_FLOAT) {
-        if (!own_float(m, o, vm->off, out))
-            return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+        if (!own_float(m, o, off, out))
+            return rr_unknown("a member over a work's own area the run does not hold: %s", name);
         return RS_OK;
     }
     if (vm->kind == LAY_VEC3) {
         RrScratch *v = routine_run_scratch_new(m->arena);
         v->vector = true;
         for (int a = 0; a < 3; a++)
-            if (!own_float(m, o, vm->off + 4 * a, &v->xyz[a]))
-                return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+            if (!own_float(m, o, off + 4 * a, &v->xyz[a]))
+                return rr_unknown("a member over a work's own area the run does not hold: %s", name);
         *out = routine_run_val_scratch(v);
         return RS_OK;
     }
-    return rr_unknown("a pointer of a struct over another work's own area: %s", name);
+    return rr_unknown("a pointer of a struct over a work's own area: %s", name);
+}
+
+RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVal *out)
+{
+    return rr_own_view_elem(m, view, name, -1, out);
+}
+
+/* The own member that holds the byte at off, and the key of its element there. */
+static const RrLayMember *own_member_at(const RrOpaque *o, int64_t off, StrBuf *key)
+{
+    for (size_t i = 0; i < o->own_lay->n; i++) {
+        const RrLayMember *c = &o->own_lay->m[i];
+        if (off < c->off || off >= c->off + c->size * c->count) continue;
+        if (c->count > 1) sb_printf(key, "%s[%d]", c->name, (int)((off - c->off) / c->size));
+        else sb_printf(key, "%s", c->name);
+        return c;
+    }
+    return NULL;
+}
+
+/* Store bits (or an unknown value, known false) in the bytes [off, off + size) of the own area's integer members. An
+ * element the store covers only in part keeps its other bytes, which must then be held. */
+static bool own_put_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t size, uint32_t bits, bool known)
+{
+    RrLocal *l = routine_run_local_new(m->arena, o->owner);
+    for (int64_t b = 0; b < size;) {
+        StrBuf key;
+        sb_init(&key);
+        const RrLayMember *om = own_member_at(o, off + b, &key);
+        if (!om || om->kind != LAY_INT) {
+            sb_free(&key);
+            return false;
+        }
+        int64_t start = om->off + (off + b - om->off) / om->size * om->size; /* the element's first byte */
+        CalcSym k = calc_sym(key.s);
+        sb_free(&key);
+        bool whole = start >= off && start + om->size <= off + size;
+        CalcVal old = whole ? calc_int(0) : routine_run_local_get(l, k);
+        if (!whole && known && old.kind != CV_INT) return false;
+        uint64_t e = old.kind == CV_INT ? (uint64_t)old.u.i : 0;
+        for (int64_t j = 0; j < om->size; j++) {
+            int64_t at = start + j;
+            if (at < off || at >= off + size) continue;
+            e &= ~((uint64_t)0xff << (8 * j));
+            e |= (uint64_t)((bits >> (8 * (at - off))) & 0xff) << (8 * j);
+        }
+        routine_run_local_set(l, k, known ? calc_int((int64_t)e) : calc_none());
+        b = start + om->size - off;
+    }
+    return true;
+}
+
+/* A Float stored at off: in the own Float member there, or in four bytes of integer members. */
+static bool own_put_float(RrMachine *m, const RrOpaque *o, int64_t off, CalcVal v)
+{
+    StrBuf key;
+    sb_init(&key);
+    const RrLayMember *om = own_member_at(o, off, &key);
+    if (om && om->kind == LAY_FLOAT && (off - om->off) % 4 == 0) {
+        if (v.kind == CV_INT) v = calc_f32((float)v.u.i);
+        if (v.kind == CV_DBL) v = calc_f32((float)v.u.d);
+        calc_map_set(o->owner->local, calc_sym(key.s), v.kind == CV_F32 ? v : calc_none());
+        sb_free(&key);
+        return true;
+    }
+    sb_free(&key);
+    uint32_t bits = 0;
+    bool known = v.kind == CV_F32 || v.kind == CV_DBL || v.kind == CV_INT;
+    if (known) {
+        float f = v.kind == CV_F32 ? v.u.f : v.kind == CV_DBL ? (float)v.u.d : (float)v.u.i;
+        memcpy(&bits, &f, sizeof bits);
+    }
+    return own_put_bytes(m, o, off, 4, bits, known);
+}
+
+RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal v)
+{
+    const RrOpaque *o = view.u.opaque;
+    const RrLayMember *vm;
+    int64_t off;
+    RrStatus st = own_view_at(o, name, idx, &vm, &off);
+    if (st != RS_OK) return st;
+    bool ok = false;
+    if (vm->kind == LAY_INT) {
+        if (v.kind == CV_F32 || v.kind == CV_DBL) { /* C converts a float stored in an integer toward zero */
+            double d = v.kind == CV_F32 ? v.u.f : v.u.d;
+            if (!(d > -2147483649.0 && d < 4294967296.0)) return rr_unknown("a float out of an integer's range");
+            v = calc_int((int64_t)d);
+        }
+        ok = own_put_bytes(m, o, off, vm->size, v.kind == CV_INT ? (uint32_t)v.u.i : 0, v.kind == CV_INT);
+    } else if (vm->kind == LAY_FLOAT) {
+        ok = own_put_float(m, o, off, v);
+    } else if (vm->kind == LAY_VEC3) {
+        if (v.kind != CV_SCRATCH || !v.u.scratch->vector) return rr_unknown("a VEC3 store over a work's own area: %s", name);
+        ok = true;
+        for (int a = 0; a < 3 && ok; a++) ok = own_put_float(m, o, off + 4 * a, v.u.scratch->xyz[a]);
+    } else {
+        return rr_unknown("a pointer store over a work's own area: %s", name);
+    }
+    return ok ? RS_OK : rr_unknown("a store over a work's own area the run does not lay out: %s", name);
 }
 
 /* int_tables as C reads them, for a preview: a table declared [A][B] whose initializer lists A * B values without
@@ -748,7 +862,7 @@ const RrxFile *routine_run_effects_file(const char *stem)
     }
     pyre_iter_free(it);
     smap_init(&f->ftypes);
-    it = pyre_finditer(pyre_cached("^\\s*Float\\s+(\\w+)\\s*;", PYRE_M), text, 0, PYRE_END);
+    it = pyre_finditer(pyre_cached("^\\s*Float\\s+(\\w+)\\s*(?:\\[[^\\]]*\\])?\\s*;", PYRE_M), text, 0, PYRE_END);
     while ((m = pyre_iter_next(it)) != NULL) {
         char *name = pyre_m_group(m, 1);
         if (!smap_get(&f->ltypes, name, NULL)) smap_set(&f->ftypes, name, smap_val_i(1));
@@ -1722,6 +1836,26 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
     rrx_mark_lost_neighbours(fx, w);
     rrx_unlink(fx, w);
     rrx_refresh(m, fx);
+    if (m->preview) {
+        /* A lost work is not stepped any more, yet in the game it goes on running (or is freed, and work_get2 hands its
+         * memory to the next work and zeroes it, src/hit_work.c:92-93): what it holds from now on is unknown, so a work
+         * that reads it through a pointer (src/pls1f_00.c:364-380 type 2 reads its ef_w's routine_0 and routine_1) is
+         * lost too, for the field it reads. */
+        RrWork *ws[2] = {w, w->fx ? w->fx->own : NULL};
+        for (int i = 0; i < 2; i++) {
+            CalcSym k;
+            if (!ws[i]) continue;
+            for (size_t it = 0; calc_map_next(ws[i]->fields, &it, &k, NULL);) calc_set_add(ws[i]->poisoned, k);
+            if (ws[i]->floats)
+                for (size_t it = 0; calc_map_next(ws[i]->floats, &it, &k, NULL);) calc_set_add(ws[i]->poisoned, k);
+            if (ws[i]->local)
+                for (size_t it = 0; calc_map_next(ws[i]->local, &it, &k, NULL);) {
+                    const char *br = strchr(k, '['); /* an array element "name[k]": its member is name */
+                    calc_set_add(ws[i]->poisoned, br ? calc_sym_n(k, (size_t)(br - k)) : k);
+                }
+            ws[i]->zero_default = false;
+        }
+    }
 }
 
 /* ---- shot tracks (preview only) ---- */

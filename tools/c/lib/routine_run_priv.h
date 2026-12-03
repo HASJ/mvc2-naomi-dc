@@ -74,6 +74,11 @@ bool rr_own_view(CalcVal v);
 /* view->name read through the own member at the same byte offset: an integer, a Float or a VEC3 (a vector scratch).
  * RS_UNKNOWN naming the member when the own area has none of that size and kind there. */
 RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVal *out);
+/* view->name[idx] (idx -1: view->name) read, and stored through the own members at its bytes. */
+RrStatus rr_own_view_elem(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal *out);
+RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal v);
+/* routine_run_machine.c: e is a variable holding an own_view, or an upper-case macro call that makes one; *view is it. */
+bool rr_own_view_base(RrMachine *m, const RrExpr *e, CalcMap *vars, const CFunc *fn, CalcVal *view);
 
 /* ---- routine_run_run.c ---- */
 

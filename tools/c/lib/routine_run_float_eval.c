@@ -494,8 +494,9 @@ static bool corner_float_member(const RrExpr *n)
 static bool preview_trig_expr(const RrExpr *n)
 {
     if (!n) return false;
+    /* nlSin and nlCos, and nlArcTan( Float x ), which takes a float (src/lib/libnaomi/nlmath.c:86) */
     if (n->kind == RX_CALL && n->a && n->a->kind == RX_ID && n->n == 1 &&
-        (!strcmp(n->a->s, "nlSin") || !strcmp(n->a->s, "nlCos"))) return true;
+        (!strcmp(n->a->s, "nlSin") || !strcmp(n->a->s, "nlCos") || !strcmp(n->a->s, "nlArcTan"))) return true;
     if (preview_trig_expr(n->a) || preview_trig_expr(n->b) || preview_trig_expr(n->c)) return true;
     for (size_t i = 0; i < n->n; i++) if (preview_trig_expr(n->items[i])) return true;
     return false;
@@ -1194,6 +1195,17 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_int(preview_arctan2(yf, xf));
         return RS_OK;
     }
+    /* src/lib/libnaomi/nlmath.c:86-127 nlArcTan( Float x ), the angle preview_arctan follows (src/shl17_03.c:263,279) */
+    if (m->preview && !strcmp(name, "nlArcTan") && n->n == 1) {
+        CalcVal x;
+        if ((st = fe_ev(e, n->items[0], &x)) != RS_OK) return st;
+        if (x.kind == CV_NONE) { *out = calc_none(); return RS_OK; }
+        if (!routine_run_is_num(x)) return rr_unknown("nlArcTan of a value that is not a number");
+        float xf = (float)as_float(x);
+        if (!isfinite(xf)) return rr_unknown("nlArcTan of a value that is not finite");
+        *out = calc_int(preview_arctan(xf));
+        return RS_OK;
+    }
     if (m->preview && !strcmp(name, "fabs") && n->n == 1) {
         CalcVal v;
         if ((st = fe_ev(e, n->items[0], &v)) != RS_OK) return st;
@@ -1463,6 +1475,11 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
         st = preview_vector_copy(m,e->fn) && lhs->a->kind == RX_IDX ?
             fe_ev(e,lhs->a,&obj) : routine_run_ev(m,lhs->a,e->vars,e->fn,&obj);
         if (st != RS_OK) return st;
+        if (m->preview && rr_own_view(obj)) { /* a struct over a work's own area (src/shl17_00.c:257-300) */
+            if ((st = rr_own_view_set(m, obj, name, -1, v)) != RS_OK) return st;
+            *out = v;
+            return RS_OK;
+        }
         if (obj.kind == CV_NONE && lhs->a->kind == RX_ID && calc_map_get(e->vars, lhs->a->s, NULL)) {
             *out = v;
             return RS_OK;
@@ -1573,6 +1590,15 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
     }
     if (lhs->kind == RX_IDX) {
         CalcVal vec;
+        if (m->preview && lhs->a->kind == RX_MEM && rr_own_view_base(m, lhs->a->a, e->vars, e->fn, &vec)) {
+            /* view->member[k] = v over a work's own area (src/shl17_00.c:257-300 cv->step[k]) */
+            CalcVal idx;
+            if ((st = fe_ev(e, lhs->b, &idx)) != RS_OK) return st;
+            if (idx.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
+            if ((st = rr_own_view_set(m, vec, lhs->a->s, idx.u.i, v)) != RS_OK) return st;
+            *out = v;
+            return RS_OK;
+        }
         if (preview_vector_copy(m,e->fn) && lhs->a->kind == RX_ID &&
             calc_map_get(e->vars,lhs->a->s,&vec) && vec.kind == CV_SCRATCH &&
             vec.u.scratch->vec_array[0]) {
@@ -1617,6 +1643,14 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             return RS_OK;
         }
         if ((st = routine_run_key(m, lhs, e->vars, e->fn, &obj, &name)) != RS_OK) return st;
+        if (m->preview && obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work->ftypes && strchr(name, '[') &&
+            smap_get(obj.u.local->work->ftypes, calc_sym_n(name, (size_t)(strchr(name, '[') - name)), NULL)) {
+            /* an element of a Float array of an effect's own struct keeps the f32 C stores, not an integer */
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local, calc_sym(name), v);
+            *out = v;
+            return RS_OK;
+        }
         if (rocket_work_float(m,obj,name)) {
             if (v.kind != CV_NONE && (st = to_f32_val(v,&v)) != RS_OK) return st;
             calc_map_set(obj.u.local->work->local,calc_sym(name),v);
@@ -1852,6 +1886,25 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (is) {
             if (!calc_intmap_get(arr->items, idx, out)) *out = calc_none();
             return RS_OK;
+        }
+        if (m->preview && n->a->kind == RX_MEM) {
+            CalcVal view;
+            if (rr_own_view_base(m, n->a->a, e->vars, e->fn, &view)) {
+                /* view->member[k] over a work's own area (src/shl17_00.c:257-300 cv->step[k]) */
+                if ((st = fe_ev(e, n->b, &iv)) != RS_OK) return st;
+                if (iv.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
+                return rr_own_view_elem(m, view, n->a->s, iv.u.i, out);
+            }
+            CalcVal owner;
+            if (fe_ev(e, n->a->a, &owner) == RS_OK && owner.kind == CV_LOCAL && owner.u.local &&
+                owner.u.local->work->ftypes && smap_get(owner.u.local->work->ftypes, n->a->s, NULL)) {
+                /* an element of a Float array of an effect's own struct (routine_run_local_get) */
+                CalcVal obj;
+                CalcSym key;
+                if ((st = routine_run_key(m, n, e->vars, e->fn, &obj, &key)) != RS_OK) return st;
+                *out = obj.kind == CV_LOCAL ? routine_run_local_get(obj.u.local, key) : calc_none();
+                return RS_OK;
+            }
         }
         /* Integer array field in an effect LOCAL_W whose name collides with a PLAYER_WORK float field
          * (e.g. SHL08_01_LOCAL_W::pos[2], src/shl08_01.c:169): delegate to the integer key/read path. */
@@ -2121,6 +2174,17 @@ static RrStatus c_dir_spd_move(const RrCall *self, RrMachine *m, RrWork *w,
     return RS_OK;
 }
 
+
+/* src/o_sub1.c:223-232: dir_move of a live effect work moving itself (src/shl16_01.c:136, src/pls36_03.c:129), as
+ * rrf_preview_dir_move steps it for the fighter's own cases. */
+static RrStatus c_dir_move(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *a, size_t n, CalcVal *out)
+{
+    (void)self;
+    if (!m->preview || !w->fx || !w->fx->linked || n != 2 || a[0].kind != CV_WORK || a[0].u.work != w)
+        return rr_unknown("a dir_move of a work the run does not hold");
+    *out = calc_none();
+    return rrf_preview_dir_move(m, a[0], a[1]);
+}
 static RrStatus ground(RrMachine *m, RrWork *w, CalcVal *out)
 {
     *out = rrf_fget(m, w, "ground_y");
@@ -2698,6 +2762,7 @@ void routine_run_float_install(RrHooks *h)
     calc_set_update(h->float_fields, rrf_float_members());
     routine_run_hooks_set_call(h, "pl_land_ck", c_land_ck, NULL);
     routine_run_hooks_set_call(h, "dir_spd_move", c_dir_spd_move, NULL);
+    routine_run_hooks_set_call(h, "dir_move", c_dir_move, NULL);
     routine_run_hooks_set_call(h, "pl_jump_move", c_preview_jump_move, NULL);
     routine_run_hooks_set_call(h, "ground_ck", c_preview_ground_ck, NULL);
     routine_run_hooks_set_call(h, "pl_far_ck", c_preview_far_ck, NULL);

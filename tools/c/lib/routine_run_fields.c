@@ -757,6 +757,171 @@ char *routine_run_expand_stmts2_macro(char *text, const char *macro)
     return rr_expand_stmts_macro(text, macro, 2);
 }
 
+/* The other function-like macros a shot file defines for itself, expanded at their calls as the C preprocessor does
+ * (C99 6.10.3: each parameter replaced by the argument's text): an expression macro (src/pls1f_00.c:66-67
+ * PLS1F_00_ELEM0, src/shl13_00.c:8 DEG_ANG, src/pls10_05.c:17 PLS10_05_ANG) becomes "( body )" in place; a statement
+ * macro (src/shl22_00.c:28-32 SHL22_00_FLY, src/pls10_00.c:24-27 PLS10_00_POS, src/shl14_00.c:21-22 SHL14_00_MOVE,
+ * src/pls10_03.c:13 PLS10_03_SAVE) becomes "{ body ; }" in place of "NAME( args ) ;". A macro that is a pointer cast
+ * of a work field (`( ( T * )&( w )->obj_mtx )`, `( *( T ** )&( w )->ef_w )`, src/shl36_00.c:24 SHL36_00_HEAD) stays a
+ * call: the run models those as views of the work. So does a body with # or ##, and a statement macro called where no
+ * ";" follows. The define lines are blanked and the newlines of a call that spans lines follow its expansion, so the
+ * routines' line numbers do not move. */
+typedef struct RrFileMacro {
+    char *name, *body;
+    char *params[6];
+    int count;
+    bool stmt;
+} RrFileMacro;
+
+/* The end of a call's argument list from just after "(": the arguments' starts and ends at depth 0 commas. */
+static const char *rr_macro_args(const char *s, const char **as, const char **ae, int max, int *n)
+{
+    int depth = 0;
+    *n = 0;
+    as[0] = s;
+    for (; *s; s++) {
+        if (*s == '(' || *s == '[' || *s == '{') depth++;
+        else if ((*s == ')' || *s == ']' || *s == '}') && depth) depth--;
+        else if (*s == ')' || (*s == ',' && !depth)) {
+            if (*n >= max) return NULL;
+            ae[(*n)++] = s;
+            if (*s == ')') return s + 1;
+            as[*n] = s + 1;
+        } else if (*s == '"' || *s == '\'') return NULL;
+    }
+    return NULL;
+}
+
+static bool rr_macro_is_view(const char *body)
+{
+    /* ( ( T * ... or ( *( T ** ... : a pointer cast, which the run reads as a view; except a work pointer a field keeps,
+     * ( ( PLAYER_WORK * )( w )->work3 ) (src/shl36_00.c:24,64 SHL36_00_HEAD), which is the value the field holds */
+    PyReMatch *mm = pyre_search(pyre_cached("^\\s*\\(\\s*\\*?\\s*\\(\\s*\\w+\\s*\\*", 0), body, 0, PYRE_END);
+    PyReMatch *wk = pyre_search(pyre_cached("^\\s*\\(\\s*\\(\\s*PLAYER_WORK\\s*\\*\\s*\\)\\s*\\(\\s*\\w+\\s*\\)\\s*->\\s*\\w+\\s*\\)\\s*$", 0),
+                                body, 0, PYRE_END);
+    bool view = mm && !wk;
+    if (mm) pyre_match_free(mm);
+    if (wk) pyre_match_free(wk);
+    return view;
+}
+
+static char *rr_expand_file_macros(char *text)
+{
+    VEC(RrFileMacro) macs = {0};
+    StrBuf out;
+    /* the macros, with their define lines blanked */
+    for (char *p = text; (p = strstr(p, "#define")) != NULL; p += 7) {
+        char *q = p + 7, *nm, *end;
+        RrFileMacro mac = {0};
+        bool ok = true;
+        if (p != text && p[-1] != '\n' && p[-1] != ' ' && p[-1] != '\t') continue;
+        while (*q == ' ' || *q == '\t') q++;
+        nm = q;
+        while (rr_ident_ch(*q)) q++;
+        if (q == nm || *q != '(') continue; /* object-like, or not a define C reads as function-like */
+        q++;
+        for (;;) {
+            char *ps;
+            while (*q == ' ' || *q == '\t') q++;
+            ps = q;
+            while (rr_ident_ch(*q)) q++;
+            if (q == ps || mac.count == 6) { ok = false; break; }
+            mac.params[mac.count++] = util_xstrndup(ps, (size_t)(q - ps));
+            while (*q == ' ' || *q == '\t') q++;
+            if (*q == ',') { q++; continue; }
+            if (*q == ')') { q++; break; }
+            ok = false;
+            break;
+        }
+        StrBuf body;
+        sb_init(&body);
+        end = q;
+        while (*end && *end != '\n') {
+            if (*end == '\\' && end[1] == '\n') { sb_putc(&body, ' '); end += 2; continue; }
+            if (*end == '\\' && end[1] == '\r' && end[2] == '\n') { sb_putc(&body, ' '); end += 3; continue; }
+            if (*end != '\r') sb_putc(&body, *end == '\t' ? ' ' : *end);
+            end++;
+        }
+        mac.body = sb_take(&body);
+        mac.name = util_xstrndup(nm, (size_t)(strlen(nm) - strlen(strchr(nm, '('))));
+        if (ok && (strchr(mac.body, '#') || rr_macro_is_view(mac.body))) ok = false;
+        if (ok) {
+            const char *b = mac.body;
+            while (*b == ' ') b++;
+            mac.stmt = strchr(mac.body, ';') || *b == '{' || (!strncmp(b, "if", 2) && !rr_ident_ch(b[2]));
+            for (char *c = p; c < end; c++)
+                if (*c != '\n') *c = ' ';
+            VEC_PUSH(&macs, mac);
+        } else {
+            for (int j = 0; j < mac.count; j++) free(mac.params[j]);
+            free(mac.body);
+            free(mac.name);
+        }
+    }
+    if (!macs.n) return text;
+    /* the calls; a body that calls another of the file's macros is expanded on the next pass */
+    for (int pass = 0; pass < 4; pass++) {
+        bool changed = false;
+        sb_init(&out);
+        for (char *p = text; *p;) {
+            const RrFileMacro *hit = NULL;
+            if (rr_ident_ch(*p) && (p == text || !rr_ident_ch(p[-1])))
+                for (size_t i = 0; i < macs.n && !hit; i++) {
+                    size_t ml = strlen(macs.v[i].name);
+                    if (!strncmp(p, macs.v[i].name, ml) && !rr_ident_ch(p[ml])) hit = &macs.v[i];
+                }
+            if (!hit) { sb_putc(&out, *p++); continue; }
+            const char *c = p + strlen(hit->name), *as[6], *ae[6], *after;
+            int n = 0, lines = 0;
+            while (*c == ' ' || *c == '\t') c++;
+            after = *c == '(' ? rr_macro_args(c + 1, as, ae, 6, &n) : NULL;
+            if (after && n == 1 && hit->count == 1 && ae[0] == as[0]) after = NULL;
+            if (after && n != hit->count) after = NULL;
+            if (after && hit->stmt) {
+                while (*after == ' ' || *after == '\t') after++;
+                if (*after != ';') after = NULL;
+                else after++;
+            }
+            if (!after) {
+                size_t ml = strlen(hit->name);
+                sb_putn(&out, p, ml);
+                p += ml;
+                continue;
+            }
+            for (const char *t = p; t < after; t++) lines += *t == '\n';
+            sb_putn(&out, hit->stmt ? "{ " : "( ", 2);
+            for (const char *b = hit->body; *b;) {
+                bool replaced = false;
+                if (rr_ident_ch(*b) && (b == hit->body || !rr_ident_ch(b[-1])))
+                    for (int j = 0; j < hit->count; j++) {
+                        size_t pl = strlen(hit->params[j]);
+                        if (!strncmp(b, hit->params[j], pl) && !rr_ident_ch(b[pl])) {
+                            for (const char *t = as[j]; t < ae[j]; t++) sb_putc(&out, *t == '\n' || *t == '\r' ? ' ' : *t);
+                            b += pl;
+                            replaced = true;
+                            break;
+                        }
+                    }
+                if (!replaced) sb_putc(&out, *b++);
+            }
+            sb_putn(&out, hit->stmt ? " ; }" : " )", hit->stmt ? 4 : 2);
+            while (lines--) sb_putc(&out, '\n');
+            p = (char *)after;
+            changed = true;
+        }
+        free(text);
+        text = sb_take(&out);
+        if (!changed) break;
+    }
+    for (size_t i = 0; i < macs.n; i++) {
+        for (int j = 0; j < macs.v[i].count; j++) free(macs.v[i].params[j]);
+        free(macs.v[i].body);
+        free(macs.v[i].name);
+    }
+    VEC_FREE(&macs);
+    return text;
+}
+
 const RrShotSrc *routine_run_shot_src(const char *stem)
 {
     static StrMap cache;
@@ -793,6 +958,7 @@ const RrShotSrc *routine_run_shot_src(const char *stem)
     /* The copy macros of every shot file (shl28_00.c:23-33, shl05_03.c:9-21, pls37_00.c:108-119, ...). */
     text = rr_expand_copy_macros(text);
     if (!strcmp(stem, "shl30_01")) text = rr_expand_stmts_macro(text, "SHL30_01_CHAR_SET", 3);
+    text = rr_expand_file_macros(text);
     src = util_xmalloc(sizeof *src);
     src->funcs = csrc_parse_functions(text);
     smap_init(&src->tabs);
