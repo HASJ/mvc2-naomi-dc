@@ -430,15 +430,17 @@ CalcVal routine_run_work_get(const RrWork *w, CalcSym name)
 {
     CalcVal v;
     if (calc_map_get(w->fields, name, &v)) return v;
-    /* include/pl_work.h:18-22: CHAR_NO union views (.w, .s, .b.grp, .b.no). */
-    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s")) {
+    /* include/pl_work.h:18-22: CHAR_NO union views (.w, .s, .b.grp, .b.no). The whole union, read to be copied
+     * (src/shl38_00.c:47 SHL38_00_LW( ew )->char_no = pl_w->char_no), is its halfword .w. */
+    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s") || !strcmp(name, "char_no")) {
+        bool sgn = !strcmp(name, "char_no.s");
         CalcVal wv = calc_none(), grp = calc_none(), no = calc_none();
         if (calc_map_get(w->fields, calc_sym("char_no.w"), &wv) && wv.kind == CV_INT)
-            return calc_int(routine_run_wrap(wv.u.i, 16, name[8] == 's'));
+            return calc_int(routine_run_wrap(wv.u.i, 16, sgn));
         if (calc_map_get(w->fields, calc_sym("char_no.b.grp"), &grp) && grp.kind == CV_INT &&
             calc_map_get(w->fields, calc_sym("char_no.b.no"), &no) && no.kind == CV_INT) {
             int64_t raw = ((grp.u.i & 0xff) << 8) | (no.u.i & 0xff);
-            return calc_int(routine_run_wrap(raw, 16, name[8] == 's'));
+            return calc_int(routine_run_wrap(raw, 16, sgn));
         }
     }
     return w->zero_default ? calc_int(0) : calc_none();
@@ -654,19 +656,24 @@ void routine_run_local_set(RrLocal *l, CalcSym name, CalcVal v)
         v = calc_int(routine_run_wrap(v.u.i, routine_run_width_bits(t), routine_run_width_signed(t)));
     CalcVal stored = v.kind == CV_INT ? v : calc_none();
     calc_map_set(l->work->local, name, stored);
-    /* include/pl_work.h:18-22: keep CHAR_NO union views (.w, .s, .b.grp, .b.no) synced on local structs. */
-    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s")) {
+    /* include/pl_work.h:18-22: keep CHAR_NO union views (.w, .s, .b.grp, .b.no) synced on local structs. A char_no
+     * member with no integer width is the union itself (a CHAR_NO, src/shl38_00.c:11; every other char_no member is a
+     * Uint8 to Uint32), whose whole value is its halfword .w: a copy of it (src/shl38_00.c:47,65) writes every view. */
+    bool whole = !width_of(l->work->ltypes, "char_no", NULL);
+    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s") || (whole && !strcmp(name, "char_no"))) {
         if (stored.kind == CV_INT) {
             int64_t w = routine_run_wrap(stored.u.i, 16, false);
             calc_map_set(l->work->local, calc_sym("char_no.w"), calc_int(w));
             calc_map_set(l->work->local, calc_sym("char_no.s"), calc_int(routine_run_wrap(w, 16, true)));
             calc_map_set(l->work->local, calc_sym("char_no.b.no"), calc_int(w & 0xff));
             calc_map_set(l->work->local, calc_sym("char_no.b.grp"), calc_int((w >> 8) & 0xff));
+            if (whole) calc_map_set(l->work->local, calc_sym("char_no"), calc_int(w));
         } else {
             calc_map_set(l->work->local, calc_sym("char_no.w"), calc_none());
             calc_map_set(l->work->local, calc_sym("char_no.s"), calc_none());
             calc_map_set(l->work->local, calc_sym("char_no.b.no"), calc_none());
             calc_map_set(l->work->local, calc_sym("char_no.b.grp"), calc_none());
+            if (whole) calc_map_set(l->work->local, calc_sym("char_no"), calc_none());
         }
     } else if (!strcmp(name, "char_no.b.grp") || !strcmp(name, "char_no.b.no")) {
         CalcVal grp = calc_none(), no = calc_none();
@@ -676,9 +683,11 @@ void routine_run_local_set(RrLocal *l, CalcSym name, CalcVal v)
             int64_t w = ((grp.u.i & 0xff) << 8) | (no.u.i & 0xff);
             calc_map_set(l->work->local, calc_sym("char_no.w"), calc_int(w));
             calc_map_set(l->work->local, calc_sym("char_no.s"), calc_int(routine_run_wrap(w, 16, true)));
+            if (whole) calc_map_set(l->work->local, calc_sym("char_no"), calc_int(w));
         } else {
             calc_map_set(l->work->local, calc_sym("char_no.w"), calc_none());
             calc_map_set(l->work->local, calc_sym("char_no.s"), calc_none());
+            if (whole) calc_map_set(l->work->local, calc_sym("char_no"), calc_none());
         }
     }
 }

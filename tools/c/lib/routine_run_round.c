@@ -14,8 +14,11 @@
  *
  * So an entry of the table is used for a character only when no function of the character's own file that its entrance
  * or its main reaches, and no effect file that they or pl_char_init start for it, writes a member of that name
- * (rr_round_written) with anything but the round-start value 0 itself. The common code between round start and the first action (pl_main.c:179-212 and pl_act.c's
- * act_stand, act_walk, act_jump and pl_act_set) is checked by hand for each entry, in its comment. */
+ * (rr_round_written) with anything but the entry's round-start value: a write of 0 keeps an entry whose value is 0.
+ * The common code between round start and the first action (pl_main.c:179-212 and pl_act.c's
+ * act_stand, act_walk, act_jump and pl_act_set) is checked by hand for each entry, in its comment. An entry marked by_hand
+ * is not scanned: the character's own code writes it before the first action only in a way the scan cannot tell keeps
+ * the round-start value (a countdown that stops at 0), and its comment cites each of those writes. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,10 +30,12 @@
 
 typedef struct RrRoundEntry {
     bool local;      /* a member of the character's tlocal struct, else a field of the fighter's work */
-    int char_id;     /* the character whose tlocal struct has the member; -1 for a work field */
+    int char_id;     /* the character whose tlocal struct has the member, or whose work field it is; -1 for every one */
     const char *name;
     int64_t value;
-    const char *also[2]; /* members the value is computed from: the entry is used only when no one of them is written either */
+    const char *also[2]; /* members the value is computed from, with the same round-start value: the entry is used only
+                          * when no one of them is written either */
+    bool by_hand;    /* the character's own code is checked by hand in the comment, not by rr_round_written */
 } RrRoundEntry;
 
 static const RrRoundEntry rr_round_table[] = {
@@ -38,33 +43,71 @@ static const RrRoundEntry rr_round_table[] = {
      * write it: pl_act.c writes it only in escape and win (src/pl_act.c:531,545,1687). Read by shl07_00_init
      * (src/shl07_00.c:64) after Berserker Barrage X, which never sets it (src/s_pl07.c, the special barrage writes it at
      * src/s_pl07.c:1906-1924). */
-    {false, -1, "type", 0, {NULL, NULL}},
+    {false, -1, "type", 0, {NULL, NULL}, false},
     /* PL25_LOCAL_W.flame_no (include/pl25_def.h:12) is 0 by tlocal_clear (src/pl_sub.c:408,433-436); only Yoga Inferno
      * changes it (src/s_pl25.c:1849-1850), and shl25_04_init reads it (src/shl25_04.c:75,106). */
-    {true, 0x25, "flame_no", 0, {NULL, NULL}},
+    {true, 0x25, "flame_no", 0, {NULL, NULL}, false},
     /* PL35_LOCAL_W.shot_no (include/pl35_def.h:54) is 0 by tlocal_clear (src/pl_sub.c:408,433-436); only shot_init of
      * the heavy normals counts it (src/s_pl35.c:1963-1967), and shl35_04 compares its own copy with it
      * (src/shl35_04.c:1628,1887). */
-    {true, 0x35, "shot_no", 0, {NULL, NULL}},
+    {true, 0x35, "shot_no", 0, {NULL, NULL}, false},
     /* PL13_LOCAL_W.mille_shot_flag (include/pl13_def.h:52) is 0 by tlocal_clear (src/pl_sub.c:408,433-436); only the
      * Mille Fantomes effect sets it (ef_mille_init, src/shl13_00.c:632-646) and clears it (ef_mille_end and
      * ef_mille_vanish, src/shl13_00.c:2628-2658). Read by the Fantome effects (src/shl13_00.c:790,863,2837). */
-    {true, 0x13, "mille_shot_flag", 0, {NULL, NULL}},
+    {true, 0x13, "mille_shot_flag", 0, {NULL, NULL}, false},
     /* pl_w->speed_up_flag (include/pl_work.h:221, offset 0x200) and the two timers it is made from (include/pl_work.h:356-357,
      * 0x3ea and 0x3ec) are 0 by pl_work_init's memset( &act_st, 0, 0x238 ) (src/pl_sub.c:354, act_st at 0x1d0);
      * pl_move_fight makes the flag again from the timers every frame (src/pl_main.c:285-288). Of the common code only
      * pl_dmg.c writes them (speed_up_set, src/pl_dmg.c:2607-2615, which nothing calls, and the clears at :2571,2585); the
      * characters that set a timer do it in their own file (src/s_pl07.c:2714-2715, src/s_pl0a.c:364, src/s_pl31.c:1539,
      * src/s_pl39.c:2682). Read by shl09_00_move (src/shl09_00.c:188). */
-    {false, -1, "speed_up_flag", 0, {"speed_up_timer", "speed_plus_timer"}},
+    {false, -1, "speed_up_flag", 0, {"speed_up_timer", "speed_plus_timer"}, false},
     /* PL2F_LOCAL_W.elem (include/pl2f_def.h) is 0 by tlocal_clear (src/pl_sub.c:408,433-436); only the element
      * install sets it (src/s_pl2f.c:1680), and pl2f_main's elem_cnt sets it back to 0 when the element runs out
      * (src/s_pl2f.c:361,373-376). Read by shl2f_00_init (src/shl2f_00.c:90). */
-    {true, 0x2f, "elem", 0, {NULL, NULL}},
+    {true, 0x2f, "elem", 0, {NULL, NULL}, false},
+    /* pl_w->team_no (include/pl_work.h:371) is the player's place in the team, 0 on point: the point starts the match
+     * with 0 (pl_work_clear_1p and _2p, src/pl_sub.c:127-133,146-152; vs_sys_init, src/vs_sys.c:68-73, with the point's
+     * team_order 0, src/s_play.c:106). The fighter of a preview that is not an assist's is on point. Only a change
+     * writes it again (src/pl_team.c:434-436,570-572,705-709,735,780-795,825-826,919-925,1015-1016 and
+     * src/pl_sub.c:278-279), and a change comes from the player's tag or assist input (src/pl_com.c:607) or from the
+     * point's KO, which a still opponent does not give. Read by shl11_01_a_move (src/shl11_01.c:164) and
+     * shl1f_03_scrap_move (src/shl1f_03.c:298). After the move's end the player may tag: rrx_shot_tail
+     * (routine_run_effects_walk.c) makes it unknown there. */
+    {false, -1, "team_no", 0, {NULL, NULL}, false},
+    /* pl_w->be_flag (include/pl_work.h:39) is set while the work is in the fight: pl_init sets it to 1 on the point
+     * (src/pl_sub.c:171). Of the common code only a change clears it on the player who leaves (pl_change_out,
+     * src/pl_sub.c:455-457, from the change actions at src/pl_main.c:1505-1508 and src/pl_team.c:1018-1021; the KO
+     * change, src/pl_sub.c:266-269; the team changes, src/pl_team.c:785,789), and a change comes from the player's input
+     * or the point's KO, as for team_no. Read by pls0a_02_move (src/pls0a_02.c:98). After the move's end the player may
+     * tag: rrx_shot_tail (routine_run_effects_walk.c) makes it unknown there. */
+    {false, -1, "be_flag", 1, {NULL, NULL}, false},
+    /* Rogue's stolen power: PL0A_LOCAL_W.power_type and glow_timer (include/pl0a_def.h:46-58) and the powers' timers
+     * pl_w->tlocal[TM_POWER_1..TM_WAIT] = tlocal[11..19] (include/pl0a_def.h:35-43) are 0 by tlocal_clear
+     * (src/pl_sub.c:408,433-436); the round-start effect pls0a_01 (src/pl_sub.c:510-511) writes none of them. Of her own
+     * code before the first action only pl0a_main writes them (src/s_pl0a.c:344-400): it counts glow_timer and each
+     * timer down only while it is above 0 (:351-383), and reaches power_set and power_type at lose (:385-387) only when a
+     * timer runs out. Every other write is in her moves: the drains and the Dive Punch (glow_timer, src/s_pl0a.c:1397-1452,
+     * 2283-2310), the catches that take a power (power_type and power_set, :1432-1433, 2041-2042; power_set writes the
+     * timers, :3410-3514) and power_wait (:3535). So in a preview she has taken no power yet. pl0a_main's countdowns
+     * are what rr_round_written cannot tell keep 0, so these entries are by_hand. The run already holds them for a
+     * normal attack (routine_run_machine.c, Rogue's normal_init). Read by pls0a_02_move (src/pls0a_02.c:121) and by
+     * pl0a_main itself, which before held none of them and failed at its goto (src/s_pl0a.c:357). */
+    {true, 0x0a, "power_type", 0, {NULL, NULL}, true},
+    {true, 0x0a, "glow_timer", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[11]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[12]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[13]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[14]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[15]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[16]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[17]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[18]", 0, {NULL, NULL}, true},
+    {false, 0x0a, "tlocal[19]", 0, {NULL, NULL}, true},
 };
 
 /* `->name = 0 ;`, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the write keeps a member whose
- * round-start value is 0 at 0 (every entry of the table has the value 0), as elem_cnt's `elem = 0`
+ * round-start value is 0 at 0, as elem_cnt's `elem = 0`
  * (src/s_pl2f.c:373-376) does. at is the match's end, just past its `=`. */
 static bool rr_round_zero_write(const char *text, ptrdiff_t at)
 {
@@ -77,9 +120,9 @@ static bool rr_round_zero_write(const char *text, ptrdiff_t at)
     return true;
 }
 
-/* A name the regex's groups give (the first group that took part and is not empty), but not a write of 0
- * (rr_round_zero_write). */
-static void rr_round_add_writes(CalcSet *out, const char *text)
+/* A name the regex's groups give (the first group that took part and is not empty): a write of 0
+ * (rr_round_zero_write) into zeroes, any other write into out. */
+static void rr_round_add_writes(CalcSet *out, CalcSet *zeroes, const char *text)
 {
     PyReIter *it = pyre_finditer(routine_run_foreign_write_re(), text, 0, PYRE_END);
     PyReMatch *mt;
@@ -87,8 +130,8 @@ static void rr_round_add_writes(CalcSet *out, const char *text)
         for (int g = 1; g <= mt->ngroups; g++) {
             ptrdiff_t s = pyre_m_start(mt, g), e = pyre_m_end(mt, g);
             if (s >= 0 && e > s) {
-                if (g == 1 && rr_round_zero_write(text, pyre_m_end(mt, 0))) break;
-                calc_set_add(out, calc_sym_n(mt->subject + s, (size_t)(e - s)));
+                CalcSym n = calc_sym_n(mt->subject + s, (size_t)(e - s));
+                calc_set_add(g == 1 && rr_round_zero_write(text, pyre_m_end(mt, 0)) ? zeroes : out, n);
                 break;
             }
         }
@@ -127,19 +170,22 @@ static char *rr_round_read_src(const char *stem)
 }
 
 /* The member names written before the fighter's first action by the character's own code (see the top), or NULL when
- * that code cannot be read (then no entry is used). Cached per character for the process. */
-static const CalcSet *rr_round_written(const StrMap *funcs, CalcSym main, int char_id)
+ * that code cannot be read (then no entry is used); *zeroes gets the names it writes 0 to. Cached per character for
+ * the process. */
+static const CalcSet *rr_round_written(const StrMap *funcs, CalcSym main, int char_id, const CalcSet **zeroes)
 {
-    static CalcSet *cache[256];
+    static CalcSet *cache[256], *zcache[256];
     static bool done[256];
     char appear[32];
-    CalcSet *out, *stems;
+    CalcSet *out, *zero, *stems;
     if (char_id < 0 || char_id > 255) return NULL;
+    *zeroes = zcache[char_id];
     if (done[char_id]) return cache[char_id];
     done[char_id] = true;
     snprintf(appear, sizeof appear, "pl%02x_appear", char_id);
     if (!main || !smap_get(funcs, appear, NULL) || !smap_get(funcs, main, NULL)) return NULL;
     out = calc_set_new();
+    zero = calc_set_new();
     stems = calc_set_new();
     {
         const char *roots[2] = {appear, main};
@@ -152,7 +198,7 @@ static const CalcSet *rr_round_written(const StrMap *funcs, CalcSym main, int ch
                 char *text;
                 if (!smap_get(funcs, n, &fv)) continue;
                 text = csrc_func_text(fv.p);
-                rr_round_add_writes(out, text);
+                rr_round_add_writes(out, zero, text);
                 rr_round_add_effects(stems, text, char_id);
                 free(text);
             }
@@ -168,6 +214,7 @@ static const CalcSet *rr_round_written(const StrMap *funcs, CalcSym main, int ch
             free(sub);
             calc_set_free(stems);
             calc_set_free(out);
+            calc_set_free(zero);
             return NULL;
         }
         char *body = util_xstrndup(b, (size_t)(e - b));
@@ -183,33 +230,46 @@ static const CalcSet *rr_round_written(const StrMap *funcs, CalcSym main, int ch
             if (!text) {
                 calc_set_free(stems);
                 calc_set_free(out);
+                calc_set_free(zero);
                 return NULL;
             }
-            rr_round_add_writes(out, text);
+            rr_round_add_writes(out, zero, text);
             free(text);
         }
     }
     calc_set_free(stems);
     cache[char_id] = out;
+    zcache[char_id] = zero;
+    *zeroes = zero;
     return out;
 }
 
 static void rr_round_set_cleanup(void *p) { calc_set_free(p); }
 
+/* name is written with something other than value: a write of 0 counts only when value is not 0. */
+static bool rr_round_changes(const CalcSet *written, const CalcSet *zeroes, const char *name, int64_t value)
+{
+    CalcSym s;
+    if (!name) return false;
+    s = calc_sym(name);
+    return calc_set_has(written, s) || (value != 0 && calc_set_has(zeroes, s));
+}
+
 void rr_round_start_setup(RrMachine *m)
 {
     RrWork *f = m->fighter;
     CalcSet *foreign = NULL;
-    const CalcSet *written = rr_round_written(m->funcs, m->main, m->data->char_id);
+    const CalcSet *zeroes = NULL;
+    const CalcSet *written = rr_round_written(m->funcs, m->main, m->data->char_id, &zeroes);
     if (!written) return;
     for (size_t i = 0; i < sizeof rr_round_table / sizeof rr_round_table[0]; i++) {
         const RrRoundEntry *e = &rr_round_table[i];
         CalcSym name = calc_sym(e->name);
         CalcVal held;
-        if (e->local && e->char_id != m->data->char_id) continue;
-        if (calc_set_has(written, name)) continue;
-        if ((e->also[0] && calc_set_has(written, calc_sym(e->also[0]))) ||
-            (e->also[1] && calc_set_has(written, calc_sym(e->also[1]))))
+        if (e->char_id >= 0 && e->char_id != m->data->char_id) continue;
+        if (!e->by_hand && (rr_round_changes(written, zeroes, e->name, e->value) ||
+                              rr_round_changes(written, zeroes, e->also[0], e->value) ||
+                              rr_round_changes(written, zeroes, e->also[1], e->value)))
             continue;
         /* A value the run was given (the catalog's recipe) or made unknown stays as it is. */
         if (e->local ? !calc_map_get(f->local, name, NULL)

@@ -978,10 +978,16 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * stick, and pl_act_set (pl_act.c:1291-1306, act_st_set at :1215-1225) sets act_st, old_act_st, team_type,
      * cancel_timer and routine_1..3 and its action's char_set the char_no. A flight goes on in the character's
      * own main, which ends it on a timer (s_pl2e.c:283-290, pl_fly.c:103-108) the tail does not run either. So
-     * those fighter fields are unknown to a shot in the tail, and a shot that reads them is lost there. */
+     * those fighter fields are unknown to a shot in the tail, and a shot that reads them is lost there. team_no and
+     * be_flag too: the player may tag then, which gives the fighter its partner's place and later takes it out of the
+     * fight (pl_com.c:607, change_tag at pl_team.c:701-709, pl_change_out at pl_main.c:1505-1508), and
+     * routine_run_round.c gives them their values on point only until the move ends. An assist leaves the fight on the
+     * same change_out once its attack is over (act_change_assist_end, pl_main.c:1772-1797, change_type 2), on a frame
+     * the tail does not step to either. */
     static const char *const after_end[] = {"char_no.w", "char_no.s", "char_no.b.grp", "char_no.b.no",
                                             "act_st", "old_act_st", "team_type", "cancel_timer",
-                                            "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag"};
+                                            "routine_1", "routine_2", "routine_3", "pl_stance", "fly_flag", "team_no",
+                                            "be_flag"};
     CalcSym added[sizeof after_end / sizeof after_end[0]];
     size_t n_added = 0;
     for (size_t i = 0; i < sizeof after_end / sizeof after_end[0]; i++) {

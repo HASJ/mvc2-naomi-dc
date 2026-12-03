@@ -842,6 +842,27 @@ static void test_round_start_13(const StRows *g)
 {
     test_not_lost_on(g, "Specials", "Fantome (LK)", "shl13_00", "mille_shot_flag");
 }
+/* The fighter is on point and in the fight: team_no 0 (src/pl_sub.c:127-133, src/shl1f_03.c:298) and be_flag 1
+ * (src/pl_sub.c:171, src/pls0a_02.c:98); Rogue has taken no power, so pl0a_main runs (src/s_pl0a.c:344-400) and
+ * glow_timer is held (src/pls0a_02.c:121). */
+static void test_round_start_1f(const StRows *g)
+{
+    static const char *const tn[] = {"shl1f_03_scrap_move:299", NULL};
+    test_followed(g, "Hypers", "Apple for You", "shl1f_03", tn);
+}
+static void test_round_start_0a(const StRows *g)
+{
+    /* The copies are followed; the hidden work that puts them out lives to the move's end tick, where it reads be_flag,
+     * which the player's next input decides (a tag, src/pl_com.c:607), and is lost there. */
+    static const char *const be[] = {"glow_timer", NULL};
+    test_followed(g, "Specials", "Dive Punch (HK)", "pls0a_02", be);
+}
+/* A whole CHAR_NO copied into a shot's own struct (src/shl38_00.c:47) is the fighter's animation halfword. */
+static void test_char_no_copy_38(const StRows *g)
+{
+    static const char *const cn[] = {"shl38_00_fire_main:125", NULL};
+    test_followed(g, "Specials", "Captain Fire (HP)", "shl38_00", cn);
+}
 
 void suite_shot_tracks(void)
 {
@@ -897,6 +918,12 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x09)) test_round_start_09(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x13)) test_round_start_13(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_round_start_1f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0a)) test_round_start_0a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_char_no_copy_38(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
