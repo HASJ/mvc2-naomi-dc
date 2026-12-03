@@ -14,6 +14,7 @@
 #include "frame_log.h"
 #include "adx.h"
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "shinobi.h"
 #include "snd.h"
 
@@ -70,6 +71,18 @@ struct _adx_talk {
 };
 
 static struct _adx_talk player;
+
+/* what the game asked of the player, in the rollback state. A frame run again asks it again: a start already heard
+   isn't started again, and the player follows the rest at the next frame not run again (dc_adx_settle) */
+static struct {
+    Sint32 vol, pause;
+    uint32_t starts;            /* the starts so far */
+    int on;                     /* started and not stopped since */
+    char name[32];
+} want;
+static uint32_t heard;          /* the start the player plays */
+static int heard_on;
+static char heard_name[32];
 
 static uint32_t be16(const uint8_t* p) {
     return (uint32_t)p[0] << 8 | p[1];
@@ -771,6 +784,7 @@ Sint32 ADXT_IsIbufSafety(ADXT adxt) {
 
 void ADXT_Pause(ADXT adxt, Sint32 sw) {
     if (adxt != NULL) {
+        want.pause = sw;
         FILL_LOCK();
         adxt->pause = sw;
         FILL_UNLOCK();
@@ -781,7 +795,21 @@ void ADXT_Pause(ADXT adxt, Sint32 sw) {
 static void ADXT_StartFname_body(ADXT adxt, char* fname);
 void ADXT_StartFname(ADXT adxt, char* fname) {
     uint64_t t = fl_now();
+    if (adxt == NULL) {
+        return;
+    }
+    want.starts++;
+    want.on = 1;
+    want.pause = 0;
+    memset(want.name, 0, sizeof want.name);
+    snprintf(want.name, sizeof want.name, "%s", fname);
+    if (board_resim && heard == want.starts && strcmp(heard_name, want.name) == 0) {
+        return;
+    }
     ADXT_StartFname_body(adxt, fname);
+    heard = want.starts;
+    heard_on = 1;
+    memcpy(heard_name, want.name, sizeof heard_name);
     fl.adx_ns += fl_now() - t;
 }
 
@@ -848,6 +876,11 @@ static void ADXT_StartFname_body(ADXT adxt, char* fname) {
 void ADXT_Stop(ADXT adxt) {
     uint64_t t = fl_now();
     if (adxt != NULL) {
+        want.on = 0;
+        if (board_resim && heard != want.starts) {
+            return;             /* the player is on a later start, which these frames come to */
+        }
+        heard_on = 0;
         FILL_LOCK();
         if (adxt->stat == ADXT_STAT_PLAYING && getenv("MVC2_SNDLOG")) {
             host_log("adx: stopped at sample %u (frame %u)", adxt->sample, host_frame());
@@ -860,6 +893,7 @@ void ADXT_Stop(ADXT adxt) {
 
 void ADXT_SetOutVol(ADXT adxt, Sint32 vol) {
     if (adxt != NULL) {
+        want.vol = vol;
         FILL_LOCK();
         adxt->vol = vol;
         FILL_UNLOCK();
@@ -867,5 +901,29 @@ void ADXT_SetOutVol(ADXT adxt, Sint32 vol) {
 }
 
 Sint32 ADXT_GetOutVol(ADXT adxt) {
-    return adxt != NULL ? adxt->vol : 0;
+    return adxt != NULL ? want.vol : 0;
+}
+
+void dc_adx_state(STATE_ADD add) {
+    add(&want, sizeof want, "adx");
+}
+
+/* after frames run again: the song they left playing (from its start), or none, and their volume */
+void dc_adx_settle(void) {
+    if (heard != want.starts || heard_on != want.on) {
+        if (want.on) {
+            ADXT_StartFname_body(&player, want.name);
+        } else {
+            halt(&player);
+        }
+        heard = want.starts;
+        heard_on = want.on;
+        memcpy(heard_name, want.name, sizeof heard_name);
+    }
+    if (player.vol != want.vol || player.pause != want.pause) {
+        FILL_LOCK();
+        player.vol = want.vol;
+        player.pause = want.pause;
+        FILL_UNLOCK();
+    }
 }

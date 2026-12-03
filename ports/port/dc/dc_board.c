@@ -34,6 +34,7 @@ int dc_init(const HOST_PROGRAM* program, const char* disc_path) {
     board_at_stop(gdFsFinish);
     state_program = dc_state;
     state_loaded = dc_state_loaded;
+    state_settle = dc_adx_settle;
     board_start(program);
     return 1;
 }

@@ -12,7 +12,12 @@ package, and no other core is needed.
 Copy `mvc2-mister-VERSION.tar.gz` and `mvc2_setup.sh` into `/media/fat/Scripts`, then run `mvc2_setup` from the
 MiSTer's Scripts menu. It says which Pinedra it found, puts the game's files in place, adds a `[MVC2 Pinedra]`
 section to MiSTer.ini (after keeping a dated copy of it, `MiSTer.ini.mvc2-DATE`) and says which game data it
-found. Run it again to update; `mvc2_setup.sh --uninstall` removes it all except the game's data and saves.
+found. Run it again to update from a newer package; `mvc2_setup.sh --uninstall` removes it all except the game's
+data and saves.
+
+To update over the network instead, run `mvc2_update` from the Scripts menu: it downloads the latest release's
+package from GitHub over HTTPS, checks its SHA-256 and installs it the same way (or says the latest is installed
+already). Nothing is changed if the download fails.
 The menu entries load Pinedra's core, `pinedra/config/Pinedra Collection.rbf`; with a Pinedra from before release
 20261122, which called it Pinedra Config, they load that one, and after updating Pinedra, run `mvc2_setup` again.
 
@@ -22,6 +27,7 @@ Besides that section and the copy, it writes only these:
     /media/fat/_Other/MVC2 Arcade (Pinedra).mgl      the menu entries
     /media/fat/_Other/MVC2 Dreamcast (Pinedra).mgl
     /media/fat/Scripts/mvc2_setup.sh
+    /media/fat/Scripts/mvc2_update.sh
     /media/fat/games/mvc2/                  the game (mvc2-pinedra, bin/), this README, licenses/, logs/
 
 ## The game's data

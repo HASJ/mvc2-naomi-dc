@@ -270,6 +270,7 @@ int naomi_init(const HOST_PROGRAM* prog, const char* rom_path) {
     arcade = 1;
     state_program = NULL;
     state_loaded = NULL;
+    state_settle = s3l_settle;
     board_start(prog);
     return 1;
 }
@@ -317,6 +318,9 @@ void naomi_run_frame(void) {
     frames_us += this_frame_us;
     render_done = 0;
     nla_frame_input();
+    if (!board_resim && state_settle != NULL) {
+        state_settle();
+    }
     if (frame_fn != NULL) {
         frame_fn();
     }

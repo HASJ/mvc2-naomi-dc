@@ -21,9 +21,15 @@ void dc_state(STATE_ADD add);           /* port/dc: Shinobi's and the disc's */
 void dc_pads_state(STATE_ADD add);
 void dc_vmu_state(STATE_ADD add);
 void snd_state(STATE_ADD add);          /* snd_nl.c: the packs' places, which the game reads back */
+void s3l_state(STATE_ADD add);          /* s3l.c: what the game asked of the stream player */
+void s3l_settle(void);
+void dc_adx_state(STATE_ADD add);       /* dc_adx.c: what the game asked of the music player */
+void dc_adx_settle(void);
 extern void (*state_program)(STATE_ADD add);    /* the running program's own (dc_init sets dc_state) */
 void dc_state_loaded(void);
 extern void (*state_loaded)(void);              /* after a load: the host's side made to follow it */
+extern void (*state_settle)(void);              /* before each frame not run again: the host's side made to follow
+                                                   the frames run again */
 /* set in a frame that read the ROM or opened, closed or read a disc file (STATE_READ: a load back past it needs all
    of main RAM kept), or started a read another thread finishes (STATE_READ_ASYNC: no load goes back past it) */
 #define STATE_READ 1

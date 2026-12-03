@@ -22,7 +22,7 @@ cp "$port/port/ext/gekkonet/thirdparty/zpp/LICENSE" "$s/games/mvc2/licenses/zpp_
 cp "$port/port/ext/monocypher/LICENCE.md" "$s/games/mvc2/licenses/Monocypher.txt"
 cp "$port/tools/mister/agpl/LICENSE" "$port/tools/mister/agpl/NOTICE.md" "$s/games/mvc2/licenses/MiSTer_MVC2/"
 cp "$port/tools/mister/agpl/wrapper/"* "$port/tools/mister/build-hps.sh" "$s/games/mvc2/licenses/MiSTer_MVC2/source/"
-cp "$port/tools/mister/mvc2_setup.sh" "$s/Scripts/mvc2_setup.sh"
+cp "$port/tools/mister/mvc2_setup.sh" "$port/tools/mister/mvc2_update.sh" "$s/Scripts/"
 # one setname for both (one MiSTer.ini section, one button map); the wrapper takes the mode from the file's path
 for m in Arcade:arcade Dreamcast:dc; do
     printf '%s\n' '<mistergamedescription>' '  <rbf>pinedra/config/Pinedra Collection</rbf>' \

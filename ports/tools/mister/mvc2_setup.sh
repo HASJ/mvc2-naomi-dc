@@ -3,6 +3,8 @@
 #
 #     mvc2_setup.sh [PACKAGE]      install or update from PACKAGE, else the newest mvc2-mister-*.tar.gz
 #                                  beside this script, in /media/fat or on a USB drive
+#     mvc2_setup.sh --update       the latest release from GitHub, downloaded, checked and installed (mvc2_update.sh
+#                                  in the Scripts menu runs this); --update --force installs it again
 #     mvc2_setup.sh --uninstall    our files and MiSTer.ini's [MVC2 Pinedra] removed; the game's data,
 #                                  saves and settings in games/mvc2 stay
 #
@@ -17,6 +19,8 @@ GAME=$FAT/games/mvc2
 INI=$FAT/MiSTer.ini
 SECTION='MVC2 Pinedra'
 STAGE=$FAT/.mvc2_stage
+DOWNLOAD=$FAT/.mvc2_download
+REPO=https://github.com/gibletto/mvc2-naomi-dc
 LOG=$GAME/logs/install.log
 TESTED=20261123
 
@@ -27,13 +31,13 @@ say() {
 refuse() {
 	say "$*"
 	say "Nothing was changed."
-	rm -rf "$STAGE"
+	rm -rf "$STAGE" "$DOWNLOAD"
 	exit 1
 }
 fail() {
 	say "ERROR: $*"
 	say "The installation did not finish. Run it again; the log is $LOG."
-	rm -rf "$STAGE"
+	rm -rf "$STAGE" "$DOWNLOAD"
 	exit 1
 }
 
@@ -97,7 +101,7 @@ install() {
 	pkg=$1
 	[ -z "$pkg" ] || [ -f "$pkg" ] || refuse "No package $pkg."
 	[ -n "$pkg" ] || pkg=$(find_package)
-	[ -n "$pkg" ] || refuse "No mvc2-mister-*.tar.gz found: put it beside this script (in Scripts) and run this again."
+	[ -n "$pkg" ] || refuse "No mvc2-mister-*.tar.gz found: put it beside this script (in Scripts) and run this again, or run mvc2_update to download the latest."
 	say "Package: $pkg"
 	pidof mvc2-pinedra MiSTer_MVC2 > /dev/null && refuse "The game is running: quit it first."
 	pinedra
@@ -131,7 +135,7 @@ install() {
 	old_mgl="$FAT/_Other/MVC2 (Pinedra).mgl"
 	grep -qs '>MVC2 Pinedra<' "$old_mgl" && ! grep -q '<file' "$old_mgl" && rm -f "$old_mgl" &&
 		say "Removed _Other/MVC2 (Pinedra).mgl (now one entry for each version)."
-	chmod +x "$FAT/MiSTer_MVC2" "$GAME/mvc2-pinedra" "$GAME/bin/mvc2-pinedra" "$FAT/Scripts/mvc2_setup.sh" 2> /dev/null
+	chmod +x "$FAT/MiSTer_MVC2" "$GAME/mvc2-pinedra" "$GAME/bin/mvc2-pinedra" "$FAT/Scripts/mvc2_setup.sh" 		"$FAT/Scripts/mvc2_update.sh" 2> /dev/null
 	# a Pinedra from before release 20261122 has its core by its old name: the entries load that one until it is updated
 	if [ ! -f "$FAT/pinedra/config/Pinedra Collection.rbf" ] && [ -f "$FAT/pinedra/config/Pinedra Config.rbf" ]; then
 		for m in "$FAT/_Other/MVC2 Arcade (Pinedra).mgl" "$FAT/_Other/MVC2 Dreamcast (Pinedra).mgl"; do
@@ -178,11 +182,40 @@ install() {
 	fi
 }
 
+# the latest release's package from GitHub, over HTTPS with the certificates checked, then its SHA-256
+update() {
+	local get tag name have
+	get="curl -fsSL --connect-timeout 20 --max-time 900 --retry 2"
+	[ -f /etc/ssl/certs/cacert.pem ] && get="$get --cacert /etc/ssl/certs/cacert.pem"
+	say "Asking GitHub for the latest release..."
+	tag=$($get -o /dev/null -w '%{url_effective}' "$REPO/releases/latest") ||
+		refuse "GitHub could not be reached: check the MiSTer's network (and its clock, for the certificates)."
+	tag=${tag##*/}
+	echo "$tag" | grep -qE '^[0-9]+(\.[0-9]+){1,3}$' || refuse "GitHub's latest release ($tag) is not a version number."
+	have=$(cat "$GAME/VERSION" 2> /dev/null)
+	if [ "$have" = "$tag" ] && [ "${1:-}" != --force ]; then
+		say "$tag is the latest release, and it is installed already."
+		exit 0
+	fi
+	say "Downloading $tag."
+	name=mvc2-mister-$tag
+	rm -rf "$DOWNLOAD" && mkdir -p "$DOWNLOAD" || refuse "$DOWNLOAD could not be made."
+	$get -o "$DOWNLOAD/$name.tar.gz" "$REPO/releases/download/$tag/$name.tar.gz" &&
+		$get -o "$DOWNLOAD/$name.sha256" "$REPO/releases/download/$tag/$name.sha256" ||
+		refuse "The download failed: run this again."
+	(cd "$DOWNLOAD" && grep -E " \*?$name\.tar\.gz\$" "$name.sha256" | sha256sum -c - > /dev/null 2>&1) ||
+		refuse "The download is damaged (its SHA-256 differs): run this again."
+	install "$DOWNLOAD/$name.tar.gz"
+	rm -rf "$DOWNLOAD"
+}
+
 main() {
 	echo "Marvel vs. Capcom 2 for Pinedra GPU"
 	echo
 	if [ "${1:-}" = --uninstall ]; then
 		uninstall
+	elif [ "${1:-}" = --update ]; then
+		update "${2:-}"
 	else
 		install "${1:-}"
 	fi

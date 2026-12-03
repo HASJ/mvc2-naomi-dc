@@ -76,6 +76,8 @@ static uint32_t stream_start;
 static int32_t used;
 static int32_t stream_size;
 static SLOT slot[SND_PORTS];
+static SLOT held[SND_PORTS];    /* the packs as the driver has them; after a load, a frame run again finds them as the
+                                   frames before it left them, not as slot says */
 static STREAM stream[SND_STREAMS];
 
 const char nlsnd_version[] = "libsnd0.93-19990920";
@@ -289,6 +291,7 @@ int32_t nlsndInit(const void* driver, int32_t mode) {
         slot[i].id = -1;
         slot[i].start = 0;
         slot[i].size = 0;
+        held[i] = slot[i];
     }
     for (i = 0; i < SND_STREAMS; i++) {
         stream[i].state = -1;
@@ -334,14 +337,12 @@ static int32_t pack_check(const uint8_t* pack, int32_t port) {
 }
 
 /* puts a pack into its port's slot after the packs before it; the ones behind move up */
-static uint32_t pack_place(int32_t port, int32_t id, int32_t size, int32_t* after) {
+static void pack_place(int32_t port, int32_t id, int32_t size) {
     int i;
     uint32_t start = 0;
-    int32_t behind = 0;
     used += size;
     slot[port].id = id;
     slot[port].size = size;
-    mb_set(MB_PORT_ID + port * 4, (uint32_t)id);
     for (i = port - 1; i >= 0; i--) {
         if (slot[i].id != -1) {
             start = slot[i].start + slot[i].size;
@@ -354,40 +355,79 @@ static uint32_t pack_place(int32_t port, int32_t id, int32_t size, int32_t* afte
     slot[port].start = start;
     for (i = port + 1; i < SND_PORTS; i++) {
         if (slot[i].id != -1) {
-            behind += slot[i].size;
             slot[i].start += size;
         }
     }
-    *after = behind;
-    return start;
+}
+
+/* a pack the driver has where slot wants it, its bytes not copied again */
+static int kept(int i, int32_t port) {
+    return i != port && slot[i].id != -1 && slot[i].id == held[i].id && slot[i].size == held[i].size;
+}
+
+/* the driver's packs made slot's: the ones it has moved, and pack copied in at port (a frame run again finds the
+   same pack there already). Moved down from the bottom, then up from the top: the packs keep their order, so none
+   lands on one not moved yet. A pack slot has and the driver doesn't (freed by frames a load went back past) is
+   silent until it is loaded again */
+static int32_t arrange(const uint8_t* pack, int32_t port) {
+    int32_t error;
+    int i, same = 1;
+    for (i = 0; i < SND_PORTS; i++) {
+        if (slot[i].id != held[i].id || (slot[i].id != -1 && (slot[i].start != held[i].start || slot[i].size != held[i].size))) {
+            same = 0;
+        }
+    }
+    if (same && (pack == NULL || memcmp(aica_sh4_ptr(slot[port].start), pack, (uint32_t)slot[port].size & ~3u) == 0)) {
+        return 0;
+    }
+    for (i = 0; i < SND_PORTS; i++) {
+        mb_set(MB_PORT_ID + (uint32_t)i * 4, slot[i].id == -1 ? 0xFFFFFFFFu : (uint32_t)slot[i].id);
+    }
+    if (request_now(SND_REQ_PACK) != 0 || wait_for(MB_LOAD_ACK, 0) != 0) {
+        return SND_ERR_TIMEOUT;
+    }
+    for (i = 0; i < SND_PORTS; i++) {
+        if (kept(i, port) && slot[i].start < held[i].start &&
+            block_move(held[i].start, slot[i].start, (uint32_t)slot[i].size) != 0) {
+            return SND_ERR_TIMEOUT;
+        }
+    }
+    for (i = SND_PORTS - 1; i >= 0; i--) {
+        if (kept(i, port) && slot[i].start > held[i].start &&
+            block_move(held[i].start, slot[i].start, (uint32_t)slot[i].size) != 0) {
+            return SND_ERR_TIMEOUT;
+        }
+    }
+    for (i = 0; i < SND_PORTS; i++) {
+        if (slot[i].id != -1 && i != port && !kept(i, port)) {
+            host_log("sound: pack %X at port %d not in the sound RAM after a load", (unsigned)slot[i].id, i);
+        }
+    }
+    if (pack != NULL) {
+        memcpy(aica_sh4_ptr(slot[port].start), pack, (uint32_t)slot[port].size & ~3u);
+        snd_sh4_written(slot[port].start, (uint32_t)slot[port].size);
+    }
+    memcpy(held, slot, sizeof held);
+    mb_set(MB_LOAD_GO, 1);
+    error = wait_for(MB_LOAD_ACK, 1);
+    mb_set(MB_LOAD_GO, 0);
+    return error;
 }
 
 int32_t nlsndPackLoad(const void* pack, int32_t port) {
     const uint8_t* p = pack;
-    int32_t error, after, id, size;
-    uint32_t start;
+    int32_t error, id, size;
     SND_CALL();
     if ((error = pack_check(p, port)) != 0) {
         return error;
     }
     memcpy(&id, p + 4, 4);
     memcpy(&size, p + 8, 4);
-    start = pack_place(port, id, size, &after);
+    pack_place(port, id, size);
     if (!snd_enabled()) {
         return 0;
     }
-    if (request_now(SND_REQ_PACK) != 0 || wait_for(MB_LOAD_ACK, 0) != 0) {
-        return SND_ERR_TIMEOUT;
-    }
-    if (after && block_move(start, start + size, (uint32_t)after) != 0) {
-        return SND_ERR_TIMEOUT;
-    }
-    memcpy(aica_sh4_ptr(start), p, (uint32_t)size & ~3u);
-    snd_sh4_written(start, (uint32_t)size);
-    mb_set(MB_LOAD_GO, 1);
-    error = wait_for(MB_LOAD_ACK, 1);
-    mb_set(MB_LOAD_GO, 0);
-    return error;
+    return arrange(p, port);
 }
 
 /* a load by slices on the board; here it is done at once, and the status finds nothing going on */
@@ -417,8 +457,7 @@ static int32_t free_check(int32_t port) {
 }
 
 int32_t nlsndPackFree(int32_t port) {
-    int32_t error, size, behind = 0;
-    uint32_t first = 0;
+    int32_t error, size;
     int i;
     SND_CALL();
     if ((error = free_check(port)) != 0) {
@@ -427,29 +466,15 @@ int32_t nlsndPackFree(int32_t port) {
     size = slot[port].size;
     used -= size;
     slot[port].id = -1;
-    mb_set(MB_PORT_ID + port * 4, 0xFFFFFFFFu);
     for (i = port + 1; i < SND_PORTS; i++) {
         if (slot[i].id != -1) {
-            if (first == 0) {
-                first = slot[i].start;
-            }
-            behind += slot[i].size;
             slot[i].start -= size;
         }
     }
     if (!snd_enabled()) {
         return 0;
     }
-    if (request_now(SND_REQ_PACK) != 0 || wait_for(MB_LOAD_ACK, 0) != 0) {
-        return SND_ERR_TIMEOUT;
-    }
-    if (first && block_move(first, first - size, (uint32_t)behind) != 0) {
-        return SND_ERR_TIMEOUT;
-    }
-    mb_set(MB_LOAD_GO, 1);
-    error = wait_for(MB_LOAD_ACK, 1);
-    mb_set(MB_LOAD_GO, 0);
-    return error;
+    return arrange(NULL, -1);
 }
 
 int32_t nlsndPackFreeBG(int32_t port) {
@@ -919,5 +944,5 @@ int snd_frame_extra(const int16_t** out) {
 void snd_state(STATE_ADD add) {
     add(slot, sizeof slot, "sound slots");
     add(&used, sizeof used, "sound used");
-    add(stream, sizeof stream, "sound streams");
+    s3l_state(add);     /* the streams are s3l's, kept as the driver has them */
 }

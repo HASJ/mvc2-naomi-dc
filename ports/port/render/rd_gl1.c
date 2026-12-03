@@ -135,7 +135,7 @@ RD_GL1_STATS rd_gl1_stats;
 /* order: the translucent list given in its own order as window-space vertices, the driver ordering it as the PVR did
    (GL_PND_ordered_translucency, GL_PND_window_vertices); clut: a paletted texture sent as its indices and its colours,
    the driver making the texels on its own thread (GL_EXT_paletted_texture). Each where the driver has it */
-static int order_want, clut_want, ord_on, ord_frame, ord_live, clut_on;
+static int order_want, clut_want, ord_on, ord_far, ord_frame, ord_live, clut_on;
 static void(GLCALL* glWindowOriginPND)(GLenum);
 static void(GLCALL* glColorTableEXT)(GLenum, GLenum, GLsizei, GLenum, GLenum, const void*);
 
@@ -613,24 +613,16 @@ static int entries_of(const RD_TEXTURE* t) {
     return t->format == RD_PAL4 ? 16 : 256;
 }
 
-/* clut: e as its own paletted texture, its colours sent at every use and its indices when they change */
-static GTEX* clut_texture(GTEX* e, const RD_TEXTURE* t, int palette, uint32_t ph) {
-    int n = entries_of(t), k, remake = e->name == 0 || e->form != -2 || e->w != t->width || e->h != t->height ||
-                                    e->levels != t->levels;
-    int same = !remake && e->own && e->serial == t->serial;
+/* clut: the palette and, unless same, the indices into d's texture (bound), made anew when remake */
+static void clut_send(GTEX* d, const RD_TEXTURE* t, int palette, int remake, int same) {
+    int n = entries_of(t), k;
     uint32_t pt[256];
     for (k = 0; k < n; k++) {
         uint32_t c = rd_gl1_pal[(palette + k) & 1023];
         pt[k] = (c & 0xFF00FF00u) | (c >> 16 & 255) | (c & 255) << 16;
     }
-    e->pool = -1;
-    if (e->name == 0) {
-        e->name = new_name();
-    }
-    bind(0, e->name);
-    active(0);
     if (remake) {
-        e->min = e->mag = e->wrap_s = e->wrap_t = 0;
+        d->min = d->mag = d->wrap_s = d->wrap_t = 0;
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, t->levels);
     }
     /* the palette's own format: Pinedra's driver makes the texels in it, 2 bytes each */
@@ -649,11 +641,48 @@ static GTEX* clut_texture(GTEX* e, const RD_TEXTURE* t, int palette, uint32_t ph
         rd_gl1_stats.upload_bytes += (uint32_t)(w * h);
     }
     rd_gl1_stats.uploads += !same;
+    d->w = t->width, d->h = t->height, d->levels = t->levels, d->format = t->format, d->form = -2;
+}
+
+/* clut: e as its own paletted texture, its colours sent at every use and its indices when they change */
+static GTEX* clut_texture(GTEX* e, const RD_TEXTURE* t, int palette, uint32_t ph) {
+    int remake = e->name == 0 || e->form != -2 || e->w != t->width || e->h != t->height || e->levels != t->levels;
+    int same = !remake && e->own && e->serial == t->serial;
+    e->pool = -1;
+    if (e->name == 0) {
+        e->name = new_name();
+    }
+    bind(0, e->name);
+    active(0);
+    clut_send(e, t, palette, remake, same);
     e->serial = t->serial;
     e->pal_hash = ph;
-    e->w = t->width, e->h = t->height, e->levels = t->levels, e->format = t->format, e->form = -2;
     e->own = 1;
     return e;
+}
+
+/* clut with the pool: a tile kept by its contents as a paletted texture, sent when its slot is given them */
+static GTEX* clut_pool_texture(GTEX* e, const RD_TEXTURE* t, int palette, uint32_t ph) {
+    int slot, r = rd_gl1_pool(t, palette, frame_no, &slot);
+    GTEX* p;
+    if (r < 0) {
+        return NULL;
+    }
+    p = &pooled[slot];
+    if (r == 1) {
+        if (p->name == 0) {
+            p->name = new_name();
+        }
+        bind(0, p->name);
+        active(0);
+        clut_send(p, t, palette, p->form != -2 || p->w != t->width || p->h != t->height || p->levels != 0, 0);
+    }
+    e->own = 0;
+    e->pool = slot;
+    e->pool_gen = rd_gl1_pool_gen(slot);
+    e->serial = t->serial;
+    e->pal_hash = ph;
+    return p;
 }
 
 static GTEX* texture(const RD_TEXTURE* t, int palette, int sampling) {
@@ -679,7 +708,8 @@ static GTEX* texture(const RD_TEXTURE* t, int palette, int sampling) {
     }
     form = pal && tex16 ? rd_gl1_pal_form(t, palette) : -1;
     if (clut_on && pal) {
-        return clut_texture(e, t, palette, ph);
+        GTEX* p = pool_on && rd_gl1_pool_texture(t) ? clut_pool_texture(e, t, palette, ph) : NULL;
+        return p != NULL ? p : clut_texture(e, t, palette, ph);
     }
     e->pool = -1;
     e->own = 0;
@@ -2273,8 +2303,16 @@ static void deep_box(DEEP* e, int nshal) {
     }
 }
 
-/* the driver's window vertices don't take a corner far past the screen (the attract's sky, millions of pixels off):
-   a frame with a model's corner there is ordered here */
+/* Pinedra's driver's version from GL_VERSION ("1.4 Pinedra 0.5.65"), as 548 for 0.5.48; 0 another's */
+static int pinedra_version(void) {
+    const char* v = (const char*)glGetString(GL_VERSION);
+    const char* p = v != NULL ? strstr(v, "Pinedra ") : NULL;
+    int a, b, c;
+    return p != NULL && sscanf(p + 8, "%d.%d.%d", &a, &b, &c) == 3 ? a * 10000 + b * 100 + c : 0;
+}
+
+/* a driver before 0.5.48 doesn't take a window vertex far past the screen (the attract's sky, millions of pixels
+   off): a frame with a model's corner there is ordered here */
 static int order_fits(void) {
     const RD_TRI* t = fr->tris[RD_TRANS];
     int n = fr->ntris[RD_TRANS], i, k;
@@ -2750,7 +2788,7 @@ void rd_gl1_draw_frame(RD_FRAME* f, const uint32_t* palette, const RD_FOG* fog_o
         }
     }
     solid = nbatches;
-    ord_frame = ord_on && order_fits();
+    ord_frame = ord_on && (ord_far || order_fits());
     put_trans();
     if (rd_gl1_timed) {
         rd_gl1_stats.us_build = us_since(t0);
@@ -3099,6 +3137,7 @@ int rd_gl1_init(RD_GL_PROC proc) {
         glColorTableEXT = (void(GLCALL*)(GLenum, GLenum, GLsizei, GLenum, GLenum, const void*))proc("glColorTableEXT");
         ord_on = order_want && e != NULL && strstr(e, "GL_PND_ordered_translucency") != NULL &&
                  strstr(e, "GL_PND_window_vertices") != NULL && glWindowOriginPND != NULL;
+        ord_far = ord_on && pinedra_version() >= 548;
         clut_on = clut_want && e != NULL && strstr(e, "GL_EXT_paletted_texture") != NULL && glColorTableEXT != NULL;
         if (order_want || clut_want) {
             fprintf(stderr, "rd_gl1: translucent order by the driver %s, palettes by the driver %s\n",

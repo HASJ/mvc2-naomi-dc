@@ -63,6 +63,7 @@ struct STATE {
 
 void (*state_program)(STATE_ADD add);
 void (*state_loaded)(void);
+void (*state_settle)(void);
 int state_barrier;
 int state_sums_only;
 static REGION region[MAX_REGIONS];

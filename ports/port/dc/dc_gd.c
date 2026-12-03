@@ -1160,6 +1160,7 @@ void dc_state(STATE_ADD add) {
     int i;
     dc_pads_state(add);
     dc_vmu_state(add);
+    dc_adx_state(add);
     for (i = 0; i <= GD_MAX_OPEN; i++) {
         struct GDS_FS_HANDLE* h = i < GD_MAX_OPEN ? &files[i] : &sys_handle;
         add(&h->size, (size_t)((char*)(&h->stat + 1) - (char*)&h->size), "gd handle");

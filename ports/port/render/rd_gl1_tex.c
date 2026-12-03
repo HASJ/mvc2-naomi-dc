@@ -149,18 +149,26 @@ int rd_gl1_pool_texture(const RD_TEXTURE* t) {
     return t->format == RD_PAL4 && t->width == RD_TILE && t->height == RD_TILE && t->levels == 0 && t->texels != NULL;
 }
 
+/* four lanes of 32-bit multiplies, kept apart to the end: one chain of 64-bit ones waited at each step on a 32-bit
+   ARM. The key only picks a bucket: a slot is taken by its bytes */
 static uint64_t contents_key(const uint8_t* texels, const uint32_t* pal) {
-    uint64_t h = 0x9E3779B97F4A7C15ull;
-    uint32_t w;
-    int i;
-    for (i = 0; i < RD_TILE * RD_TILE; i += 4) {
-        memcpy(&w, &texels[i], 4);
-        h = (h ^ w) * 0xFF51AFD7ED558CCDull;
+    uint32_t h[4] = { 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u, 0x27D4EB2Fu }, w[4];
+    uint64_t k;
+    int i, j;
+    for (i = 0; i < RD_TILE * RD_TILE; i += 16) {
+        memcpy(w, &texels[i], 16);
+        for (j = 0; j < 4; j++) {
+            h[j] = (h[j] ^ w[j]) * 0x9E3779B1u;
+        }
     }
-    for (i = 0; i < 16; i++) {
-        h = (h ^ pal[i]) * 0xFF51AFD7ED558CCDull;
+    for (i = 0; i < 16; i += 4) {
+        for (j = 0; j < 4; j++) {
+            h[j] = (h[j] ^ pal[i + j]) * 0x9E3779B1u;
+        }
     }
-    return h ^ h >> 29;
+    k = ((uint64_t)h[0] << 32 | h[1]) ^ ((uint64_t)h[2] << 32 | h[3]) * 0xFF51AFD7ED558CCDull;
+    k *= 0xC4CEB9FE1A85EC53ull;
+    return k ^ k >> 29;
 }
 
 int rd_gl1_pool(const RD_TEXTURE* t, int palette, uint32_t frame, int* slot) {
