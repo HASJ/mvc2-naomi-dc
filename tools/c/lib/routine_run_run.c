@@ -702,6 +702,8 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
             if (m->flash_tick.kind != CV_NONE && m->stop_hi >= t) {
                 return rr_unknown("the move ends inside the freeze");
             }
+            /* Preview only: the shots that outlive the move, stepped alone; changes nothing above. */
+            rrx_shot_tail(m, t);
             *total_out = t - 1;
             return RS_OK;
         }

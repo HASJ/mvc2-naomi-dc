@@ -772,6 +772,97 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
     return RS_OK;
 }
 
+static bool tracked_alive(const RrxFx *fx)
+{
+    for (size_t i = 0; i <= RRX_W_DM; i++)
+        for (RrWork *w = fx->top[i]; w; w = w->fx->behind)
+            if (w->fx->track >= 0 && (size_t)w->fx->track < fx->tracks.n &&
+                fx->tracks.v[w->fx->track].end == RR_SHOT_OPEN) return true;
+    return false;
+}
+
+void rrx_shot_tail(RrMachine *m, int32_t t)
+{
+    RrxFx *fx = m->fx;
+    if (!m->preview || !fx || m->grav || m->bee || m->maximum || m->preview_coil || m->preview_heal_partner ||
+        m->preview_throw_target || m->preview_combo_target || !tracked_alive(fx)) return;
+    /* What the result is made of: the tail must change none of it. */
+    bool has_box_tick = fx->has_box_tick, box_in_freeze = fx->box_in_freeze, contact = fx->contact;
+    bool has_lost_attack_tick = fx->has_lost_attack_tick;
+    int32_t box_tick = fx->box_tick, lost_attack_tick = fx->lost_attack_tick;
+    size_t n_hits = fx->hits.n, n_resets = fx->resets.n, n_reset_attrs = fx->reset_attrs.n, n_fx_spawned = fx->spawned.n;
+    CalcSym released = fx->preview_released_line;
+    size_t n_trace = m->trace.n, n_spawns = m->spawns.n, n_uncounted = m->uncounted.n, n_states = m->states.n;
+    size_t n_ticks = m->ticks.n, n_freeze = m->freeze_ticks.n, n_steppers = m->steppers.n, n_hit_reads = m->hit_reads.n;
+    size_t n_moved = m->moved.n, n_countdowns = m->countdowns.n, n_spawned = m->spawned.n;
+    size_t n_log = code_timing_unknown_log.n;
+    int32_t stop_lo = m->stop_lo, stop_hi = m->stop_hi;
+    CalcVal flash_tick = m->flash_tick;
+
+    for (int32_t k = 0; k < RRX_TAIL_LIMIT && tracked_alive(fx); k++) {
+        RrStatus st;
+        m->tick = t + k;
+        st = rrx_frame(m, fx, false, false);
+        if (st != RS_OK) {
+            /* The stage cannot go on: every shot still alive is lost, for the reason the stage gave. */
+            RrxWorkVec alive = {0};
+            StrBuf why;
+            sb_init(&why);
+            if (routine_run_err.has_where)
+                sb_printf(&why, "tail: %s:%d: %s", routine_run_err.where_func, routine_run_err.where_line,
+                          routine_run_err.why ? routine_run_err.why : "");
+            else
+                sb_printf(&why, "tail: %s", routine_run_err.why ? routine_run_err.why : "the effects stage stopped");
+            routine_run_err_clear();
+            rrx_alive(fx, &alive);
+            for (size_t i = 0; i < alive.n; i++) rrx_lose(m, fx, alive.v[i], why.s);
+            VEC_FREE(&alive);
+            sb_free(&why);
+            break;
+        }
+        rrx_record_pass(m, fx, false);
+    }
+    for (size_t i = 0; i < fx->tracks.n; i++) {
+        RrShotTrack *tr = &fx->tracks.v[i];
+        if (tr->end == RR_SHOT_OPEN) {
+            tr->end = RR_SHOT_CUT;
+            tr->end_tick = m->tick;
+        }
+    }
+
+    fx->has_box_tick = has_box_tick;
+    fx->box_in_freeze = box_in_freeze;
+    fx->contact = contact;
+    fx->has_lost_attack_tick = has_lost_attack_tick;
+    fx->box_tick = box_tick;
+    fx->lost_attack_tick = lost_attack_tick;
+    fx->hits.n = n_hits;
+    fx->resets.n = n_resets;
+    fx->reset_attrs.n = n_reset_attrs;
+    fx->spawned.n = n_fx_spawned;
+    fx->preview_released_line = released;
+    m->trace.n = n_trace;
+    m->spawns.n = n_spawns;
+    m->uncounted.n = n_uncounted;
+    m->states.n = n_states;
+    m->ticks.n = n_ticks;
+    m->freeze_ticks.n = n_freeze;
+    m->steppers.n = n_steppers;
+    m->hit_reads.n = n_hit_reads;
+    m->moved.n = n_moved;
+    m->countdowns.n = n_countdowns;
+    m->spawned.n = n_spawned;
+    while (code_timing_unknown_log.n > n_log) {
+        CtLogLine *l = &code_timing_unknown_log.v[--code_timing_unknown_log.n];
+        free(l->name);
+        free(l->text);
+    }
+    m->stop_lo = stop_lo;
+    m->stop_hi = stop_hi;
+    m->flash_tick = flash_tick;
+    m->tick = t;
+}
+
 void rrx_result(RrMachine *m, RrRoutineRun *res)
 {
     RrxFx *fx = m->fx;

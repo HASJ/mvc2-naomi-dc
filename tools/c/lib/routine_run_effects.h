@@ -164,4 +164,12 @@ RrStatus rr_lunch_no_contact(RrMachine *m, RrWork *w);
 RrStatus rr_camera_no_contact(RrMachine *m, RrWork *w);
 void rrx_result(RrMachine *m, RrRoutineRun *res);
 
+/* The tail (preview only): the passes after the fighter's move ended on which a shot is still alive. */
+#define RRX_TAIL_LIMIT 600
+/* Steps the shot works alone after the fighter's move ended at call t (calls t, t + 1, ... up to RRX_TAIL_LIMIT
+ * passes), recording each pass in the shot tracks; a track still open after the last pass ends RR_SHOT_CUT. Does
+ * nothing for a move with its own tail (Hyper Grav, Killer Bee Assault, Maximum Spider, the coil, Heal) or a throw or
+ * combo model. Never fails the run, and leaves every other field of the run's result as it was. */
+void rrx_shot_tail(RrMachine *m, int32_t t);
+
 #endif

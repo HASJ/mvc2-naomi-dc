@@ -1,7 +1,9 @@
 /* Shot tracks (stage 1 of the projectiles view): the preview model of a move holds one track per shot it spawns, on the
  * preview's tick clock, and the fighter's position after each pass. Ryu's Shinkuu Hadouken (a hyper with a flash in the
- * middle) has shots; his first modeled normal has none. */
+ * middle) has shots; his first modeled normal has none. Shots that outlive the move go on in the tail; Hyper Grav,
+ * which has its own tail, does not get the general one. */
 #include "move_preview.h"
+#include "routine_run_effects.h"
 #include "editor_data.h"
 #include "calc_core.h"
 #include "test.h"
@@ -91,7 +93,27 @@ static void test_shinkuu(const StRows *g)
     }
     CHECK(p.fighter_pos.n >= 1 && p.fighter_pos.n <= (size_t)p.total);
     for (size_t k = 1; k < p.fighter_pos.n; k++) CHECK(p.fighter_pos.v[k].tick > p.fighter_pos.v[k - 1].tick);
+    /* (c) the tail: no track is left open, and a track that outlives the move is in the tail. */
+    for (size_t i = 0; i < p.shots.n; i++) {
+        CHECK(p.shots.v[i].end != RR_SHOT_OPEN);
+        CHECK(p.shots.v[i].last_tick < p.total + RRX_TAIL_LIMIT);
+        if (p.shots.v[i].end == RR_SHOT_CUT) CHECK_INT_EQ(p.shots.v[i].last_tick, p.total + RRX_TAIL_LIMIT - 1);
+    }
+    CHECK(p.tail >= 0 && p.tail <= RRX_TAIL_LIMIT);
     move_preview_free(&p);
+}
+
+/* (d) Magneto's Hyper Grav has its own tail, so the general one must not run: no track carries its mark. */
+static void test_grav(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Specials", "Hyper Grav");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview q = {0};
+    CHECK_INT_EQ(build_row(g, m, &q), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(q.grav.present, 1);
+    for (size_t i = 0; i < q.shots.n; i++) CHECK(q.shots.v[i].end != RR_SHOT_CUT);
+    move_preview_free(&q);
 }
 
 /* (b) the first modeled move of category "Normals": no shot at all. */
@@ -123,4 +145,7 @@ void suite_shot_tracks(void)
         test_normal(&ryu);
     }
     rows_close(&ryu);
+    StRows magneto;
+    if (rows_open(&magneto, 0x2c)) test_grav(&magneto);
+    rows_close(&magneto);
 }
