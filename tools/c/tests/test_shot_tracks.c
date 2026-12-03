@@ -1372,6 +1372,8 @@ static void test_moss_charge_flag_11(const StRows *g)
 static void test_wren_shot_cnt_1d(const StRows *g)
 {
     test_all_freed(g, "Assists", "Flowers (H)", "shl1d_00", 1);
+    /* On point the round-start entry keeps the 0 that flower_ck saw (src/s_pl1d.c:488) to the Flowers' end. */
+    test_all_freed(g, "Specials", "Flowers", "shl1d_00", 1);
 }
 /* An assist's partner holds its slot as team_no, the first partner's 1 in a preview; Bite's body copies it into sub_no
  * (src/shl15_00.c:19,37) and only compares the two (src/shl15_00.c:131,209,283), so its three parts are followed to

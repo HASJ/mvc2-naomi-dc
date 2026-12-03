@@ -203,7 +203,10 @@ static const RrRoundEntry rr_round_table[] = {
      * it: shl1d_00_set adds one (src/shl1d_00.c:36) and shl1d_00_end takes one back (src/shl1d_00.c:184); flower_ck
      * reads it (src/s_pl1d.c:488-490). A partner that has not acted on point has put out no Flowers, so the assist's
      * Flowers count from 0 and each one's end reads the count its own set gave. On point flower_ck already gives the
-     * run its 0. What would make it false: Flowers of an earlier action still out when the assist is called. */
+     * run its 0 at the command, and the entry for the point keeps that 0 known to the Flowers' end after the move's
+     * end call. What would make it false: Flowers of an earlier action still out when the move begins or the
+     * assist is called (on the ground flower_ck then refuses the move). */
+    {true, 0x1d, "shot_cnt", 0, {NULL, NULL}, false, false},
     {true, 0x1d, "shot_cnt", 0, {NULL, NULL}, false, true},
     /* Iceman's PL09_LOCAL_W.arm_flag (include/pl09_def.h:33), the ice arm, is 0 by tlocal_clear. Only Ice Fist's
      * fist_move sets it, with arm_hit_cnt = 3 (src/s_pl09.c:1253-1254); fist_ck starts Ice Fist only while it is 0
