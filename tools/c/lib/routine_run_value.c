@@ -12,6 +12,7 @@
 #include "routine_run_priv.h"
 #include "routine_run_bee.h"
 #include "routine_run_grav.h"
+#include "routine_run_float.h"
 
 /* ---- statuses ---- */
 
@@ -472,6 +473,25 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
         }
         if (m->preview_hop_target) {
             *out = routine_run_val_work(m->preview_hop_target);
+            return RS_OK;
+        }
+        if (m->preview && m->preview_cam_x_ok && m->fx && m->fx->cur_file && !m->preview_throw_target && !m->grav &&
+            !m->bee) {
+            /* A shot reads its fighter's opponent (src/pls36_01.c:133-135 em_w = ...->target_w, em_w->pos.x and
+             * ground_y): the preview's opponent stands still where the round starts it, as the fight camera has it
+             * (preview_cam_rival_x, src/pl_data_tbl.c:150-152), on the floor (pos.y and ground_y 0). Nothing else of
+             * it is known. Only shot code reads it, so the fighter's own move does not change. */
+            if (!m->preview_still_rival) {
+                RrWork *r = routine_run_work_new(m->arena, calc_sym("still_rival"), NULL);
+                if (rrf_fset(m, r, "pos.x", calc_f32(m->preview_cam_rival_x)) != RS_OK ||
+                    rrf_fset(m, r, "pos.y", calc_f32(0.0f)) != RS_OK ||
+                    rrf_fset(m, r, "ground_y", calc_f32(0.0f)) != RS_OK) {
+                    *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
+                    return RS_OK;
+                }
+                m->preview_still_rival = r;
+            }
+            *out = routine_run_val_work(m->preview_still_rival);
             return RS_OK;
         }
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));

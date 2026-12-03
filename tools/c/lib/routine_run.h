@@ -501,6 +501,9 @@ struct RrMachine {
     /* Ordinary preview fight camera (src/scr.c:309-368, 461-474, 842-890, 1069-1085). */
     bool preview_cam_x_ok, preview_cam_y_ok, preview_cam_fixed;
     float preview_cam_eye_x, preview_cam_goal_x, preview_cam_rival_x;
+    /* the opponent standing still at its round-start place (pos.x preview_cam_rival_x, pos.y and ground_y 0), the
+     * fighter's target_w as a shot reads it; every other field unknown. NULL until a shot reads target_w. */
+    RrWork *preview_still_rival;
     float preview_cam_eye_y, preview_cam_self_top;
     unsigned preview_cam_x_mode, preview_cam_y_mode;
     FdPlDatCharData *preview_camera_rival_data;

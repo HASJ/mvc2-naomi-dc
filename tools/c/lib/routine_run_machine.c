@@ -882,6 +882,18 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
+        CalcVal held;
+        if (m->preview && w == m->fighter && !strcmp(name, "hyper_stop_flag") &&
+            !calc_map_get(w->fields, name, &held) && m->flash_tick.kind == CV_INT && m->freeze.kind == CV_INT &&
+            m->tick > m->flash_tick.u.i && !(m->stop_lo <= m->tick && m->tick <= m->stop_hi)) {
+            /* The fighter's own flash set its bit (src/pl_sub.c:1568-1570 hyper_stop_set) and the stop is over
+             * once the run's freeze is: the stop ends by pl_hyper_stop_ck or pl_hyper_stop_clr clearing the flag
+             * (src/pl_sub.c:1583,1598, src/all_move.c:59-73), and the run steps the fighter again only after the
+             * freeze it measured (vs_sys_work.game_stop is read from the same window). A second flash is refused
+             * (rr_c_hyper_start), so nothing sets it again. */
+            *out = calc_int(0);
+            return RS_OK;
+        }
         CalcVal ef = routine_run_work_get(m->fighter,calc_sym("ef_w"));
         if (m->preview && w->fx && !w->fx->linked &&
             ef.kind == CV_WORK && ef.u.work == w &&
@@ -3007,7 +3019,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     /* Observe camera mode changes in an ordinary preview without failing the move (src/scr.c:620,1271-1363). */
     if (!m->preview_dynamic_camera && !m->bee && !m->preview_coil && (m->preview_cam_x_ok || m->preview_cam_y_ok)) {
         if (!strcmp(name, "scr_excep_set")) {
-            if (n == 3 && ((args[0].kind == CV_INT && args[0].u.i == 0) ||
+            if (n == 3 &&((args[0].kind == CV_INT && args[0].u.i == 0) ||
                            (args[0].kind == CV_WORK && args[0].u.work == m->fighter))) {
                 bool ignore = args[0].kind == CV_WORK && m->preview_assist; /* src/scr.c:1353: team_no != 0 */
                 if (!ignore) {
@@ -3019,7 +3031,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
                     if (args[2].kind != CV_INT) m->preview_cam_y_ok = false;
                     else if (args[2].u.i != 13) {
                         m->preview_cam_y_mode = (unsigned)args[2].u.i;
-                        if (args[2].u.i != 0 && args[2].u.i != 1 && args[2].u.i != 2 && args[2].u.i != 7)
+                        /* Y modes 3 and 4 follow side 0's or side 1's point (src/scr.c:281, 970-1006 scr_y_pl1 and
+                         * scr_y_pl2; scr_pl1w = team_w[0][0], src/scr.c:637-638): the fighter itself when the mode
+                         * is 3 + its pl_no and it is the point, as scr_y_normal follows it (rrx_preview_cam_step). */
+                        CalcVal pn = routine_run_work_get(m->fighter, calc_sym("pl_no"));
+                        bool own = (args[2].u.i == 3 || args[2].u.i == 4) && !m->preview_assist &&
+                                   pn.kind == CV_INT && !calc_set_has(m->fighter->poisoned, calc_sym("pl_no")) &&
+                                   pn.u.i == args[2].u.i - 3;
+                        if (args[2].u.i != 0 && args[2].u.i != 1 && args[2].u.i != 2 && args[2].u.i != 7 && !own)
                             m->preview_cam_y_ok = false;
                     }
                 }

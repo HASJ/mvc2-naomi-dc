@@ -665,7 +665,8 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
         }
     }
     if (m->preview_cam_y_ok) {
-        if (stopped || m->preview_cam_y_mode == 0) {
+        /* y modes 3 and 4 stay held only while they follow this fighter (scr_excep_set, routine_run_machine.c). */
+        if (stopped || m->preview_cam_y_mode == 0 || m->preview_cam_y_mode == 3 || m->preview_cam_y_mode == 4) {
             /* scr_y_normal (src/scr.c:873-890) and scr_y_stop_pl (src/scr.c:970-988,1081-1085): a stationary
              * grounded non-Abyss opponent has size_top * DOT_Y(1) <= 342.86 <= 350, so rise_y depends only on
              * this fighter's height. */

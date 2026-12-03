@@ -522,9 +522,64 @@ static void test_viper_beam(const StRows *g)
     test_followed(g, "Specials", "Viper Beam (LP)", "shl17_00", cv0);
 }
 
+/* No track of the stem is lost on why_part. */
+static void test_not_lost_on(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                             const char *why_part)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        if (s->end == RR_SHOT_LOST && s->why && strstr(s->why, why_part)) {
+            fprintf(stderr, "shot_tracks: %s %s: %s lost: %s\n", category, label, s->stem, s->why);
+            CHECK(false);
+        }
+    }
+    move_preview_free(&p);
+}
+
+/* Part 3: a shot reads its fighter's opponent, the still one where the round starts it (src/pls36_01.c:133-135,
+ * src/pl_data_tbl.c:150-152); the fighter's hyper_stop_flag once the run's freeze is over (src/pl_sub.c:1568-1598);
+ * ground_ck of a shot (src/o_sub1.c:171-178, src/scr.c:364); y camera modes 3 and 4 that follow the fighter itself
+ * (src/scr.c:281,970-1006). */
+static void test_still_rival_36(const StRows *g)
+{
+    static const char *const em[] = {"ew->obj_flag > ew->pos.y", NULL};
+    test_followed(g, "Hypers", "Gauntlet Space", "shl36_02", em);
+}
+static void test_stop_over_35(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Judgement Day", "shl35_04", "hyper_stop_flag");
+    /* the next unknown is the frame counter that picks the attack number (src/shl35_04.c:1318-1324) */
+    test_not_cut(g, "Hypers", "Judgement Day", "shl35_04", "Sys->game_timer0 & 1");
+}
+static void test_ground_ck_31(const StRows *g)
+{
+    static const char *const gc[] = {"ground_ck", NULL};
+    test_followed(g, "Hypers", "Stampede Sword", "shl31_01", gc);
+    test_followed(g, "Assists", "Dancing Sword (L)", "shl31_00", gc);
+}
+static void test_cam_y_own_1d(const StRows *g)
+{
+    static const char *const cy[] = {"camera y", NULL};
+    test_followed(g, "Hypers", "Hyper Roll", "shl1d_06", cy);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
+    if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x31)) test_ground_ck_31(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_cam_y_own_1d(&p2);
+    rows_close(&p2);
     if (rows_open(&p2, 0x2e)) test_war_destroyer(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1f)) test_servbot(&p2);

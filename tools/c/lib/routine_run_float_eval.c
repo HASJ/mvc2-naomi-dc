@@ -2320,6 +2320,22 @@ static RrStatus c_preview_ground_ck(const RrCall *self, RrMachine *m, RrWork *w,
                                     const CalcVal *a, size_t n, CalcVal *out)
 {
     (void)self;
+    /* A shot's own test (src/shl31_01.c:168 ground_ck( ew )): scr_work.stage_top is written only by the round's
+     * screen setup (src/scr.c:364), so the test of a live effect work needs only its own pos.y, scale.y and
+     * size_bottom, read as the screen checks read them (routine_run_effects_walk.c). */
+    if (m->preview && n == 1 && routine_run_is_work(a[0]) && a[0].u.work == w && w != m->fighter && w->fx &&
+        w->fx->linked) {
+        CalcVal y = rrf_fget(m, w, "pos.y"), scale = rrf_fget(m, w, "scale.y");
+        CalcVal bottom = routine_run_work_get(w, calc_sym("size_bottom"));
+        if (y.kind != CV_F32 || scale.kind != CV_F32 || bottom.kind != CV_INT || !isfinite(y.u.f) ||
+            !isfinite(scale.u.f) || calc_set_has(w->poisoned, calc_sym("size_bottom")))
+            return rr_unknown("ground_ck of a work whose height, scale or size_bottom the run does not hold");
+        const float h = -16.0f * 2.142857f + (float)(uint8_t)bottom.u.i * scale.u.f * 2.142857f;
+        const float top = 900.0f + 98.4f + 240.0f;
+        if (!isfinite(h) || !isfinite(y.u.f + h)) return rr_unknown("ground_ck geometry overflow");
+        *out = calc_int(!(y.u.f + h > top));
+        return RS_OK;
+    }
     if (!m->preview_jump || w != m->fighter || n != 1 ||
         !routine_run_is_work(a[0]) || a[0].u.work != w)
         return rr_unknown("ground_ck requires modeled neutral-jump geometry");
