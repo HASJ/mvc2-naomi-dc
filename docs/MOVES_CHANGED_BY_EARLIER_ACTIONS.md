@@ -64,14 +64,17 @@ The preview goes on after the move's end while its shots are out, with nothing p
 | `wall_ng_timer`, `wall_wide_timer` | a tag, a change, an assist or a hit sets them (`src/pl_main.c:1365-1824`, `src/pl_team.c:489-759`, `src/pl_dm.c:621,756`, `src/pl_bounce.c:411`); while one is set the fighter is not held by the camera's edge at 285 (`pl_wall_ck`, `src/pl_sub.c:1089-1120`) | both 0 |
 | the opponent's place | the push between the bodies and the turn after landing compare with its x (`pl_push`, `src/pl_sub.c:589-641`; `pl_turn_ck`, `src/pl_act.c:553-565`) | the opponent at its round-start place |
 | Storm (2a): the stick and buttons in her fall | held, they steer her hover (`pl2a_float`, `src/s_pl2a.c:1617-1640`), which changes where she is after Hail Storm and so when its hail leaves the screen | nothing held |
+| Kobun (3a): his life while a shot of his is still out | under 32 his main starts another effect every frame it can (`src/s_pl3a.c:307`); the opponent's hits lower it (`src/pl_dmg.c`) | full life |
+| an assist with a shot still out after its move: a tag-out waiting for it | with none waiting the assist stands 40 frames and hops off the screen (`team_end_ck`, `src/pl_team.c:1110-1121`; `src/pl_main.c:1772-1795`); a tag or a counter tag asked for before changes how it leaves | none waiting |
 
-## Buttons held after the command
+## Buttons after the command
 
-The preview presses the move's own command and then nothing. A move that reads a button still held after its command is shown as if the button were let go.
+The preview presses the move's own command and then nothing. A move that reads a button still held after its command is shown as if the button were let go, and one that waits for a later press never gets it.
 
 | Character | Move or shot | Value it reads | The preview shows |
 |---|---|---|---|
 | Cable (17) | Electrap: the trap (`src/shl17_01.c:144-147`) | `sw_hold[0]`, the kicks of the command while they stay held (`electrap_ck`, `src/s_pl17.c:216-217`; `pl17_main`, `:301`) | the kicks let go: the trap bursts when its timer ends. Held, they keep it for up to 60 more frames |
+| Spiral (31) | Dancing Sword: the swords beside her (`shl31_00_follow`, `src/shl31_00.c:171-200`) | a press fires them; a hit on her drops them | nothing pressed: the swords stay, and the preview stops following them after 600 frames |
 
 ## Shots shown in one version
 
@@ -106,6 +109,8 @@ The preview still loses these shots, because the value has no round-start rule y
 | Strider (05) | Ouroboros (`shl05_00_circle`, `src/shl05_00.c:143`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:660`) | the owner's `vital_new`, his life | the opponent's hits (`src/pl_dmg.c:443,1199,2227-2228,2252-2253`) |
 | Charlie (21) | Moonsault Slash (LK), (HK): the pose he falls in after the move, which its shot compares with its own copy (`shl21_00_follow_move`, `src/shl21_00.c:192`) | `jump_dir` (`jump_ret_set` picks `Char_Jump` 9, 10 or 11 by it, `src/pl_act.c:131-133`) | the jump before this air special: the stick at takeoff sets it (`act_jump`, `src/pl_act.c:1380-1383`: neutral -1, forward 0, back 1) |
 | Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main` `:209`; `shl15_00_head_move` `:283`) | `pl_w->team_no` | a tag or a change (`src/pl_team.c`); an assist's place is not the point's 0 and the preview does not hold it |
+| Jill (11) | Zombie Escape (LK) (`shl11_01_a_move`, `src/shl11_01.c:164`): her main runs only with the value set (`src/s_pl11.c:365`) | `charge_flag` | a held charge before the move (`stars_ck`, `src/s_pl11.c:221-222`) |
+| Iron Man (2e) | Flight (`pls2e_00_fly_move`, `src/pls2e_00.c:315`; `pls2e_00_fly_ground_move`, `:497`) | `fly_flag` after the move's end: the flight goes on until its timer runs out | the flight's timer, which the preview does not step after the move's end |
 
 ## Adding a move
 
