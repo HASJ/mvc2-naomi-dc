@@ -29,12 +29,12 @@ Checklists marked with...
 | 0.6.70 | Speed and optimization research |
 | 0.7 | All characters modified |
 | 0.8 | All assists rebalanced |
-| 0.8.50 | An adaptable AI that learns the game |
 | 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
 | 0.9.50 | An anti-infinite rule: same move proration |
 | 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
 | 1.1 | Versus CPU improvements and survival mode |
 | 1.2 | Netplay and leaderboards server online |
+| 1.5 | An adaptable AI that learns the game (at the earliest) |
 
 Items that belong to no version yet are under Unscheduled.
 
@@ -358,14 +358,6 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
 
 - [] Rebalance the assists of every character (α/β/γ)
 
-# v0.8.50: Adaptable AI
-
-- [] An adaptable AI that learns the game itself
-  - [] Learns how to combo
-  - [] Finds new combos
-  - [] Invents new strategies for teams whose assists are picked at random
-  - [] Plays well enough to compete at a high level
-
 # v0.9: Hidden custom assist type and remaining tools ported to C
 
 - [] A hidden new assist type: custom
@@ -439,6 +431,12 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
 
 - [-] VS CPU with a chosen opponent and difficulty
   - [-] Improve the CPU opponent's AI
+    - [] The game's CPU system revamped: the computer's side plays by the human's rules
+      - Today the computer's side (`cpu_flag`) cannot use active tag, extra assists or counter-tag, skips the stick motions of special moves, and has its damage and defence scaled by the level of play (`src/pl_com.c`, `src/pl_dmg.c`)
+      - [] It can use every mechanic a player can
+      - [] Its damage and defence are not scaled
+      - [] Its inputs go through the stick, as a player's do
+      - [] The part that decides what to press can be replaced: today's scripts first, the adaptable AI of v1.5 later
     - [] Utilize match telemetry to improve the AI
       - [] Use player's character combos
       - [] Common situations that the players find themselves in and attempted solutions the AI could replicate
@@ -639,6 +637,19 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
     - [x] Replay database
       - [x] Match search
         - [x] Filter by characters, who won, player, rating, assist, patch
+
+# v1.5: Adaptable AI
+
+Moved from v0.8.50 on 2026-12-03: v1.5 at the earliest.
+
+- [] An adaptable AI that learns the game itself
+  - [] Learns how to combo
+  - [] Finds new combos
+  - [] Invents new strategies for teams whose assists are picked at random
+  - [] Plays well enough to compete at a high level
+- It plays through the CPU system revamped in v1.1
+- [] Before it: the game made as fast as it can be, for faster training
+  - Measured on 2026-12-03 in a headless versus fight: the game's step takes 0.23 ms a frame and drawing 8.7 ms
 
 # Unscheduled
 
