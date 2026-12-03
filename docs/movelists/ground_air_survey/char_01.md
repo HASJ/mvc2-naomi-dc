@@ -31,8 +31,7 @@ Written by `move_editor_tests ground_air_survey` (see [README.md](README.md)).
 
 ## Air states the entry does not list
 
-- Double Lariat [Mecha Zangief]: `21:01` is set by its air routines but not listed by the entry; the tree lists it in: Specials / Double Lariat [Zangief], Assists & tag / Assist alpha: Double Lariat (H)
-- Quick Double Lariat [Mecha Zangief]: `21:03` is set by its air routines but not listed by the entry; the tree lists it in: Specials / Quick Double Lariat [Zangief]
+None.
 
 ## Air versions with an entry of their own
 

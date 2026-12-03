@@ -5,18 +5,18 @@ Which moves of each character have a ground and an air version in one catalog mo
 How a state's version is found, from the game's code:
 
 1. the stance the catalog's stance walks gave it (`McState.stance`: the move's code tests `pl_stance` or starts `routine_2` from it), else
-2. the routines that play it: the move dispatches its two versions through a jump table of two routines `{ X, jX }` (`sp_illusion_jmp = { illusion, jillusion }`, indexed by the `type` or `routine_2` its command check sets from `pl_stance`). A routine only X reaches is ground, one only jX reaches is air, one both reach (a shared fall or landing) is both. A state no rule places goes into both strips.
+2. the routines that play it: the move dispatches its two versions through a jump table of two routines `{ X, jX }` or `{ X_ground, X_air }` (also `X_gnd` or `X_stand`; `sp_illusion_jmp = { illusion, jillusion }`, Iron Man's `bomb_jmp = { bomb_ground, bomb_air }`), indexed by the `type` or `routine_2` its command check or the move sets from `pl_stance`. A routine only X reaches is ground, one only jX reaches is air, one both reach (a shared fall or landing) is both. A state no rule places goes into both strips.
 
 An entry is split when its strip has a ground-only state and an air-only state of the move's own groups (21 and up): an air-only common state alone, such as the jump fall `01:09` Rogue's Power Drain ends in when she is in the air, is no air version.
 
-"Air states the entry does not list" are the states the air routines set with `pl_char_set( pl_w, Char_X, n )` that the entry lacks. "Air versions with an entry of their own" are air versions the code keeps as a move of their own (`sp_jhadou` beside `sp_hadou`): those entries were never mixed and stay as they are.
+"Air states the entry does not list" are the states the air routines set with `pl_char_set( pl_w, Char_X, n )` that the entry lacks. A form whose command check cannot start the air version lists none of those states while another form of the move does (Mecha Zangief's Lariats: `mecha_lariat_ck` refuses the air and keeps `routine_2` at 0); its air version is the other form's, so nothing is reported for it. "Air versions with an entry of their own" are air versions the code keeps as a move of their own (`sp_jhadou` beside `sp_hadou`): those entries were never mixed and stay as they are.
 
 Rewrite it with `MVC2_GROUND_AIR_SURVEY=docs/movelists/ground_air_survey tools/c/build/move_editor_tests.exe ground_air_survey` from the repository root.
 
 | Character | Split entries | Missing air states | Own air entries |
 |---|---|---|---|
 | [00 Ryu](char_00.md) | Shinkuu Hadouken | - | 2 |
-| [01 Zangief](char_01.md) | Double Lariat [Zangief], Quick Double Lariat [Zangief] | Double Lariat [Mecha Zangief], Quick Double Lariat [Mecha Zangief] | 0 |
+| [01 Zangief](char_01.md) | Double Lariat [Zangief], Quick Double Lariat [Zangief] | - | 0 |
 | [02 Guile](char_02.md) | - | - | 1 |
 | [03 Morrigan](char_03.md) | Soul Fist, Shadow Blade, Darkness Illusion | - | 1 |
 | [04 Anakaris](char_04.md) | Coffin Dance, Cobra Blow, Mummy Drop, Pharaoh Magic, Coffin Fall | - | 0 |
