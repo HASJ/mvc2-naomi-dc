@@ -7,7 +7,9 @@
  * none of their shots is lost for a reason the runner now models. So do Gambit's Kinetic Card (its copy macro, and a
  * Sint8 local that wraps), Sonic Boom of character 21 (a loop on a Sint8 local) and Stand MP of character 35
  * (SHL35_04_LW over EF_WK( w )->work). Iron Man's Smart Bomb (shl33_02: a struct view over spd and acc, an inert
- * burst_set) has every one of its works followed to its free. */
+ * burst_set) has every one of its works followed to its free. M. Bison's Psycho Explosion has one shl26_00 track whose
+ * ticks hold the scale 1.25 the file sets (src/shl26_00.c:549-550), its turn 0 and turn centre, with the fighter at
+ * disp_dir 1 on every tick. */
 #include "move_preview.h"
 #include "routine_run_effects.h"
 #include "editor_data.h"
@@ -383,8 +385,43 @@ static void test_smart_bomb(const StRows *g)
     move_preview_free(&p);
 }
 
+/* M. Bison's Psycho Explosion (26): shl26_00.c:549-550 sets the work's scale.x and scale.y to 1.25f, and its track
+ * carries that on every tick, with rot[2] 0 (it is never written: work_get2 zeroed it, hit_work.c:93) and the turn
+ * centre known; the fighter's disp_dir, 1 for the preview, is on every one of his ticks. */
+static void test_psycho_explosion_scale(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Hypers", "Psycho Explosion");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t tracks = 0, ticks = 0, at_125 = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "shl26_00")) continue;
+        tracks++;
+        for (size_t k = 0; k < s->ticks.n; k++) {
+            const MovePreviewShotTick *q = &s->ticks.v[k];
+            ticks++;
+            at_125 += q->scale_x_known && q->scale_y_known && q->scale_x == 1.25f && q->scale_y == 1.25f &&
+                      q->rot_known && q->rot == 0 && q->rot_ofs_known;
+        }
+    }
+    fprintf(stderr, "shot_tracks: Psycho Explosion: %zu shl26_00 tracks, %zu ticks, %zu at scale 1.25\n", tracks, ticks,
+            at_125);
+    CHECK_INT_EQ(tracks, 1);
+    CHECK(ticks >= 1);
+    CHECK_INT_EQ(at_125, ticks);
+    CHECK(p.fighter_pos.n >= 1);
+    for (size_t k = 0; k < p.fighter_pos.n; k++) CHECK_INT_EQ(p.fighter_pos.v[k].dir, 1);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
+    StRows bison;
+    if (rows_open(&bison, 0x26)) test_psycho_explosion_scale(&bison);
+    rows_close(&bison);
     StRows gambit;
     if (rows_open(&gambit, 0x28)) test_gambit(&gambit);
     rows_close(&gambit);

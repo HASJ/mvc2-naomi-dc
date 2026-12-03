@@ -20,15 +20,26 @@ typedef struct {
     int32_t group, anim;
 } MovePreviewCountdown;
 
-/* A shot's place on one preview tick; x and y are meaningless when not known. dir is -1 when not known. */
-typedef struct { int32_t tick, row, box_no; bool x_known, y_known; float x, y; int dir; } MovePreviewShotTick;
+/* A shot's place on one preview tick; x and y are meaningless when not known. dir is -1 when not known. scale_x,
+ * scale_y, rot (rot[2]) and rot_ofs_x, rot_ofs_y are RrShotTick's: meaningless when not known. */
+typedef struct {
+    int32_t tick, row, box_no;
+    bool x_known, y_known;
+    float x, y;
+    int dir;
+    bool scale_x_known, scale_y_known, rot_known, rot_ofs_known;
+    float scale_x, scale_y;
+    int32_t rot;
+    int16_t rot_ofs_x, rot_ofs_y;
+} MovePreviewShotTick;
 typedef struct {
     const char *stem, *set_func, *why;  /* interned; set_func and why may be NULL */
     int32_t first_tick, last_tick;      /* 0-based preview ticks, inclusive */
     RrShotEnd end;
     VEC(MovePreviewShotTick) ticks;
 } MovePreviewShot;
-typedef struct { int32_t tick; bool x_known, y_known; float x, y; } MovePreviewPos;
+/* The fighter on one preview tick; dir: its disp_dir, -1 when not known. */
+typedef struct { int32_t tick; bool x_known, y_known; float x, y; int dir; } MovePreviewPos;
 
 /* Where the positions of a preview's shots come from (MovePreview.shots_anchor). */
 enum {

@@ -166,6 +166,13 @@ typedef struct RrShotTick {
     bool x_known, y_known;
     float x, y;           /* pos.x and pos.y; meaningless when not known */
     int8_t dir;           /* disp_dir, or -1 when not known */
+    /* What src/disp.c:540-551 (ef_disp) draws the work with: scale.x and scale.y (1.0 normal; they size the sprite and,
+     * src/hit.c:236-258, the boxes; a fresh effect work holds 0, src/hit_work.c:93), rot[2] (the turn in the screen's
+     * plane, 65536 to a circle) and rot_ofs_x, rot_ofs_y (the dots from pos it turns about); meaningless when not known. */
+    bool scale_x_known, scale_y_known, rot_known, rot_ofs_known;
+    float scale_x, scale_y;
+    int32_t rot;
+    int16_t rot_ofs_x, rot_ofs_y;
 } RrShotTick;
 typedef struct RrShotTrack {
     CalcSym stem;         /* "shl00_00" */
@@ -175,7 +182,8 @@ typedef struct RrShotTrack {
     CalcSym why;          /* the reason of RR_SHOT_LOST, interned; NULL otherwise */
     VEC(RrShotTick) ticks;
 } RrShotTrack;
-typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; } RrPosTick; /* the fighter after each pass */
+/* the fighter after each pass; dir: its disp_dir, -1 when not known */
+typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; int8_t dir; } RrPosTick;
 typedef VEC(RrShotTrack) RrShotTrackVec;
 typedef VEC(RrPosTick) RrPosTickVec;
 

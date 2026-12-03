@@ -539,6 +539,8 @@ static bool sprite_entry(App *app, const CGFrame *fr, bool face_right, double sx
     return true;
 }
 
+static void place_entry(App *app, const SpriteCacheEntry *ent, double x, double y, const char *tags, double bbox[4]);
+
 bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double sx, double sy, double x, double y,
                           const char *tags, double bbox[4])
 {
@@ -548,6 +550,138 @@ bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double s
     SpriteCacheEntry *ent = NULL;
     if (!sprite_entry(app, fr, face_right, sx, sy, &ent)) return false;
     if (!ent || !ent->img) return true;
+    place_entry(app, ent, x, y, tags, bbox);
+    return true;
+}
+
+/* ---- a work's sprite turned and sized as the game draws it (app_shots.c) ---- */
+
+bool app_canvas_frame_prm(const App *app, const CGFrame *fr, int64_t prm[6])
+{
+    if (!app->char_data || fr->zoom <= 0 || (uint64_t)fr->zoom >= app->char_data->spr_prm.n) return false;
+    memcpy(prm, app->char_data->spr_prm.v[fr->zoom].row, 6 * sizeof *prm);
+    return true;
+}
+
+/* The sprite of fr resampled (nearest neighbour) from its plain picture by the map of src/disp.c:540-562 and
+ * src/sprite.c:590-678: a dot (u, v) from the position goes, in the screen's pixels, to
+ *   Z O + R (Z ((u, v) - O)),  Z = diag(DOT_X(a), DOT_Y(b)),  R (fx, fy) = (fx c + fy s, -fx s + fy c),
+ * O the turn centre in dots, a and b the scale times the frame's SPR_PRM size; mirrored about the position when flipped
+ * (sprite.c:594-597, 647: the flipped picture is the mirror of the unflipped one), then to the canvas by sx / DOT_X(1)
+ * and sy / DOT_Y(1). *out stays NULL when nothing is drawn (a size of 0); false, printed, when too large. */
+static size_t xform_builds; /* images sprite_xform_entry made, for the tests of its cache */
+
+static bool sprite_xform_entry(App *app, const CGFrame *fr, bool flip, const AppSpriteXform *xf, double sx, double sy,
+                               SpriteCacheEntry **out)
+{
+    int64_t prm[6];
+    double a = xf->kx, b = xf->ky, ox = xf->ofs_x, oy = xf->ofs_y;
+    uint32_t ang = (uint32_t)xf->ang;
+    *out = NULL;
+    if (app_canvas_frame_prm(app, fr, prm)) { /* disp.c:555-562 */
+        a *= (double)prm[0] / 1000.0;
+        b *= (double)prm[1] / 1000.0;
+        ang = (uint16_t)(ang + (uint32_t)prm[2]);
+        ox = (double)(int16_t)prm[3];
+        oy = (double)(int16_t)prm[4];
+        if (prm[5] & 1) flip = !flip;
+    }
+    ang &= 0xffff;
+    if (!isfinite(a) || !isfinite(b) || a == 0.0 || b == 0.0) return true;
+    StrBuf kb;
+    sb_init(&kb);
+    sb_printf(&kb, "xf(%lld, %d, %d, %d, %lld, %.9g, %.9g, %.9g, %.9g, %u, %.9g, %.9g)", (long long)fr->spr,
+              app->palette_idx, app->form_idx, flip ? 1 : 0, (long long)fr->zoom, sx, sy, a, b, (unsigned)ang, ox, oy);
+    char *key = sb_take(&kb);
+    SmapVal sv;
+    SpriteCacheEntry *ent = smap_get(&app->sprite_cache, key, &sv) ? sv.p : NULL;
+    if (ent) {
+        free(key);
+        *out = ent;
+        return true;
+    }
+    PlImage r = {0};
+    if (!app_render_sprite(app->pl_archive, fr->spr, app->palette_idx, false, NULL, app->form_idx, &r)) {
+        free(key);
+        return true;
+    }
+    const double dx = CONST_DOT_X_SCALE, dy = CONST_DOT_Y_SCALE, m = flip ? -1.0 : 1.0;
+    const double th = (double)ang * (6.283185307179586 / 65536.0);
+    const double c = ang ? cos(th) : 1.0, s = ang ? sin(th) : 0.0;
+    const double za = dx * a, zb = dy * b;
+    double cx[4], cy[4], lo_x = INFINITY, lo_y = INFINITY, hi_x = -INFINITY, hi_y = -INFINITY;
+    for (int k = 0; k < 4; k++) {
+        double u = (k & 1 ? (double)r.width : 0.0) - r.origin_x, v = (k & 2 ? (double)r.height : 0.0) - r.origin_y;
+        double fx = za * (u - ox), fy = zb * (v - oy);
+        double su = za * ox + fx * c + fy * s, sv2 = zb * oy - fx * s + fy * c;
+        cx[k] = m * su * sx / dx;
+        cy[k] = sv2 * sy / dy;
+        lo_x = fmin(lo_x, cx[k]), hi_x = fmax(hi_x, cx[k]);
+        lo_y = fmin(lo_y, cy[k]), hi_y = fmax(hi_y, cy[k]);
+    }
+    double x0 = floor(lo_x + 1e-9), y0 = floor(lo_y + 1e-9);
+    double w = ceil(hi_x - 1e-9) - x0, h = ceil(hi_y - 1e-9) - y0;
+    if (w < 1.0) w = 1.0;
+    if (h < 1.0) h = 1.0;
+    if (!isfinite(w * h) || w * h > SPRITE_PIXEL_LIMIT) {
+        fprintf(stderr, "error: sprite image too large at this zoom (%.0fx%.0f)\n", w, h);
+        pl_image_free(&r);
+        free(key);
+        return false;
+    }
+    int iw = (int)w, ih = (int)h;
+    uint8_t *px = util_xcalloc((size_t)iw * (size_t)ih * 4, 1);
+    for (int j = 0; j < ih; j++) {
+        for (int i = 0; i < iw; i++) {
+            /* the output pixel's centre back to a dot of the plain picture */
+            double su = m * (x0 + i + 0.5) * dx / sx, sv2 = (y0 + j + 0.5) * dy / sy;
+            double d0 = su - za * ox, d1 = sv2 - zb * oy;
+            double fx = c * d0 - s * d1, fy = s * d0 + c * d1;
+            double u = ox + fx / za + r.origin_x, v = oy + fy / zb + r.origin_y;
+            if (!(u >= 0.0 && v >= 0.0 && u < (double)r.width && v < (double)r.height)) continue;
+            size_t si = ((size_t)(int64_t)v * (size_t)r.width + (size_t)(int64_t)u) * 4;
+            memcpy(px + ((size_t)j * (size_t)iw + (size_t)i) * 4, r.rgba + si, 4);
+        }
+    }
+    pl_image_free(&r);
+    xform_builds++;
+    size_t png_len = 0;
+    uint8_t *png = pl_dat_rgba_to_png_bytes(iw, ih, px, &png_len);
+    free(px);
+    ent = util_xcalloc(1, sizeof *ent);
+    ent->rox_s = -x0;
+    ent->roy_s = -y0;
+    ent->width = iw;
+    ent->height = ih;
+    tkc_photo_png(app->tk, &ent->img, png, png_len);
+    free(png);
+    if (smap_len(&app->sprite_cache) > SPRITE_CACHE_LIMIT) app_clear_sprite_cache(app);
+    smap_set(&app->sprite_cache, key, smap_val_p(ent));
+    free(key);
+    *out = ent;
+    return true;
+}
+
+bool app_canvas_sprite_xform_at(App *app, const CGFrame *fr, bool flip, const AppSpriteXform *xf, double sx, double sy,
+                                double x, double y, const char *tags, double bbox[4])
+{
+    bbox[0] = bbox[1] = 1.0;
+    bbox[2] = bbox[3] = 0.0;
+    if (!app->canvas || !app->char_data || !app->pl_archive || fr->spr < 0) return true;
+    SpriteCacheEntry *ent = NULL;
+    if (!sprite_xform_entry(app, fr, flip, xf, sx, sy, &ent)) return false;
+    if (!ent || !ent->img) return true;
+    place_entry(app, ent, x, y, tags, bbox);
+    return true;
+}
+
+size_t app_canvas_xform_builds(void)
+{
+    return xform_builds;
+}
+
+static void place_entry(App *app, const SpriteCacheEntry *ent, double x, double y, const char *tags, double bbox[4])
+{
     bbox[0] = x - ent->rox_s;
     bbox[1] = y - ent->roy_s;
     bbox[2] = bbox[0] + ent->width;
@@ -558,7 +692,6 @@ bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double s
     free(px);
     free(py);
     if (!ok) util_die("tk: %s", tkc_error(app->tk));
-    return true;
 }
 
 /* ---- the view: _center_canvas (app.py:3395-3399), then the user's ruling of 2026-11-28 (see the top) ---- */

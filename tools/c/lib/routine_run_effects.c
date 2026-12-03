@@ -1434,15 +1434,30 @@ static bool held_float(RrMachine *m, RrWork *w, const char *name, float *out)
     return true;
 }
 
+/* An integer field the work holds (its value, or the zero of an effect work's allocation), neither it nor its array
+ * poisoned. */
+static bool held_int(RrWork *w, const char *name, int64_t *out)
+{
+    CalcSym s = calc_sym(name);
+    const char *br = strchr(name, '[');
+    CalcVal v = routine_run_work_get(w, s);
+    if (v.kind != CV_INT || calc_set_has(w->poisoned, s)) return false;
+    if (br && calc_set_has(w->poisoned, calc_sym_n(name, (size_t)(br - name)))) return false;
+    *out = v.u.i;
+    return true;
+}
+
 void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter)
 {
     RrxWorkVec alive = {0};
     CalcSym s_dir = calc_sym("disp_dir");
     if (!m->preview) return;
     if (fighter && m->fighter) {
-        RrPosTick p = {m->tick, false, false, 0.0f, 0.0f};
+        RrPosTick p = {m->tick, false, false, 0.0f, 0.0f, -1};
+        int64_t dir;
         p.x_known = held_float(m, m->fighter, "pos.x", &p.x);
         p.y_known = held_float(m, m->fighter, "pos.y", &p.y);
+        if (held_int(m->fighter, "disp_dir", &dir) && dir >= 0 && dir <= 127) p.dir = (int8_t)dir;
         VEC_PUSH(&fx->fighter_pos, p);
     }
     if (!fx->tracks.n) return;
@@ -1462,6 +1477,16 @@ void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter)
         k.y_known = held_float(m, w, "pos.y", &k.y);
         d = routine_run_work_get(w, s_dir);
         k.dir = d.kind == CV_INT && !calc_set_has(w->poisoned, s_dir) && d.u.i >= 0 && d.u.i <= 127 ? (int8_t)d.u.i : -1;
+        {
+            int64_t r, ox, oy;
+            k.scale_x_known = held_float(m, w, "scale.x", &k.scale_x);
+            k.scale_y_known = held_float(m, w, "scale.y", &k.scale_y);
+            if ((k.rot_known = held_int(w, "rot[2]", &r))) k.rot = (int32_t)r; /* Sint32 */
+            if ((k.rot_ofs_known = held_int(w, "rot_ofs_x", &ox) && held_int(w, "rot_ofs_y", &oy))) {
+                k.rot_ofs_x = (int16_t)ox; /* Sint16 */
+                k.rot_ofs_y = (int16_t)oy;
+            }
+        }
         /* One record per pass: a second record of the same call (a freeze step) replaces the first. */
         if (tr->ticks.n && tr->ticks.v[tr->ticks.n - 1].tick == k.tick) tr->ticks.v[tr->ticks.n - 1] = k;
         else VEC_PUSH(&tr->ticks, k);

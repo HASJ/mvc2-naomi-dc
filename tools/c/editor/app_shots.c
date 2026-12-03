@@ -16,10 +16,17 @@
  * places a box at pos.x + DOT_X(box.x), negated when disp_dir is set, and pos.y - DOT_Y(box.y)). A work whose place or
  * facing is not known on the tick, or a tick without the fighter's position, is not drawn: a line of text counts it.
  *
- * The preview runs the fighter with disp_dir 1 (move_preview.c gives every editor build opts.facing 1 when the recipe
- * gives none, and routine_run_machine.c:121 sets disp_dir from it); the track holds no direction of the fighter. The
- * canvas's "Face Right (P1)" switch is that disp_dir: the picture is the run's when it is on and mirrored when off.
- * The track holds no scale or rotation of a work: a part is drawn at the size of its sprite and boxes. */
+ * The track holds the fighter's disp_dir per tick (the preview starts it at 1: move_preview.c gives every editor build
+ * opts.facing 1 when the recipe gives none, and routine_run_machine.c:121 sets disp_dir from it; a move can turn him).
+ * The canvas's "Face Right (P1)" switch is the fighter's facing: on a strip frame the picture is the run's when the
+ * switch agrees with his disp_dir on the tick (on for 1) and mirrored when it does not; on a shot row the same, with his
+ * disp_dir on the shot's first tick, and his sprite on a later tick is mirrored against that when he has turned. A work
+ * facing as the fighter is drawn as he is. A facing the track does not hold is taken as 1, and a note says so.
+ * Each part is drawn as the game draws it on its tick: sized by its scale.x and scale.y and turned by rot[2] about
+ * rot_ofs (or the frame's SPR_PRM record: size, turn, centre, flip), src/disp.c:540-562 and src/sprite.c:590-678, the
+ * sprite resampled by app_canvas_sprite_xform_at; its boxes sized by the scale and never turned (src/hit.c:236-258). A
+ * part at scale 0 is not drawn; a part whose scale or turn the track does not hold is drawn at scale 1, unturned, and a
+ * note counts it. */
 #include "app.h"
 
 #include <math.h>
@@ -293,14 +300,43 @@ static const MovePreviewPos *fighter_at(const MovePreview *m, int32_t t)
     return q;
 }
 
-/* One work on the canvas: its sprite and attack boxes with its origin at (px, py). */
+/* What a redraw could not draw as the game does, for the notes. */
+typedef struct {
+    size_t zero;     /* parts at scale 0 on the tick: not drawn */
+    size_t no_scale; /* parts drawn as before (scale 1, unturned) because the run holds no scale */
+    size_t no_turn;  /* ... because the run holds no turn (rot[2]) or, for a turn, no centre (rot_ofs_x, rot_ofs_y) */
+} DrawCounts;
+
+/* One work on the canvas: its sprite and attack boxes with its origin at (px, py), as src/disp.c:540-562 and
+ * src/sprite.c:590-678 draw the sprite (sized by scale, turned by rot[2] about rot_ofs or the frame's SPR_PRM centre)
+ * and src/hit.c:236-258 places the boxes (x and w times scale.x, y and h times scale.y, never turned). A part at scale 0
+ * is not drawn (the game draws nothing and its boxes have no size); a part whose scale or turn the run does not hold is
+ * drawn at scale 1, unturned, and counted. */
 static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, const MovePreviewShotTick *q, bool mirror,
-                      double px, double py, double sx, double sy)
+                      double px, double py, double sx, double sy, DrawCounts *dc)
 {
     AppShots *p = state(app);
     const CGFrame *fr = &d->rows.v[q->row];
+    bool scaled = q->scale_x_known && q->scale_y_known;
+    if (scaled && (q->scale_x == 0.0f || q->scale_y == 0.0f)) {
+        dc->zero++;
+        return true;
+    }
+    int64_t prm[6];
+    bool own_centre = app_canvas_frame_prm(app, fr, prm); /* the record's ofs replace rot_ofs (disp.c:560-561) */
+    uint32_t turn = q->rot_known ? ((uint32_t)q->rot + (own_centre ? (uint32_t)prm[2] : 0u)) & 0xffffu : 0u;
+    bool turned = q->rot_known && (turn == 0 || own_centre || q->rot_ofs_known);
+    if (!scaled) dc->no_scale++;
+    else if (!turned) dc->no_turn++;
+    bool known = scaled && turned;
+    double kx = known ? (double)q->scale_x : 1.0, ky = known ? (double)q->scale_y : 1.0;
     double bb[4];
-    if (!app_canvas_sprite_at(app, fr, mirror, sx, sy, px, py, "shot shot_sprite", bb)) return false;
+    if (known && (kx != 1.0 || ky != 1.0 || turn != 0)) {
+        AppSpriteXform xf = {kx, ky, q->rot, q->rot_ofs_known ? q->rot_ofs_x : 0, q->rot_ofs_known ? q->rot_ofs_y : 0};
+        if (!app_canvas_sprite_xform_at(app, fr, mirror, &xf, sx, sy, px, py, "shot shot_sprite", bb)) return false;
+    } else if (!app_canvas_sprite_at(app, fr, mirror, sx, sy, px, py, "shot shot_sprite", bb)) {
+        return false;
+    }
     ShotPart part = {bb[0], bb[1], bb[2], bb[3], q->row, stem};
     static const char *const slots[2] = {"atck_box", "atck_box2"};
     FrameBox *fb = app_get_frame_box(app, q->box_no);
@@ -310,9 +346,10 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
         app_resolve_box_for_slot(app, fb, slots[i], &hb);
         if (!hb || (hb->w == 0 && hb->h == 0)) continue;
         bool throw2 = i == 1 && (fb->atck_box2 & 0x8000);
-        int64_t nx = mirror ? -hb->x : hb->x;
-        double x0 = px + (double)(nx - hb->w) * sx, y0 = py + (double)(hb->y - hb->h) * sy;
-        double x1 = px + (double)(nx + hb->w) * sx, y1 = py + (double)(hb->y + hb->h) * sy;
+        double nx = (double)(mirror ? -hb->x : hb->x) * kx, w = (double)hb->w * kx;
+        double ny = (double)hb->y * ky, h = (double)hb->h * ky;
+        double x0 = px + fmin(nx - w, nx + w) * sx, y0 = py + fmin(ny - h, ny + h) * sy;
+        double x1 = px + fmax(nx - w, nx + w) * sx, y1 = py + fmax(ny - h, ny + h) * sy;
         put_rect(app, x0, y0, x1, y1, throw2 ? "#e040fb" : APP_BOX_COLORS[i].color, throw2 ? "7 3" : "");
         if (part.x0 > part.x1) {
             part.x0 = x0, part.y0 = y0, part.x1 = x1, part.y1 = y1;
@@ -325,15 +362,25 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
     return true;
 }
 
+/* The fighter's disp_dir in ref, else RUN_FIGHTER_DIR (*known false). */
+static int fighter_dir(const MovePreviewPos *ref, bool *known)
+{
+    *known = ref && ref->dir >= 0;
+    return *known ? ref->dir : RUN_FIGHTER_DIR;
+}
+
 /* The works alive on tick t (only those of the file `stem` when it is not NULL), against the fighter's place `ref` drawn
- * at (ox, oy). notes counts the lines of
- * text already on the canvas. */
+ * at (ox, oy) facing as its disp_dir fdir says: the picture is the run's when the canvas's Face Right switch agrees with
+ * fdir (on for 1) and mirrored when it does not, so that a work facing as the fighter is drawn as the fighter is. notes
+ * counts the lines of text already on the canvas. */
 static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, const char *stem, int32_t t,
-                      const MovePreviewPos *ref, double ox, double oy, double sx, double sy, bool face_right, int *notes)
+                      const MovePreviewPos *ref, int fdir, double ox, double oy, double sx, double sy, bool face_right,
+                      int *notes)
 {
     AppShots *p = state(app);
     size_t alive = 0, no_place = 0, no_row = 0;
-    bool same = face_right == (RUN_FIGHTER_DIR == 1);
+    DrawCounts dc = {0};
+    bool same = face_right == (fdir == 1);
     for (size_t i = 0; i < m->shots.n; i++) {
         if (stem && (!m->shots.v[i].stem || strcmp(m->shots.v[i].stem, stem))) continue;
         const MovePreviewShotTick *q = track_at(&m->shots.v[i], t);
@@ -349,11 +396,22 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
         }
         double dx = (double)(q->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
         double dy = -(double)(q->y - ref->y) / CONST_DOT_Y_SCALE;
-        bool mirror = (q->dir == RUN_FIGHTER_DIR) == same ? face_right : !face_right;
-        if (!draw_part(app, d, m->shots.v[i].stem, q, mirror, ox + dx * sx, oy + dy * sy, sx, sy)) return false;
+        bool mirror = q->dir == fdir ? face_right : !face_right; /* as the fighter when it faces as he does */
+        if (!draw_part(app, d, m->shots.v[i].stem, q, mirror, ox + dx * sx, oy + dy * sy, sx, sy, &dc)) return false;
     }
     p->unplaced = no_place;
-    char line[160];
+    char line[200];
+    if (dc.zero) {
+        snprintf(line, sizeof line, "%zu shot part%s at scale 0, not drawn (the game draws nothing)", dc.zero,
+                 dc.zero == 1 ? "" : "s");
+        put_note(app, (*notes)++, line);
+    }
+    if (dc.no_scale || dc.no_turn) {
+        size_t n = dc.no_scale + dc.no_turn;
+        snprintf(line, sizeof line, "%zu shot part%s drawn at scale 1, unturned: %zu with no scale known, %zu with no turn known",
+                 n, n == 1 ? "" : "s", dc.no_scale, dc.no_turn);
+        put_note(app, (*notes)++, line);
+    }
     if (no_place) {
         snprintf(line, sizeof line, "%zu shot part%s alive, position not known%s", no_place, no_place == 1 ? "" : "s",
                  ref && ref->x_known && ref->y_known ? "" : " (the fighter's position on this tick is not known)");
@@ -388,8 +446,17 @@ bool app_shots_draw(App *app, double ox, double oy, double sx, double sy, bool f
     } else {
         int32_t t = strip_frame_tick(app, m, d, app->current_frame_idx, app->current_tick_in_frame);
         p->tick = t;
-        if (t < 0) put_note(app, notes++, "Shots: the run does not show this frame");
-        else ok = draw_tick(app, m, d, NULL, t, fighter_at(m, t), ox, oy, sx, sy, face_right, &notes);
+        if (t < 0) {
+            put_note(app, notes++, "Shots: the run does not show this frame");
+        } else {
+            /* the canvas draws the fighter facing as the switch says: the shots are placed against him on this tick */
+            const MovePreviewPos *ref = fighter_at(m, t);
+            bool dir_known = false;
+            int fdir = fighter_dir(ref, &dir_known);
+            ok = draw_tick(app, m, d, NULL, t, ref, fdir, ox, oy, sx, sy, face_right, &notes);
+            if (ok && !dir_known && p->parts.n)
+                put_note(app, notes++, "The fighter's facing on this tick is not known: the shots are placed as if disp_dir were 1");
+        }
     }
     if (tmp) {
         frame_data_free(tmp);
@@ -656,19 +723,30 @@ bool app_shots_draw_row(App *app, double ox, double oy, double sx, double sy, bo
     } else {
         int32_t t = row_cursor(p, first, last);
         p->tick = t;
+        /* the row's picture is placed against the fighter on the shot's first tick, facing as he does then */
         const MovePreviewPos *ref = fighter_at(m, first);
-        bool ref_known = ref && ref->x_known && ref->y_known;
-        bool same = face_right == (RUN_FIGHTER_DIR == 1);
+        bool ref_known = ref && ref->x_known && ref->y_known, ref_dir_known = false;
+        int fdir = fighter_dir(ref, &ref_dir_known);
+        bool same = face_right == (fdir == 1);
+        if (!ref_dir_known) {
+            put_note(app, notes++, "The fighter's facing on the shot's first tick is not known: the picture is placed as if disp_dir were 1");
+        }
         if (t < m->total) {
-            /* the fighter, while the move lasts, with the frame the preview shows on the tick */
+            /* the fighter, while the move lasts, with the frame the preview shows on the tick, facing as he does on it */
             const MovePreviewSpan *sp = move_preview_at(m, t);
             const MovePreviewPos *at = fighter_at(m, t);
             if (sp && ref_known && at && at->x_known && at->y_known) {
                 double dx = (double)(at->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
                 double dy = -(double)(at->y - ref->y) / CONST_DOT_Y_SCALE;
                 double bb[4];
-                ok = app_canvas_sprite_at(app, &sp->frame, face_right, sx, sy, ox + dx * sx, oy + dy * sy,
-                                          "shot shot_fighter", bb);
+                bool at_known = false;
+                int at_dir = fighter_dir(at, &at_known);
+                if (!at_known) {
+                    at_dir = fdir;
+                    put_note(app, notes++, "The fighter's facing on this tick is not known: he is drawn facing as on the shot's first tick");
+                }
+                ok = app_canvas_sprite_at(app, &sp->frame, at_dir == fdir ? face_right : !face_right, sx, sy,
+                                          ox + dx * sx, oy + dy * sy, "shot shot_fighter", bb);
             } else if (sp) {
                 put_note(app, notes++, "The fighter is not drawn: his position on this tick is not known");
             }
@@ -676,7 +754,7 @@ bool app_shots_draw_row(App *app, double ox, double oy, double sx, double sy, bo
             snprintf(line, sizeof line, "The move ended after tick %d: the shot plays on alone", (int)m->total);
             put_note(app, notes++, line);
         }
-        if (ok) ok = draw_tick(app, m, d, stem, t, ref, ox, oy, sx, sy, face_right, &notes);
+        if (ok) ok = draw_tick(app, m, d, stem, t, ref, fdir, ox, oy, sx, sy, face_right, &notes);
         /* the works the run lost: how long it followed each, and why */
         size_t lost = 0;
         for (size_t i = 0; i < m->shots.n; i++) {

@@ -97,7 +97,7 @@ static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MoveP
     for (size_t i = 0; i < run->fighter_pos.n; i++) {
         const RrPosTick *p = &run->fighter_pos.v[i];
         if (p->tick < 1 || p->tick > run->total) continue; /* a hand-written tail's passes are not the move's */
-        MovePreviewPos q = {starts[p->tick - 1], p->x_known, p->y_known, p->x, p->y};
+        MovePreviewPos q = {starts[p->tick - 1], p->x_known, p->y_known, p->x, p->y, p->dir};
         if (out->fighter_pos.n && out->fighter_pos.v[out->fighter_pos.n - 1].tick >= q.tick) continue;
         VEC_PUSH(&out->fighter_pos, q);
     }
@@ -112,14 +112,17 @@ static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MoveP
             const RrShotTick *r = &t->ticks.v[k];
             int32_t pt = preview_tick(run, starts, out, r->tick);
             if (pt < 0 || (s.ticks.n && s.ticks.v[s.ticks.n - 1].tick >= pt)) continue;
-            MovePreviewShotTick q = {pt, r->row, r->box_no, r->x_known, r->y_known, r->x, r->y, r->dir};
+            MovePreviewShotTick q = {pt, r->row, r->box_no, r->x_known, r->y_known, r->x, r->y, r->dir,
+                                     r->scale_x_known, r->scale_y_known, r->rot_known, r->rot_ofs_known,
+                                     r->scale_x, r->scale_y, r->rot, r->rot_ofs_x, r->rot_ofs_y};
             VEC_PUSH(&s.ticks, q);
         }
         if (!s.ticks.n) {
             /* A work made and dropped inside one pass, before it was ever recorded: it was alive on its spawn
              * tick, at a place the run does not know. */
             int32_t pt = preview_tick(run, starts, out, t->spawn_tick);
-            MovePreviewShotTick q = {pt < 0 ? 0 : pt, -1, -1, false, false, 0.0f, 0.0f, -1};
+            MovePreviewShotTick q = {pt < 0 ? 0 : pt, -1, -1, false, false, 0.0f, 0.0f, -1, false, false, false, false,
+                                     0.0f, 0.0f, 0, 0, 0};
             VEC_PUSH(&s.ticks, q);
         }
         s.first_tick = s.ticks.v[0].tick;
