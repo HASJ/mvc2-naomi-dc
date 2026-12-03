@@ -70,6 +70,9 @@ void routine_run_result_free(RrRoutineRun *r)
     VEC_FREE(&r->hit_reads);
     VEC_FREE(&r->freeze_ticks);
     VEC_FREE(&r->countdowns);
+    for (size_t i = 0; i < r->shot_tracks.n; i++) VEC_FREE(&r->shot_tracks.v[i].ticks);
+    VEC_FREE(&r->shot_tracks);
+    VEC_FREE(&r->fighter_pos);
 }
 
 /* ---- constants ---- */

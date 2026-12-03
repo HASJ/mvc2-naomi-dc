@@ -151,6 +151,34 @@ typedef struct RrCountdown {
 } RrCountdown;
 typedef VEC(RrCountdown) RrCountdownVec;
 
+/* A shot's track (preview only): where an effect work stood on each pass of the run and how it ended. Ticks are the
+ * run's call numbers, 1-based; a track goes past RrRoutineRun.total when the shot outlives the move (the tail). */
+typedef enum RrShotEnd {
+    RR_SHOT_OPEN = 0,     /* the run stopped with the shot alive */
+    RR_SHOT_FREED,        /* the shot's own code freed the work */
+    RR_SHOT_LEFT_SCREEN,  /* freed in a pass in which its screen check answered 0 */
+    RR_SHOT_LOST,         /* the stage dropped the work; why holds the reason */
+    RR_SHOT_CUT           /* the tail limit was reached */
+} RrShotEnd;
+typedef struct RrShotTick {
+    int32_t tick;         /* the run's call number, 1-based; past RrRoutineRun.total in the tail */
+    int32_t row, box_no;  /* the animation row on screen and its frame box; -1 when no animation is set */
+    bool x_known, y_known;
+    float x, y;           /* pos.x and pos.y; meaningless when not known */
+    int8_t dir;           /* disp_dir, or -1 when not known */
+} RrShotTick;
+typedef struct RrShotTrack {
+    CalcSym stem;         /* "shl00_00" */
+    CalcSym set_func;     /* the set routine that was running when the work was made; NULL outside one */
+    int32_t spawn_tick, end_tick;
+    RrShotEnd end;
+    CalcSym why;          /* the reason of RR_SHOT_LOST, interned; NULL otherwise */
+    VEC(RrShotTick) ticks;
+} RrShotTrack;
+typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; } RrPosTick; /* the fighter after each pass */
+typedef VEC(RrShotTrack) RrShotTrackVec;
+typedef VEC(RrPosTick) RrPosTickVec;
+
 typedef struct RrRoutineRun {
     int32_t total; /* T: the last tick the move is busy */
     RrRunStateVec states;
@@ -175,6 +203,8 @@ typedef struct RrRoutineRun {
     RrBeeFacts bee;   /* present only for Cammy's Killer Bee Assault */
     RrMaximumFacts maximum; /* present only for Maximum Spider's connecting route */
     RrCountdownVec countdowns;
+    RrShotTrackVec shot_tracks; /* preview only: one per shot work the run made, in the order they were made */
+    RrPosTickVec fighter_pos;   /* preview only: the fighter's position after each pass */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */

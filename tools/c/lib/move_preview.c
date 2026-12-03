@@ -11,6 +11,10 @@ void move_preview_free(MovePreview *p)
 {
     VEC_FREE(&p->spans);
     VEC_FREE(&p->countdowns);
+    for (size_t i = 0; i < p->shots.n; i++) VEC_FREE(&p->shots.v[i].ticks);
+    VEC_FREE(&p->shots);
+    VEC_FREE(&p->fighter_pos);
+    p->tail = 0;
     p->total = 0;
     p->separate_flash = 0;
     p->forward = false;
@@ -76,13 +80,62 @@ static void countdowns_from_run(const RrRoutineRun *run, const int32_t *starts, 
     }
 }
 
+/* A run tick on the preview's clock: a call of the move goes to the first preview tick of that call (a hyper flash's
+ * freeze frames follow it), a call past the move's end to the ticks after total. -1 for a tick before the move. */
+static int32_t preview_tick(const RrRoutineRun *run, const int32_t *starts, const MovePreview *out, int32_t r)
+{
+    if (r < 1) return -1;
+    if (r <= run->total) return starts[r - 1];
+    return out->total + (r - run->total - 1);
+}
+
+static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MovePreview *out)
+{
+    int32_t last = -1;
+    for (size_t i = 0; i < run->fighter_pos.n; i++) {
+        const RrPosTick *p = &run->fighter_pos.v[i];
+        if (p->tick < 1 || p->tick > run->total) continue; /* a hand-written tail's passes are not the move's */
+        MovePreviewPos q = {starts[p->tick - 1], p->x_known, p->y_known, p->x, p->y};
+        if (out->fighter_pos.n && out->fighter_pos.v[out->fighter_pos.n - 1].tick >= q.tick) continue;
+        VEC_PUSH(&out->fighter_pos, q);
+    }
+    for (size_t i = 0; i < run->shot_tracks.n; i++) {
+        const RrShotTrack *t = &run->shot_tracks.v[i];
+        MovePreviewShot s = {0};
+        s.stem = t->stem;
+        s.set_func = t->set_func;
+        s.why = t->why;
+        s.end = t->end;
+        for (size_t k = 0; k < t->ticks.n; k++) {
+            const RrShotTick *r = &t->ticks.v[k];
+            int32_t pt = preview_tick(run, starts, out, r->tick);
+            if (pt < 0 || (s.ticks.n && s.ticks.v[s.ticks.n - 1].tick >= pt)) continue;
+            MovePreviewShotTick q = {pt, r->row, r->box_no, r->x_known, r->y_known, r->x, r->y, r->dir};
+            VEC_PUSH(&s.ticks, q);
+        }
+        if (!s.ticks.n) {
+            /* A work made and dropped inside one pass, before it was ever recorded: it was alive on its spawn
+             * tick, at a place the run does not know. */
+            int32_t pt = preview_tick(run, starts, out, t->spawn_tick);
+            MovePreviewShotTick q = {pt < 0 ? 0 : pt, -1, -1, false, false, 0.0f, 0.0f, -1};
+            VEC_PUSH(&s.ticks, q);
+        }
+        s.first_tick = s.ticks.v[0].tick;
+        s.last_tick = s.ticks.v[s.ticks.n - 1].tick;
+        if (s.last_tick > last) last = s.last_tick;
+        VEC_PUSH(&out->shots, s);
+    }
+    out->tail = last - (out->total - 1) > 0 ? last - (out->total - 1) : 0;
+}
+
 bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
                            int64_t freeze, MovePreview *out)
 {
     *out = (MovePreview){0};
     if (!data || !run || run->total <= 0 || run->ticks.n != (size_t)run->total) return false;
     if (run->freeze_ticks.n > (size_t)(INT32_MAX - run->total)) return false;
-    int32_t *starts = run->countdowns.n ? util_xcalloc(run->ticks.n + 1, sizeof *starts) : NULL;
+    int32_t *starts = run->countdowns.n || run->shot_tracks.n || run->fighter_pos.n ?
+        util_xcalloc(run->ticks.n + 1, sizeof *starts) : NULL;
     size_t flash = 0;
     for (size_t i = 0; i < run->ticks.n; i++) {
         if (starts) starts[i] = out->total;
@@ -95,6 +148,7 @@ bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
     if (starts) {
         starts[run->ticks.n] = out->total;
         countdowns_from_run(run, starts, out);
+        shots_from_run(run, starts, out);
         free(starts);
     }
     /* The calculator can skip an unstepped hyper flash, during which some

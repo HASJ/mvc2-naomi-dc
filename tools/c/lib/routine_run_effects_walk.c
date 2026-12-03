@@ -82,7 +82,11 @@ RrStatus rrx_c_work_free(const RrCall *self, RrMachine *m, RrWork *w, const Calc
     (void)w;
     if (n < 1) return rr_internal("IndexError", "list index out of range");
     if (is_effect_work(args[0])) {
-        rrx_unlink(rrx_fx(m), args[0].u.work);
+        RrWork *ew = args[0].u.work;
+        RrxFx *fx = rrx_fx(m);
+        if (ew->fx->linked)
+            rrx_track_close(m, fx, ew, ew->fx->off_screen_tick == m->tick ? RR_SHOT_LEFT_SCREEN : RR_SHOT_FREED, NULL);
+        rrx_unlink(fx, ew);
         *out = calc_none();
         return RS_OK;
     }
@@ -313,18 +317,27 @@ static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, 
                       both_axes ? "scr_in_ck" : "scr_in_x_ck");
 }
 
+/* A screen check that answered 0 for an effect work: a free in this pass is the shot leaving the screen. */
+static RrStatus note_off_screen(RrMachine *m, RrWork *ew, RrStatus st, const CalcVal *out)
+{
+    if (st == RS_OK && ew && ew->fx && out->kind == CV_INT && out->u.i == 0) ew->fx->off_screen_tick = m->tick;
+    return st;
+}
+
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out)
 {
-    return rrx_screen_visibility(m,work,true,out);
+    return note_off_screen(m, work, rrx_screen_visibility(m,work,true,out), out);
 }
 
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
+    RrWork *ew;
     (void)self;
     (void)w;
     (void)rrx_fx(m);
     if (n < 1) return rr_internal("IndexError", "list index out of range");
-    return rrx_screen_visibility(m,is_effect_work(args[0]) ? args[0].u.work : NULL,false,out);
+    ew = is_effect_work(args[0]) ? args[0].u.work : NULL;
+    return note_off_screen(m, ew, rrx_screen_visibility(m,ew,false,out), out);
 }
 
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -360,7 +373,7 @@ RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     uint16_t at = (uint16_t)(int)(screen_y + padding);
     uint16_t limit = (uint16_t)(int)(height + 480.0f);
     *out = calc_int(at <= limit);
-    return RS_OK;
+    return note_off_screen(m, w, RS_OK, out);
 }
 
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -433,13 +446,29 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
 
     rrx_alive(fx, &before);
     if (m->fighter) rrx_sync_master(m);
-    st = rrx_in_file_call(m, fx, f, m->fighter, name, args, n, &ew);
+    {
+        CalcSym old_set = fx->cur_set;
+        fx->cur_set = name;
+        st = rrx_in_file_call(m, fx, f, m->fighter, name, args, n, &ew);
+        fx->cur_set = old_set;
+    }
     if (st == RS_UNKNOWN) {
         RrxWorkVec after = {0};
         StrBuf msg;
         rrx_alive(fx, &after);
         for (size_t i = 0; i < after.n; i++) {
-            if (!work_in(&before, after.v[i])) rrx_unlink(fx, after.v[i]);
+            if (!work_in(&before, after.v[i])) {
+                StrBuf why;
+                sb_init(&why);
+                if (routine_run_err.has_where)
+                    sb_printf(&why, "%s:%d: %s", routine_run_err.where_func, routine_run_err.where_line,
+                              routine_run_err.why ? routine_run_err.why : "");
+                else
+                    sb_printf(&why, "%s: %s", name, routine_run_err.why ? routine_run_err.why : "");
+                rrx_track_close(m, fx, after.v[i], RR_SHOT_LOST, why.s);
+                sb_free(&why);
+                rrx_unlink(fx, after.v[i]);
+            }
         }
         VEC_FREE(&after);
         VEC_FREE(&before);
@@ -739,6 +768,7 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
         }
         VEC_FREE(&st_works);
     }
+    rrx_record_pass(m, fx, true);
     return RS_OK;
 }
 
@@ -746,6 +776,14 @@ void rrx_result(RrMachine *m, RrRoutineRun *res)
 {
     RrxFx *fx = m->fx;
     if (!fx) return;
+    /* Move the shot tracks and the fighter's positions (preview only; empty otherwise). */
+    for (size_t i = 0; i < res->shot_tracks.n; i++) VEC_FREE(&res->shot_tracks.v[i].ticks);
+    VEC_FREE(&res->shot_tracks);
+    VEC_FREE(&res->fighter_pos);
+    res->shot_tracks = fx->tracks;
+    res->fighter_pos = fx->fighter_pos;
+    memset(&fx->tracks, 0, sizeof fx->tracks);
+    memset(&fx->fighter_pos, 0, sizeof fx->fighter_pos);
     for (size_t i = 0; i < fx->resets.n; i++) VEC_PUSH(&res->resets, fx->resets.v[i]);
     for (size_t i = 0; i < fx->reset_attrs.n; i++) VEC_PUSH(&res->reset_attrs, fx->reset_attrs.v[i]);
     if (!fx->has_lost_attack_tick && fx->hits.n > 0) {

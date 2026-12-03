@@ -1,6 +1,7 @@
 /* routine_run_effects: EffectWork, _EfWkC, _offsets, _hit_work_defines, _file, anchored, const_writes,
  * lw_writers, _Fx lifecycle, _in_file, _sync_master, _refresh, _lose, work list linking, and install(). */
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -585,6 +586,19 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     wfx->linked = true;
     wfx->hit_zero = true;
     wfx->in_hit_list = false;
+    wfx->track = -1;
+    wfx->off_screen_tick = 0;
+    if (m->preview && (kind == RRX_W_SHL || kind == RRX_W_SHL_ST || kind == RRX_W_PLS || kind == RRX_W_PLS_ST)) {
+        /* A shot's track: a damage work (RRX_W_DM) gets none. */
+        RrxFx *fx = rrx_fx(m);
+        RrShotTrack tr = {0};
+        tr.stem = f->stem;
+        tr.set_func = fx->cur_set;
+        tr.spawn_tick = m->tick;
+        tr.end = RR_SHOT_OPEN;
+        wfx->track = (int32_t)fx->tracks.n;
+        VEC_PUSH(&fx->tracks, tr);
+    }
 
     sb_init(&own_name);
     sb_printf(&own_name, "%s.work", name);
@@ -761,6 +775,9 @@ static void rrx_fx_cleanup(void *p)
     VEC_FREE(&fx->resets);
     VEC_FREE(&fx->reset_attrs);
     VEC_FREE(&fx->hits);
+    for (size_t i = 0; i < fx->tracks.n; i++) VEC_FREE(&fx->tracks.v[i].ticks);
+    VEC_FREE(&fx->tracks);
+    VEC_FREE(&fx->fighter_pos);
     it = 0;
     while (smap_next(&fx->consts, &it, &k, &v)) {
         smap_free(v.p);
@@ -1035,8 +1052,68 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
         fx->has_lost_attack_tick = true;
         fx->lost_attack_tick = m->tick;
     }
+    rrx_track_close(m, fx, w, RR_SHOT_LOST, why);
     rrx_unlink(fx, w);
     rrx_refresh(m, fx);
+}
+
+/* ---- shot tracks (preview only) ---- */
+
+void rrx_track_close(RrMachine *m, RrxFx *fx, RrWork *w, RrShotEnd end, const char *why)
+{
+    RrShotTrack *tr;
+    if (!w->fx || w->fx->track < 0 || (size_t)w->fx->track >= fx->tracks.n) return;
+    tr = &fx->tracks.v[w->fx->track];
+    if (tr->end != RR_SHOT_OPEN) return;
+    tr->end = end;
+    tr->end_tick = m->tick;
+    tr->why = end == RR_SHOT_LOST ? calc_sym(why && why[0] ? why : "lost") : NULL;
+}
+
+/* A float the work already holds; never makes the work's float map (rrf_floats would). */
+static bool held_float(RrMachine *m, RrWork *w, const char *name, float *out)
+{
+    CalcVal v;
+    if (!w->floats) return false;
+    v = rrf_fget(m, w, name);
+    if (v.kind != CV_F32 || !isfinite(v.u.f)) return false;
+    *out = v.u.f;
+    return true;
+}
+
+void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter)
+{
+    RrxWorkVec alive = {0};
+    CalcSym s_dir = calc_sym("disp_dir");
+    if (!m->preview) return;
+    if (fighter && m->fighter) {
+        RrPosTick p = {m->tick, false, false, 0.0f, 0.0f};
+        p.x_known = held_float(m, m->fighter, "pos.x", &p.x);
+        p.y_known = held_float(m, m->fighter, "pos.y", &p.y);
+        VEC_PUSH(&fx->fighter_pos, p);
+    }
+    if (!fx->tracks.n) return;
+    rrx_alive(fx, &alive);
+    for (size_t i = 0; i < alive.n; i++) {
+        RrWork *w = alive.v[i];
+        RrShotTrack *tr;
+        RrShotTick k = {0};
+        CalcVal d;
+        if (w->fx->track < 0 || (size_t)w->fx->track >= fx->tracks.n) continue;
+        tr = &fx->tracks.v[w->fx->track];
+        if (tr->end != RR_SHOT_OPEN) continue;
+        k.tick = m->tick;
+        k.row = w->cur >= 0 && (size_t)w->cur < m->data->rows.n ? w->cur : -1;
+        k.box_no = k.row >= 0 ? (int32_t)m->data->rows.v[k.row].box : -1;
+        k.x_known = held_float(m, w, "pos.x", &k.x);
+        k.y_known = held_float(m, w, "pos.y", &k.y);
+        d = routine_run_work_get(w, s_dir);
+        k.dir = d.kind == CV_INT && !calc_set_has(w->poisoned, s_dir) && d.u.i >= 0 && d.u.i <= 127 ? (int8_t)d.u.i : -1;
+        /* One record per pass: a second record of the same call (a freeze step) replaces the first. */
+        if (tr->ticks.n && tr->ticks.v[tr->ticks.n - 1].tick == k.tick) tr->ticks.v[tr->ticks.n - 1] = k;
+        else VEC_PUSH(&tr->ticks, k);
+    }
+    VEC_FREE(&alive);
 }
 
 /* ---- the lists (src/hit_work.c:60-155) ---- */

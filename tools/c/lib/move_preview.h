@@ -20,6 +20,16 @@ typedef struct {
     int32_t group, anim;
 } MovePreviewCountdown;
 
+/* A shot's place on one preview tick; x and y are meaningless when not known. dir is -1 when not known. */
+typedef struct { int32_t tick, row, box_no; bool x_known, y_known; float x, y; int dir; } MovePreviewShotTick;
+typedef struct {
+    const char *stem, *set_func, *why;  /* interned; set_func and why may be NULL */
+    int32_t first_tick, last_tick;      /* 0-based preview ticks, inclusive */
+    RrShotEnd end;
+    VEC(MovePreviewShotTick) ticks;
+} MovePreviewShot;
+typedef struct { int32_t tick; bool x_known, y_known; float x, y; } MovePreviewPos;
+
 typedef struct {
     VEC(MovePreviewSpan) spans;
     int32_t total;
@@ -47,6 +57,9 @@ typedef struct {
     RrBeeFacts bee;   /* Cammy's Killer Bee Assault: the hits, the capture and the slam against a living Ryu */
     bool coil_capture; /* Carbonadium Coil capture scenario (move_preview_coil.c) */
     VEC(MovePreviewCountdown) countdowns;
+    VEC(MovePreviewShot) shots;       /* one per shot the move spawns; ticks past total are the tail */
+    VEC(MovePreviewPos) fighter_pos;  /* the fighter after each pass of the move, on the first preview tick of its call */
+    int32_t tail;  /* preview ticks after total on which a shot is still alive; 0 without one */
 } MovePreview;
 
 typedef enum {

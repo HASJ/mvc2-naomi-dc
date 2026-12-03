@@ -42,6 +42,8 @@ struct RrxWorkFx {
     bool hit_zero;
     bool in_hit_list;
     RrWork *own; /* EF_WK( ew )->work */
+    int32_t track;           /* its index in RrxFx.tracks (preview only), -1 without one */
+    int32_t off_screen_tick; /* the last pass its screen check answered 0; 0 before one */
 };
 
 typedef VEC(RrWork *) RrxWorkVec;
@@ -98,6 +100,10 @@ struct RrxFx {
     const StrMap *base_consts;
     StrMap consts;  /* stem -> StrMap * (malloc'ed) */
     StrMap statics; /* stem -> CalcMap * (malloc'ed) */
+    /* preview only: the shot tracks and the fighter's positions; rrx_result moves them into the result */
+    RrShotTrackVec tracks;
+    RrPosTickVec fighter_pos;
+    CalcSym cur_set; /* the set routine rrx_on_spawn is running; NULL outside one */
 };
 typedef struct RrxFx RrxFx;
 
@@ -128,6 +134,11 @@ CalcVal rrx_efwk_new(RrMachine *m, RrWork *ew);
 void rrx_sync_master(RrMachine *m);
 void rrx_refresh(RrMachine *m, RrxFx *fx);
 void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why);
+/* Closes w's open track (a no-op without one, or when it is closed already); why only for RR_SHOT_LOST. */
+void rrx_track_close(RrMachine *m, RrxFx *fx, RrWork *w, RrShotEnd end, const char *why);
+/* Records one pass (preview only): a tick for every linked work with an open track, and the fighter's
+ * position when fighter is true. Reads no float a work does not already hold. */
+void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter);
 RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode);
 void rrx_unlink(RrxFx *fx, RrWork *w);
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
