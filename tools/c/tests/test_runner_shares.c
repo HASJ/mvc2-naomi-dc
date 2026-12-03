@@ -1,10 +1,17 @@
 /* Tests of runner_shares.c: the division of the suites among the parallel children, the reading of a child's output and of
- * the runner's command line. */
+ * the runner's command line; and of the runner's scratch folders: two top-level runs of the same build at once each get their
+ * own <build>/test_tmp/r_* folder and remove it after a pass, and an MVC2_TEST_TMP the caller sets is used as it is.
+ *
+ * Helper: `tools_c_tests runner_shares --print-test-tmp-helper` prints TEST_TMP=<test_tmp()> and runs no case. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 
+#include "proc.h"
 #include "runner_shares.h"
 #include "test.h"
+#include "util.h"
 
 void suite_runner_shares(void);
 
@@ -303,8 +310,178 @@ static void test_parse_args(void)
     }
 }
 
+/* ---- the scratch folder of a run ---- */
+
+typedef struct {
+    const char *const *argv;
+    size_t argc;
+    StrList env;
+    ProcResult res;
+    bool ran;
+} HelperRun;
+
+static DWORD WINAPI helper_thread(LPVOID arg)
+{
+    HelperRun *h = arg;
+    ProcOptions opt;
+    memset(&opt, 0, sizeof opt);
+    opt.env = (const char *const *)h->env.v;
+    opt.nenv = h->env.n;
+    opt.timeout_ms = 120000;
+    opt.use_show_window = true;
+    opt.show_window = SW_HIDE; /* proc_run also starts it CREATE_NO_WINDOW */
+    opt.kill_tree_on_close = true;
+    h->ran = proc_run(h->argv, h->argc, &opt, &h->res, NULL, NULL);
+    return 0;
+}
+
+/* The value of the helper's TEST_TMP= line, malloc'ed, or NULL. */
+static char *helper_tmp(const HelperRun *h)
+{
+    const char *p = h->ran && h->res.out ? strstr(h->res.out, "TEST_TMP=") : NULL;
+    if (!p) return NULL;
+    p += 9;
+    return util_xstrndup(p, strcspn(p, "\r\n"));
+}
+
+/* This process's environment without MVC2_TEST_TMP: a run started with it is a top-level run. */
+static StrList env_top_level(void)
+{
+    StrList env = proc_env_current();
+    proc_env_remove(&env, "MVC2_TEST_TMP");
+    return env;
+}
+
+static bool path_exists(const char *path)
+{
+    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+/* Is path <compiled-in test_tmp>/r_<something>? */
+static bool is_run_folder(const char *path)
+{
+    size_t n = strlen(MVC2_TEST_TMP);
+    return path && strncmp(path, MVC2_TEST_TMP, n) == 0 && (path[n] == '/' || path[n] == '\\') && strncmp(path + n + 1, "r_", 2) == 0 &&
+           !strpbrk(path + n + 1, "/\\");
+}
+
+static void test_run_tmp_per_run(void)
+{
+    char exe[MAX_PATH + 1];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    const char *argv[] = {exe, "runner_shares", "--print-test-tmp-helper"};
+    HelperRun h[2];
+    HANDLE th[2];
+    char *tmp[2];
+    CHECK(n > 0 && n < sizeof exe);
+    memset(h, 0, sizeof h);
+    for (int i = 0; i < 2; i++) {
+        h[i].argv = argv;
+        h[i].argc = N_OF(argv);
+        h[i].env = env_top_level();
+    }
+    /* two top-level runs at once */
+    for (int i = 0; i < 2; i++) th[i] = CreateThread(NULL, 0, helper_thread, &h[i], 0, NULL);
+    for (int i = 0; i < 2; i++) {
+        CHECK(th[i] != NULL);
+        if (th[i]) {
+            WaitForSingleObject(th[i], INFINITE);
+            CloseHandle(th[i]);
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        CHECK(h[i].ran);
+        CHECK_INT_EQ(h[i].ran ? h[i].res.code : -2, 0);
+        tmp[i] = helper_tmp(&h[i]);
+        if (!tmp[i]) printf("helper %d printed: %s\n", i, h[i].ran && h[i].res.out ? h[i].res.out : "(nothing)");
+        CHECK(is_run_folder(tmp[i]));
+        CHECK(tmp[i] && !path_exists(tmp[i])); /* removed after the pass */
+    }
+    CHECK(tmp[0] && tmp[1] && strcmp(tmp[0], tmp[1]) != 0);
+    for (int i = 0; i < 2; i++) {
+        if (h[i].ran) proc_result_free(&h[i].res);
+        strlist_free(&h[i].env);
+        free(tmp[i]);
+    }
+    /* an MVC2_TEST_TMP the caller sets is used as it is, and left in place */
+    {
+        char name[64], *dir, *got;
+        HelperRun e;
+        memset(&e, 0, sizeof e);
+        snprintf(name, sizeof name, "explicit_%lx", (unsigned long)GetCurrentProcessId());
+        dir = util_path_join(test_tmp(), name);
+        e.argv = argv;
+        e.argc = N_OF(argv);
+        e.env = proc_env_current();
+        proc_env_set(&e.env, "MVC2_TEST_TMP", dir);
+        helper_thread(&e);
+        CHECK(e.ran);
+        CHECK_INT_EQ(e.ran ? e.res.code : -2, 0);
+        got = helper_tmp(&e);
+        CHECK_STR_EQ(got, dir);
+        CHECK(path_exists(dir));
+        RemoveDirectoryA(dir);
+        free(got);
+        free(dir);
+        if (e.ran) proc_result_free(&e.res);
+        strlist_free(&e.env);
+    }
+}
+
+/* Two top-level parallel runs of the same build at once (span and util, two children each) both pass and leave no
+ * r_<pid>_* folder. */
+static void test_concurrent_runs(void)
+{
+    char exe[MAX_PATH + 1];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    const char *argv[] = {exe, "--jobs", "2", "--no-times", "--exact", "span", "util"};
+    StrList env = env_top_level();
+    ProcSpawnOptions opt;
+    ProcChild ch[2];
+    bool started[2];
+    CHECK(n > 0 && n < sizeof exe);
+    memset(&opt, 0, sizeof opt);
+    memset(ch, 0, sizeof ch);
+    opt.env = (const char *const *)env.v;
+    opt.nenv = env.n;
+    opt.creation_flags = CREATE_NO_WINDOW;
+    opt.show_window = SW_HIDE;
+    opt.std_nul = true; /* their suite lines must not mix with this process's own */
+    opt.kill_tree_on_close = true;
+    for (int i = 0; i < 2; i++) {
+        char *err = NULL;
+        started[i] = proc_spawn(argv, N_OF(argv), &opt, &ch[i], &err, NULL);
+        if (!started[i]) printf("cannot start %s: %s\n", exe, err ? err : "?");
+        free(err);
+        CHECK(started[i]);
+    }
+    for (int i = 0; i < 2; i++) {
+        char pat[64];
+        StrList left;
+        if (!started[i]) continue;
+        if (!proc_wait(&ch[i], 600000)) {
+            printf("the concurrent run %d (pid %lu) ran past 600 s\n", i, ch[i].pid);
+            proc_kill(&ch[i]);
+            proc_wait(&ch[i], 10000);
+        }
+        CHECK(ch[i].exited);
+        CHECK_INT_EQ(ch[i].exited ? ch[i].code : -2, 0);
+        snprintf(pat, sizeof pat, "r_%lx_*", ch[i].pid);
+        left = util_list_dir(MVC2_TEST_TMP, pat);
+        CHECK_INT_EQ(left.n, 0);
+        strlist_free(&left);
+        proc_close(&ch[i]);
+    }
+    strlist_free(&env);
+}
+
 void suite_runner_shares(void)
 {
+    if (__argc >= 3 && !strcmp(__argv[2], "--print-test-tmp-helper")) {
+        /* returns, so the runner ends as a pass and removes its folder */
+        printf("TEST_TMP=%s\n", test_tmp());
+        return;
+    }
     test_pages_together();
     test_balance();
     test_deterministic();
@@ -316,4 +493,6 @@ void suite_runner_shares(void)
     test_strip_cr();
     test_share_problem();
     test_parse_args();
+    test_run_tmp_per_run();
+    test_concurrent_runs();
 }

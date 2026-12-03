@@ -8,9 +8,17 @@
  * process a test starts (the test program run again); it selects nothing, so a lone unknown option runs no suite,
  * and it makes the run stay in this process.
  *
+ * Scratch folders: a run started without MVC2_TEST_TMP in its environment (a top-level run) makes its own folder
+ * <build>/test_tmp/r_<pid>_<tick> (hex) and sets MVC2_TEST_TMP to it, so the processes it starts inherit it and two runs of
+ * the same build at once never share a scratch folder. It removes the folder when it ends with no failure and keeps it after
+ * a failure, for the files a failed check left; a top-level run also removes the r_* folders more than a day old (runs that
+ * were killed). A run with MVC2_TEST_TMP set (a parallel child, a test's helper, or a caller that names a folder) uses that
+ * folder as it is and removes nothing. <build>/suite_times/ stays outside the per-run folders; a time file is written
+ * whole to a temporary name and moved over the old one, so a run that reads it never sees half a file.
+ *
  * With --jobs N (default: the logical processors, at most 8) and more than one suite, this process starts up to N
  * hidden copies of itself (proc_run: CREATE_NO_WINDOW, no activation, output captured), each with `--exact <its share>`
- * and its own scratch folder (MVC2_TEST_TMP=<build>/test_tmp/job<k>). It prints the suite lines in the order of
+ * and its own scratch folder (MVC2_TEST_TMP=<run folder>/job<k>). It prints the suite lines in the order of
  * test_suites.inc, then the usual totals line. The shares come from runner_shares (the times of earlier runs are in
  * <build>/suite_times/<suite>.txt). A share that ran past --timeout (default 1800 s), ended without its totals line or
  * exited with a code that disagrees with its failures is named, and each suite it did not report counts one failure.
@@ -101,11 +109,18 @@ const char *test_root(void)
     return MVC2_REPO_ROOT;
 }
 
-/* The scratch folder of this process: the environment's MVC2_TEST_TMP (a parallel child's own job folder) or the one
- * compiled in, <build>/test_tmp. */
+/* The folder of this run when it is a top-level run (make_run_tmp), else empty. */
+static char run_tmp[MAX_PATH + 1];
+static bool owns_run_tmp;
+static bool run_passed; /* main sets it when the run ends with no failure */
+
+/* The scratch folder of this process: the run's own folder of a top-level run, else the environment's MVC2_TEST_TMP (a
+ * parallel child's job folder, a helper's inherited folder or one the caller named), else the one compiled in,
+ * <build>/test_tmp. */
 static const char *tmp_path(void)
 {
     const char *env = getenv("MVC2_TEST_TMP");
+    if (run_tmp[0]) return run_tmp;
     return env && *env ? env : MVC2_TEST_TMP;
 }
 
@@ -160,13 +175,136 @@ static double read_time(const char *name)
     return v;
 }
 
+/* Writes the time whole to <path>.<pid>.tmp and moves it over the file, so two runs at once never leave or read a torn file. */
 static void write_time(const char *name, double seconds)
 {
     char *dir = util_path_join(test_build_dir(), "suite_times"), *path = times_path(name), text[64];
+    char *tmp = util_xmalloc(strlen(path) + 32);
     snprintf(text, sizeof text, "%.3f\n", seconds);
-    if (util_mkdirs(dir)) util_write_text(path, text);
+    sprintf(tmp, "%s.%lu.tmp", path, (unsigned long)GetCurrentProcessId());
+    if (util_mkdirs(dir) && util_write_text(tmp, text)) {
+        if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) DeleteFileA(tmp);
+    } else {
+        DeleteFileA(tmp);
+    }
+    free(tmp);
     free(dir);
     free(path);
+}
+
+/* ---- the scratch folder of a top-level run ---- */
+
+/* Removes a folder with what it holds. A link (junction or symbolic link: a reparse point) is never followed: the link itself
+ * is removed and what it points to stays. */
+static void rm_tree(const char *dir)
+{
+    DWORD top = GetFileAttributesA(dir); /* the attributes of the link itself, not of its target */
+    StrList names;
+    if (top == INVALID_FILE_ATTRIBUTES) return;
+    if (top & FILE_ATTRIBUTE_REPARSE_POINT) {
+        if (!RemoveDirectoryA(dir)) DeleteFileA(dir);
+        return;
+    }
+    names = util_list_dir(dir, "*");
+    for (size_t i = 0; i < names.n; i++) {
+        char *path = util_path_join(dir, names.v[i]);
+        DWORD attrs = GetFileAttributesA(path);
+        if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) {
+            if (!RemoveDirectoryA(path)) DeleteFileA(path); /* a link: the link goes, its target stays */
+        } else if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            rm_tree(path);
+        } else {
+            if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY)) SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+            DeleteFileA(path);
+        }
+        free(path);
+    }
+    strlist_free(&names);
+    RemoveDirectoryA(dir);
+}
+
+/* Is the name r_<hex>_<hex>, with an optional _<digits> (the folder of a top-level run)? */
+static bool run_folder_name(const char *name)
+{
+    const char *p = name;
+    size_t a, b;
+    if (strncmp(p, "r_", 2) != 0) return false;
+    p += 2;
+    a = strspn(p, "0123456789abcdef");
+    if (a == 0 || p[a] != '_') return false;
+    p += a + 1;
+    b = strspn(p, "0123456789abcdef");
+    if (b == 0) return false;
+    p += b;
+    if (*p == '\0') return true;
+    if (*p != '_' || !p[1]) return false;
+    p++;
+    return p[strspn(p, "0123456789")] == '\0';
+}
+
+/* The folders of top-level runs that were killed or failed (nothing removed them) and are more than a day old go. */
+static void sweep_old_runs(const char *base)
+{
+    StrList names = util_list_dir(base, "r_*");
+    FILETIME now;
+    ULONGLONG limit;
+    GetSystemTimeAsFileTime(&now);
+    limit = ((ULONGLONG)now.dwHighDateTime << 32 | now.dwLowDateTime) - 24ULL * 3600ULL * 10000000ULL;
+    for (size_t i = 0; i < names.n; i++) {
+        char *path = util_path_join(base, names.v[i]);
+        WIN32_FILE_ATTRIBUTE_DATA data;
+        if (run_folder_name(names.v[i]) && GetFileAttributesExA(path, GetFileExInfoStandard, &data) &&
+            (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+            ((ULONGLONG)data.ftLastWriteTime.dwHighDateTime << 32 | data.ftLastWriteTime.dwLowDateTime) < limit)
+            rm_tree(path);
+        free(path);
+    }
+    strlist_free(&names);
+}
+
+/* At exit (atexit, registered before src_stage registers its own, so it runs after the mirrors not closed are handed to
+ * src_stage's worker): a run with no failure removes its folder; a failed or dying one keeps it. */
+static void remove_run_tmp(void)
+{
+    if (!owns_run_tmp || !run_passed) return;
+    src_stage_trash_wait(10000);
+    rm_tree(run_tmp);
+}
+
+/* A top-level run (no MVC2_TEST_TMP in the environment) makes <build>/test_tmp/r_<pid>_<tick>[_<n>] and puts it in the
+ * environment, for its children and for every process a test starts. */
+static void make_run_tmp(void)
+{
+    const char *env = getenv("MVC2_TEST_TMP");
+    unsigned long pid = (unsigned long)GetCurrentProcessId(), tick = (unsigned long)GetTickCount();
+    char *var;
+    if (env && *env) return;
+    if (!util_mkdirs(MVC2_TEST_TMP)) util_die("cannot create %s", MVC2_TEST_TMP);
+    sweep_old_runs(MVC2_TEST_TMP);
+    for (int seq = 0;; seq++) {
+        char name[64], *path;
+        size_t len;
+        if (seq) snprintf(name, sizeof name, "r_%lx_%lx_%d", pid, tick, seq);
+        else snprintf(name, sizeof name, "r_%lx_%lx", pid, tick);
+        path = util_path_join(MVC2_TEST_TMP, name);
+        len = strlen(path);
+        if (len >= sizeof run_tmp) util_die("the scratch folder name is too long: %s", path);
+        if (CreateDirectoryA(path, NULL)) {
+            memcpy(run_tmp, path, len + 1);
+            free(path);
+            break;
+        }
+        free(path);
+        if (GetLastError() != ERROR_ALREADY_EXISTS || seq >= 1000) util_die("cannot create a scratch folder in %s", MVC2_TEST_TMP);
+    }
+    owns_run_tmp = true;
+    atexit(remove_run_tmp);
+    /* _putenv sets the C runtime's copy and the process environment that children inherit */
+    var = util_xmalloc(strlen(run_tmp) + 16);
+    sprintf(var, "MVC2_TEST_TMP=%s", run_tmp);
+    _putenv(var);
+    free(var);
+    SetEnvironmentVariableA("MVC2_TEST_TMP", run_tmp);
 }
 
 /* ---- the run in this process ---- */
@@ -432,7 +570,9 @@ int main(int argc, char **argv)
         return 1;
     }
     if (jobs > (int)nsel) jobs = (int)nsel;
+    make_run_tmp();
     if (jobs <= 1) rc = run_here(sel, nsel, !no_times);
     else rc = run_parallel(sel, nsel, jobs, (unsigned long)timeout_s * 1000UL, !no_times);
+    run_passed = rc == 0; /* remove_run_tmp, at exit: no scratch left after a pass; a failure keeps it for its files */
     return rc;
 }

@@ -41,6 +41,8 @@
 #include "test.h"
 #include "util.h"
 
+#include <windows.h> /* last: it defines hyper and other names the project headers use */
+
 void suite_pages_generated(void);
 
 #define N_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -94,7 +96,9 @@ const GenBuildOptions *pages_shared_options(void)
 
 /* Copies every file of from that matches pattern and holds only 1 to 10 digits (and a line end) into to (made when needed): the
  * char_XX.ms files only guide gen_movelists' split of the characters between its jobs, and gen_movelists dies on a number
- * that does not fit, so a bad file is never copied in either direction. A file that cannot be read or written is skipped. */
+ * that does not fit, so a bad file is never copied in either direction. A file that cannot be read or written is skipped.
+ * Each file is written whole to <file>.<pid>.tmp and moved over the old one, so two runs that share
+ * <build>/suite_times/gen_ms never read half a file. */
 static void copy_ms_files(const char *from, const char *to)
 {
     StrList names = util_list_dir(from, "char_*.ms");
@@ -107,7 +111,12 @@ static void copy_ms_files(const char *from, const char *to)
             size_t n = len;
             while (n && (data[n - 1] == '\n' || data[n - 1] == '\r')) n--;
             for (digits = 0; digits < n && data[digits] >= '0' && data[digits] <= '9'; digits++) {}
-            if (digits == n && n >= 1 && n <= 10) util_write_bytes(b, data, len);
+            if (digits == n && n >= 1 && n <= 10) {
+                char *tmp = util_xmalloc(strlen(b) + 32);
+                sprintf(tmp, "%s.%lu.tmp", b, (unsigned long)GetCurrentProcessId());
+                if (!util_write_bytes(tmp, data, len) || !MoveFileExA(tmp, b, MOVEFILE_REPLACE_EXISTING)) DeleteFileA(tmp);
+                free(tmp);
+            }
         }
         free(data);
         free(a);
@@ -117,17 +126,20 @@ static void copy_ms_files(const char *from, const char *to)
 }
 
 /* Fills the whole store with one parallel run of the built gen_movelists (next to the runner): `--jobs <default>
- * --dump-pages <test_tmp>/store --no-measured --repo-root <root>`, then loads the pages that run wrote. The run cannot start,
+ * --dump-pages <test_tmp>/store_<pid>_<tick> --no-measured --repo-root <root>`, then loads the pages that run wrote. The run cannot start,
  * ends past the 10 minute timeout or ends with any code but 0 and 1: no character has a page (a run that died may have left
  * a page cut off, which the page reader would die on). The run ends with 1, the code of "jobs failed" that comes after the
  * pages were written: the pages of the jobs that worked are loaded. A character with no page file, or a page whose build
  * failed ("generation failed" note), has state -1, so pages_shared_page reports it and fails a check; nothing is built in
- * process instead. The folder is emptied before the run, so no page of an earlier run stands in, but the char_XX.ms times that
- * balance the jobs live in <build>/suite_times/gen_ms/: copied into the folder before the run and, after an exit 0 or 1, back. */
+ * process instead. The folder's name is this process's own (its id and tick, hex), so two runs that were given the same
+ * MVC2_TEST_TMP never empty each other's store; it is emptied before the run, so no page of an earlier run stands in, and
+ * removed after the pages are loaded. The char_XX.ms times that balance the jobs live in <build>/suite_times/gen_ms/: copied
+ * into the folder before the run and, after an exit 0 or 1, back. */
 static void store_fill(void)
 {
     char *exe = util_path_join(test_build_dir(), "gen_movelists.exe");
-    char *dir = util_path_join(test_tmp(), "store");
+    char name[64];
+    char *dir;
     char *times = util_path_join(test_build_dir(), "suite_times/gen_ms");
     const char *argv[8];
     size_t argc = 0;
@@ -136,6 +148,8 @@ static void store_fill(void)
     char *err = NULL;
     bool ran, loadable = false;
     store.filled = true;
+    snprintf(name, sizeof name, "store_%lx_%lx", (unsigned long)GetCurrentProcessId(), (unsigned long)GetTickCount());
+    dir = util_path_join(test_tmp(), name);
     np_rmtree(dir); /* a page left by an earlier run must not stand in for one that this run failed to write */
     util_mkdirs(dir);
     copy_ms_files(times, dir);

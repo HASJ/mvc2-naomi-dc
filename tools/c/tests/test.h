@@ -13,7 +13,7 @@ void test_check_int(const char *file, int line, int64_t a, int64_t b, const char
 void test_check_str(const char *file, int line, const char *a, const char *b, const char *ea, const char *eb);
 void test_check_mem(const char *file, int line, const void *a, const void *b, size_t n, const char *ea, const char *eb);
 const char *test_root(void); /* the repo root, from the MVC2_REPO_ROOT definition */
-const char *test_tmp(void);  /* the scratch folder of the tests (MVC2_TEST_TMP, in the build directory); it exists on return */
+const char *test_tmp(void);  /* the scratch folder of the tests (MVC2_TEST_TMP; a top-level run's own <build>/test_tmp/r_*); it exists on return */
 const char *test_build_dir(void); /* the build directory (MVC2_TEST_TMP is <build>/test_tmp); the same in every parallel child */
 
 #define CHECK(cond) test_check(__FILE__, __LINE__, (cond) ? 1 : 0, #cond)

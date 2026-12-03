@@ -1,13 +1,15 @@
 /* The pages that the pages suites share: every character's page is made once per process of tools_c_tests, by the first
  * suite that asks for any page, and kept until the run ends. test_pages_generated.c holds the store.
  *
- * The store is filled by one run of the built gen_movelists (`--dump-pages <test_tmp>/store --no-measured`, its default
- * parallel --jobs, hidden), loaded with the page reader: the pages are what gen_movelists builds with no measured file
- * merged (the repository's default disc, the routine run on). Nothing is built in the runner's own process. A run that
+ * The store is filled by one run of the built gen_movelists (`--dump-pages <test_tmp>/store_<pid>_<tick> --no-measured`, its
+ * default parallel --jobs, hidden), loaded with the page reader: the pages are what gen_movelists builds with no measured file
+ * merged (the repository's default disc, the routine run on). The folder is this process's own (its id and tick), so two runs
+ * never share it, and it is removed once the pages are loaded. Nothing is built in the runner's own process. A run that
  * cannot start, times out (10 minutes) or ends with any code but 0 and 1 leaves no character a page; one that ends with 1
  * (jobs failed) has the pages on disk loaded, and a character with no page file or a "generation failed" page has none.
  * The failure is printed and every suite that asks for a page it lacks fails a check. The load-balance times of
- * gen_movelists (char_XX.ms) are kept in <build>/suite_times/gen_ms/, also under --no-times. Only the page
+ * gen_movelists (char_XX.ms) are kept in <build>/suite_times/gen_ms/, also under --no-times; each is written to a
+ * temporary name and moved over the old one, so runs at once never read half a file. Only the page
  * is kept, not the character's data or catalog: the 32-bit runner holds 59 pages. A suite that changes a page (a merge
  * of measurements) takes a copy. */
 #ifndef MVC2TOOLS_TESTS_PAGES_SHARED_H
