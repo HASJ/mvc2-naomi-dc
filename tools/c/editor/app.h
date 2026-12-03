@@ -196,6 +196,7 @@ typedef struct App { /* MoveEditorApp */
 #include "app_dock_fields.inc"
 #include "app_inspector_fields.inc"
 #include "app_projectiles_fields.inc"
+#include "app_shots_fields.inc"
 #include "app_hit_data_fields.inc"
 #include "app_cancel_fields.inc"
 #include "char_panel_fields.inc"
@@ -408,6 +409,9 @@ CGFrame **app_anim_frames(const App *app, int64_t group, int64_t anim, size_t *n
 int64_t app_current_state_first_frame(const App *app);
 /* The first frame of the strip state current_action names (0 when it is not in the strip). */
 int64_t app_action_first_frame(const App *app);
+/* Frame idx of the strip as a step of a state: the state (group, anim), the 1-based step in its frames (app_anim_frames)
+ * and how many earlier parts of the strip play the same state that far (0 for its first). False outside the strip. */
+bool app_strip_frame_step(const App *app, int64_t idx, int64_t *group, int64_t *anim, int *step, int *nth);
 /* Rebuilds app->strip_states for the current state, move and version (the tree entry's non-effect animation states that
  * the version plays, once each), and puts the cursor back in range. Empty strip: the current state alone. On an entry
  * split into a Ground and an Air branch the strip is one branch's (state_groups_strip_items): app->strip_branch when it
@@ -496,6 +500,55 @@ void app_projectiles_free(App *app);
  * no "Preview whole move" window shows the move), and how long the last one took in seconds. For the tests. */
 int app_projectiles_preview_builds(const App *app);
 double app_projectiles_preview_secs(const App *app);
+/* True when the selected move spawns a shot (the tab lists one); cached per move and tree. */
+bool app_projectiles_move_has_shots(App *app);
+
+/* ---- app_shots.c: a move's shots on the canvas (the same design, part 5) ---- */
+
+/* A row a shot showed in the preview, as a step of a state: the row, the state, the 1-based step in the state's
+ * frames (app_anim_frames) and the frame box the run read on it. owners: the states that hold this row on this step. */
+typedef struct {
+    int32_t row, box_no;
+    int64_t group, anim;
+    int step;
+    int owners;
+} AppShotSeen;
+typedef VEC(AppShotSeen) AppShotSeenVec;
+/* The states that show `row` of d, each with its step (appended to out): a state's frames are its rows from its first
+ * one, on through each END's jump (d->loop) until a jump comes back to a row already walked, as app_anim_frames chains
+ * a state's sequences. A state counts only when its frame in the editor on that step is the row's frame. When some
+ * states hold the row before any jump, only those count. */
+void app_shots_row_owners(App *app, const FdPlDatCharData *d, int32_t row, AppShotSeenVec *out);
+/* The move's preview the shots are read from, one cache for the canvas and the Projectiles tab: the open "Preview
+ * whole move" window's when it shows the move, else the one built here, only when build is true, once per move,
+ * character, loaded data and staged source; kept until one of them changes. *data is the row table the preview ran on;
+ * the caller frees *tmp when it is set (frame_data_free, then free). NULL when there is none; *why then says why when
+ * it is known. */
+const MovePreview *app_shots_model(App *app, bool build, const FdPlDatCharData **data, FdPlDatCharData **tmp,
+                                   const char **why);
+/* Drops the cached preview when it is of another move or data. */
+void app_shots_model_check(App *app);
+/* Draws on the canvas the shots of the selected move alive on the tick of the strip's current frame (while the Shots
+ * switch is on), or the selected shot row's tick: their sprites and attack boxes placed against the fighter at the
+ * canvas origin (ox, oy) with the dot scales sx, sy. Read-only items tagged "shot" (with "shot_sprite", "shot_box" or
+ * "shot_note"). False when a redraw must stop (a sprite too large). */
+bool app_shots_draw(App *app, double ox, double oy, double sx, double sy, bool face_right);
+/* A click at canvas (x, y) on a drawn shot part selects the tree row of the state it shows; false when no part is
+ * there. */
+bool app_shots_click(App *app, double x, double y);
+/* The shot parts the last redraw drew at a place, and those it could not place, for the tests. */
+size_t app_shots_drawn(const App *app);
+void app_shots_forget_parts(App *app);
+/* True when the canvas draws the shots of the move (the switch is on and the move has one): a tick inside a frame
+ * changes the picture. */
+bool app_shots_follow_ticks(App *app);
+/* The preview tick whose shots the last redraw drew; -1 when it drew none (for the tests). */
+int32_t app_shots_tick(const App *app);
+void app_shots_free(App *app);
+/* app_canvas.c: draws the sprite of fr with its origin at canvas (x, y), tagged `tags`; bbox gets its rectangle (x0 >
+ * x1 when nothing is drawn). False when the image would be too large (printed). */
+bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double sx, double sy, double x, double y,
+                          const char *tags, double bbox[4]);
 
 /* ---- app_hit_data.c, stage 4: the HitData fields (app.py:3968-4250) ---- */
 

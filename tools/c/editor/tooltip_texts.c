@@ -1226,6 +1226,13 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "proj_show",
         "Opens Preview whole move for the selected move.",
     },
+    {
+        "show_shots",
+        "Draws on the canvas the shots of the selected move alive on the tick of the selected frame (the first tick the "
+        "move's preview shows that frame), with their attack boxes, placed against the fighter; read-only: a click on "
+        "one selects the row of the state it shows. What the preview does not know (a position, the frame) is said on "
+        "the canvas, never drawn at a guessed place. On a shot row of the move tree, the shot plays on its own ticks.",
+    },
 };
 
 const char *const TOOLTIP_FIELD_KEYS[] = {
@@ -1259,7 +1266,7 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "assist_jump", "thc_move", "thc_move_2", "thc_jump", "counter_move", "counter_move_2", "counter_note",
     "assist_props", "timer_title", "timer_row", "timer_unit", "timer_unpatchable",
     "proj_block", "proj_appears", "proj_anim", "proj_boxes", "proj_props", "proj_goto", "proj_goto_other",
-    "proj_goto_off", "proj_show",
+    "proj_goto_off", "proj_show", "show_shots",
 };
 const size_t TOOLTIP_N_FIELDS = sizeof TOOLTIP_FIELD_KEYS / sizeof *TOOLTIP_FIELD_KEYS;
 

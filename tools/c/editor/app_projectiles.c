@@ -28,15 +28,9 @@
 enum { PROJ_FRAME_TYPE_SPAWN = 0x80, /* the spawn flag of a frame's ftype (app_dock.c, app.py:181) */
        PROJ_MAX_TRACKS = 6 };        /* preview spawn ticks listed per shot */
 
-/* A row a shot showed in the preview, as a step of a state: the row, the state, the 1-based step in the state's
- * frames (app_anim_frames) and the frame box the run read on it. */
-typedef struct {
-    int32_t row, box_no;
-    int64_t group, anim;
-    int step;
-    int owners; /* the states that hold this row on this step (several when states share their rows) */
-} ProjSeen;
-typedef VEC(ProjSeen) ProjSeenVec;
+/* A row a shot showed in the preview, as a step of a state (app_shots.c) */
+typedef AppShotSeen ProjSeen;
+typedef AppShotSeenVec ProjSeenVec;
 
 /* A pl_char_set call of the shot's file: (group, anim) when both are number literals, else anim_lit is false. */
 typedef struct {
@@ -76,20 +70,14 @@ typedef struct AppProjectiles {
     bool have_funcs;
     int src_char;
     const void *src_tree;
-    /* the tab's own preview of the move, built once while the tab is the selected one (model_tried), kept until the
-     * move, the character or the loaded data changes (model_sig) */
-    MovePreview model;
-    bool model_tried, model_ok;
-    char *model_why; /* the refusal of a build that did not model the move */
-    char *model_sig;
-    int builds;        /* the builds made, for the tests */
-    double build_secs; /* how long the last build took */
-    /* the row table the tab's preview ran on (frame_data_from_char_data of the loaded data): a track's rows index it */
-    FdPlDatCharData model_data;
     /* while the blocks are built: the preview they read (the open window's or the tab's own) and its row table, both
      * NULL for none */
     const MovePreview *cur_model;
     const FdPlDatCharData *cur_data;
+    const char *cur_why; /* the refusal of the preview it could not build, NULL when none (into app_shots.c) */
+    /* app_projectiles_move_has_shots: its answer for the signature has_sig */
+    char *has_sig;
+    bool has;
 } AppProjectiles;
 
 static void shot_free(ProjShot *s)
@@ -299,151 +287,7 @@ static const SgItem *fx_item(const SgEntry *e, int64_t group, int64_t anim)
     return NULL;
 }
 
-/* ---- the move's preview ---- */
-
-static double wall_secs(void)
-{
-    LARGE_INTEGER f, c;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&c);
-    return (double)c.QuadPart / (double)f.QuadPart;
-}
-
-static void model_drop(AppProjectiles *p)
-{
-    if (p->model_tried) {
-        move_preview_free(&p->model);
-        frame_data_free(&p->model_data);
-    }
-    memset(&p->model, 0, sizeof p->model);
-    memset(&p->model_data, 0, sizeof p->model_data);
-    p->model_tried = p->model_ok = false;
-    free(p->model_why);
-    p->model_why = NULL;
-    free(p->model_sig);
-    p->model_sig = NULL;
-}
-
-/* What the tab's own preview depends on: the character, its loaded data (a load makes a new tree), the move and the
- * staged source edits. */
-static char *model_signature(const App *app)
-{
-    StrBuf sb;
-    sb_init(&sb);
-    sb_printf(&sb, "%d|%p|%p|%p|%zu", app->char_id, (const void *)app->char_data, (const void *)app->sg_tree,
-              (const void *)app->current_editor_move, app->src_stage ? app->src_stage->ops.n : (size_t)0);
-    return sb_take(&sb);
-}
-
-/* The preview the blocks read: the open "Preview whole move" window's when it shows this move, else the tab's own,
- * which is built here only when build is true (the tab is the selected one) and then kept. *data is the row table the
- * preview ran on; the caller frees *tmp when it is set (the window's preview: a fresh table of the same data). NULL
- * when there is none; *why then says why when it is known. */
-static const MovePreview *tab_model(App *app, bool build, const FdPlDatCharData **data, FdPlDatCharData **tmp,
-                                    const char **why)
-{
-    AppProjectiles *p = state(app);
-    const EdMove *em = app->current_editor_move;
-    *data = NULL;
-    *tmp = NULL;
-    *why = NULL;
-    char *sig = model_signature(app);
-    if (p->model_sig && strcmp(p->model_sig, sig)) model_drop(p);
-    const MovePreview *win = app_move_preview_model_of(app, em);
-    if (win && app->char_data) {
-        free(sig);
-        *tmp = util_xcalloc(1, sizeof **tmp);
-        frame_data_from_char_data(app->char_id, app->char_data, *tmp);
-        *data = *tmp;
-        return win;
-    }
-    if (p->model_tried) {
-        free(sig);
-        *why = p->model_why;
-        if (!p->model_ok) return NULL;
-        *data = &p->model_data;
-        return &p->model;
-    }
-    if (!build || !app->char_data || !em || (!em->row && !em->assist)) {
-        free(sig);
-        return NULL;
-    }
-    p->model_sig = sig;
-    p->model_tried = true;
-    p->builds++;
-    frame_data_from_char_data(app->char_id, app->char_data, &p->model_data);
-    char *reason = NULL;
-    const char *source = app->src_stage && app->src_stage->ops.n ? app->src_stage->mirror : app->repo_root;
-    double t0 = wall_secs();
-    MovePreviewStatus st =
-        move_preview_build_editor_status(app->repo_root, source, &p->model_data, em, &p->model, &reason);
-    p->build_secs = wall_secs() - t0;
-    p->model_ok = st == MOVE_PREVIEW_MODELED;
-    if (!p->model_ok) {
-        p->model_why = reason ? reason : util_xstrdup(st == MOVE_PREVIEW_MISSING_RECIPE    ? "no animation recipe"
-                                                      : st == MOVE_PREVIEW_CONTEXT_REQUIRED ? "move context required"
-                                                                                            : "runtime path unavailable");
-        *why = p->model_why;
-        return NULL;
-    }
-    free(reason);
-    *data = &p->model_data;
-    return &p->model;
-}
-
 /* ---- the shot's states without fx row: from the preview's rows, else from its source ---- */
-
-static bool frame_same(const CGFrame *a, const CGFrame *b)
-{
-    return a->spr == b->spr && a->box == b->box && a->ctr == b->ctr && a->end == b->end && a->ftype == b->ftype;
-}
-
-/* The states that show `row` of d, each with its step: a state's frames are its rows from its first one, on through
- * each END's jump (d->loop) until a jump comes back to a row already walked, as the editor chains a state's sequences
- * (app_anim_frames). A state counts only when its frame in the editor on that step is the row's frame (sprite, box,
- * ticks, end, type). When some states hold the row before any jump, only those count. Appended to out. */
-static void row_owners(App *app, const FdPlDatCharData *d, int32_t row, ProjSeenVec *out)
-{
-    ProjSeenVec direct = {0}, jumped = {0};
-    IntVec walked = {0};
-    for (size_t i = 0; i < d->start.n; i++) {
-        int64_t key = d->start.ent[i].key, r = d->start.ent[i].val;
-        int64_t g = (int64_t)((uint64_t)key >> 32), a = (int64_t)((uint64_t)key & 0xffffffffu);
-        bool jump = false;
-        walked.n = 0;
-        for (size_t step = 1; r >= 0 && (uint64_t)r < d->rows.n && step <= d->rows.n; step++) {
-            if (r == row) {
-                ProjSeen sn = {row, -1, g, a, (int)step, 0};
-                VEC_PUSH(jump ? &jumped : &direct, sn);
-                break;
-            }
-            VEC_PUSH(&walked, r);
-            if (!(d->rows.v[r].end & 0x80)) {
-                r++;
-                continue;
-            }
-            int64_t j = -1;
-            if (!frame_data_map_get(&d->loop, r, &j) || j < 0) break;
-            bool back = false;
-            for (size_t k = 0; k < walked.n && !back; k++) back = walked.v[k] == j;
-            if (back) break;
-            r = j;
-            jump = true;
-        }
-    }
-    ProjSeenVec *pick = direct.n ? &direct : &jumped;
-    for (size_t i = 0; i < pick->n; i++) {
-        ProjSeen *sn = &pick->v[i];
-        size_t nf = 0;
-        CGFrame **frs = app_anim_frames(app, sn->group, sn->anim, &nf);
-        bool same = (size_t)sn->step <= nf && frame_same(frs[sn->step - 1], &d->rows.v[row]);
-        free(frs);
-        if (same) VEC_PUSH(out, *sn);
-    }
-    VEC_FREE(&direct);
-    VEC_FREE(&jumped);
-    VEC_FREE(&walked);
-}
 
 static bool ref_in(const SgRefVec *v, int64_t group, int64_t anim)
 {
@@ -489,7 +333,7 @@ static void seen_from_preview(App *app, ProjShot *s, const MovePreview *m, const
             if (have) continue;
             VEC_PUSH(&rows, q->row);
             ProjSeenVec own = {0};
-            row_owners(app, d, q->row, &own);
+            app_shots_row_owners(app, d, q->row, &own);
             if (!own.n) VEC_PUSH(&s->unmapped, q->row);
             for (size_t o = 0; o < own.n; o++) {
                 own.v[o].box_no = q->box_no;
@@ -582,8 +426,6 @@ static void shot_resolve(App *app, ProjShot *s, const MovePreview *m, const FdPl
     }
 }
 
-int app_projectiles_preview_builds(const App *app) { return app->proj ? app->proj->builds : 0; }
-double app_projectiles_preview_secs(const App *app) { return app->proj ? app->proj->build_secs : 0.0; }
 
 /* ---- the buttons ---- */
 
@@ -690,8 +532,8 @@ static char *appears_text(App *app, const ProjShot *s, const SgEntry *e)
     const MovePreview *model = p ? p->cur_model : NULL;
     if (!em || (!em->row && !em->assist)) {
         sb_puts(&sb, "not known (Preview whole move does not take this move)");
-    } else if (!model && p && p->model_tried && p->model_why) {
-        sb_printf(&sb, "not known (the move's preview does not model it: %s)", p->model_why);
+    } else if (!model && p && p->cur_why) {
+        sb_printf(&sb, "not known (the move's preview does not model it: %s)", p->cur_why);
     } else if (!model) {
         sb_puts(&sb, "not known (the move's preview is built while this tab is shown)");
     } else if (!s->stem) {
@@ -758,7 +600,7 @@ static char *no_state_reason(const App *app, const ProjShot *s)
     } else {
         sb_printf(&sb, "no fx row of the move tree is tied to %s; ", s->stem);
         if (p && p->cur_model) sb_puts(&sb, "the move's preview made no work of it");
-        else if (p && p->model_tried && p->model_why) sb_printf(&sb, "the move's preview does not model it (%s)", p->model_why);
+        else if (p && p->cur_why) sb_printf(&sb, "the move's preview does not model it (%s)", p->cur_why);
         else sb_puts(&sb, "the move's preview is not built");
         sb_printf(&sb, "; %s.c sets no state with two numbers", s->stem);
     }
@@ -1229,11 +1071,7 @@ void app_refresh_projectiles(App *app, bool force)
 {
     if (!app->insp) return;
     Tkc *tk = app->tk;
-    if (app->proj && app->proj->model_sig) { /* the tab's preview is of another move or data: it goes */
-        char *sig = model_signature(app);
-        if (strcmp(sig, app->proj->model_sig)) model_drop(app->proj);
-        free(sig);
-    }
+    app_shots_model_check(app); /* the preview of another move or data goes */
     const SgEntry *e = NULL;
     ProjShots shots = collect(app, &e);
     if (!shots.n) {
@@ -1264,10 +1102,12 @@ void app_refresh_projectiles(App *app, bool force)
     p->key = key;
     FdPlDatCharData *tmp = NULL;
     const char *why = NULL;
-    p->cur_model = tab_model(app, tab_selected(app), &p->cur_data, &tmp, &why);
+    p->cur_model = app_shots_model(app, tab_selected(app), &p->cur_data, &tmp, &why);
+    p->cur_why = why;
     for (size_t i = 0; i < p->shots.n; i++) build_block(app, p->body, p->shots.v[i], e);
     p->cur_model = NULL;
     p->cur_data = NULL;
+    p->cur_why = NULL;
     if (tmp) {
         frame_data_free(tmp);
         free(tmp);
@@ -1282,7 +1122,24 @@ void app_projectiles_free(App *app)
     VEC_FREE(&p->shots);
     free(p->key);
     if (p->have_funcs) csrc_funcs_free(&p->funcs);
-    model_drop(p);
+    free(p->has_sig);
     free(p);
     app->proj = NULL;
+}
+
+bool app_projectiles_move_has_shots(App *app)
+{
+    AppProjectiles *p = state(app);
+    const SgEntry *e = app->char_data ? app_current_tree_entry(app) : NULL;
+    char sig[160];
+    snprintf(sig, sizeof sig, "%d|%p|%p|%p|%p", app->char_id, (const void *)app->sg_tree, (const void *)e,
+             (const void *)app->current_move, (const void *)app->char_data);
+    if (p->has_sig && !strcmp(p->has_sig, sig)) return p->has;
+    ProjShots shots = collect(app, &e);
+    p->has = shots.n > 0;
+    shots_clear(&shots);
+    VEC_FREE(&shots);
+    free(p->has_sig);
+    p->has_sig = util_xstrdup(sig);
+    return p->has;
 }

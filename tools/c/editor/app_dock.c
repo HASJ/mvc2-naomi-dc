@@ -1014,6 +1014,31 @@ int64_t app_current_state_first_frame(const App *app)
     return first;
 }
 
+bool app_strip_frame_step(const App *app, int64_t idx, int64_t *group, int64_t *anim, int *step, int *nth)
+{
+    CharSequence **seqs;
+    size_t ns, np;
+    StripPart *parts;
+    strip_seqs(app, &seqs, &ns, &parts, &np);
+    free(seqs);
+    size_t total = 0;
+    for (size_t i = 0; i < np; i++) total += parts[i].nframes;
+    size_t at = idx >= 0 && (size_t)idx < total ? strip_part_at(parts, np, idx) : np;
+    bool ok = at < np && parts[at].act;
+    if (ok) {
+        *group = parts[at].act->group;
+        *anim = parts[at].act->anim_idx;
+        *step = (int)((size_t)idx - parts[at].first) + 1;
+        *nth = 0;
+        for (size_t i = 0; i < at; i++)
+            if (parts[i].act && parts[i].act->group == *group && parts[i].act->anim_idx == *anim &&
+                parts[i].nframes >= (size_t)*step)
+                (*nth)++;
+    }
+    free(parts);
+    return ok;
+}
+
 int64_t app_action_first_frame(const App *app)
 {
     CharSequence **seqs;
@@ -2241,7 +2266,8 @@ void app_advance_ticks(App *app, int64_t ticks)
     free(frs);
     app_sync_frame_to_ui(app);
     app_refresh_timeline(app);
-    if (changed_frame || !app->is_playing) app_redraw_canvas(app);
+    /* the shots drawn with the frame follow the ticks inside it (app_shots.c) */
+    if (changed_frame || !app->is_playing || app_shots_follow_ticks(app)) app_redraw_canvas(app);
 }
 
 void app_toggle_play(App *app)

@@ -429,6 +429,12 @@ void app_build_centre(App *app, const char *parent)
         attach_field_tip(app, swatch, tip_key);
         attach_field_tip(app, cb_layer, tip_key);
     }
+    /* the Shots switch: the move's shots drawn with the frame (app_shots.c) */
+    const char *cb_shots = tkc_path(tk, layers, "checkbutton");
+    TKC(tk, "ttk::checkbutton", cb_shots, "-text", "Shots", "-variable", app->var_show_shots, "-command",
+        tkc_command(tk, cb_shots, cmd_redraw, app));
+    TKC(tk, "pack", cb_shots, "-side", "left", "-padx", "8 3");
+    attach_field_tip(app, cb_shots, "show_shots");
 
     /* Interactive Canvas */
     const char *cwrap = TKW(tk, "ttk::frame", parent, "frame", "-relief", "sunken", "-borderwidth", "1");
@@ -530,6 +536,28 @@ static bool sprite_entry(App *app, const CGFrame *fr, bool face_right, double sx
     }
     free(key);
     *out = ent;
+    return true;
+}
+
+bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double sx, double sy, double x, double y,
+                          const char *tags, double bbox[4])
+{
+    bbox[0] = bbox[1] = 1.0;
+    bbox[2] = bbox[3] = 0.0;
+    if (!app->canvas || !app->char_data || !app->pl_archive || fr->spr < 0) return true;
+    SpriteCacheEntry *ent = NULL;
+    if (!sprite_entry(app, fr, face_right, sx, sy, &ent)) return false;
+    if (!ent || !ent->img) return true;
+    bbox[0] = x - ent->rox_s;
+    bbox[1] = y - ent->roy_s;
+    bbox[2] = bbox[0] + ent->width;
+    bbox[3] = bbox[1] + ent->height;
+    char *px = pyfloat_repr(bbox[0]), *py = pyfloat_repr(bbox[1]);
+    bool ok = TKC_TRY(app->tk, app->canvas, "create", "image", px, py, "-image", tkc_image_name(ent->img), "-anchor",
+                      "nw", "-tags", tags);
+    free(px);
+    free(py);
+    if (!ok) util_die("tk: %s", tkc_error(app->tk));
     return true;
 }
 
@@ -738,6 +766,7 @@ static bool redraw_canvas(App *app)
     canvas_line4(tk, c, ox, 0.0, ox, (double)ch, col_axis, NULL, "4 4", NULL);
 
     CGFrame *fr = app_current_frame(app);
+    if (app->shots) app_shots_forget_parts(app); /* the shot parts of the last redraw are gone with its items */
     if (!fr || !app->char_data) return true;
 
     /* Render sprite */
@@ -748,6 +777,9 @@ static bool redraw_canvas(App *app)
         if (!sprite_entry(app, fr, face_right, sx, sy, &ent)) return false;
         if (ent && ent->img) canvas_image(tk, c, ox - ent->rox_s, oy - ent->roy_s, tkc_image_name(ent->img));
     }
+
+    /* The move's shots alive on this frame's tick, read-only (app_shots.c) */
+    if (!app_shots_draw(app, ox, oy, sx, sy, face_right)) return false;
 
     /* Origin marker on top of sprite base */
     canvas_oval(tk, c, ox - 4.0, oy - 4.0, ox + 4.0, oy + 4.0, theme_c(app->theme, "origin_fill"),
@@ -981,6 +1013,8 @@ void app_on_canvas_lpress(App *app, double x, double y)
             app_sync_hitbox_fields_to_ui(app);
             app_redraw_canvas(app);
             mode = hit_test_handles(app, x, y);
+        } else if (app_shots_click(app, x, y)) {
+            return; /* a shot part: its state's row is selected; nothing of it is dragged */
         }
     }
     if (!mode) return;

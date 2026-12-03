@@ -864,6 +864,7 @@ void app_free(App *app)
     app_hit_data_free(app);
     app_inspector_free(app);
     app_projectiles_free(app);
+    app_shots_free(app);
     app_dock_free(app);
     app_boxes_free(app);
     app_canvas_free(app);

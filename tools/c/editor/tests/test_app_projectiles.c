@@ -337,6 +337,7 @@ static void test_the_beam_s_fx_rows_keep_what_the_preview_showed(void)
     if (!app) return;
     Tkc *tk = app->tk;
     KeptUi kept = keep_ui(app);
+    tkc_var_set(tk, app->var_show_shots, "0"); /* the tab builds the preview, not the canvas */
     CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
     int builds = app_projectiles_preview_builds(app);
     show_tab(app);
@@ -427,6 +428,7 @@ static void test_the_beam_s_fx_rows_keep_what_the_preview_showed(void)
         free(go);
     }
     free(beam);
+    tkc_var_set(tk, app->var_show_shots, "1");
     restore_ui(app, &kept);
     app_test_shared_end();
 }
@@ -496,7 +498,9 @@ static void report_ryu_shots_without_fx_rows(void)
     app_test_shared_end();
 }
 
-/* While the Projectiles tab is not the selected one, picking moves builds no preview. */
+/* While the Projectiles tab is not the selected one and the canvas's Shots switch is off, picking moves builds no
+ * preview. With the switch on, picking the move builds its preview once, for the canvas, and showing the tab then reads
+ * that one (app_shots.c keeps one preview for both). */
 static void test_no_preview_is_built_while_the_tab_is_hidden(void)
 {
     App *app = app_test_shared_get(0x00);
@@ -504,6 +508,7 @@ static void test_no_preview_is_built_while_the_tab_is_hidden(void)
     if (!app) return;
     Tkc *tk = app->tk;
     KeptUi kept = keep_ui(app);
+    tkc_var_set(tk, app->var_show_shots, "0");
     CHECK(pick(app, "Hypers", "Shinkuu") != NULL);
     TKC(tk, app->insp, "select", "1");
     tkc_update(tk);
@@ -516,6 +521,13 @@ static void test_no_preview_is_built_while_the_tab_is_hidden(void)
     CHECK(strcmp(R(app->insp, "select"), app->proj_tab ? app->proj_tab : "") != 0);
     CHECK_INT_EQ(app_projectiles_preview_builds(app), builds);
     CHECK_INT_EQ(app_move_preview_total(app), 0);
+    /* the switch on: the canvas builds the preview of the move, once; the tab shown builds no other */
+    tkc_var_set(tk, app->var_show_shots, "1");
+    app_redraw_canvas(app);
+    CHECK_INT_EQ(app_projectiles_preview_builds(app), builds + 1);
+    app_redraw_canvas(app);
+    show_tab(app);
+    CHECK_INT_EQ(app_projectiles_preview_builds(app), builds + 1);
     restore_ui(app, &kept);
     app_test_shared_end();
 }
