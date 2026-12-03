@@ -19,6 +19,7 @@
 #include "char_props.h"
 #include "frame_data.h"
 #include "nml_cancels.h"
+#include "proc.h"
 #include "pyre.h"
 #include "src_stage.h"
 #include "test.h"
@@ -547,8 +548,8 @@ static void test_stage_files_and_the_mirror(void)
     CHECK(src_stage_open(&stage, test_root(), 0x1C, &E));
     mirror = util_xstrdup(stage.mirror);
     CHECK(!strncmp(mirror, base, strlen(base)));
-    CHECK(!strncmp(mirror + strlen(base), "\\mvc2_src_pl1c_", 15));
-    CHECK_INT_EQ(strlen(mirror), strlen(base) + 15 + 8);
+    CHECK(!strncmp(mirror + strlen(base), "\\mvc2_src_g_pl1c_", 17));
+    CHECK_INT_EQ(strlen(mirror), strlen(base) + 17 + 8);
     {
         char *p = backup_git_path_join(mirror, "src/s_pl1c.c"), *q = backup_git_path_join(mirror, "src/pl_com.c");
         char *h = backup_git_path_join(mirror, "include/pl3a_def.h");
@@ -588,6 +589,477 @@ static void test_reset_whose_copy_fails_keeps_the_ops(void)
     CHECK_INT_EQ(stage.touched.n, 1);
     CHECK_STR_EQ(stage.touched.n ? stage.touched.v[0] : "", "src/chrdef.c");
     src_stage_close(&stage);
+    free(chrdef);
+    rm_tree(tmp);
+    free(tmp);
+}
+
+/* A stage that is parked and used again copies nothing; a source that changed, appeared or went since the copy, a staged op
+ * or a damaged mirror makes it not current (the caller then opens a new stage). */
+static void set_write_time(const char *path, int seconds_later)
+{
+    HANDLE h = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    FILETIME ft;
+    ULARGE_INTEGER u;
+    CHECK(h != INVALID_HANDLE_VALUE);
+    GetSystemTimeAsFileTime(&ft);
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    u.QuadPart += (ULONGLONG)seconds_later * 10000000ULL;
+    ft.dwLowDateTime = u.LowPart;
+    ft.dwHighDateTime = u.HighPart;
+    CHECK(SetFileTime(h, NULL, NULL, &ft));
+    CloseHandle(h);
+}
+
+static void test_a_parked_stage_is_used_again_only_while_current(void)
+{
+    char *tmp = ed_temp_repo(0x00, "reuse"), *chrdef = backup_git_path_join(tmp, "src/chrdef.c");
+    char *label = backup_git_path_join(tmp, "src/sel_label.c"), *hdr = backup_git_path_join(tmp, "include/pl12_def.h");
+    SrcStage stage;
+    size_t before, first;
+    unsigned char *orig;
+    size_t len = 0;
+    SrcOp op = SRC_OP("offset", "beta");
+    op.has_value = true;
+    op.value = CHAR_PROPS_INT(77);
+    orig = read_all(chrdef, &len);
+    CHECK(orig != NULL);
+
+    before = src_stage_files_copied();
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    first = src_stage_files_copied() - before;
+    CHECK(first > 0x3B); /* the headers of the 59 characters and the stage files */
+    src_stage_park(&stage);
+    before = src_stage_files_copied();
+    CHECK(src_stage_reuse(&stage)); /* nothing changed: the mirror is as it is */
+    CHECK(src_stage_reuse(&stage));
+    CHECK_INT_EQ(src_stage_files_copied(), before); /* and copied nothing */
+    {
+        char *mchr = backup_git_path_join(stage.mirror, "src/chrdef.c");
+        CHECK(same_file(mchr, orig, len));
+        free(mchr);
+    }
+    /* a source of another size, then a source of the same size with another write time */
+    {
+        unsigned char *bigger = malloc(len + 1);
+        memcpy(bigger, orig, len);
+        bigger[len] = '\n';
+        put_bytes(chrdef, bigger, len + 1);
+        free(bigger);
+    }
+    CHECK(!src_stage_reuse(&stage));
+    put_bytes(chrdef, orig, len);
+    src_stage_close(&stage);
+
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    CHECK(src_stage_reuse(&stage));
+    set_write_time(chrdef, 5);
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+
+    /* a file that goes, and one that comes */
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    CHECK(DeleteFileA(label));
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E)); /* with no sel_label.c */
+    CHECK(src_stage_reuse(&stage));
+    put_bytes(label, "x", 1);
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+    CHECK(DeleteFileA(hdr));
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E)); /* with no pl12_def.h either: the readers die on it, nothing here reads */
+    CHECK(src_stage_reuse(&stage));
+    src_stage_close(&stage);
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    {
+        char *mhdr = backup_git_path_join(stage.mirror, "include/pl0a_def.h");
+        CHECK(DeleteFileA(mhdr)); /* a mirror file gone: the stage is not current */
+        free(mhdr);
+    }
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+
+    /* a mirror file written again with the same size (and the same bytes): the copy no longer keeps the source's write time */
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    CHECK(src_stage_reuse(&stage));
+    {
+        char *mchr = backup_git_path_join(stage.mirror, "src/chrdef.c");
+        put_bytes(mchr, orig, len);
+        free(mchr);
+    }
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+
+    /* a staged op (the mirror differs from the sources) and a read-only source (its copy is still written by the writers) */
+    CHECK(SetFileAttributesA(chrdef, FILE_ATTRIBUTE_READONLY));
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    CHECK(src_stage_apply(&stage, &op, &W, &E));
+    CHECK(!src_stage_reuse(&stage));
+    src_stage_close(&stage);
+    SetFileAttributesA(chrdef, FILE_ATTRIBUTE_NORMAL);
+    {
+        SrcStage none = {0};
+        CHECK(!src_stage_reuse(&none)); /* no mirror */
+    }
+    free(orig);
+    free(chrdef);
+    free(label);
+    free(hdr);
+    rm_tree(tmp);
+    free(tmp);
+}
+
+/* The sweep removes the mirrors and trash no live stage owns, never a stage's own mirror, and leaves other folders and young
+ * ones alone; a closed stage's folder is renamed away at once and removed by the worker. A folder of the older prefix
+ * (mvc2_src_pl*, no guard) is taken only when it is older than the uptime and than 7 days. */
+static void test_the_sweep_removes_orphans_and_spares_live_mirrors(void)
+{
+    char *dir = fresh_dir("sweep"), *orphan = backup_git_path_join(dir, "mvc2_src_g_pl05_orphan01");
+    char *trash = backup_git_path_join(dir, "mvc2_src_g_trash_0000000000000001"), *other = backup_git_path_join(dir, "keep_me");
+    char *file = backup_git_path_join(orphan, "src/s_pl05.c"), *sub = backup_git_path_join(orphan, "src");
+    char *repo = ed_temp_repo(0x00, "sweep_repo");
+    SrcStage live;
+    char *live_mirror;
+    src_stage_set_temp_dir(dir);
+    CHECK(src_stage_open(&live, repo, 0x00, &E));
+    live_mirror = util_xstrdup(live.mirror);
+    CHECK(util_mkdirs(sub));
+    put_bytes(file, "x", 1);
+    CHECK(util_mkdirs(trash));
+    CHECK(util_mkdirs(other));
+    CHECK_INT_EQ(src_stage_sweep(dir, 60000), 0); /* all of them are younger than a minute */
+    CHECK(util_file_exists(orphan) && util_file_exists(trash) && util_file_exists(live_mirror));
+    CHECK_INT_EQ(src_stage_sweep(dir, 0), 2); /* the orphan and the trash, not the live mirror, not keep_me */
+    CHECK(!util_file_exists(orphan) && !util_file_exists(trash));
+    CHECK(util_file_exists(live_mirror) && util_file_exists(other));
+    CHECK(util_file_exists(live.mirror) && src_stage_reuse(&live));
+    CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
+    {
+        /* the older prefix: a young folder stays, a mid-age folder (older than uptime when uptime < 6 days, younger than 7 days)
+         * stays, and one dated 1981 (older than the uptime and the 7 days) goes */
+        char *old = backup_git_path_join(dir, "mvc2_src_pl07_abcdefgh"), *oldfile = backup_git_path_join(old, "x.txt");
+        FILETIME now_ft, mid_ft;
+        ULARGE_INTEGER u_now;
+        ULONGLONG up = GetTickCount64();
+        ULONGLONG mid_age_ms = up < 6ULL * 24 * 3600 * 1000 ? up + 60000ULL : 2ULL * 24 * 3600 * 1000;
+        FILETIME ancient = {0, 0x01A00000}; /* the year 1981: well before any boot */
+        HANDLE h;
+        CHECK(util_mkdirs(old));
+        put_bytes(oldfile, "y", 1);
+        CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
+        CHECK(util_file_exists(old));
+        GetSystemTimeAsFileTime(&now_ft);
+        u_now.LowPart = now_ft.dwLowDateTime;
+        u_now.HighPart = now_ft.dwHighDateTime;
+        u_now.QuadPart -= mid_age_ms * 10000ULL;
+        mid_ft.dwLowDateTime = u_now.LowPart;
+        mid_ft.dwHighDateTime = u_now.HighPart;
+        h = CreateFileA(old, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                        FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        CHECK(h != INVALID_HANDLE_VALUE);
+        if (h != INVALID_HANDLE_VALUE) {
+            CHECK(SetFileTime(h, &mid_ft, NULL, NULL));
+            CloseHandle(h);
+        }
+        CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
+        CHECK(util_file_exists(old));
+        h = CreateFileA(old, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                        FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        CHECK(h != INVALID_HANDLE_VALUE);
+        if (h != INVALID_HANDLE_VALUE) {
+            CHECK(SetFileTime(h, &ancient, NULL, NULL));
+            CloseHandle(h);
+        }
+        CHECK_INT_EQ(src_stage_sweep(dir, 0), 1);
+        CHECK(!util_file_exists(old));
+        free(old);
+        free(oldfile);
+    }
+    src_stage_close(&live);
+    CHECK(!util_file_exists(live_mirror)); /* gone from its name at once */
+    CHECK(src_stage_trash_wait(10000));
+    CHECK_INT_EQ(src_stage_sweep(dir, 0), 0); /* and the worker left nothing */
+    CHECK(util_file_exists(other));
+    set_mirror_base();
+    free(live_mirror);
+    free(orphan);
+    free(trash);
+    free(other);
+    free(file);
+    free(sub);
+    rm_tree(repo);
+    free(repo);
+    rm_tree(dir);
+    free(dir);
+}
+
+/* ---- a stage of another process is not taken by the sweep ----
+ * The helper (this exe with --stage-guard-helper, the repository and folders in the environment) opens a stage and waits; the
+ * guard on its mirror refuses the sweep's rename while it lives, and the system drops the guard when it is killed. */
+
+static void stage_guard_helper(void)
+{
+    const char *dir = getenv("SRC_STAGE_GUARD_DIR"), *repo = getenv("SRC_STAGE_GUARD_REPO"), *ready = getenv("SRC_STAGE_GUARD_READY");
+    SrcStage st;
+    char tmp[MAX_PATH * 2];
+    if (!dir || !repo || !ready) exit(2);
+    src_stage_set_temp_dir(dir);
+    if (!src_stage_open(&st, repo, 0x00, &E)) exit(3);
+    /* written whole under another name and renamed, so the parent never reads a half-written file */
+    snprintf(tmp, sizeof tmp, "%s.tmp", ready);
+    put_bytes(tmp, st.mirror, strlen(st.mirror));
+    if (!MoveFileExA(tmp, ready, MOVEFILE_REPLACE_EXISTING)) exit(5);
+    Sleep(60000); /* the parent kills this process; the exit is only a hang guard */
+    exit(4);
+}
+
+static void test_the_sweep_spares_a_stage_of_another_process(void)
+{
+    char *dir = fresh_dir("sweep_guard"), *repo = ed_temp_repo(0x00, "sweep_guard_repo"), *ready = backup_git_path_join(dir, "ready.txt");
+    char exe[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    const char *const args[] = {exe, "src_stage", "--stage-guard-helper"};
+    ProcSpawnOptions opt = {.show_window = SW_HIDE, .creation_flags = CREATE_NO_WINDOW, .std_nul = true, .kill_tree_on_close = true};
+    ProcChild child;
+    char *err = NULL;
+    bool started;
+    CHECK(n && n < sizeof exe);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_DIR", dir);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_REPO", repo);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_READY", ready);
+    started = n && n < sizeof exe && proc_spawn(args, 3, &opt, &child, &err, NULL);
+    CHECK(started);
+    free(err);
+    if (started) {
+        ULONGLONG t0 = GetTickCount64();
+        size_t len = 0;
+        unsigned char *m = NULL;
+        while (GetTickCount64() - t0 < 20000 && !util_file_exists(ready) && !proc_poll(&child)) Sleep(10);
+        m = util_file_exists(ready) ? util_read_bytes(ready, &len) : NULL;
+        CHECK(m != NULL);
+        if (m) {
+            char *mirror = util_xmalloc(len + 1);
+            memcpy(mirror, m, len);
+            mirror[len] = 0;
+            free(m);
+            CHECK(util_file_exists(mirror));
+            CHECK_INT_EQ(src_stage_sweep(dir, 0), 0); /* the helper holds it: the rename is refused */
+            CHECK(util_file_exists(mirror));
+            proc_kill(&child);
+            CHECK(proc_wait(&child, 5000));
+            /* the system closed its guard (a scanner may still hold a copied file for a moment: the sweep is tried for 2 s) */
+            {
+                size_t swept = 0;
+                for (int k = 0; k < 40 && swept == 0; k++) {
+                    swept = src_stage_sweep(dir, 0);
+                    if (!swept) Sleep(50);
+                }
+                CHECK_INT_EQ(swept, 1);
+            }
+            CHECK(!util_file_exists(mirror));
+            free(mirror);
+        }
+        proc_close(&child);
+    }
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_DIR", NULL);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_REPO", NULL);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_READY", NULL);
+    free(ready);
+    rm_tree(repo);
+    free(repo);
+    rm_tree(dir);
+    free(dir);
+}
+
+/* The exit waits for the worker: the helper opens 40 stages, closes five of them and leaves the others to the exit handler,
+ * then exits; the removal of 40 mirrors of 72 files takes longer than the 250 ms of an earlier cap, and no folder of the
+ * helper's temp folder is left when the process is gone. */
+static void stage_exit_helper(void)
+{
+    const char *dir = getenv("SRC_STAGE_GUARD_DIR"), *repo = getenv("SRC_STAGE_GUARD_REPO");
+    SrcStage st[40];
+    if (!dir || !repo) exit(2);
+    src_stage_set_temp_dir(dir);
+    for (int i = 0; i < 40; i++)
+        if (!src_stage_open(&st[i], repo, 0x00, &E)) exit(3);
+    for (int i = 0; i < 5; i++) src_stage_close(&st[i]);
+    exit(0); /* the other 35 mirrors go to the worker in the exit handler, which waits for it */
+}
+
+static size_t count_folders(const char *dir, const char *pattern)
+{
+    char pat[MAX_PATH * 2];
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    size_t n = 0;
+    snprintf(pat, sizeof pat, "%s\\%s", dir, pattern);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do n++; while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return n;
+}
+
+static void test_the_exit_waits_for_the_removal_of_the_mirrors(void)
+{
+    char *dir = fresh_dir("exit_wait"), *repo = ed_temp_repo(0x00, "exit_wait_repo");
+    char exe[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+    const char *const args[] = {exe, "src_stage", "--stage-exit-helper"};
+    ProcSpawnOptions opt = {.show_window = SW_HIDE, .creation_flags = CREATE_NO_WINDOW, .std_nul = true, .kill_tree_on_close = true};
+    ProcChild child;
+    char *err = NULL;
+    bool started;
+    CHECK(n && n < sizeof exe);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_DIR", dir);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_REPO", repo);
+    started = n && n < sizeof exe && proc_spawn(args, 3, &opt, &child, &err, NULL);
+    CHECK(started);
+    free(err);
+    if (started) {
+        CHECK(proc_wait(&child, 120000));
+        CHECK_INT_EQ(child.code, 0);
+        CHECK_INT_EQ(count_folders(dir, "mvc2_src_*"), 0); /* the mirrors and the trash are all gone */
+        proc_close(&child);
+    }
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_DIR", NULL);
+    SetEnvironmentVariableA("SRC_STAGE_GUARD_REPO", NULL);
+    rm_tree(repo);
+    free(repo);
+    rm_tree(dir);
+    free(dir);
+}
+
+/* A folder that cannot be renamed (another handle without delete sharing is open on it) keeps its name: the close queues it by
+ * the old name, the worker empties it, and the sweep takes it when the handle is gone. */
+static void test_a_mirror_that_cannot_be_renamed_is_left_for_the_sweep(void)
+{
+    char *dir = fresh_dir("rename_fail"), *repo = ed_temp_repo(0x00, "rename_fail_repo"), *mirror;
+    SrcStage st;
+    HANDLE h;
+    src_stage_set_temp_dir(dir);
+    CHECK(src_stage_open(&st, repo, 0x00, &E));
+    mirror = util_xstrdup(st.mirror);
+    h = CreateFileA(mirror, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS,
+                    NULL);
+    CHECK(h != INVALID_HANDLE_VALUE);
+    src_stage_close(&st);
+    CHECK(st.mirror == NULL);
+    CHECK(src_stage_trash_wait(10000));
+    CHECK(util_file_exists(mirror)); /* kept its name: the rename was refused (the worker took its files, not the folder) */
+    {
+        char *gone = backup_git_path_join(mirror, "src/chrdef.c");
+        CHECK(!util_file_exists(gone)); /* the worker was given the old name and emptied the folder */
+        free(gone);
+    }
+    CHECK_INT_EQ(src_stage_sweep(dir, 0), 0); /* and the sweep cannot take it while the handle lives */
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    CHECK_INT_EQ(src_stage_sweep(dir, 0), 1);
+    CHECK(!util_file_exists(mirror));
+    set_mirror_base();
+    free(mirror);
+    rm_tree(repo);
+    free(repo);
+    rm_tree(dir);
+    free(dir);
+}
+
+/* A junction (no privilege needed) made by FSCTL_SET_REPARSE_POINT with a mount point buffer */
+static bool make_junction(const char *link, const char *target)
+{
+    char full[MAX_PATH * 2];
+    wchar_t sub[MAX_PATH * 2 + 8];
+    unsigned char buf[16 + sizeof sub + 8] = {0};
+    unsigned char *q = buf;
+    HANDLE h;
+    DWORD got = 0, nsub, tl, tag = 0xA0000003; /* IO_REPARSE_TAG_MOUNT_POINT */
+    WORD data_len, off = 0, len, poff, plen = 0, res = 0;
+    if (!GetFullPathNameA(target, sizeof full, full, NULL) || !CreateDirectoryA(link, NULL)) return false;
+    nsub = (DWORD)swprintf(sub, sizeof sub / sizeof sub[0], L"\\??\\%hs", full);
+    len = (WORD)(nsub * 2);
+    poff = (WORD)(len + 2);
+    data_len = (WORD)(8 + (nsub + 1) * 2 + 2);
+    memcpy(q, &tag, 4), q += 4;
+    memcpy(q, &data_len, 2), q += 2;
+    memcpy(q, &res, 2), q += 2;
+    memcpy(q, &off, 2), q += 2;
+    memcpy(q, &len, 2), q += 2;
+    memcpy(q, &poff, 2), q += 2;
+    memcpy(q, &plen, 2), q += 2;
+    memcpy(q, sub, (nsub + 1) * 2), q += (nsub + 1) * 2;
+    memset(q, 0, 2), q += 2;
+    tl = (DWORD)(q - buf);
+    h = CreateFileA(link, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        RemoveDirectoryA(link);
+        return false;
+    }
+    if (!DeviceIoControl(h, FSCTL_SET_REPARSE_POINT, buf, tl, NULL, 0, &got, NULL)) {
+        CloseHandle(h);
+        RemoveDirectoryA(link);
+        return false;
+    }
+    CloseHandle(h);
+    return true;
+}
+
+/* A junction inside a folder the sweep removes is taken away itself, and a junction named like a mirror is skipped; the target
+ * of either is not touched. */
+static void test_the_sweep_does_not_follow_a_junction(void)
+{
+    char *dir = fresh_dir("sweep_link"), *target = backup_git_path_join(dir, "target_keep");
+    char *tfile = backup_git_path_join(target, "precious.txt");
+    char *orphan = backup_git_path_join(dir, "mvc2_src_g_pl05_withlink"), *inner = backup_git_path_join(orphan, "lnk");
+    char *top = backup_git_path_join(dir, "mvc2_src_g_pl06_toplink");
+    CHECK(util_mkdirs(target));
+    put_bytes(tfile, "keep", 4);
+    CHECK(util_mkdirs(orphan));
+    if (!make_junction(inner, target)) {
+        CHECK(!"a junction can be made"); /* no privilege is needed for one */
+    } else {
+        CHECK(make_junction(top, target));
+        CHECK_INT_EQ(src_stage_sweep(dir, 0), 1); /* only the orphan; the top link is skipped */
+        CHECK(!util_file_exists(orphan));
+        CHECK(util_file_exists(top));
+        CHECK(RemoveDirectoryA(top));
+    }
+    CHECK(util_file_exists(tfile)); /* the target's file is still there */
+    free(top);
+    free(inner);
+    free(orphan);
+    free(tfile);
+    rm_tree(target);
+    free(target);
+    rm_tree(dir);
+    free(dir);
+}
+
+/* The copy's write time is the time of the copy, not the source's (a cleaner of old temporary files must not take a live
+ * mirror), and the stamp records it. */
+static void test_a_copy_has_the_time_of_the_copy(void)
+{
+    char *tmp = ed_temp_repo(0x00, "copytime"), *chrdef = backup_git_path_join(tmp, "src/chrdef.c"), *mchr;
+    SrcStage stage;
+    FILETIME t0;
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    ULARGE_INTEGER u0, u1;
+    set_write_time(chrdef, -86400 * 30); /* a source a month old */
+    GetSystemTimeAsFileTime(&t0);
+    u0.LowPart = t0.dwLowDateTime;
+    u0.HighPart = t0.dwHighDateTime;
+    CHECK(src_stage_open(&stage, tmp, 0x00, &E));
+    mchr = backup_git_path_join(stage.mirror, "src/chrdef.c");
+    CHECK(GetFileAttributesExA(mchr, GetFileExInfoStandard, &a));
+    u1.LowPart = a.ftLastWriteTime.dwLowDateTime;
+    u1.HighPart = a.ftLastWriteTime.dwHighDateTime;
+    CHECK(u1.QuadPart >= u0.QuadPart); /* not the month-old time of the source */
+    CHECK(src_stage_reuse(&stage)); /* and the stamp holds the time the copy shows */
+    for (size_t i = 0; i < stage.stamps.n; i++)
+        if (stage.stamps.v[i].size >= 0) CHECK(stage.stamps.v[i].copy_time >= u0.QuadPart);
+    src_stage_close(&stage);
+    free(mchr);
     free(chrdef);
     rm_tree(tmp);
     free(tmp);
@@ -851,6 +1323,8 @@ static void test_src_stage_ops_copy(void)
 
 void suite_src_stage(void)
 {
+    if (__argc == 3 && !strcmp(__argv[2], "--stage-guard-helper")) stage_guard_helper();
+    if (__argc == 3 && !strcmp(__argv[2], "--stage-exit-helper")) stage_exit_helper();
     set_mirror_base();
     test_timer_source_files();
     test_stage_files_and_the_mirror();
@@ -862,6 +1336,13 @@ void suite_src_stage(void)
     test_25_stage_preflight_backup_commit_on_a_scratch_repo();
     test_timer_op_and_a_refusal_stages_nothing();
     test_reset_whose_copy_fails_keeps_the_ops();
+    test_a_parked_stage_is_used_again_only_while_current();
+    test_the_sweep_removes_orphans_and_spares_live_mirrors();
+    test_the_sweep_spares_a_stage_of_another_process();
+    test_the_exit_waits_for_the_removal_of_the_mirrors();
+    test_a_mirror_that_cannot_be_renamed_is_left_for_the_sweep();
+    test_the_sweep_does_not_follow_a_junction();
+    test_a_copy_has_the_time_of_the_copy();
     test_nml_01_pl_com_is_in_the_staged_files();
     test_nml_02_staging_changes_the_mirror_only();
     test_nml_03_commit_writes_the_real_file();

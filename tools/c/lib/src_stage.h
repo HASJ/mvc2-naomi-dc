@@ -9,14 +9,17 @@
  * src_stage_preflight (the ops must still apply to a fresh copy of the real files), backs up src_stage_backup_files,
  * then src_stage_commit replays the ops on the real source with the same writers.
  *
- * The mirror is a new folder named "mvc2_src_plXX_" plus eight characters (tempfile.mkdtemp's prefix and alphabet) in
- * the system's temporary folder, or in the folder src_stage_set_temp_dir names (the tests use test_tmp()). The mirrors
- * not closed are removed when the program exits (atexit), as the Python's _remove_mirrors does. Every error text is the
+ * The mirror is a new folder named "mvc2_src_g_plXX_" plus eight characters (tempfile.mkdtemp's alphabet) in
+ * the system's temporary folder, or in the folder src_stage_set_temp_dir names (the tests use test_tmp()); the "g" says that
+ * the process holds a guard handle on it (the Python's prefix was mvc2_src_plXX_, which the sweep still knows with care). The mirrors
+ * not closed are removed when the program exits (atexit), as the Python's _remove_mirrors does (a closed or exiting stage hands
+ * its folder to a worker thread: src_stage_trash_wait, src_stage_sweep). Every error text is the
  * Python's. Differences from the Python:
  *  - the value of an "offset", "type" or "timer" op is an int (CHAR_PROPS_INT): a float there stops the program,
  *    where the Python hands it to the writer;
  *  - a mirror that cannot be made or a file that cannot be copied gives err->type "OSError" with "cannot create PATH"
- *    or "cannot copy PATH", where the Python raises the OSError of mkdtemp or copyfile;
+ *    "cannot copy PATH" or "cannot lock PATH" (the guard handle on the mirror could not be opened, twice), where the Python raises
+ *    the OSError of mkdtemp or copyfile;
  *  - commit returns false at the first op that fails, with the files written before it in *written; the Python raises
  *    and its list is lost;
  *  - the readers of the mirror stop the program where frame_data's do (a missing src/sel_light.c, for one);
@@ -82,12 +85,22 @@ typedef struct {
 } SrcStageOp;
 typedef VEC(SrcStageOp) SrcStageOpVec;
 
+/* The state of one source file when the mirror took its copy: size and last write time (size -1: no such file). */
+typedef struct {
+    char *rel;
+    int64_t size;
+    uint64_t mtime;
+    uint64_t copy_time; /* the write time of the mirror's copy right after the copy (set to the time of the copy) */
+} SrcStageStamp;
+typedef VEC(SrcStageStamp) SrcStageStampVec;
+
 typedef struct {
     char *repo_root;
     int64_t char_id;
     char *mirror;            /* the mirror folder; NULL once closed */
     SrcStageOpVec ops;       /* the staged ops, in order: ops.v[i].op is the SrcOp */
     StrList touched;         /* the set of repo-relative files ("src/chrdef.c") the ops changed */
+    SrcStageStampVec stamps; /* the stage files and headers as the copy found them (src_stage_reuse) */
 } SrcStage;
 
 SrcStageOpVec src_stage_ops_copy(const SrcStageOp *ops, size_t n);
@@ -99,8 +112,33 @@ bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPat
 /* reset: copy the real files into a new mirror and replay ops (n 0: drop every staged edit). ops may be st's own.
  * On failure the old mirror and staged ops are preserved; on success the new stage replaces the old one. */
 bool src_stage_reset(SrcStage *st, const SrcOp *ops, size_t n, SrcPatchErr *err);
-/* close: remove the mirror and free the stage. */
+/* close: free the stage and take the mirror away: the folder is renamed to a trash name in its parent (so it is gone from its
+ * name at once) and a worker thread removes it; the exit waits until the worker has emptied its queue (at most 10 s as a guard
+ * against a hang). */
 void src_stage_close(SrcStage *st);
+/* Waits until the worker has removed everything given to it, at most ms; true when it has (the tests use it). */
+bool src_stage_trash_wait(unsigned ms);
+/* Mirrors and trash that no live process owns: every folder (not a link) named mvc2_src_g_* in dir that is older than min_age_ms
+ * (by its creation time) and that a rename claims (a mirror some process owns is guarded by an open handle, which refuses
+ * the rename) is removed; the count is returned. The folders of the older prefix, mvc2_src_pl*, which no handle guards, are
+ * taken only when they are older than the time since the last restart (Windows counts a hibernation, so a Shut down with Fast Startup is not a restart) and than 7 days (their owner is gone for certain, even if the clock jumped). src_stage_sweep_start does it for
+ * the system's temporary folder on a background thread of low priority, with a minute as the age (a folder just made may not
+ * be guarded yet); the editor calls it once at start-up. */
+size_t src_stage_sweep(const char *dir, unsigned min_age_ms);
+void src_stage_sweep_start(void);
+
+/* Files copied into mirrors by this process so far (the tests count what a reuse saves). */
+size_t src_stage_files_copied(void);
+/* A mirror of a stage with no staged op can be kept for the next open of its character instead of being removed:
+ * src_stage_park drops what the readers cache for it (the caches are keyed by the mirror's folder), and
+ * src_stage_reuse says whether the sources are still as the copy found them (every stage file and header the same
+ * size and write time, none made or removed since) and the mirror's copies still are what the copy made (each the same size
+ * and the write time the copy had when it was made: the copy's time is set to the time of the copy, so a cleaner of
+ * old temporary files does not take a live mirror, and each stamp records it). It returns true and clears the readers' caches, as an open
+ * does, when the mirror may be used again as it is; false when a source changed (nothing is done: the caller closes
+ * the stage and opens a new one). A stage with a staged op is never current. */
+void src_stage_park(SrcStage *st);
+bool src_stage_reuse(SrcStage *st);
 
 /* apply: stage op on the mirror. A refusal returns false and stages nothing; an op that changes nothing leaves
  * *written empty and is not kept. */

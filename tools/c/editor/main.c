@@ -156,5 +156,6 @@ int main(int argc, char **argv)
         return rc;
     }
     strlist_free(&unknown);
+    src_stage_sweep_start(); /* orphaned mirror folders of editors that did not exit, removed on a background thread */
     return app_run_gui(repo, char_id, char_given);
 }

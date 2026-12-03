@@ -7,6 +7,7 @@
 #include "backup_git.h"
 #include "pyfloat.h"
 #include "sha256.h"
+#include "span.h"
 #include "src_stage.h"
 
 const char *const src_stage_kinds[SRC_STAGE_N_KINDS] = {"assist", "unison", "counter", "offset",
@@ -177,8 +178,21 @@ StrList src_stage_stage_files(int64_t char_id)
 
 /* ---- the mirror folders ---- */
 
+/* The name of the mirrors and the trash of this code. The guard (below) is what tells a live one; a folder of a build that has no
+ * guard keeps the old prefix, "mvc2_src_pl", which the sweep treats with care. */
+#define MIRROR_PREFIX "mvc2_src_g_"
+#define LEGACY_FLOOR_MS (7ULL * 24 * 3600 * 1000) /* the least age of a folder of the older prefix that the sweep takes */
+
 static char *temp_dir;
-static StrList mirrors; /* _MIRRORS: mirror folders still on disk */
+
+/* A live mirror: its folder and its guard, a handle on the folder opened without FILE_SHARE_DELETE, so that no other process can
+ * rename or remove the folder while this one owns it (the sweep claims a folder by renaming it, which a guarded folder refuses).
+ * The system closes the guard when the process ends, however it ends, and the folder is then an orphan the next sweep removes. */
+typedef struct {
+    char *path;
+    HANDLE guard;
+} Mirror;
+static VEC(Mirror) mirrors; /* _MIRRORS: mirror folders still on disk */
 static bool atexit_set;
 
 void src_stage_set_temp_dir(const char *dir)
@@ -199,7 +213,12 @@ static void rm_tree(const char *dir)
             char sub[MAX_PATH * 2];
             if (!strcmp(fd.cFileName, ".") || !strcmp(fd.cFileName, "..")) continue;
             snprintf(sub, sizeof sub, "%s\\%s", dir, fd.cFileName);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                /* a junction or a link is removed itself; what it points at is not ours */
+                SetFileAttributesA(sub, fd.dwFileAttributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) RemoveDirectoryA(sub);
+                else DeleteFileA(sub);
+            } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 rm_tree(sub);
             } else {
                 SetFileAttributesA(sub, FILE_ATTRIBUTE_NORMAL);
@@ -211,22 +230,219 @@ static void rm_tree(const char *dir)
     RemoveDirectoryA(dir);
 }
 
+/* ---- removal off the caller's thread ----
+ * A mirror that is dropped is renamed to a trash name in its own parent (one call, no walk of the folder) and a worker thread
+ * removes the trash, so closing a stage costs the caller about a millisecond where the removal took 13 to 26 ms, and a Save, a
+ * Measure or the exit that drops every kept mirror does not wait for it. A folder the worker did not finish (the process ended
+ * first) is trash the next sweep removes. */
+
+static CRITICAL_SECTION trash_lock;
+static VEC(char *) trash_q;
+static size_t trash_pending; /* queued and being removed */
+static HANDLE trash_event;
+static bool trash_ready;
+static LONG trash_serial;
+
+static DWORD WINAPI trash_worker(LPVOID arg)
+{
+    (void)arg;
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); /* low CPU and I/O priority: the editor stays ahead */
+    for (;;) {
+        char *p = NULL;
+        EnterCriticalSection(&trash_lock);
+        if (trash_q.n) {
+            p = trash_q.v[0];
+            memmove(&trash_q.v[0], &trash_q.v[1], (trash_q.n - 1) * sizeof trash_q.v[0]);
+            trash_q.n--;
+        }
+        LeaveCriticalSection(&trash_lock);
+        if (!p) {
+            WaitForSingleObject(trash_event, INFINITE);
+            continue;
+        }
+        rm_tree(p);
+        free(p);
+        EnterCriticalSection(&trash_lock);
+        trash_pending--;
+        LeaveCriticalSection(&trash_lock);
+    }
+    return 0;
+}
+
+static void trash_init(void)
+{
+    HANDLE th;
+    if (trash_ready) return;
+    InitializeCriticalSection(&trash_lock);
+    trash_event = CreateEventA(NULL, FALSE, FALSE, NULL);
+    th = trash_event ? CreateThread(NULL, 0, trash_worker, NULL, 0, NULL) : NULL;
+    if (th) {
+        CloseHandle(th);
+        trash_ready = true;
+    }
+}
+
+static void trash_push(const char *path)
+{
+    char *p = util_xstrdup(path);
+    if (!trash_ready) { /* no worker: remove here */
+        rm_tree(p);
+        free(p);
+        return;
+    }
+    EnterCriticalSection(&trash_lock);
+    VEC_PUSH(&trash_q, p);
+    trash_pending++;
+    LeaveCriticalSection(&trash_lock);
+    SetEvent(trash_event);
+}
+
+bool src_stage_trash_wait(unsigned ms)
+{
+    ULONGLONG end = GetTickCount64() + ms;
+    for (;;) {
+        size_t n;
+        if (!trash_ready) return true;
+        EnterCriticalSection(&trash_lock);
+        n = trash_pending;
+        LeaveCriticalSection(&trash_lock);
+        if (!n) return true;
+        if (GetTickCount64() >= end) return false;
+        Sleep(2);
+    }
+}
+
+/* A new name for a folder that is renamed away, in the folder's own parent: the guard-aware prefix, the process, the tick and a
+ * serial, so that a reused process id, or a rename that failed once (a scanner holding a file), does not meet an old name */
+static char *trash_path(const char *dir)
+{
+    char name[96];
+    snprintf(name, sizeof name, "%strash_%08lx%08lx%08lx", MIRROR_PREFIX, (unsigned long)GetCurrentProcessId(),
+             (unsigned long)GetTickCount64(), (unsigned long)InterlockedIncrement(&trash_serial));
+    return backup_git_path_join(dir, name);
+}
+
+/* Rename path away (its guard is closed) and give the trash to the worker; a rename that fails leaves the removal to the worker
+ * under the old name. */
+static void discard_folder(const char *path)
+{
+    char *parent = util_xstrdup(path), *s = strrchr(parent, '\\'), *to;
+    if (s) *s = 0;
+    if (s && s == parent + 2 && parent[1] == ':') { /* a drive root keeps its backslash: "C:" alone is the drive's current folder */
+        parent = util_xrealloc(parent, strlen(parent) + 2);
+        strcat(parent, "\\");
+    }
+    to = trash_path(parent);
+    trash_push(MoveFileExA(path, to, 0) ? to : path);
+    free(to);
+    free(parent);
+}
+
 static void forget_mirror(const char *m)
 {
     for (size_t i = 0; i < mirrors.n; i++)
-        if (!strcmp(mirrors.v[i], m)) {
-            free(mirrors.v[i]);
+        if (!strcmp(mirrors.v[i].path, m)) {
+            if (mirrors.v[i].guard != INVALID_HANDLE_VALUE) CloseHandle(mirrors.v[i].guard);
+            free(mirrors.v[i].path);
             memmove(&mirrors.v[i], &mirrors.v[i + 1], (mirrors.n - i - 1) * sizeof mirrors.v[0]);
             mirrors.n--;
             return;
         }
 }
 
-/* _remove_mirrors */
+/* _remove_mirrors: the folders still owned go to the worker and the exit waits until its queue is empty (the window is gone by
+ * then); a hang guard of 10 s ends the wait, and what is left is trash for the next sweep. */
 static void remove_mirrors(void)
 {
-    for (size_t i = 0; i < mirrors.n; i++) rm_tree(mirrors.v[i]);
-    strlist_free(&mirrors);
+    for (size_t i = 0; i < mirrors.n; i++) {
+        if (mirrors.v[i].guard != INVALID_HANDLE_VALUE) CloseHandle(mirrors.v[i].guard);
+        discard_folder(mirrors.v[i].path);
+        free(mirrors.v[i].path);
+    }
+    VEC_FREE(&mirrors);
+    src_stage_trash_wait(10000);
+}
+
+/* ---- the sweep of orphans ---- */
+
+static bool folder_older_than(const WIN32_FIND_DATAA *fd, ULONGLONG min_age_ms)
+{
+    FILETIME now;
+    ULARGE_INTEGER a, b;
+    GetSystemTimeAsFileTime(&now);
+    a.LowPart = now.dwLowDateTime;
+    a.HighPart = now.dwHighDateTime;
+    b.LowPart = fd->ftCreationTime.dwLowDateTime;
+    b.HighPart = fd->ftCreationTime.dwHighDateTime;
+    return a.QuadPart >= b.QuadPart && (a.QuadPart - b.QuadPart) / 10000 >= min_age_ms;
+}
+
+/* The folders of dir matching pattern that are directories (not links), older than min_age_ms, claimed by a rename and removed */
+static size_t sweep_pattern(const char *dir, const char *pattern, ULONGLONG min_age_ms)
+{
+    char pat[MAX_PATH * 2];
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    StrList found = {0};
+    size_t removed = 0;
+    snprintf(pat, sizeof pat, "%s\\%s", dir, pattern);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+            folder_older_than(&fd, min_age_ms))
+            strlist_push(&found, fd.cFileName);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    for (size_t i = 0; i < found.n; i++) {
+        char *path = backup_git_path_join(dir, found.v[i]), *claim = trash_path(dir);
+        /* the claim: a folder some process still guards cannot be renamed, so a live editor's mirror is never touched */
+        if (MoveFileExA(path, claim, 0)) {
+            rm_tree(claim);
+            removed++;
+        }
+        free(path);
+        free(claim);
+    }
+    strlist_free(&found);
+    return removed;
+}
+
+size_t src_stage_sweep(const char *dir, unsigned min_age_ms)
+{
+    ULONGLONG uptime = GetTickCount64();
+    /* the folders of this code: mirrors and trash, which a live process guards */
+    size_t n = sweep_pattern(dir, MIRROR_PREFIX "*", min_age_ms);
+    /* the folders of builds that did not guard theirs (and of the retired Python editor) cannot be told from a live one by a
+     * handle: only those at least as old as the time since the last restart (GetTickCount64 also counts hibernation, which a
+     * Shut down with Fast Startup is) and at least LEGACY_FLOOR_MS old are taken. The floor covers a wall clock that jumped
+     * forward after the boot (that makes a live folder look older than the uptime); no editor of those builds runs for a week
+     * on one mirror that nothing touches. */
+    {
+        ULONGLONG age = uptime > min_age_ms ? uptime : min_age_ms;
+        n += sweep_pattern(dir, "mvc2_src_pl*", age > LEGACY_FLOOR_MS ? age : LEGACY_FLOOR_MS);
+    }
+    return n;
+}
+
+static DWORD WINAPI sweep_thread(LPVOID arg)
+{
+    char *dir = arg;
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); /* low CPU and I/O priority: the editor stays ahead */
+    src_stage_sweep(dir, 60000);
+    free(dir);
+    return 0;
+}
+
+void src_stage_sweep_start(void)
+{
+    char base[MAX_PATH + 1];
+    DWORD n = GetTempPathA(sizeof base, base);
+    HANDLE th;
+    if (n == 0 || n > sizeof base) return;
+    if (n > 3 && (base[n - 1] == '\\' || base[n - 1] == '/')) base[n - 1] = 0; /* a drive root ("C:\") keeps its backslash */
+    th = CreateThread(NULL, 0, sweep_thread, util_xstrdup(base), 0, NULL);
+    if (th) CloseHandle(th);
 }
 
 /* tempfile.mkdtemp(prefix=prefix): a new folder, NULL when none could be made */
@@ -266,34 +482,102 @@ static char *parent_of(const char *path)
     return d;
 }
 
+static size_t files_copied;
+
+size_t src_stage_files_copied(void)
+{
+    return files_copied;
+}
+
+/* size and last write time of a file, size -1 when there is none */
+static void file_stamp(const char *path, int64_t *size, uint64_t *mtime)
+{
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d) || (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        *size = -1;
+        *mtime = 0;
+        return;
+    }
+    *size = (int64_t)(((uint64_t)d.nFileSizeHigh << 32) | d.nFileSizeLow);
+    *mtime = ((uint64_t)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
+}
+
+/* The write time of path set to now (a failure leaves the time the copy has; the stamp records what the file shows) */
+static void touch_now(const char *path)
+{
+    HANDLE h = CreateFileA(path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           0, NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        FILETIME ft;
+        GetSystemTimeAsFileTime(&ft);
+        SetFileTime(h, NULL, NULL, &ft);
+        CloseHandle(h);
+    }
+}
+
 /* _copy_files. The mirror also gets every character's include/plXX_def.h (0x00..0x3a) that is not in the list: the C
  * move names of frame_data read them under the root they are given, where the Python reads the real tree's. */
 static bool copy_files(SrcStage *st, SrcPatchErr *err)
 {
+    span_begin("stage.list");
     StrList rel = src_stage_stage_files(st->char_id);
     bool ok = true;
+    size_t n_files = 0, n_bytes = 0;
+    char *last_dir = NULL;
     for (int ch = 0; ch < 0x3B; ch++) {
         char hdr[32];
         snprintf(hdr, sizeof hdr, "include/pl%02x_def.h", ch);
         push_unique(&rel, hdr);
     }
+    span_end();
+    span_begin("stage.copy");
     for (size_t i = 0; i < rel.n && ok; i++) {
         char *src = backup_git_path_join(st->repo_root, rel.v[i]), *dst = backup_git_path_join(st->mirror, rel.v[i]);
-        if (util_file_exists(src)) {
-            size_t n = 0;
-            unsigned char *b = util_read_bytes(src, &n);
+        SrcStageStamp stamp = {util_xstrdup(rel.v[i]), 0, 0, 0};
+        size_t si = st->stamps.n;
+        file_stamp(src, &stamp.size, &stamp.mtime); /* before the read: a change after it shows at the next reuse */
+        VEC_PUSH(&st->stamps, stamp);
+        if (util_file_exists(src)) { /* (notes the read in the input log) */
             char *dir = parent_of(dst);
-            if (!b) ok = fail_os(err, "copy", src);
-            else if (!util_mkdirs(dir) || !util_write_bytes(dst, b, n)) ok = fail_os(err, "copy", src);
+            if (!last_dir || strcmp(dir, last_dir)) {
+                if (!util_mkdirs(dir)) ok = fail_os(err, "copy", src);
+                free(last_dir);
+                last_dir = util_xstrdup(dir);
+            }
+            /* the kernel's copy; the copy is a plain file (a writer opens it, and the copy of a hidden or system file is no use) */
+            const DWORD plain = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
+            DWORD attr = GetFileAttributesA(src);
+            if (ok && (!CopyFileA(src, dst, FALSE) || ((attr & plain) && !SetFileAttributesA(dst, attr & ~plain))))
+                ok = fail_os(err, "copy", src);
+            else if (ok) {
+                int64_t dsize;
+                n_files++, n_bytes += stamp.size > 0 ? (size_t)stamp.size : 0, files_copied++;
+                /* the copy's write time is now, not the source's (a cleaner of old temp files must not take a live mirror), and the
+                 * stamp keeps the time the copy has, which src_stage_reuse compares with the mirror's file */
+                touch_now(dst);
+                file_stamp(dst, &dsize, &st->stamps.v[si].copy_time);
+            }
             free(dir);
-            free(b);
         }
         free(src);
         free(dst);
     }
     strlist_free(&rel);
+    free(last_dir);
+    span_end();
+    {
+        char note[64];
+        snprintf(note, sizeof note, "stage.copy.files=%zu.bytes=%zu", n_files, n_bytes);
+        span_note(note, 0);
+    }
     frame_data_clear_source_caches();
     return ok;
+}
+
+static HANDLE open_guard(const char *folder)
+{
+    return CreateFileA(folder, FILE_LIST_DIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                       FILE_FLAG_BACKUP_SEMANTICS, NULL);
 }
 
 bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPatchErr *err)
@@ -303,8 +587,10 @@ bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPat
     clear_err(err);
     st->repo_root = util_xstrdup(repo_root);
     st->char_id = char_id;
-    snprintf(prefix, sizeof prefix, "mvc2_src_pl%02llx_", (long long)char_id);
+    snprintf(prefix, sizeof prefix, MIRROR_PREFIX "pl%02llx_", (long long)char_id);
+    span_begin("stage.mkdir");
     st->mirror = make_temp(prefix);
+    span_end();
     if (!st->mirror) {
         fail_os(err, "create", temp_dir ? temp_dir : "a folder in the temporary folder");
         free(st->repo_root);
@@ -312,10 +598,29 @@ bool src_stage_open(SrcStage *st, const char *repo_root, int64_t char_id, SrcPat
         return false;
     }
     if (!atexit_set) {
+        trash_init();
         atexit(remove_mirrors);
         atexit_set = true;
     }
-    strlist_push(&mirrors, st->mirror);
+    {
+        /* the guard: without it a sweep of another editor could take the folder (a failed open is tried once more, then fails) */
+        HANDLE g = open_guard(st->mirror);
+        if (g == INVALID_HANDLE_VALUE) {
+            Sleep(20);
+            g = open_guard(st->mirror);
+        }
+        if (g == INVALID_HANDLE_VALUE) {
+            fail_os(err, "lock", st->mirror);
+            RemoveDirectoryA(st->mirror);
+            free(st->mirror);
+            st->mirror = NULL;
+            free(st->repo_root);
+            st->repo_root = NULL;
+            return false;
+        }
+        Mirror m = {util_xstrdup(st->mirror), g};
+        VEC_PUSH(&mirrors, m);
+    }
     if (!copy_files(st, err)) {
         src_stage_close(st);
         return false;
@@ -412,17 +717,46 @@ bool src_stage_ops_equal(const SrcStageOp *a, size_t na, const SrcStageOp *b, si
 void src_stage_close(SrcStage *st)
 {
     if (st->mirror) {
-        rm_tree(st->mirror);
         char_props_forget_root(st->mirror);
-        forget_mirror(st->mirror);
+        forget_mirror(st->mirror); /* closes the guard: a guarded folder cannot be renamed */
+        span_begin("stage.discard");
+        discard_folder(st->mirror);
+        span_end();
         free(st->mirror);
         st->mirror = NULL;
     }
     frame_data_clear_source_caches();
     src_stage_ops_free(&st->ops);
     strlist_free(&st->touched);
+    for (size_t i = 0; i < st->stamps.n; i++) free(st->stamps.v[i].rel);
+    VEC_FREE(&st->stamps);
     free(st->repo_root);
     st->repo_root = NULL;
+}
+
+void src_stage_park(SrcStage *st)
+{
+    if (st->mirror) char_props_forget_root(st->mirror);
+    frame_data_clear_source_caches();
+}
+
+bool src_stage_reuse(SrcStage *st)
+{
+    if (!st->mirror || !st->repo_root || st->ops.n || st->touched.n || !st->stamps.n) return false;
+    for (size_t i = 0; i < st->stamps.n; i++) {
+        const SrcStageStamp *s = &st->stamps.v[i];
+        char *src = backup_git_path_join(st->repo_root, s->rel), *dst = backup_git_path_join(st->mirror, s->rel);
+        int64_t size, dsize;
+        uint64_t mtime, dtime;
+        file_stamp(src, &size, &mtime);
+        file_stamp(dst, &dsize, &dtime);
+        free(src);
+        free(dst);
+        /* a mirror file is there iff its source is, of the same size, and (the copy has the write time the stamp recorded) not written since */
+        if (size != s->size || mtime != s->mtime || dsize != s->size || dtime != s->copy_time) return false;
+    }
+    src_stage_park(st);
+    return true;
 }
 
 /* Path(p).resolve().relative_to(mirror.resolve()).as_posix() */

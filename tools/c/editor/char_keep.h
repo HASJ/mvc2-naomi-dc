@@ -1,8 +1,9 @@
 /* char_keep: the characters the editor opened lately, kept in memory so that switching back to one skips most of its read.
  *
  * What is kept is a NavLoad: everything app_load_char reads before it changes the App (the CharSourceData, the catalog, the
- * editor moves, the PL archive, the tables), and nothing of the window (the Tk widgets are built again from it, and the
- * mirror of the source stage is made fresh: a kept entry owns no folder and no file). The entry holds the InputLog of the
+ * editor moves, the PL archive, the tables), and nothing of the window (the Tk widgets are built again from it; the source
+ * stage is part of it, with its mirror folder, which the entry owns: it is used again when every source file is as the copy found it
+ * (src_stage_reuse) and removed with the entry). The entry holds the InputLog of the
  * read that made it and a snapshot of that log (gen_stamp_snapshot): char_keep_take gives the entry back only when every
  * file, folder listing and value the read saw still looks as the snapshot says. The states in the snapshot are those the log
  * recorded: for a file a process cache may hold (src/, include/, the data the page build caches) the FIRST state the process saw
@@ -69,8 +70,8 @@ CharKeep *char_keep_new(int max);
  * too: an entry that failed its check is never kept for a later try). */
 bool char_keep_take(CharKeep *keep, int char_id, NavLoad *out);
 /* Puts ld, owned from now on, with the log of its read as the entry of char_id (a snapshot of the log is made now); an older
- * entry of char_id is freed, and the oldest ones beyond max with it. ld->stage is closed by the caller (an entry owns no mirror
- * folder). With a store that keeps nothing, or a log that gives no snapshot, ld is freed. */
+ * entry of char_id is freed, and the oldest ones beyond max with it. ld->stage (its mirror parked, src_stage_park) goes with the entry:
+ * the folder is removed when the entry is freed. With a store that keeps nothing, or a log that gives no snapshot, ld is freed. */
 void char_keep_put(CharKeep *keep, int char_id, NavLoad *ld, InputLog *log);
 /* Frees the entry of char_id, if any. */
 void char_keep_drop(CharKeep *keep, int char_id);

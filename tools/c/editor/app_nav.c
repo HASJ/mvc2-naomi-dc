@@ -186,11 +186,18 @@ static void nav_span_end(NavLoad *ld)
     ld->spans_open--;
 }
 
-/* The source stage of the character: the mirror folder of the files its staged edits can write, made fresh from the repository (a kept
- * character owns none). No Tk call. */
+/* The source stage of the character: the mirror folder of the files its staged edits can write, copied from the repository. A kept
+ * character keeps its mirror (it had no staged edit): it is used again as it is when every source file is as the copy found it
+ * (src_stage_reuse), else it is removed and a new one made. No Tk call. */
 static void nav_open_stage(App *app, int char_id, NavLoad *ld)
 {
     nav_span_begin(ld, "nav_read.stage");
+    if (ld->stage && ld->stage->repo_root && !strcmp(ld->stage->repo_root, app->repo_root) && ld->stage->char_id == char_id &&
+        src_stage_reuse(ld->stage)) {
+        nav_span_end(ld);
+        return;
+    }
+    if (ld->stage) nav_stage_free(ld->stage);
     SrcPatchErr perr = {0};
     ld->stage = util_xcalloc(1, sizeof *ld->stage);
     if (!src_stage_open(ld->stage, app->repo_root, char_id, &perr)) {
@@ -399,7 +406,7 @@ void app_keep_clear(App *app)
     app->char_log = NULL;
 }
 
-/* What nav_read does for a kept character: only the source stage is made again */
+/* What nav_read does for a kept character: only the source stage is looked at again (used as it is when current, else copied anew) */
 static void nav_reopen(App *app, int char_id, NavLoad *ld)
 {
     nav_open_stage(app, char_id, ld);
@@ -616,9 +623,12 @@ bool app_load_char(App *app, int char_id, bool prompt_dirty)
     nav_load_free(ld);
     if (old) {
         if (keep_old) {
-            /* kept without its mirror folder (made again at the next load): the stage goes now, as it did before */
-            nav_stage_free(old->stage);
-            old->stage = NULL;
+            /* kept with its mirror folder, which the entry owns: only what the readers cache for it goes now */
+            if (old->stage && old->stage->mirror) src_stage_park(old->stage);
+            else if (old->stage) {
+                nav_stage_free(old->stage);
+                old->stage = NULL;
+            }
             if (old->arc) pl_dat_cell_cache_free(old->arc); /* grows with every sprite drawn: decoded again on demand */
             char_keep_put(app->keep, old_id, old, NULL);
         } else {

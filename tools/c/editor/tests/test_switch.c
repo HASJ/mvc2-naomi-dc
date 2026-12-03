@@ -619,6 +619,79 @@ static void test_a_file_put_back_to_its_first_state_does_not_revive_a_character_
     remove_tree(scratch);
 }
 
+/* A kept character keeps its source mirror: the switch back copies nothing and shows the same folder; the entry owns the folder, so
+ * dropping the entry removes it. */
+static void test_a_kept_character_keeps_its_source_mirror(void)
+{
+    fresh_scratch("mirror");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    char *mirror_a = util_xstrdup(app->src_stage->mirror);
+    CHECK(app_test_load_char(app, CHAR_B));
+    CHECK_INT_EQ(char_keep_count(app->keep), 1);
+    CHECK(util_file_exists(mirror_a)); /* the entry of A owns it */
+    char *mirror_b = util_xstrdup(app->src_stage->mirror);
+    CHECK(strcmp(mirror_a, mirror_b) != 0);
+    size_t copied = src_stage_files_copied();
+    if (app_test_load_char(app, CHAR_A)) {
+        CHECK_INT_EQ(app_keep_hits(app), 1);
+        CHECK_STR_EQ(app->src_stage->mirror, mirror_a); /* the same folder, used again */
+        CHECK_INT_EQ(src_stage_files_copied(), copied); /* and nothing copied for it */
+        CHECK(util_file_exists(mirror_b)); /* B's is kept in its turn */
+    }
+    app_keep_clear(app); /* every entry goes, and the folders with them */
+    CHECK(!util_file_exists(mirror_b));
+    CHECK(util_file_exists(mirror_a)); /* the shown character's mirror is its own */
+    char *mirror_a_again = util_xstrdup(app->src_stage->mirror);
+    free(mirror_a);
+    free(mirror_b);
+    app_test_close(app, &errors);
+    CHECK(!util_file_exists(mirror_a_again)); /* closing the editor takes the shown mirror away too */
+    free(mirror_a_again);
+    remove_tree(scratch);
+}
+
+/* A file under the kept mirror is gone (a temp cleaner, a user): the entry is taken but its stage is not current, so a new mirror is
+ * copied, the old folder is gone from its name at once, and what is shown is what a load shows. */
+static void test_a_damaged_kept_mirror_is_copied_again(void)
+{
+    fresh_scratch("mirror_damaged");
+    int errors = 0;
+    App *app = open_on(scratch, CHAR_A, &errors);
+    if (!app) {
+        remove_tree(scratch);
+        return;
+    }
+    Shown first = shown_take(app);
+    char *mirror_a = util_xstrdup(app->src_stage->mirror);
+    CHECK(app_test_load_char(app, CHAR_B));
+    char *victim = join(mirror_a, "include/pl0a_def.h");
+    CHECK(DeleteFileA(victim));
+    free(victim);
+    size_t copied = src_stage_files_copied();
+    if (app_test_load_char(app, CHAR_A)) {
+        CHECK_INT_EQ(app_keep_hits(app), 1); /* the entry was taken */
+        CHECK(strcmp(app->src_stage->mirror, mirror_a) != 0); /* its stage was not current: a new folder */
+        CHECK(!util_file_exists(mirror_a));
+        CHECK(src_stage_files_copied() > copied);
+        Shown back = shown_take(app);
+        check_same_shown("damaged", &first, &back);
+        shown_free(&back);
+    }
+    char *mirror_now = util_xstrdup(app->src_stage->mirror);
+    app_test_close(app, &errors);
+    CHECK(!util_file_exists(mirror_now));
+    CHECK(src_stage_trash_wait(10000));
+    free(mirror_now);
+    free(mirror_a);
+    shown_free(&first);
+    remove_tree(scratch);
+}
+
 /* A reload of the shown character (Ctrl+R, Restore: app_load_char with the id on show) shows what the files hold: it is never
  * answered from the store, an entry of that id is dropped, and the instance it replaces is freed, not put. */
 static void test_a_reload_of_the_shown_character_is_never_taken_from_the_store(void)
@@ -951,6 +1024,8 @@ void suite_switch(void)
     test_the_store_keeps_at_most_max_characters();
     test_store_rules();
     test_a_file_put_back_to_its_first_state_does_not_revive_a_character_read_meanwhile();
+    test_a_kept_character_keeps_its_source_mirror();
+    test_a_damaged_kept_mirror_is_copied_again();
     test_a_reload_of_the_shown_character_is_never_taken_from_the_store();
     test_a_reload_clears_the_marks_and_memory_of_the_kept_fields();
     test_a_clean_character_whose_file_the_editor_wrote_is_not_taken();
