@@ -362,7 +362,7 @@ void app_populate_move_tree(App *app)
         smap_init(&funcs);
         tree_inputs(app, &specs, &kinds, &chains, &funcs);
         tree = state_groups_build_move_tree(app->char_id, app->char_data, app->char_catalog, moves, n,
-                                            &app->state_links, specs.v, specs.n, &kinds, &chains);
+                                            &app->state_links, specs.v, specs.n, &kinds, &chains, &funcs);
         state_groups_split_branches(tree, app->char_catalog, &funcs);
         csrc_funcs_free(&funcs);
         state_groups_chains_free(&chains);

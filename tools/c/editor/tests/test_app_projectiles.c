@@ -326,10 +326,11 @@ static char *part_of(App *app, const char *block, const char *head)
     return found;
 }
 
-/* The beam of Shinkuu Hadouken (shl00_01) has no fx row: its animation, boxes and attack row come from the move's
- * preview, which the tab builds when it is shown, without the preview window. The tab's text is written to
- * test_tmp()/app_projectiles_shinkuu_tab.txt and the build time to the report. */
-static void test_a_shot_without_fx_rows_is_shown_from_the_preview(void)
+/* The beam of Shinkuu Hadouken (shl00_01) picks its state with a computed number (shl00_01.c:175): the move tree lists
+ * every state of group 25 as an fx row of the move, so the block takes its states from them; the move's preview, which
+ * the tab builds when it is shown, without the preview window, adds the steps it showed (25:02 it never shows) and the
+ * spawn tick. The tab's text is written to test_tmp()/app_projectiles_shinkuu_tab.txt and the build time to the report. */
+static void test_the_beam_s_fx_rows_keep_what_the_preview_showed(void)
 {
     App *app = app_test_shared_get(0x00);
     CHECK(app != NULL);
@@ -347,13 +348,30 @@ static void test_a_shot_without_fx_rows_is_shown_from_the_preview(void)
         char *anim = part_of(app, beam, "Animation:");
         CHECK(anim != NULL);
         if (anim) {
-            CHECK(strstr(anim, "\n  25:") != NULL);
             CHECK(strstr(anim, "not known") == NULL);
+            /* one line per state of group 25, in order: the ones the preview showed say so, 25:02 does not */
+            size_t n = 0;
+            for (const char *q = strstr(anim, "\n  25:"); q; q = strstr(q + 1, "\n  25:")) n++;
+            CHECK_INT_EQ(n, 24);
+            const char *s00 = strstr(anim, "\n  25:00 "), *s01 = strstr(anim, "\n  25:01 "), *s02 = strstr(anim, "\n  25:02 ");
+            const char *s03 = strstr(anim, "\n  25:03 ");
+            CHECK(s00 && s01 && s02 && s03 && s00 < s01 && s01 < s02 && s02 < s03);
+            if (s00 && s01 && s02 && s03) {
+                char *l00 = util_xstrndup(s00, (size_t)(s01 - s00)), *l02 = util_xstrndup(s02, (size_t)(s03 - s02));
+                CHECK(strstr(l00, ": 1 steps, 30F; the preview showed step 1") != NULL);
+                CHECK(strstr(l02, ": 1 steps, 30F") != NULL);
+                CHECK(strstr(l02, "the preview showed") == NULL);
+                free(l00);
+                free(l02);
+            }
+            CHECK(strstr(anim, "; set by ") == NULL); /* every state is an fx row: none comes from the source alone */
         }
         char *boxes = part_of(app, beam, "Hitboxes:");
         CHECK(boxes != NULL);
         if (boxes) {
-            CHECK(strstr(boxes, "HitBox ID") != NULL);
+            CHECK(strstr(boxes, "\n  25:00 step 1, FrameBox#88, Attack Box 1: HitBox ID 98 ") != NULL); /* a head */
+            CHECK(strstr(boxes, "\n  25:01 step 1, FrameBox#81, Attack Box 1: HitBox ID 95 ") != NULL); /* a part */
+            CHECK(strstr(boxes, "\n  25:02 step 1, FrameBox#81, Attack Box 1: HitBox ID 95 ") != NULL);
             CHECK(strstr(boxes, "not known") == NULL);
             CHECK(strstr(boxes, "none") == NULL);
         }
@@ -389,20 +407,22 @@ static void test_a_shot_without_fx_rows_is_shown_from_the_preview(void)
     free(text);
     fprintf(stderr, "app_projectiles: the tab's preview of Shinkuu Hadouken took %.3f s\n",
             app_projectiles_preview_secs(app));
-    /* Go to shot of the beam: on, it selects a tree row of group 25; off, it says why in its tooltip */
+    /* Go to shot of the beam selects its first fx row, 25:00 under Shinkuu Hadouken */
     beam = block_of(app, "shl00_01");
     char *go = beam ? find_text(tk, beam, "TButton", "Go to shot") : NULL;
     CHECK(go != NULL);
     if (go) {
         CHECK(tooltip_has(app->tips, go));
         bool off = TKC_TRY(tk, go, "instate", "disabled") && !strcmp(tkc_result(tk), "1");
-        fprintf(stderr, "app_projectiles: the beam's Go to shot is %s\n", off ? "off" : "on");
+        CHECK(!off);
         if (!off) {
+            const SgEntry *move = app_current_tree_entry(app);
             TKC(tk, go, "invoke");
             const SgEntry *e = NULL;
             const SgItem *it = NULL;
             CHECK(move_tree_view_selected(app->move_tree, &e, &it));
-            CHECK(it != NULL && !strcmp(it->kind, "anim") && it->ref[0] == 25);
+            CHECK(e != NULL && e == move);
+            CHECK(it != NULL && !strcmp(it->kind, "anim") && it->effect && it->ref[0] == 25 && it->ref[1] == 0);
         }
         free(go);
     }
@@ -502,7 +522,7 @@ static void test_no_preview_is_built_while_the_tab_is_hidden(void)
 
 void suite_app_projectiles(void)
 {
-    test_a_shot_without_fx_rows_is_shown_from_the_preview();
+    test_the_beam_s_fx_rows_keep_what_the_preview_showed();
     test_no_preview_is_built_while_the_tab_is_hidden();
     report_ryu_shots_without_fx_rows();
     test_the_tab_follows_the_shots_of_the_selected_move();

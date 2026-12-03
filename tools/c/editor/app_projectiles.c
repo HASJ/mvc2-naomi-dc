@@ -147,10 +147,7 @@ static bool is_shot_stem(const char *s)
 /* The stem of a function of a shot's file ("pls00_01_init" gives "pls00_01"), copied into out[9]; false for another. */
 static bool stem_of_func(const char *func, char out[9])
 {
-    if (!is_shot_stem(func) || (func[8] && func[8] != '_')) return false;
-    memcpy(out, func, 8);
-    out[8] = '\0';
-    return true;
+    return state_groups_shot_stem(func, out);
 }
 
 /* ---- finding the shots ---- */
@@ -518,65 +515,21 @@ static bool number_literal(const char *text, int64_t *out)
     return true;
 }
 
-/* The arguments of the call whose "(" is at open, up to its ")": malloc'ed copies; false without a closing ")". */
-static bool call_args(const char *open, StrList *args)
-{
-    int depth = 0;
-    const char *q = open;
-    for (; *q; q++) {
-        if (*q == '(') depth++;
-        else if (*q == ')' && !--depth) break;
-    }
-    if (!*q) return false;
-    char *inner = util_xstrndup(open + 1, (size_t)(q - open - 1));
-    *args = c_data_split_top_level_commas(inner);
-    free(inner);
-    return true;
-}
-
-/* Calls of `name` in one line (not preceded by a name character, followed by "("): the "(" of each, in order. */
-static const char *find_call(const char *text, const char *name, const char *from)
-{
-    size_t n = strlen(name);
-    for (const char *q = strstr(from, name); q; q = strstr(q + 1, name)) {
-        if (q > text && (isalnum((unsigned char)q[-1]) || q[-1] == '_')) continue;
-        const char *r = q + n;
-        if (isalnum((unsigned char)*r) || *r == '_') continue;
-        while (*r == ' ' || *r == '\t') r++;
-        if (*r == '(') return r;
-    }
-    return NULL;
-}
-
-/* Source 2: the pl_char_set( ew, G, A ) calls of the shot's file with G a number literal. */
+/* The pl_char_set calls of the shot's file whose group is written as a number (state_groups_shot_sets). */
 static void src_sets(ProjShot *s)
 {
-    const RrShotSrc *src = s->stem ? routine_run_shot_src(s->stem) : NULL;
-    size_t it = 0;
-    const char *name;
-    SmapVal v;
-    while (src && smap_next(&src->funcs, &it, &name, &v)) {
-        const CFunc *f = v.p;
-        for (size_t l = 0; f && l < f->lines.n; l++) {
-            const CLine *ln = &f->lines.v[l];
-            for (const char *open = find_call(ln->text, "pl_char_set", ln->text); open;
-                 open = find_call(ln->text, "pl_char_set", open)) {
-                StrList args = {0};
-                if (!call_args(open, &args)) break;
-                int64_t g = 0, a = 0;
-                if (args.n == 3 && number_literal(args.v[1], &g)) {
-                    ProjSrcSet set = {g, 0, number_literal(args.v[2], &a), (int)ln->line};
-                    set.anim = set.anim_lit ? a : 0;
-                    bool have = false;
-                    for (size_t k = 0; k < s->src.n && !have; k++)
-                        have = s->src.v[k].group == set.group && s->src.v[k].anim_lit == set.anim_lit &&
-                               (set.anim_lit ? s->src.v[k].anim == set.anim : s->src.v[k].line == set.line);
-                    if (!have) VEC_PUSH(&s->src, set);
-                }
-                strlist_free(&args);
-            }
-        }
+    SgShotSets sets = s->stem ? state_groups_shot_sets(s->stem) : (SgShotSets){0};
+    for (size_t i = 0; i < sets.n; i++) {
+        const SgShotSet *c = &sets.v[i];
+        if (!c->group_lit) continue;
+        ProjSrcSet set = {c->group, c->anim_lit ? c->anim : 0, c->anim_lit, (int)c->line};
+        bool have = false;
+        for (size_t k = 0; k < s->src.n && !have; k++)
+            have = s->src.v[k].group == set.group && s->src.v[k].anim_lit == set.anim_lit &&
+                   (set.anim_lit ? s->src.v[k].anim == set.anim : s->src.v[k].line == set.line);
+        if (!have) VEC_PUSH(&s->src, set);
     }
+    VEC_FREE(&sets);
 }
 
 /* The first "anim" row of the tree with this state, its entry in *entry; NULL when the tree has none. */
@@ -889,6 +842,14 @@ static char *anim_text(App *app, const ProjShot *s, const SgEntry *e)
         sb_printf(&sb, "\n  %lld:%02lld %s: ", (long long)r->group, (long long)r->anim, it && it->name ? it->name : "");
         if (nf) sb_printf(&sb, "%zu steps, %lldF", nf, (long long)ticks);
         else sb_puts(&sb, "not known (the character has no animation for this state)");
+        StrBuf steps;
+        bool shared = false;
+        sb_init(&steps);
+        if (s->tracked && seen_steps(s, r->group, r->anim, &steps, &shared)) {
+            sb_printf(&sb, "; the preview showed step %s", steps.s);
+            if (shared) sb_puts(&sb, " (another state has the same rows)");
+        }
+        sb_free(&steps);
     }
     for (size_t i = 0; i < s->extra.n; i++) {
         const SgRef *r = &s->extra.v[i];

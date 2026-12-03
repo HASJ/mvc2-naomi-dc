@@ -1011,6 +1011,117 @@ static void test_a_state_in_a_strip_and_a_group_entry_is_highlighted_under_the_m
 }
 
 
+/* The first move entry of the tree whose name starts with `name` and goes on with nothing or " [". */
+static const SgEntry *move_entry_named(const SgTree *t, const char *name)
+{
+    size_t n = strlen(name);
+    for (size_t f = 0; t && f < t->folders.n; f++)
+        for (size_t i = 0; i < t->folders.v[f]->entries.n; i++) {
+            const SgEntry *e = t->folders.v[f]->entries.v[i];
+            if (!strcmp(e->kind, "move") && !strncmp(e->name, name, n) && (!e->name[n] || !strncmp(e->name + n, " [", 2)))
+                return e;
+        }
+    return NULL;
+}
+
+static const SgItem *anim_of(const SgEntry *e, int64_t group, int64_t anim)
+{
+    for (size_t i = 0; e && i < e->items.n; i++)
+        if (!strcmp(e->items.v[i]->kind, "anim") && e->items.v[i]->ref[0] == group && e->items.v[i]->ref[1] == anim) return e->items.v[i];
+    return NULL;
+}
+
+/* The attack box (HitBox ID) of the frame the editor shows, -1 for none. */
+static int64_t shown_attack_box(App *app)
+{
+    CGFrame *fr = app_current_frame(app);
+    FrameBox *fb = fr ? app_get_frame_box(app, fr->box) : NULL;
+    HitBox *hb = NULL;
+    return fb ? app_resolve_box_for_slot(app, fb, "atck_box", &hb) : -1;
+}
+
+/* Shinkuu Hadouken's beam (shl00_01.c:175 `pl_char_set( ew, 25, no )`) picks its state with a computed number, and no
+ * other code of Ryu plays group 25: the move's entry lists every state of group 25 as an fx row, with the routine that
+ * sets them, and the Unlinked folder has no group 25. A pick of one of these rows shows that state's frames. */
+static void test_a_shot_s_computed_group_is_listed_under_its_move(void)
+{
+    OPEN(app, 0x00);
+    app_populate_move_tree(app);
+    const SgTree *t = app->sg_tree;
+    const SgEntry *shinkuu = move_entry_named(t, "Shinkuu Hadouken"), *hadouken = move_entry_named(t, "Hadouken");
+    CHECK(shinkuu != NULL && hadouken != NULL);
+    if (!shinkuu || !hadouken || !app->move_tree) {
+        app_test_shared_end();
+        return;
+    }
+    size_t n25 = 0, n_group = 0;
+    for (size_t i = 0; i < app->char_data->actions.n; i++) n_group += app->char_data->actions.v[i].group == 25;
+    CHECK(n_group > 0);
+    for (size_t i = 0; i < shinkuu->items.n; i++) {
+        const SgItem *it = shinkuu->items.v[i];
+        if (strcmp(it->kind, "anim") || it->ref[0] != 25) continue;
+        n25++;
+        CHECK(it->effect);
+        CHECK_STR_EQ(it->via, "shot");
+        CHECK(it->funcs.n == 1 && !strcmp(it->funcs.v[0], "shl00_01_char_set"));
+        CHECK_STR_EQ(it->note, "its shot computes the number: any state of group 25");
+    }
+    CHECK_INT_EQ(n25, n_group); /* every state of group 25, 25:02 too, which the preview never shows */
+    CHECK(anim_of(shinkuu, 25, 0) != NULL && anim_of(shinkuu, 25, 2) != NULL);
+    /* the fx rows of group 25 are in ascending order, after the move's other fx rows and before its hit rows */
+    int64_t last = -1;
+    bool fx_seen = false, hit_seen = false, order_ok = true;
+    for (size_t i = 0; i < shinkuu->items.n; i++) {
+        const SgItem *it = shinkuu->items.v[i];
+        if (!strcmp(it->kind, "hit")) hit_seen = true;
+        else if (!strcmp(it->kind, "anim") && it->ref[0] == 25) {
+            order_ok = order_ok && !hit_seen && it->ref[1] > last;
+            last = it->ref[1];
+            fx_seen = true;
+        } else if (!strcmp(it->kind, "anim") && it->effect) order_ok = order_ok && !fx_seen;
+    }
+    CHECK(order_ok);
+    const SgFolder *unl = state_groups_tree_folder(t, "Unlinked");
+    for (size_t i = 0; unl && i < unl->entries.n; i++) CHECK(strcmp(unl->entries.v[i]->key, "unlinked:25") != 0);
+    /* Hadouken is as before: its one fx row, 21:13 from the walk (shl00_00_hit); its shot sets its states with numbers,
+     * so its entry gets no "shot" row */
+    size_t hadouken_fx = 0;
+    for (size_t i = 0; i < hadouken->items.n; i++) {
+        const SgItem *it = hadouken->items.v[i];
+        CHECK(strcmp(it->via, "shot") != 0);
+        if (!strcmp(it->kind, "anim") && it->effect) {
+            hadouken_fx++;
+            CHECK(it->ref[0] == 21 && it->ref[1] == 13);
+            CHECK_STR_EQ(it->via, "walk");
+        }
+    }
+    CHECK_INT_EQ(hadouken_fx, 1);
+
+    /* the row reads "fx  ..." with the note; a pick shows the state's frames and their attack box */
+    static const struct {
+        int64_t anim, hitbox;
+    } picks[] = {{0, 98}, {1, 95}}; /* a head of the beam, a part */
+    for (size_t p = 0; p < sizeof picks / sizeof picks[0]; p++) {
+        const SgItem *it = anim_of(shinkuu, 25, picks[p].anim);
+        if (!it) continue;
+        CHECK(move_tree_view_goto(app->move_tree, shinkuu, it));
+        tkc_update(tk);
+        const SgEntry *se = NULL;
+        const SgItem *si = NULL;
+        CHECK(move_tree_view_selected(app->move_tree, &se, &si) && se == shinkuu && si == it);
+        const char *iid = move_tree_view_find(app->move_tree, shinkuu->key, "anim", it->ref, shinkuu);
+        CHECK(iid != NULL);
+        if (iid) {
+            const char *text = R(move_tree_view_view(app->move_tree), "item", iid, "-text");
+            CHECK(strstr(text, "fx  ") != NULL);
+            CHECK(strstr(R(move_tree_view_view(app->move_tree), "item", iid, "-values"), "its shot computes the number") != NULL);
+        }
+        CHECK(app->current_action && app->current_action->group == 25 && app->current_action->anim_idx == picks[p].anim);
+        CHECK_INT_EQ(shown_attack_box(app), picks[p].hitbox);
+    }
+    app_test_shared_end();
+}
+
 void suite_app_tree(void)
 {
     /* the shared editor, on Ryu: the tests that read or pick; the go-to test loads character 01 and goes last of them */
@@ -1030,6 +1141,7 @@ void suite_app_tree(void)
     test_a_group_entry_keeps_its_anim_rows_and_the_highlight_is_one_of_them();
     test_a_move_entry_with_a_shared_state_takes_the_shared_mark();
     test_a_state_in_a_strip_and_a_group_entry_is_highlighted_under_the_move();
+    test_a_shot_s_computed_group_is_listed_under_its_move();
     app_test_shared_close();
     /* a private editor each: the window just opened, destroyed widgets, the state it remembers */
     test_a_window_just_opened_and_the_state_it_remembers();
