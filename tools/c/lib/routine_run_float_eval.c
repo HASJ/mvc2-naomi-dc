@@ -122,6 +122,88 @@ static int vector_axis(const char *name)
     return name[0]=='x' ? 0 : name[0]=='y' ? 1 : name[0]=='z' ? 2 : -1;
 }
 
+/* obj->name is a VEC3 member of an effect's own struct (src/shl16_01.c:18-23 SHL16_01_LOCAL_W::aim_pos), which the
+ * run holds as the three floats "<name>.x", "<name>.y" and "<name>.z" of the own work. */
+static bool own_vec3(const RrMachine *m, CalcVal obj, const char *name)
+{
+    return m->preview && obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work &&
+           obj.u.local->work->vtypes && smap_get(obj.u.local->work->vtypes, name, NULL);
+}
+
+/* obj->"name.y": one axis of an own VEC3 member, which the parser keeps as one dotted member name (as "pos.x") */
+static bool own_vec3_axis_name(const RrMachine *m, CalcVal obj, const char *name, CalcSym *base, int *axis)
+{
+    const char *dot = strchr(name, '.');
+    if (!dot || (*axis = vector_axis(dot + 1)) < 0) return false;
+    *base = calc_sym_n(name, (size_t)(dot - name));
+    return own_vec3(m, obj, *base);
+}
+
+static CalcSym own_vec3_key(const char *name, int axis)
+{
+    char key[96];
+    snprintf(key, sizeof key, "%s.%c", name, "xyz"[axis]);
+    return calc_sym(key);
+}
+
+/* One axis of an own VEC3 member: what was stored, or 0.0f before any write (src/hit_work.c:92 clears the work the
+ * struct lies in); unknown once the member is poisoned or foreign. */
+static CalcVal own_vec3_axis(const RrLocal *l, const char *name, int axis)
+{
+    const RrWork *w = l->work;
+    CalcVal v;
+    CalcSym base = calc_sym(name), key = own_vec3_key(name, axis);
+    /* a lost work's local keys are poisoned one by one (routine_run_effects.c rrx_lose) */
+    if ((w->foreign && calc_set_has(w->foreign, base)) || calc_set_has(w->poisoned, base) ||
+        calc_set_has(w->poisoned, key))
+        return calc_none();
+    if (calc_map_get(w->local, key, &v)) return v;
+    return w->zero_default ? calc_f32(0.0f) : calc_none();
+}
+
+/* The whole member as a VEC3 value (a vector scratch), as a by-value copy of it reads (src/shl16_01.c:181). */
+static CalcVal own_vec3_get(RrMachine *m, const RrLocal *l, const char *name)
+{
+    RrScratch *copy = routine_run_scratch_new(m->arena);
+    copy->vector = true;
+    for (int i = 0; i < 3; i++) copy->xyz[i] = own_vec3_axis(l, name, i);
+    return routine_run_val_scratch(copy);
+}
+
+/* nlAtan256( y, x ) as the PC port computes it (ports/port/nl/nl_matha.c:10-58, libnaomi's nlmatha.src:11-65 in C):
+ * the octant, then the table at the smaller over the larger absolute value times 128 plus 0.5. false when x or y
+ * is not finite. */
+static bool preview_atan256(float y, float x, int *out)
+{
+    static const uint8_t tbl[129] = {
+        0,0,1,1,1,2,2,2,3,3,3,3,4,4,4,5,
+        5,5,6,6,6,7,7,7,8,8,8,8,9,9,9,10,
+        10,10,11,11,11,11,12,12,12,13,13,13,13,14,14,14,
+        15,15,15,15,16,16,16,17,17,17,17,18,18,18,18,19,
+        19,19,19,20,20,20,20,21,21,21,21,22,22,22,22,23,
+        23,23,23,23,24,24,24,24,25,25,25,25,25,26,26,26,
+        26,26,27,27,27,27,27,28,28,28,28,28,29,29,29,29,
+        29,29,30,30,30,30,30,31,31,31,31,31,31,32,32,32,32
+    };
+    static const struct { int base, neg; } octant[8] = {
+        { 0x00, 0 }, { 0x80, 1 }, { 0x40, 1 }, { 0x40, 0 }, { 0x100, 1 }, { 0x80, 0 }, { 0xc0, 0 }, { 0xc0, 1 },
+    };
+    int i = 0;
+    volatile float t;
+    if (!isfinite(x) || !isfinite(y)) return false;
+    /* 0/0: the SH-4's ftrc and the port's low byte give index 0 in octant 0 (ports/port/nl/nl_matha.c:50-55) */
+    if (x == 0.0f && y == 0.0f) { *out = 0; return true; }
+    if (0.0f > y) { y = -y; i = 4; }
+    if (0.0f > x) { x = -x; i |= 1; }
+    if (y > x) { t = x; x = y; y = t; i |= 2; }
+    t = y / x;
+    t = t * 128.0f;
+    t = t + 0.5f;
+    int a = tbl[(int32_t)t];
+    *out = octant[i].base + (octant[i].neg ? -a : a);
+    return true;
+}
+
 /* float(v) of a number (an int, a float or a Dbl) */
 static double as_float(CalcVal v) { return v.kind == CV_INT ? rrf_int_to_double(v.u.i) : rrf_as_double(v); }
 
@@ -553,6 +635,17 @@ static bool preview_scr_float_member(const RrExpr *n)
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
     if (e->m->preview && e->m->fx && e->m->fx->cur_file && preview_scr_float_member(n)) return true;
+    if (rrf_own_vec3_member(n, e->vars)) return true;
+    if (n && n->kind == RX_MEM && n->a && n->a->kind == RX_ID && e->m->preview && e->m->fx && e->m->fx->cur_file) {
+        /* a VEC3 member of the file's own struct, or one axis of it ("aim_pos.y"), through a file static
+         * (src/shl16_01.c:40,110-111,181 shl16_01_lw->aim_pos) */
+        CalcVal b;
+        CalcSym vbase;
+        int vaxis;
+        if (routine_run_ev(e->m, n->a, e->vars, e->fn, &b) == RS_OK &&
+            (own_vec3(e->m, b, n->s) || own_vec3_axis_name(e->m, b, n->s, &vbase, &vaxis)))
+            return true;
+    }
     if (e->m->preview_dynamic_camera && camera_edge_expr(n)) return true;
     if(e->m->bee && bee_float_member(n)) return true;
     if (e->m->preview && e->m->data->char_id == 0x30 && e->m->fx && e->m->fx->cur_file &&
@@ -1130,6 +1223,32 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out=calc_int((64-angle)&255);
         return RS_OK;
     }
+    /* caldir_pos_256( &from, &to ) in a shot file (src/o_sub1.c:198-201): ( 64 - nlAtan256( to->y - from->y,
+     * to->x - from->x ) ) & 0xff. It only reads the two VEC3s, so each operand is the address of a VEC3 the run
+     * reads by value: a work's pos, spd or acc, a VEC3 local (src/shl36_00.c:268,279-281) or a VEC3 member of the
+     * file's own struct (src/shl16_01.c:110,181). */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "caldir_pos_256") && n->n == 2) {
+        float xy[2][2];
+        for (int k = 0; k < 2; k++) {
+            const RrExpr *op = n->items[k];
+            CalcVal vec;
+            if (op->kind != RX_ADDR) return rr_unknown("caldir_pos_256 of an operand that is not the address of a VEC3");
+            if ((st = fe_ev(e, op->a, &vec)) != RS_OK) return st;
+            if (vec.kind != CV_SCRATCH || !vec.u.scratch->vector)
+                return rr_unknown("caldir_pos_256 of an address that is not a VEC3 the run holds");
+            for (int a = 0; a < 2; a++) {
+                CalcVal c = vec.u.scratch->xyz[a];
+                if (c.kind != CV_F32)
+                    return rr_unknown("caldir_pos_256 of a VEC3 whose %c the run does not hold", "xy"[a]);
+                xy[k][a] = c.u.f;
+            }
+        }
+        volatile float dy = xy[1][1] - xy[0][1], dx = xy[1][0] - xy[0][0];
+        int ang;
+        if (!preview_atan256(dy, dx, &ang)) return rr_unknown("caldir_pos_256 of a VEC3 that is not finite");
+        *out = calc_int((64 - ang) & 0xff);
+        return RS_OK;
+    }
     /* s_pl08.c:1873-1891,2932-2941. The reviewed Psy-Thrust caller
      * passes two distinct automatic Float output slots. Evaluate the
      * source helper's arithmetic and write back to those slots, rather
@@ -1260,10 +1379,9 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         return RS_OK;
     }
     /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four W_EF dust works at the point
-     * (no land_flag, no vibration); shl14_01.c:264 passes -1. It writes nothing of the fighter. */
-    bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->data->char_id == 0x14 &&
-        m->entry && !strcmp(m->entry,"sp_tenchi") && m->fx && m->fx->cur_file &&
-        !strcmp(m->fx->cur_file->stem,"shl14_01");
+     * (no land_flag, no vibration; land_dust.c:59-228 the dust works read nothing of the caller after their copy of
+     * *pos); shl14_01.c:264 and shl38_00.c:1101 pass -1. It writes nothing of the fighter or the shot. */
+    bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->fx && m->fx->cur_file;
     if (tenchi_dust) {
         CalcVal no;
         if ((st = fe_ev(e, n->items[1], &no)) != RS_OK) return st;
@@ -1470,11 +1588,33 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
     if (lhs->kind == RX_MEM) {
         CalcVal obj, iv;
         const char *name = lhs->s;
+        CalcSym vbase;
+        int vaxis;
         st = preview_vector_copy(m,e->fn) && lhs->a->kind == RX_IDX ?
             fe_ev(e,lhs->a,&obj) : routine_run_ev(m,lhs->a,e->vars,e->fn,&obj);
         if (st != RS_OK) return st;
         if (m->preview && rr_own_view(obj)) { /* a struct over a work's own area (src/shl17_00.c:257-300) */
             if ((st = rr_own_view_set(m, obj, name, -1, v)) != RS_OK) return st;
+            *out = v;
+            return RS_OK;
+        }
+        if (own_vec3(m, obj, name)) {
+            /* lw->member = <VEC3> copies it member by member (src/shl16_01.c:110 aim_pos = pl_w->target_w->pos);
+             * a member the source does not hold stays unknown. */
+            if (v.kind != CV_NONE && (v.kind != CV_SCRATCH || !v.u.scratch->vector))
+                return rr_unknown("a VEC3 member stored from a value that is not a VEC3: %s", name);
+            for (int k = 0; k < 3; k++) {
+                CalcVal c = v.kind == CV_NONE ? calc_none() : v.u.scratch->xyz[k];
+                if (c.kind != CV_NONE && (st = to_f32_val(c, &c)) != RS_OK) return st;
+                calc_map_set(obj.u.local->work->local, own_vec3_key(name, k), c);
+            }
+            *out = v;
+            return RS_OK;
+        }
+        if (own_vec3_axis_name(m, obj, name, &vbase, &vaxis)) {
+            /* lw->member.y = v, one axis of a VEC3 member of the file's own struct (src/shl16_01.c:111) */
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local, own_vec3_key(vbase, vaxis), v);
             *out = v;
             return RS_OK;
         }
@@ -1736,6 +1876,18 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         }
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
         if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
+        if (own_vec3(m, obj, n->s)) {
+            *out = own_vec3_get(m, obj.u.local, n->s);
+            return RS_OK;
+        }
+        {
+            CalcSym vbase;
+            int vaxis;
+            if (own_vec3_axis_name(m, obj, n->s, &vbase, &vaxis)) {
+                *out = own_vec3_axis(obj.u.local, vbase, vaxis);
+                return RS_OK;
+            }
+        }
         if (obj.kind == CV_WORK) {
             if (is_vec3(n->s) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
                 if (preview_vector_copy(m,e->fn) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {

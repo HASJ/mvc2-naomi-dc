@@ -653,9 +653,39 @@ static void test_logic_operand_04(const StRows *g)
     test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "right of");
     test_lost_names(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "pl_w->routine_0 == 2");
 }
+/* Larch 1: a VEC3 copied whole into a member of the file's own struct (src/shl16_01.c:110-111) or into a VEC3 local
+ * (src/shl36_00.c:279-281, src/shl35_02.c:357-361), caldir_pos_256 between two VEC3s (src/o_sub1.c:198-201 over
+ * ports/port/nl/nl_matha.c:30-58), and land_dust_set( &pos, -1 ), which only makes dust (src/land_dust.c:230-238). */
+static void test_vec3_16(const StRows *g)
+{
+    static const char *const v[] = {"the address of a float", "caldir_pos_256", NULL};
+    test_followed(g, "Hypers", "Bone Burst", "shl16_01", v);
+}
+static void test_vec3_35_36_38(void)
+{
+    StRows r;
+    if (rows_open(&r, 0x35)) test_not_lost_on(&r, "Hypers", "Armageddon", "shl35_02", "the address of a float");
+    rows_close(&r);
+    if (rows_open(&r, 0x36)) test_not_lost_on(&r, "Hypers", "Power Gem", "shl36_00", "the address of a float");
+    rows_close(&r);
+    if (rows_open(&r, 0x38)) {
+        static const char *const d[] = {"the address of a float", "land_dust_set", NULL};
+        test_followed(&r, "Hypers", "Captain Sword", "shl38_00", d);
+    }
+    rows_close(&r);
+}
+static void test_land_dust_09(const StRows *g)
+{
+    static const char *const d[] = {"land_dust_set", NULL};
+    test_followed(g, "Specials", "Ice Avalanche (LK)", "shl09_02", d);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
+    if (rows_open(&p2, 0x16)) test_vec3_16(&p2);
+    rows_close(&p2);
+    test_vec3_35_36_38();
     if (rows_open(&p2, 0x04)) test_logic_operand_04(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1c)) test_clock_look_1c(&p2);
@@ -726,7 +756,10 @@ void suite_shot_tracks(void)
     if (rows_open(&samurai, 0x2f)) test_silver_samurai(&samurai);
     rows_close(&samurai);
     StRows iceman;
-    if (rows_open(&iceman, 0x09)) test_iceman(&iceman);
+    if (rows_open(&iceman, 0x09)) {
+        test_iceman(&iceman);
+        test_land_dust_09(&iceman);
+    }
     rows_close(&iceman);
     StRows doom;
     if (rows_open(&doom, 0x0f)) test_doom(&doom);

@@ -4477,7 +4477,11 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
         }
         if ((!strcmp(ty, "VEC3") || (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(ty,"SHL30_01_VEC2"))) && !has_star) {
             RrScratch *scratch=routine_run_scratch_new(m->arena);
-            if (!strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
+            /* A VEC3 local of a shot file is held by value, axis by axis (src/shl36_00.c:268,279-281 pos =
+             * pl_w->target_w->pos, src/shl35_02.c:355-361): a plain one or a VEC3[2]. */
+            bool shot_vec = m->preview && m->fx && m->fx->cur_file && !strcmp(ty,"VEC3") &&
+                (!strchr(part,'[') || strstr(part,"[2]"));
+            if (shot_vec || !strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
                 (m->grav && (!strcmp(m->cur_func,"shl2c_03_start") || !strcmp(m->cur_func,"shl2c_03_hold"))) ||

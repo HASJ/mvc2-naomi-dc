@@ -60,6 +60,7 @@ typedef struct RrxFile {
     const CalcSet *statics; /* static names (owned by routine_run_file_statics) */
     StrMap ltypes;          /* member -> ROUTINE_RUN_WIDTH */
     StrMap ftypes;          /* a Float member (or Float array) of the file's structs that no integer member shares the name of */
+    StrMap vtypes;          /* a VEC3 member (not an array) of the file's structs that no other member shares the name of */
     bool attacks;
     StrMap defines;         /* name -> int64_t */
     bool anchored;

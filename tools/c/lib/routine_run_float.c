@@ -910,6 +910,20 @@ bool rrf_own_int_member(const RrExpr *n, const CalcMap *vars)
     return len > 5 && !strcmp(wn + len - 5, ".work") && smap_get(v.u.local->work->ltypes, n->s, &tv);
 }
 
+/* lw->name or lw->name.x|y|z where lw holds an effect's own area and the file's own structs declare name a VEC3
+ * (src/shl16_01.c:22 aim_pos): three floats, which the float evaluator holds (its vtypes, set in a preview). */
+bool rrf_own_vec3_member(const RrExpr *n, const CalcMap *vars)
+{
+    CalcVal v = calc_none();
+    if (!n || n->kind != RX_MEM || !n->a || n->a->kind != RX_ID || !vars || !calc_map_get(vars, n->a->s, &v) ||
+        v.kind != CV_LOCAL || !v.u.local || !v.u.local->work || !v.u.local->work->vtypes)
+        return false;
+    const char *dot = strchr(n->s, '.');
+    if (!dot) return smap_get(v.u.local->work->vtypes, n->s, NULL);
+    if (strlen(dot + 1) != 1 || !strchr("xyz", dot[1])) return false;
+    return smap_get(v.u.local->work->vtypes, calc_sym_n(n->s, (size_t)(dot - n->s)), NULL);
+}
+
 bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *tables)
 {
     if (!n) return false;
@@ -917,6 +931,7 @@ bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *table
     case RX_FLT: return true;
     case RX_MEM:
         if (rrf_is_float_name(n->s) && !rrf_own_int_member(n, vars)) return true;
+        if (rrf_own_vec3_member(n, vars)) return true;
         break;
     case RX_ID: {
         const CalcSet *fv = rrf_float_vars(vars);

@@ -870,6 +870,17 @@ const RrxFile *routine_run_effects_file(const char *stem)
         pyre_match_free(m);
     }
     pyre_iter_free(it);
+    /* A VEC3 member of the file's own struct (src/shl16_01.c:22 aim_pos), held axis by axis as floats. */
+    smap_init(&f->vtypes);
+    it = pyre_finditer(pyre_cached("^\\s*VEC3\\s+(\\w+)\\s*;", PYRE_M), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *name = pyre_m_group(m, 1);
+        if (!smap_get(&f->ltypes, name, NULL) && !smap_get(&f->ftypes, name, NULL))
+            smap_set(&f->vtypes, name, smap_val_i(1));
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
 
     m = pyre_search(re_atck_flag_write(), text, 0, PYRE_END);
     f->attacks = m != NULL;
@@ -1306,6 +1317,8 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         wfx->own->zero_default = true;
         /* A Float member of the own struct (src/shl06_01.c:27-32 ground_x, ground_y, cut_x, cut_y) holds a float. */
         wfx->own->ftypes = &f->ftypes;
+        /* A VEC3 member (src/shl16_01.c:22 aim_pos, copied whole at :110) holds three floats. */
+        wfx->own->vtypes = &f->vtypes;
     }
     if (rocket) {
         calc_map_set(wfx->own->local,calc_sym("cnt"),calc_int(0));

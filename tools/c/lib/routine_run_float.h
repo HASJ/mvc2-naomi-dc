@@ -136,6 +136,8 @@ bool rrf_is_float_value(CalcVal v);
 bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *tables);
 /* lw->name of an effect own area whose file declares name as an integer (routine_run_float.c). */
 bool rrf_own_int_member(const RrExpr *n, const CalcMap *vars);
+/* lw->name of an effect own area whose file declares name a VEC3 (routine_run_float.c). */
+bool rrf_own_vec3_member(const RrExpr *n, const CalcMap *vars);
 /* _pure(n). */
 bool rrf_pure(const RrExpr *n);
 
