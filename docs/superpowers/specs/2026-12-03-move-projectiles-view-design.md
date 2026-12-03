@@ -1,6 +1,6 @@
 # Move editor: a move's projectiles shown with the move
 
-Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03. Stages 1 and 1b are built (`v0.6.50.53.0` to `v0.6.50.56.0`); their results are at the end.
+Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03. Stages 1, 1b and 4 are built (`v0.6.50.53.0` to `v0.6.50.57.1`); the results of 1 and 1b are at the end. Goal 5 and part 5 were added on 2026-12-03 from the user's report and are not yet approved in this wording.
 
 Words used here: a **shot** is a work that a move spawns through an `shlXX_YY_set` or `plsXX_YY_set` routine (a fireball, a beam, a helper effect). The **runner** is `tools/c/lib/routine_run*`. The **preview** is the "Preview whole move" window (`tools/c/editor/app_move_preview.c`).
 
@@ -14,6 +14,7 @@ In the editor a move and its shot are two separate things. The shot's states are
 2. A **combined view** in the preview: the move and its shots play together on one tick clock.
 3. The shots **keep playing after the move ends**, until each shot ends or leaves the screen.
 4. A **dummy** stands in front of the attacker, and the view marks where and when a shot's hitbox meets it. The user sets the distance by dragging the dummy with the mouse.
+5. **Every shot has one row under its move that shows it as the game does** (the user, 2026-12-03, after finding Shinkuu Hadouken's beam, Cyclops's beams and Morrigan's Finishing Shower without their animation and hitboxes in the move tree): all the shot's parts together, with its real animation and its hitboxes. The rows for single states and phases stay, because that is where a shot is edited.
 
 ## Not in this work
 
@@ -97,6 +98,27 @@ A fourth inspector tab, added when the selected move has shots and removed when 
 
 Selecting a block while the preview is open highlights that shot's lane and sprite.
 
+### 5. The shot's own row in the move tree
+
+Why the tree's state rows cannot meet goal 5 alone: the tree ties a shot's state to a move only when the shot's code names the animation with a literal number. Three ways a shot picks its animation escape that, and each of the three moves the user checked uses one:
+
+- a computed number in a group of its own (Ryu's beam: `pl_char_set( ew, 25, no )`, `src/shl00_01.c:175`);
+- a group and number the caller hands over in fields (Morrigan: `pl_char_set( ew, ew->char_no.b.grp, ew->char_no.b.no )`);
+- a beam assembled from segments by code that follows the fighter's own fields (Cyclops: `src/shl06_01.c`, `src/shl06_02.c`).
+
+Guile's Sonic Boom and Sonic Hurricane show because their code uses literal numbers and one work shows the whole shot.
+
+Only the run holds a shot as the game shows it: per tick, each of its works with its animation row, frame box and position. So:
+
+- **The row.** Each shot a move spawns gets one row under the move's entry, marked `shot`, placed before the shot's `fx` rows. The shots are the ones the Projectiles tab lists (the set calls in the routines the move runs).
+- **What selecting it shows.** The Move workspace's canvas plays the shot from its tracks: every work of the shot on the tick, each at its position, with its sprite and its attack boxes, on the ground line. The strip under the canvas is in ticks, from the shot's first tick to its last. Read-only: the boxes have no handles. Clicking a part selects the `fx` or state row of the state it shows, where it is edited.
+- **What is not known.** A tick on which a work's position is not known draws that work apart from the others, labelled "position not known", never at a guessed place. A shot the run loses keeps its row; the canvas then says how far the run followed it and why it stopped (the reason of the track), and the row still leads to the shot's state rows.
+- **States of a group only shots play.** Beside the row, a shot's states whose number the code computes are listed as `fx` rows when their group is played by shots alone (Ryu's group 25). This is a rule of the tree builder and needs no run; on the roster it applies to 3 characters.
+
+The drawing of a set of works on a canvas is written once and used by this row and by the preview window of part 3.
+
+Goal 5 holds for a shot only when the run follows it. Measured on 2026-12-03, 2197 of 3136 projectile tracks are lost, among them Cyclops's beams and Finishing Shower. So the runner's shot coverage is part of this goal, starting with the moves the user named and then by the size of each loss reason.
+
 ## Calls made by the designer (the user can change them)
 
 - The dummy and the lanes appear only for moves that spawn shots.
@@ -111,6 +133,7 @@ Selecting a block while the preview is open highlights that shot's lane and spri
 2. **Dummy and contacts** (part 2).
 3. **The preview window** (part 3).
 4. **The Projectiles tab** (part 4). It does not depend on stages 2 and 3 except for its two links to the preview, so it can be built in parallel with them.
+5. **The shot's row** (part 5) and, beside it, **the runner's shot coverage**. Both come before stages 2 and 3 since the user's report of 2026-12-03: a shot that cannot be seen at all matters more than the dummy.
 
 ## Checks
 
