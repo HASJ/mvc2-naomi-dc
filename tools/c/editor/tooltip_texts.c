@@ -1178,6 +1178,37 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "The source does not hold a single number for this timer (it is computed or has several lengths), so the ed"
         "itor cannot change it.",
     },
+    {
+        "proj_block",
+        "A shot this move spawns: a work made through its shlXX_YY_set or plsXX_YY_set routine. Read only: the shot is "
+        "edited from its fx rows in the move tree.",
+    },
+    {
+        "proj_appears",
+        "When the shot appears: the steps of the move whose frame has the spawn flag (0x80), and the tick the whole-move "
+        "preview made the shot on, while a preview of this move is open or was opened.",
+    },
+    {
+        "proj_anim",
+        "The shot's animation states (its fx rows), each with its steps and their ticks.",
+    },
+    {
+        "proj_boxes",
+        "The attack boxes of the shot's frames: each step that has one, with its HitBox as the Boxes panel shows it.",
+    },
+    {
+        "proj_props",
+        "The attack row the shot's states use, and the fields of its fighter (master_w) that the shot's code writes, "
+        "each with the file and line that writes it.",
+    },
+    {
+        "proj_goto",
+        "Selects the shot's fx row in the move tree, where the shot is edited.",
+    },
+    {
+        "proj_show",
+        "Opens Preview whole move for the selected move.",
+    },
 };
 
 const char *const TOOLTIP_FIELD_KEYS[] = {
@@ -1210,6 +1241,7 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "whiff_L", "whiff_M", "whiff_H", "whiff_Ex", "assist_move", "assist_move_2", "assist_type", "assist_offset_label",
     "assist_jump", "thc_move", "thc_move_2", "thc_jump", "counter_move", "counter_move_2", "counter_note",
     "assist_props", "timer_title", "timer_row", "timer_unit", "timer_unpatchable",
+    "proj_block", "proj_appears", "proj_anim", "proj_boxes", "proj_props", "proj_goto", "proj_show",
 };
 const size_t TOOLTIP_N_FIELDS = sizeof TOOLTIP_FIELD_KEYS / sizeof *TOOLTIP_FIELD_KEYS;
 

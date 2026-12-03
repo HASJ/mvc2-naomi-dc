@@ -7,6 +7,7 @@
 
 typedef struct AppMovePreview {
     MovePreview model;
+    const EdMove *em; /* the editor move shown; NULL for a ground throw */
     const char *win, *canvas, *strip, *status, *play;
     TkcTimer *timer;
     TkcImage *image;
@@ -268,6 +269,7 @@ void app_open_move_preview(App *app)
     free(reason);
     AppMovePreview *p = util_xcalloc(1, sizeof *p);
     p->model = model;
+    p->em = ground_throw ? NULL : app->current_editor_move;
     p->rendered_row = -1;
     Tkc *tk = app->tk;
     p->win = tkc_widget(tk, "toplevel", ".", "move_preview", (const char *)NULL);
@@ -378,7 +380,14 @@ void app_open_move_preview(App *app)
     tkc_bind(tk, p->strip, "<Configure>", false, resize_cb, app);
     draw_strip(app);
     update_view(app);
+    app_refresh_projectiles(app, true); /* the Projectiles tab shows the spawn ticks of this preview */
     TKC(tk, "grab", "set", p->win);
     snprintf(note, sizeof note, "Whole move: %dF modeled", model.total);
     TKC_TRY(tk, app->preview_duration_label, "configure", "-text", note);
+}
+
+const MovePreview *app_move_preview_model_of(const App *app, const EdMove *em)
+{
+    const AppMovePreview *p = app->move_preview;
+    return p && em && p->em == em ? &p->model : NULL;
 }

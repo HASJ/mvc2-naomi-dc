@@ -67,6 +67,7 @@
 #include "move_catalog.h"
 #include "move_tree_view.h"
 #include "movelist_table.h"
+#include "move_preview.h"
 #include "pl_dat.h"
 #include "proc.h"
 #include "pyjson.h"
@@ -194,6 +195,7 @@ typedef struct App { /* MoveEditorApp */
 #include "app_boxes_fields.inc"
 #include "app_dock_fields.inc"
 #include "app_inspector_fields.inc"
+#include "app_projectiles_fields.inc"
 #include "app_hit_data_fields.inc"
 #include "app_cancel_fields.inc"
 #include "char_panel_fields.inc"
@@ -399,6 +401,9 @@ CGFrame **app_current_frames(const App *app, size_t *n);
 /* The frames of the state under the cursor alone (its split declarations included), a slice of the strip, for work on
  * "the current state": its duration, timing summary, cancel panel. NULL and 0 for none; the caller frees the array. */
 CGFrame **app_state_frames(const App *app, size_t *n);
+/* The frames of the animation state (group, anim), its split declarations included as the strip counts them (into the
+ * sequences); NULL and 0 when the character has no such state. The caller frees the array. */
+CGFrame **app_anim_frames(const App *app, int64_t group, int64_t anim, size_t *n);
 /* The flat index of the first frame of the state under the cursor. */
 int64_t app_current_state_first_frame(const App *app);
 /* The first frame of the strip state current_action names (0 when it is not in the strip). */
@@ -450,6 +455,9 @@ int64_t app_move_preview_tick(const App *app);
 /* Caller frees the text. NULL when the tick has no countdown. */
 char *app_move_preview_countdown_text(const App *app, int64_t tick);
 void app_move_preview_summary(App *app, const GenRow *live_row);
+/* The model of the open "Preview whole move" window when it shows the editor move em; NULL otherwise (no window, a
+ * ground throw, another move). */
+const MovePreview *app_move_preview_model_of(const App *app, const EdMove *em);
 
 void app_flush_live_readout(App *app);   /* _flush_live_readout (2725); also jobs (5169) */
 void app_refresh_live_readout(App *app); /* _refresh_live_readout (2738); also on_theme (928) */
@@ -477,6 +485,13 @@ void app_key_inspector(App *app, int delta);
 void app_key_inspector_next(App *app);
 void app_key_inspector_prev(App *app);
 void app_inspector_free(App *app);
+
+/* ---- app_projectiles.c: the inspector's Projectiles tab (docs/superpowers/specs/2026-12-03-move-projectiles-view-design.md, part 4) ---- */
+
+/* Adds the tab when the selected move's tree entry has a shot (an "fx" state), removes it when it has none, and
+ * rebuilds its blocks when the move changed, when the tab is the selected one, or when force is true. */
+void app_refresh_projectiles(App *app, bool force);
+void app_projectiles_free(App *app);
 
 /* ---- app_hit_data.c, stage 4: the HitData fields (app.py:3968-4250) ---- */
 

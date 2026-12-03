@@ -873,6 +873,27 @@ static CharSequence *dock_find_seq(const App *app, const char *name)
 typedef VEC(CharSequence *) SeqPtrs;
 typedef VEC(StripPart) StripParts;
 
+CGFrame **app_anim_frames(const App *app, int64_t group, int64_t anim, size_t *n)
+{
+    *n = 0;
+    const ActionEntry *act = dock_find_action(app, group, anim);
+    CharSequence *seq = act ? dock_find_seq(app, act->seq_name) : NULL;
+    if (!seq) return NULL;
+    CharSequence **chain;
+    size_t nc;
+    anim_seqs(app->char_data, seq, &chain, &nc);
+    VEC(CGFrame *) out = {0};
+    for (size_t i = 0; i < nc; i++) {
+        size_t nf = 0;
+        CGFrame **frs = c_data_seq_frames(chain[i], &nf);
+        for (size_t f = 0; f < nf; f++) VEC_PUSH(&out, frs[f]);
+        free(frs);
+    }
+    free(chain);
+    *n = out.n;
+    return out.v;
+}
+
 /* Appends one state: its anim_seqs chain to `all` and its part to `parts`. */
 static void strip_add_part(const App *app, SeqPtrs *all, StripParts *parts, size_t *first, const ActionEntry *act,
                            CharSequence *seq)
@@ -1176,6 +1197,7 @@ static CharSequence *current_frame_owner(App *app, int64_t idx, size_t *item, si
 void app_refresh_move_timeline(App *app)
 {
     app_schedule_live_readout(app);
+    app_refresh_projectiles(app, false);
     Tkc *tk = app->tk;
     if (app->move_states_bar && TKC_TRY(tk, "winfo", "children", app->move_states_bar)) {
         StrList children = tkc_result_list(tk);
