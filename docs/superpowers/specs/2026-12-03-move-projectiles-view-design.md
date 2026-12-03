@@ -1,6 +1,6 @@
 # Move editor: a move's projectiles shown with the move
 
-Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03. Stage 1 is built (`v0.6.50.53.0` to `v0.6.50.55.0`); its results are at the end.
+Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03. Stages 1 and 1b are built (`v0.6.50.53.0` to `v0.6.50.56.0`); their results are at the end.
 
 Words used here: a **shot** is a work that a move spawns through an `shlXX_YY_set` or `plsXX_YY_set` routine (a fireball, a beam, a helper effect). The **runner** is `tools/c/lib/routine_run*`. The **preview** is the "Preview whole move" window (`tools/c/editor/app_move_preview.c`).
 
@@ -134,9 +134,18 @@ Measured with `tools/c/build/shot_coverage` over the 56 characters without Abyss
 - 1955 moves are modeled, and 648 of them make at least one effect work. 473 make at least one shot from an `shl` file (a projectile); the rest make only works from `pls` files (the fighter's own effects, such as sparks).
 - Of the 473 moves with a projectile: in 161 every projectile is followed to its end, in 204 at least one is, and in 27 every projectile has a horizontal position on every tick.
 - Of 3136 projectile tracks, 918 end freed, 4 leave the screen, 17 are cut at 600 ticks and 2197 are lost. 74 moves have a shot that outlives the move.
-- The vertical position is known on 74% of all shot ticks, the horizontal one on 26%. The cause is one gap: an ordinary preview run gives the fighter no horizontal position, so a shot placed from the fighter has none. Only the corner-whiff runs and the round-start case of three characters (`routine_run_run.c`, `preview_start_x`) set it. The same gap is behind the 623 projectile tracks lost at `scr_in_x_ck`.
+- The vertical position is known on 74% of all shot ticks, the horizontal one on 26%. The cause is one gap: an ordinary preview run gives the fighter no horizontal position, so a shot placed from the fighter has none. Only the corner-whiff runs and the round-start case of three characters (`routine_run_run.c`, `preview_start_x`) set it. (Stage 1b closed this gap. It is not the cause of the 623 projectile tracks lost at `scr_in_x_ck`, as first written here: see below.)
 - The other large reasons a projectile is lost: a name the run does not know (746 tracks; 432 of them are `SHL2F_02_SHAPE`, Silver Samurai), a call the run does not model (286), a branch on a value the run does not hold (223), a branch on a float (160).
 - Ryu's plain Hadouken has no track: its set routine is lost on an argument the run does not hold (`animation`).
 
 `U` lines (moves that are not modeled and have an effect state) came out as 0: no unmodeled move has a state flagged `effect`.
+
+## Stage 1b results (2026-12-03)
+
+Stage 1b (`v0.6.50.56.0`) takes the shots' positions from a second run with the fighter at its round-start x (`preview_anchor_start`), used only when that run plays the same move. Measured again with `shot_coverage`:
+
+- The second run was made for 515 moves and played the same move in all of them. 123 moves already knew the fighter's x. 10 moves (8 throws, 2 Plasma Combos) go through preview paths that do not reach it.
+- The horizontal position is known on 74% of all shot ticks (61758 of 82968; it was 26%), and on 77% of the projectiles' ticks.
+- Of the 473 moves with a projectile, every projectile has a horizontal position on every tick in 132 (it was 27). In 105 moves every projectile is both followed to its end and placed on every tick.
+- No track ends differently: still 2197 of 3136 projectile tracks lost. The 623 lost at `scr_in_x_ck` need the camera, not the shot: `rrx_screen_visibility` (`routine_run_effects_walk.c`) answers only in the corner-whiff camera, for shots it names, and for files marked anchored. An ordinary round-start camera and a general visibility test are not written.
 
