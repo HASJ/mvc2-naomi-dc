@@ -58,6 +58,7 @@ The preview still loses these shots, because the value has no round-start rule y
 | Captain America (0b) | Shield Slash (LP), (HP) and as an assist (`shl0b_01_move`, `src/shl0b_01.c:118`); the move is refused while the shield is out (`src/s_pl0b.c:202`) and several normals change with it (`src/s_pl0b.c:329,336,360,367,379`) | `shield_st` (`include/pl0b_def.h:52`) | the shield sets it when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) |
 | Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen` | as on point; the round-start value is not given to an assist's partner yet |
 | Strider (05) | Ouroboros (`shl05_00_circle`, `src/shl05_00.c:143`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:660`) | the owner's `vital_new`, his life | the opponent's hits (`src/pl_dmg.c:443,1199,2227-2228,2252-2253`) |
+| Charlie (21) | Moonsault Slash (LK), (HK): what he does after the move, which its shot reads (`shl21_00`, `src/shl21_00.c:192`) | `sjump_flag` and `fly_flag` at the move's end (`pl_jump_ret2`, `src/pl_act.c:102-103`) | the jump before this air special: a super jump sets `sjump_flag` (`pl_sjump_ret`, `src/pl_act.c:118`), and the move then ends in the super jump's fall instead of the jump's |
 | Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main` `:209`; `shl15_00_head_move` `:283`) | `pl_w->team_no` | a tag or a change (`src/pl_team.c`); an assist's place is not the point's 0 and the preview does not hold it |
 
 ## Adding a move
