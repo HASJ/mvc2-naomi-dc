@@ -985,7 +985,10 @@ RrStatus rrx_after_fighter(RrMachine *m, int tick)
                     return st;
                 }
                 if (st_works.n > 0 || m->preview_dynamic_camera) {
-                    if ((st = rrx_frame(m, fx, true, true)) != RS_OK) {
+                    fx->in_freeze = true; /* rrx_preview_clock: this frame is not in freeze_ticks yet */
+                    st = rrx_frame(m, fx, true, true);
+                    fx->in_freeze = false;
+                    if (st != RS_OK) {
                         VEC_FREE(&st_works);
                         return st;
                     }

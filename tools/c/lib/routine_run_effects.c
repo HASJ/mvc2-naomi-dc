@@ -1863,6 +1863,8 @@ static void rrx_ops_snap(const RrMachine *m, RrFxSnap *out)
     out->n_reset_attrs = fx->reset_attrs.n;
     out->n_hits = fx->hits.n;
     out->contact = fx->contact;
+    out->nl_next = fx->nl_random_next;
+    out->nl_lost = fx->nl_random_lost;
 }
 
 static void rrx_ops_restore(RrMachine *m, const RrFxSnap *s)
@@ -1872,6 +1874,8 @@ static void rrx_ops_restore(RrMachine *m, const RrFxSnap *s)
     fx->reset_attrs.n = s->n_reset_attrs;
     fx->hits.n = s->n_hits;
     fx->contact = s->contact;
+    fx->nl_random_next = s->nl_next;
+    fx->nl_random_lost = s->nl_lost;
 }
 
 static const RrFxOps rrx_fx_ops = {
@@ -1921,13 +1925,45 @@ RrxFx *rrx_fx(RrMachine *m)
         calc_arena_on_free(m->arena, rrx_fx_cleanup, fx);
         m->fx = fx;
         m->fx_ops = &rrx_fx_ops;
+        fx->nl_random_next = 1; /* src/lib/libnaomi/nlmath.c:18: the generator's start value */
     }
     return m->fx;
+}
+
+/* src/lib/libnaomi/nlmath.c:352-362, the library the port links (ports/CMakeLists.txt:233): nlRand steps
+ * nl_random_next = nl_random_next * 0x41c64e6d + 0x3039 and answers bits 16-30 of it; nlRandom is that over 32768.
+ * In a preview a shot's code draws from its own copy of the generator, started at the library's start value 1
+ * (nlmath.c:18) on the move's first frame, in the order the effects stage runs the shots (the game's order of its work
+ * lists). The draws of anything else the game runs in those frames (the fighter's own code, burst_set's smoke and
+ * sparks, dust, the stage, the opponent) are not counted. The preview's chosen version (user ruling, 2026-12-03), not
+ * the only one: in the game the generator's state at the move's start is whatever came before. */
+RrStatus rrx_preview_rand(RrMachine *m, bool fraction, CalcVal *out)
+{
+    RrxFx *fx = rrx_fx(m);
+    if (fx->nl_random_lost)
+        return rr_unknown("nlRand after branches the run took both ways drew it a different number of times");
+    fx->nl_random_next = fx->nl_random_next * 0x41c64e6du + 0x3039u;
+    int32_t r = (int32_t)(fx->nl_random_next >> 16 & 0x7fff);
+    *out = fraction ? calc_f32((float)r * 3.0517578125e-05f) : calc_int(r);
+    return RS_OK;
 }
 
 bool rrx_stopped(const RrMachine *m)
 {
     return m->fx != NULL && m->fx->fx_stop;
+}
+
+/* src/sys_task.c:239-243: the game counts game_timer0 on every frame, whatever is stopped (the hit stop and the hyper
+ * flash included; System_Main skips the task only on Sys->task_stop, which only sys_mode.c:191 and sys_task.c:211
+ * clear). A pass of the run is one frame (the hit stop's passes too), so the move's call t is frame t - 1. A flash
+ * with no stop window (rr_c_hyper_start, routine_run_engine.c) runs its freeze frames outside the passes: in a preview
+ * rr_record_freeze_tick keeps one entry per such frame, so every entry before the call adds one frame; a freeze frame
+ * rrx_after_fighter is stepping (fx->in_freeze) is the frame after the entries kept so far. The tail goes on with the
+ * calls. The count starts at 0 on the move's first frame: the preview's chosen version (user ruling, 2026-12-03),
+ * not the only one, since nothing ties the game's counter to the move. */
+int64_t rrx_preview_clock(const RrMachine *m)
+{
+    return (int64_t)m->tick - 1 + (int64_t)m->freeze_ticks.n + (m->fx && m->fx->in_freeze ? 1 : 0);
 }
 
 /* ---- _in_file, _sync_master, _refresh, _lose ---- */

@@ -117,6 +117,9 @@ struct RrxFx {
     CalcSym cur_set; /* the set routine rrx_on_spawn is running; NULL outside one */
     const struct RrTail *tail; /* rrx_shot_tail: the fighter's fields after the end call (routine_run_tail.c); NULL outside it */
     int32_t tail_k;            /* and the tail's frame */
+    bool in_freeze;            /* rrx_after_fighter is stepping a hyper freeze frame (one not yet in freeze_ticks) */
+    uint32_t nl_random_next;   /* rrx_preview_rand: the shots' copy of nlmath.c's nl_random_next */
+    bool nl_random_lost;       /* branches joined after drawing it a different number of times */
 };
 typedef struct RrxFx RrxFx;
 
@@ -162,6 +165,12 @@ void rrx_unlink(RrxFx *fx, RrWork *w);
 void rrx_mark_lost_neighbours(RrxFx *fx, RrWork *w);
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
 bool rrx_stopped(const RrMachine *m);
+/* Sys->game_timer0 as a preview's shot code reads it (src/sys_task.c:239-243 counts it once each frame of the game):
+ * 0 on the move's first frame, plus every frame the game has run since (the passes, the hyper freeze frames the run
+ * keeps in freeze_ticks, and the tail). The preview's chosen version (user ruling, 2026-12-03), not the only one. */
+int64_t rrx_preview_clock(const RrMachine *m);
+/* nlRand (fraction false) or nlRandom (true) as a preview's shot code draws it (routine_run_effects.c). */
+RrStatus rrx_preview_rand(RrMachine *m, bool fraction, CalcVal *out);
 RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,
                           size_t n, CalcVal *out);
 

@@ -546,8 +546,7 @@ static void test_still_rival_36(const StRows *g)
 static void test_stop_over_35(const StRows *g)
 {
     test_not_lost_on(g, "Hypers", "Judgement Day", "shl35_04", "hyper_stop_flag");
-    /* the next unknown is the frame counter that picks the attack number (src/shl35_04.c:1318-1324) */
-    test_not_cut(g, "Hypers", "Judgement Day", "shl35_04", "Sys->game_timer0 & 1");
+    /* the frame counter that picks the attack number (src/shl35_04.c:1318-1324) is test_gale_clock_35's */
 }
 static void test_ground_ck_31(const StRows *g)
 {
@@ -584,11 +583,12 @@ static void test_all_freed(const StRows *g, const char *category, const char *la
     move_preview_free(&p);
 }
 
-/* Part 4: routines that read Sys->game_timer0 only to pick the look are run on the preview's clock (tick - 1) & 15:
- * the fighter's dir of Hyper Mega Man and Hyper Roll that picks disp_flag (src/s_pl1c.c:3892, src/s_pl1d.c:3794,
- * src/pls1c_00.c:294-303), the head and part rows of shl1c_05 (src/shl1c_05.c:193-210), a palette (src/pls26_00.c:
- * 467-489), a blink (src/shl38_00.c:903-906) and a drawing place (src/pls1f_00.c:478-485). A clock that picks an
- * attack number stays unknown (src/shl2c_01.c:89-95). */
+/* Part 4: the fighter's own routines that read Sys->game_timer0 only to pick the look are run on the preview's clock
+ * (tick - 1) & 15: the fighter's dir of Hyper Mega Man and Hyper Roll that picks disp_flag (src/s_pl1c.c:3892,
+ * src/s_pl1d.c:3794, src/pls1c_00.c:294-303). A shot's code reads the preview's frame counter (rrx_preview_clock, the
+ * preview's chosen version, user ruling 2026-12-03): the head and part rows of shl1c_05 (src/shl1c_05.c:193-210), a
+ * palette (src/pls26_00.c:467-489), a blink (src/shl38_00.c:903-906), a drawing place (src/pls1f_00.c:478-485) and an
+ * attack number (src/shl2c_01.c:89-95). */
 static void test_clock_look_1c(const StRows *g)
 {
     test_all_freed(g, "Hypers", "Hyper Mega Man", "shl1c_05", 60);
@@ -615,7 +615,9 @@ static void test_clock_look_1f(const StRows *g)
 }
 static void test_clock_attack_2c(const StRows *g)
 {
-    test_not_cut(g, "Hypers", "Magnetic Tempest", "shl2c_01", "Sys->game_timer0 & 3");
+    /* every spark leaves the screen (src/shl2c_01.c:89-95 picks its attack on the preview's counter) */
+    static const char *const ck[] = {"game_timer0", NULL};
+    test_followed_end(g, "Hypers", "Magnetic Tempest", "shl2c_01", RR_SHOT_LEFT_SCREEN, ck);
 }
 
 
@@ -1108,6 +1110,100 @@ static void test_cedar_assist_0a(const StRows *g)
     test_not_lost_on(g, "Assists", "Power Drain (H)", "pls0a_02", "glow_timer");
 }
 
+/* Gale: a shot's code reads the frame counter Sys->game_timer0 (src/sys_task.c:239-243) as the preview's chosen
+ * version (user ruling, 2026-12-03), 0 on the move's first frame and one more each frame of the game; nothing else ties
+ * it to the move. Magnetic Tempest's sparks pick their attack on it (src/shl2c_01.c:89-95), Judgement Day's spirits
+ * theirs (src/shl35_04.c:1318-1324), Armageddon's drop drops a bat every 8 frames (src/shl35_02.c:299), Paper Planes
+ * turns on it (src/shl3a_02.c:99), Sentinel's arm parts set their hit every other frame (src/shl34_03.c:197) and
+ * Sublimation's rise makes a bubble every 14 frames (src/shl13_00.c:1059, ef_sublimation_rise). */
+static void test_gale_clock_2c(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Magnetic Tempest", "shl2c_01", RR_SHOT_LEFT_SCREEN, 47, "game_timer0");
+}
+static void test_gale_clock_35(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Judgement Day", "shl35_04", RR_SHOT_FREED, 24, "game_timer0");
+    test_not_lost_on(g, "Hypers", "Armageddon", "shl35_02", "game_timer0");
+}
+static void test_gale_clock_3a(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Paper Planes (L)", "shl3a_02", RR_SHOT_FREED, 1, "game_timer0");
+}
+static void test_gale_clock_34(const StRows *g)
+{
+    test_briar_ends(g, "Normals", "Stand HP", "shl34_03", RR_SHOT_FREED, 12, "game_timer0");
+    test_briar_ends(g, "Normals", "Crouch HP", "shl34_03", RR_SHOT_FREED, 12, "game_timer0");
+}
+static void test_gale_clock_13(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Sublimation", "shl13_00", RR_SHOT_FREED, 2, "game_timer0");
+}
+/* Gale: a shot's nlRand and nlRandom come from the library's generator (src/lib/libnaomi/nlmath.c:352-362) started at
+ * its start value 1 (nlmath.c:18) on the move's first frame, as the preview's chosen version (user ruling,
+ * 2026-12-03). Legion's soldiers draw their fall (src/shl05_02.c:154,182), Cajun Explosion's blasts their row
+ * (src/shl28_01.c:245), Psy-Blast its spark timer (src/shl08_00.c:105,143,171) and each spark its look
+ * (src/pls08_01.c:57-61). */
+static void test_gale_rand_05(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Legion", "shl05_02", "nlRand");
+}
+static void test_gale_rand_28(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Cajun Explosion", "shl28_01", RR_SHOT_FREED, 12, "nlRand");
+}
+static void test_gale_rand_08(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Psy-Blast (LP)", "shl08_00", RR_SHOT_FREED, 1, "nlRand");
+    test_briar_ends(g, "Specials", "Psy-Blast (LP)", "pls08_01", RR_SHOT_FREED, 9, "nlRand");
+    /* the version seed 1 gives: the first draw, 16838, sets the spark timer to (16838 & 7) + 1 = 7 in the shot's
+     * init, which counts it down from its own pass on; the next draws (& 3, + 1) space the others */
+    static const int32_t want[] = {13, 16, 20, 24, 28, 31, 35, 36, 40};
+    const EdMove *m = rows_find(g, "Specials", "Psy-Blast (LP)");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t k = 0;
+    bool same = true;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "pls08_01")) continue;
+        same = same && k < sizeof want / sizeof want[0] && s->first_tick == want[k];
+        k++;
+    }
+    if (!same || k != sizeof want / sizeof want[0])
+        fprintf(stderr, "shot_tracks: Psy-Blast (LP): the sparks are not the seed-1 version (%zu sparks)\n", k);
+    CHECK(same && k == sizeof want / sizeof want[0]);
+    move_preview_free(&p);
+}
+/* Two runs of the same move give equal tracks: the counter (and the generator's fixed seed) start over each run. */
+static void test_gale_same_twice(const StRows *g, const char *category, const char *label)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview a = {0}, b = {0};
+    CHECK_INT_EQ(build_row(g, m, &a), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(build_row(g, m, &b), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ((long long)a.shots.n, (long long)b.shots.n);
+    bool same = a.shots.n == b.shots.n && a.shots.n > 0;
+    for (size_t i = 0; same && i < a.shots.n; i++) {
+        const MovePreviewShot *s = &a.shots.v[i], *t = &b.shots.v[i];
+        same = s->stem == t->stem && s->why == t->why && s->end == t->end && s->first_tick == t->first_tick &&
+               s->last_tick == t->last_tick && s->ticks.n == t->ticks.n;
+        for (size_t k = 0; same && k < s->ticks.n; k++) {
+            const MovePreviewShotTick *u = &s->ticks.v[k], *v = &t->ticks.v[k];
+            same = u->tick == v->tick && u->row == v->row && u->box_no == v->box_no && u->x_known == v->x_known &&
+                   u->y_known == v->y_known && (!u->x_known || u->x == v->x) && (!u->y_known || u->y == v->y) &&
+                   u->dir == v->dir;
+        }
+    }
+    if (!same) fprintf(stderr, "shot_tracks: %s %s: two runs give different tracks\n", category, label);
+    CHECK(same);
+    move_preview_free(&a);
+    move_preview_free(&b);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1320,5 +1416,30 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x03)) test_cedar_assist_03(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x0a)) test_cedar_assist_0a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2c)) {
+        test_gale_clock_2c(&p2);
+        test_gale_same_twice(&p2, "Hypers", "Magnetic Tempest");
+    }
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_gale_clock_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x3a)) test_gale_clock_3a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x34)) test_gale_clock_34(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x13)) test_gale_clock_13(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x05)) {
+        test_gale_rand_05(&p2);
+        test_gale_same_twice(&p2, "Hypers", "Legion");
+    }
+    rows_close(&p2);
+    if (rows_open(&p2, 0x28)) test_gale_rand_28(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x08)) {
+        test_gale_rand_08(&p2);
+        test_gale_same_twice(&p2, "Specials", "Psy-Blast (HP)");
+    }
     rows_close(&p2);
 }

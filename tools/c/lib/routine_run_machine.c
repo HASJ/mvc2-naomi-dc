@@ -2208,29 +2208,16 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
 
 static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out);
 
-/* Routines (each name is defined once in src/) that read Sys->game_timer0 only to pick how a work looks this frame:
- * nothing they decide reaches a hit, a speed, a spawn or a value read back by the move. A preview reads the clock as
- * the convention below does, (tick - 1) & 15.
+/* Routines of the fighter's own code (each name is defined once in src/) that read Sys->game_timer0 only to pick how
+ * a work looks this frame: nothing they decide reaches a hit, a speed, a spawn or a value read back by the move. A
+ * preview reads the clock as the convention below does, (tick - 1) & 15. (A shot's code reads rrx_preview_clock.)
  * - hyper_rock_burst, s_pl1c.c:3892 and hyper_roll_burst, s_pl1d.c:3794: pl_w->dir = Sys->game_timer0 & 1; during
  *   the hyper only pls1c_00_t6 reads it back, to pick ew->disp_flag (pls1c_00.c:294-303); the other readers of a
  *   fighter's dir (pl_fly.c:80-123, dir_move of Beat s_pl1c.c:3262-3264, em_script.c:635, pl_com.c:215,258) run
- *   outside the hyper and write dir first or are not reached in a preview.
- * - pls26_00_color, pls26_00_color3, pls26_00.c:467-489: the clock picks the palette entry ef_color_set copies
- *   (pl_char.c:342-357).
- * - shl38_00_t08_move, shl38_00.c:903-906: the clock blinks disp_flag over the last 30 ticks; the routine sets no hit.
- * - pls1f_00_t8_move, pls1f_00.c:478-485: the clock picks one of two drawing places of an effect work; pls1f_00.c
- *   sets no hit and nothing reads the work's pos back.
- * - shl1c_05_head_char, shl1c_05.c:193-200: the clock picks one of two rows of the head work, which never sets a
- *   hit (shl1c_05_head_move, shl1c_05.c:111-134); the parts read only its pos and type (shl1c_05.c:221-228).
- * - shl1c_05_part_char, shl1c_05.c:203-210: the clock picks row 2 or 3 (4 or 5) of group 22 animation 29 of
- *   PL1C_DAT.BIN; each pair has one frame box (73), one atck, ctr and prio, and differs only in the sprite and the
- *   END bit of row 5. pl_char_set2 copies the row (pl_char.c:141-159); the part never steps its animation
- *   (shl1c_05_part_move, shl1c_05.c:139-177, calls no pl_char_move), so the END bit is never read. */
+ *   outside the hyper and write dir first or are not reached in a preview. */
 static bool rr_clock_picks_look(CalcSym fn)
 {
-    static const char *const names[] = {"hyper_rock_burst",   "hyper_roll_burst",  "pls26_00_color",
-                                        "pls26_00_color3",    "shl38_00_t08_move", "pls1f_00_t8_move",
-                                        "shl1c_05_head_char", "shl1c_05_part_char"};
+    static const char *const names[] = {"hyper_rock_burst", "hyper_roll_burst"};
     if (!fn) return false;
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
         if (!strcmp(fn, names[i])) return true;
@@ -2254,6 +2241,16 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             if ((st = routine_run_ev(m, n->a->b, vars, fn, &iv)) != RS_OK) return st;
             return rr_coil_tbl_e(m, iv, n->s, out);
         }
+        /* Sys->game_timer0 (include/system.h:33) read by a shot's code (a routine of an src/shlXX_YY.c or
+         * src/plsXX_YY.c file the effects stage is running): src/sys_task.c:239-243 counts it on every frame, and
+         * nothing ties it to the move, so a preview shows one version: 0 on the move's first frame and one more each
+         * frame of the game from there (rrx_preview_clock). The preview's chosen version (user ruling, 2026-12-03), not
+         * the only one. A read by the fighter's own code keeps the conventions below. */
+        if (m->preview && m->fx && m->fx->cur_file && !strcmp(n->s, "game_timer0") && n->a &&
+            n->a->kind == RX_ID && !strcmp(n->a->s, "Sys")) {
+            *out = calc_int(rrx_preview_clock(m));
+            return RS_OK;
+        }
         /* Offline sys_task increments the game clock after each task tick.
          * Choose a reachable activation phase divisible by 16 for Tron's
          * dust-only normal: pls10_05.c neither hits nor writes the fighter.
@@ -2261,20 +2258,10 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview &&
             (rr_clock_picks_look(m->cur_func) ||
              (m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
-             (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show")) ||
-             /* shl36_04_move: the clock selects only the palette. */
-             (m->data->char_id == 0x36 && m->preview_wall_target && m->entry &&
-              !strcmp(m->entry,"sp_soul") && !strcmp(m->cur_func,"shl36_04_move")) ||
              (m->preview_heal_partner && !strcmp(m->cur_func,"heal_init")) ||
-             /* shl06_02.c:218,247,319,338: the clock only picks which of two rows (and of two frame boxes) the
-              * Mega Optic Blast beam shows this frame; nothing reads it back. */
-             (m->data->char_id == 0x06 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl06_02")) ||
              /* s_pl14.c:enou_rush 2381-2383: the clock only picks the rush's colour
               * entry and gates one dust_set; neither is read back by the move. */
-             (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush")) ||
-             /* shl30_02.c:439, 465-468: the clock only blinks and animates a drain part */
-             (m->preview_coil && m->data->char_id == 0x30 &&
-              (!strcmp(m->cur_func, "shl30_02_drain_init") || !strcmp(m->cur_func, "shl30_02_drain_move")))) &&
+             (m->preview_giant == 3 && !strcmp(m->cur_func, "enou_rush"))) &&
             !strcmp(n->s, "game_timer0") && n->a && n->a->kind == RX_ID &&
             !strcmp(n->a->s, "Sys")) {
             *out = calc_int((m->tick - 1) & 15);
@@ -3866,6 +3853,12 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out=calc_int(0);
         return RS_OK;
     }
+    /* nlRand and nlRandom (include/nl.h:123, src/lib/libnaomi/nlmath.c:352-362) drawn by a shot's code (a routine of
+     * an src/shlXX_YY.c or src/plsXX_YY.c file the effects stage runs): the preview's generator (rrx_preview_rand),
+     * the preview's chosen version (user ruling, 2026-12-03), not the only one. The fighter's own code is not
+     * answered here (thrust_dash below keeps its own rule). */
+    if (m->preview && m->fx && m->fx->cur_file && n == 0 && (!strcmp(name, "nlRand") || !strcmp(name, "nlRandom")))
+        return rrx_preview_rand(m, !strcmp(name, "nlRandom"), out);
     /* s_pl08.c:1920-1922: RNG selects only a non-attacking spark.
      * pls08_01.c:9-108 reads its master and updates/frees itself;
      * neither path changes fighter state. Keep the RNG unknown and
@@ -5157,6 +5150,10 @@ static RrStatus rr_exec_unknown_if(RrMachine *m, const CtNode *n, CalcMap *vars,
         } else {
             RrWork *f = m->fighter;
             rr_full_restore(m, a, vars);
+            /* the shots' nlRand state (rrx_preview_rand): arms that drew it a different number of times leave it
+             * unknown, so a later draw is refused rather than taken from one arm's count */
+            if (m->fx && a->has_fx && b->has_fx && (a->fx.nl_next != b->fx.nl_next || a->fx.nl_lost != b->fx.nl_lost))
+                m->fx->nl_random_lost = true;
             join_maps(f->fields, a->snap.fields, b->snap.fields, true, NULL);
             join_maps(f->local, a->snap.local, b->snap.local, false, NULL);
             join_maps(m->statics, a->snap.statics, b->snap.statics, true, NULL);
@@ -5217,6 +5214,12 @@ static RrStatus rr_main_paths(RrMachine *m, MainOutVec *outs)
     BoolVec init_dec = {0};
     RrStatus st = RS_OK;
 
+    /* the shots' nlRand state (rrx_preview_rand) is not in snap: each path starts from the state before it, and paths
+     * that end with different states leave it unknown */
+    bool has_rng = m->fx != NULL, rng_lost0 = has_rng && m->fx->nl_random_lost, rng_end_set = false;
+    bool rng_lost_end = rng_lost0;
+    uint32_t rng0 = has_rng ? m->fx->nl_random_next : 0, rng_end = rng0;
+
     rr_snapshot(m, NULL, &snap);
     VEC_PUSH(&todo, init_dec);
     while (todo.n) {
@@ -5224,6 +5227,10 @@ static RrStatus rr_main_paths(RrMachine *m, MainOutVec *outs)
         CalcVal arg = routine_run_val_work(f);
         CalcVal dummy;
         rr_restore(m, &snap, NULL);
+        if (has_rng && m->fx) {
+            m->fx->nl_random_next = rng0;
+            m->fx->nl_random_lost = rng_lost0;
+        }
         m->decisions.n = 0;
         for (size_t i = 0; i < dec.n; i++) VEC_PUSH(&m->decisions, dec.v[i]);
         m->dpos = 0;
@@ -5277,11 +5284,24 @@ static RrStatus rr_main_paths(RrMachine *m, MainOutVec *outs)
             mo.fvals = m->main_float_vals;
             m->main_float_vals = NULL;
             VEC_PUSH(outs, mo);
+            if (has_rng && m->fx) {
+                if (!rng_end_set) {
+                    rng_end = m->fx->nl_random_next;
+                    rng_lost_end = m->fx->nl_random_lost;
+                    rng_end_set = true;
+                } else if (rng_end != m->fx->nl_random_next || rng_lost_end != m->fx->nl_random_lost) {
+                    rng_lost_end = true;
+                }
+            }
         }
     }
     calc_map_free(m->main_float_vals);
     m->main_float_vals = NULL;
     if (st == RS_OK) rr_restore(m, &snap, NULL);
+    if (has_rng && m->fx) {
+        m->fx->nl_random_next = st == RS_OK ? rng_end : rng0;
+        m->fx->nl_random_lost = st == RS_OK ? rng_lost_end : rng_lost0;
+    }
     todo_free(&todo);
     rr_snap_free(&snap);
     return st;

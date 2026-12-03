@@ -468,7 +468,8 @@ typedef struct RrHooks {
 
 /* ---- the machine (Part 3) ---- */
 
-typedef struct RrFxSnap { size_t n_resets, n_reset_attrs, n_hits; bool contact; } RrFxSnap;
+/* nl_next, nl_lost: the shots' nlRand state (RrxFx.nl_random_next, nl_random_lost) */
+typedef struct RrFxSnap { size_t n_resets, n_reset_attrs, n_hits; bool contact; uint32_t nl_next; bool nl_lost; } RrFxSnap;
 typedef struct RrFxOps {
     size_t (*live_count)(RrMachine *m);
     bool (*in_effect)(const RrMachine *m);
