@@ -1542,6 +1542,15 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             *out=v;
             return RS_OK;
         }
+        if (m->preview && obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work->ftypes &&
+            smap_get(obj.u.local->work->ftypes, name, NULL)) {
+            /* A scalar Float member of an effect's own struct (src/shl06_01.c:27-32, written at :361-362) keeps the
+             * single-precision value C stores. */
+            if (v.kind != CV_NONE && (st = to_f32_val(v, &v)) != RS_OK) return st;
+            calc_map_set(obj.u.local->work->local, calc_sym(name), v);
+            *out = v;
+            return RS_OK;
+        }
         if (m->preview && m->fx && m->fx->cur_file && obj.kind == CV_LOCAL &&
             obj.u.local->work != m->fighter && (!strcmp(name, "x") || !strcmp(name, "y")) &&
             (!strcmp(m->fx->cur_file->stem, "shl00_01") ||
@@ -1694,6 +1703,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             return RS_OK;
         }
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
+        if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
         if (obj.kind == CV_WORK) {
             if (is_vec3(n->s) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
                 if (preview_vector_copy(m,e->fn) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
@@ -1825,6 +1835,12 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work && obj.u.local->work->ltypes &&
             smap_get(obj.u.local->work->ltypes, n->s, NULL))
             return routine_run_read(m, obj, n->s, out);
+        if (m->preview && obj.kind == CV_LOCAL && obj.u.local && obj.u.local->work->ftypes &&
+            smap_get(obj.u.local->work->ftypes, n->s, NULL)) {
+            /* a Float member of an effect's own struct (routine_run_local_get: 0.0f before any write) */
+            *out = routine_run_local_get(obj.u.local, calc_sym(n->s));
+            return RS_OK;
+        }
         return rr_unknown("a float member of a pointer the run does not hold: %s", n->s);
     }
     case RX_IDX: {

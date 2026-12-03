@@ -320,6 +320,9 @@ typedef struct RrOpaque {
     int64_t width;  /* label "field_view": the ROUTINE_RUN_WIDTH of the element it reads; row is its byte offset in the field */
     const RrViewStruct *vs; /* label "struct_view": a pointer to this struct laid over the work's fields from member on (a
                              * VEC3 and the ones after it, as the game's memory has them); its members are field views */
+    const struct RrLayout *lay, *own_lay; /* label "own_view": a struct of the file (lay) laid over the own area of a live
+                                           * effect (owner is its own work, own_lay that area's struct, member the work field
+                                           * both start at); a member is read through the own member at its byte offset */
 } RrOpaque; /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
@@ -388,6 +391,7 @@ struct RrWork {
     int32_t lists_pos;
     CalcMap *floats;      /* routine_run_float's w.__dict__["floats"]; NULL while it does not exist */
     bool zero_default;    /* _Zero: a missing field reads 0 through get (an effect work) */
+    const StrMap *ftypes; /* an effect's own work in a preview: its file's scalar Float members, held as floats */
     const RrWorkOps *ops; /* NULL for a plain work */
     RrxWorkFx *fx;
 };

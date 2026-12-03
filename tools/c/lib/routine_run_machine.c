@@ -1987,6 +1987,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
         if (m->preview && rr_struct_view(obj)) return rr_struct_member(m, obj, n->s, out);
+        if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
         return routine_run_read(m, obj, n->s, out);
     }
     case RX_IDX: {

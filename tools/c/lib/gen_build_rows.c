@@ -827,9 +827,11 @@ static void read_command_acts(BuildPage *build)
     for (size_t i = 0; i < build->commands.n; i++) {
         const McCommandInfo *c = &build->commands.v[i];
         if (!c->has_sp_type) continue;
-        frame_data_map_set(&build->command_types, c->sp_type, 1);
         SmapVal func = {0};
-        if (!c->func || !smap_get(&build->src->funcs, c->func, &func)) continue;
+        if (!c->func || !smap_get(&build->src->funcs, c->func, &func)) {
+            frame_data_map_set(&build->command_types, c->sp_type, 1);
+            continue;
+        }
         char *name = pyre_escape(c->name);
         char *pattern = format("\\bcom_\\w+_ck\\s*\\(\\s*\\w+\\s*,\\s*%s\\b", name);
         char *text = csrc_func_text(func.p);
@@ -837,6 +839,7 @@ static void read_command_acts(BuildPage *build)
         free(pattern);
         free(name);
         if (!first) {
+            frame_data_map_set(&build->command_types, c->sp_type, 1);
             free(text);
             continue;
         }
@@ -845,6 +848,17 @@ static void read_command_acts(BuildPage *build)
         PyReMatch *next = pyre_search(next_check, tail, 0, PYRE_END);
         size_t end = next ? (size_t)pyre_m_start(next, 0) : PYRE_END;
         pyre_match_free(next);
+        /* A command's check puts a type in the fighter's pl_sp_type only through an assignment that follows it in the
+         * checking function (src/s_pl06.c:169-182 blast_ck; src/s_pl1c.c:559-580 item_ck assigns after its second
+         * check). A check with no assignment after it to the function's end starts no special, whatever the array's
+         * third word says: src/s_pl06.c:200-209 catch_com_ck ends in pl_catch_set, and its com_catch (src/s_pl06.c:61)
+         * carries 0x000d, a slot of pl_sp_tbl (src/s_pl06.c:1088-1091) that no command assigns. Such a type is no
+         * command's, so it does not make a move's sp_type ambiguous (Optic Blast, sp_blast in slots 0, 5, 6, 10, 13). */
+        PyReMatch *sets = pyre_search(pyre_cached("\\b(?:delay_sp_type|pl_sp_type)\\s*=", 0), tail, 0, PYRE_END);
+        if (sets) {
+            frame_data_map_set(&build->command_types, c->sp_type, 1);
+            pyre_match_free(sets);
+        }
         PyReFindall acts = pyre_findall(act_set, tail, 0, end);
         for (size_t j = 0; j < acts.n; j++) {
             const char *token = acts.v[j];

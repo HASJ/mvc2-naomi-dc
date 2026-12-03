@@ -67,6 +67,14 @@ RrStatus rr_c_sp_catch_ck(const RrCall *self, RrMachine *m, RrWork *w, const Cal
 RrStatus rr_c_sp_ok_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 
+/* ---- routine_run_effects.c: a file's struct laid over another work's own area ---- */
+
+/* v is an "own_view" (rrx_ops_lw_local makes it for `( ( T * )&( w )->obj_mtx )` of a live effect w). */
+bool rr_own_view(CalcVal v);
+/* view->name read through the own member at the same byte offset: an integer, a Float or a VEC3 (a vector scratch).
+ * RS_UNKNOWN naming the member when the own area has none of that size and kind there. */
+RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVal *out);
+
 /* ---- routine_run_run.c ---- */
 
 PyRe *rr_assign_re(void);

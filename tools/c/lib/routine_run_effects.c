@@ -265,6 +265,291 @@ static RrViewStruct *rrx_view_struct(CalcArena *arena, const char *text, const c
     return ok && vs->n && off <= 24 ? vs : NULL;
 }
 
+/* ---- a file's struct over another work's own area ---- */
+
+enum { LAY_INT, LAY_FLOAT, LAY_VEC3, LAY_PTR };
+typedef struct RrLayout RrLayout;
+typedef struct RrLayMember {
+    CalcSym name;
+    int64_t off;   /* byte offset in the struct */
+    int64_t size;  /* bytes of one element */
+    int64_t count; /* elements: 1, or an array's length */
+    int kind;
+    int64_t width; /* LAY_INT: ROUTINE_RUN_WIDTH of an element */
+} RrLayMember;
+struct RrLayout {
+    size_t n;
+    RrLayMember *m;
+};
+
+/* A constant array length as the game's structs write them: numbers joined by + and - (src/shl06_01.c:29
+ * `unk_18[0x1c - 0x18]`). */
+static bool lay_const(const char *s, int64_t *out)
+{
+    int64_t total = 0;
+    int sign = 1;
+    bool want_num = true;
+    while (*s) {
+        if (isspace((unsigned char)*s)) {
+            s++;
+        } else if (want_num && isdigit((unsigned char)*s)) {
+            char *end;
+            long long v = strtoll(s, &end, 0);
+            total += sign * (int64_t)v;
+            s = end;
+            want_num = false;
+        } else if (!want_num && (*s == '+' || *s == '-')) {
+            sign = *s == '-' ? -1 : 1;
+            s++;
+            want_num = true;
+        } else {
+            return false;
+        }
+    }
+    if (want_num) return false;
+    *out = total;
+    return true;
+}
+
+/* `typedef struct [TAG] { ... } NAME;` of the comment-stripped text as the compiler lays it out for the SH-4: Sint8 to
+ * Uint32, Float, VEC3 (three Floats, include/types.h), pointers (4 bytes) and arrays of them with constant lengths, each
+ * aligned to its size (at most 4). NULL for any other member or when NAME is not there. Cached for the process. */
+static const RrLayout *rrx_layout(const char *text, const char *name)
+{
+    static StrMap cache;
+    static bool cache_init;
+    StrBuf key, pat;
+    PyReMatch *dm;
+    SmapVal sv;
+    RrLayout *lay = NULL;
+    if (!text || !name || !*name) return NULL;
+    if (!cache_init) {
+        smap_init(&cache);
+        cache_init = true;
+    }
+    sb_init(&key);
+    sb_printf(&key, "%p:%s", (const void *)text, name);
+    if (smap_get(&cache, key.s, &sv)) {
+        sb_free(&key);
+        return sv.p;
+    }
+    sb_init(&pat);
+    sb_printf(&pat, "typedef[ \\t\\r\\n]+struct[ \\t\\r\\n]*\\w*[ \\t\\r\\n]*\\{([^}]*)\\}[ \\t\\r\\n]*%s[ \\t\\r\\n]*;", name);
+    dm = pyre_search(pyre_cached(pat.s, PYRE_M), text, 0, PYRE_END);
+    sb_free(&pat);
+    if (dm) {
+        char *body = pyre_m_group(dm, 1);
+        StrList decls = util_py_split(body, ";");
+        bool ok = true;
+        int64_t off = 0;
+        pyre_match_free(dm);
+        lay = util_xcalloc(1, sizeof *lay);
+        for (size_t i = 0; ok && i < decls.n; i++) {
+            char *d = util_py_strip(decls.v[i]);
+            char *p = d;
+            char ty[64];
+            size_t tl = 0;
+            if (!*p) {
+                free(d);
+                continue;
+            }
+            for (bool again = true; again;) {
+                again = false;
+                static const char *quals[] = {"const ", "volatile ", "struct "};
+                for (size_t q = 0; q < 3; q++)
+                    if (!strncmp(p, quals[q], strlen(quals[q]))) {
+                        p += strlen(quals[q]);
+                        while (isspace((unsigned char)*p)) p++;
+                        again = true;
+                    }
+            }
+            while ((isalnum((unsigned char)*p) || *p == '_') && tl + 1 < sizeof ty) ty[tl++] = *p++;
+            ty[tl] = '\0';
+            StrList dl = util_py_split(p, ",");
+            for (size_t j = 0; ok && j < dl.n; j++) {
+                const char *q = dl.v[j];
+                bool ptr = false;
+                char mn[64];
+                size_t ml = 0;
+                int64_t count = 1, size = 0, width = 0;
+                int kind = LAY_INT;
+                while (isspace((unsigned char)*q) || *q == '*') ptr |= *q++ == '*';
+                while ((isalnum((unsigned char)*q) || *q == '_') && ml + 1 < sizeof mn) mn[ml++] = *q++;
+                mn[ml] = '\0';
+                while (isspace((unsigned char)*q)) q++;
+                if (*q == '[') {
+                    const char *close = strchr(q, ']');
+                    char *expr = close ? util_xstrndup(q + 1, (size_t)(close - q - 1)) : NULL;
+                    ok = expr && lay_const(expr, &count) && count > 0;
+                    free(expr);
+                    q = close ? close + 1 : q;
+                    while (isspace((unsigned char)*q)) q++;
+                }
+                if (!ml || *q) ok = false;
+                unsigned bits = 0;
+                bool uns = false;
+                if (!ok) break;
+                if (ptr) {
+                    kind = LAY_PTR;
+                    size = 4;
+                } else if (int_type_width(ty, &bits, &uns)) {
+                    size = bits / 8;
+                    width = ROUTINE_RUN_WIDTH(bits, !uns);
+                } else if (!strcmp(ty, "Float")) {
+                    kind = LAY_FLOAT;
+                    size = 4;
+                } else if (!strcmp(ty, "VEC3")) {
+                    kind = LAY_VEC3;
+                    size = 12;
+                } else {
+                    ok = false;
+                    break;
+                }
+                int64_t align = size < 4 ? size : 4;
+                off = (off + align - 1) / align * align;
+                lay->m = util_xrealloc(lay->m, (lay->n + 1) * sizeof *lay->m);
+                lay->m[lay->n++] = (RrLayMember){calc_sym(mn), off, size, count, kind, width};
+                off += size * count;
+            }
+            strlist_free(&dl);
+            free(d);
+        }
+        strlist_free(&decls);
+        free(body);
+        if (!ok || !lay->n) {
+            free(lay->m);
+            free(lay);
+            lay = NULL;
+        }
+    }
+    smap_set(&cache, key.s, smap_val_p(lay));
+    sb_free(&key);
+    return lay;
+}
+
+/* The struct a file lays over field of its works: the T of its `#define NAME( w ) ( ( T * )&( w )->field )` macros
+ * (src/shl06_01.c:40 SHL06_01_LW over obj_mtx), when they name one T only; NULL otherwise. */
+static const RrLayout *rrx_own_layout(const RrxFile *f, const char *field)
+{
+    StrBuf pat;
+    PyReIter *it;
+    PyReMatch *mm;
+    char *ty = NULL;
+    bool one = true;
+    if (!f || !f->stripped) return NULL;
+    sb_init(&pat);
+    sb_printf(&pat, "^[ \\t]*#[ \\t]*define[ \\t]+\\w+[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*\\([ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\*[ \\t]*\\)"
+                    "[ \\t]*&[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*->[ \\t]*%s[ \\t]*\\)[ \\t]*$", field);
+    it = pyre_finditer(pyre_cached(pat.s, PYRE_M), f->stripped, 0, PYRE_END);
+    sb_free(&pat);
+    while ((mm = pyre_iter_next(it)) != NULL) {
+        char *param = pyre_m_group(mm, 1), *t = pyre_m_group(mm, 2), *use = pyre_m_group(mm, 3);
+        if (!strcmp(param, use)) {
+            if (!ty) ty = util_xstrdup(t);
+            else if (strcmp(ty, t)) one = false;
+        }
+        free(param);
+        free(t);
+        free(use);
+        pyre_match_free(mm);
+    }
+    pyre_iter_free(it);
+    const RrLayout *lay = ty && one ? rrx_layout(f->stripped, ty) : NULL;
+    free(ty);
+    return lay;
+}
+
+bool rr_own_view(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->lay && v.u.opaque->own_lay && v.u.opaque->owner &&
+           !strcmp(v.u.opaque->label, "own_view");
+}
+
+/* The bytes [off, off + size) of the own area, little-endian as the SH-4 stores them, from its integer members (an
+ * element never written reads 0: src/hit_work.c:92 clears the work). false when a byte is not in an integer member
+ * or its member's value is not held. */
+static bool own_bytes(RrMachine *m, const RrOpaque *o, int64_t off, int64_t size, uint32_t *bits)
+{
+    uint32_t v = 0;
+    RrLocal *l = routine_run_local_new(m->arena, o->owner);
+    for (int64_t b = 0; b < size; b++) {
+        const RrLayMember *om = NULL;
+        for (size_t i = 0; i < o->own_lay->n && !om; i++) {
+            const RrLayMember *c = &o->own_lay->m[i];
+            if (off + b >= c->off && off + b < c->off + c->size * c->count) om = c;
+        }
+        if (!om || om->kind != LAY_INT) return false;
+        int64_t k = (off + b - om->off) / om->size, j = (off + b - om->off) % om->size;
+        StrBuf key;
+        sb_init(&key);
+        if (om->count > 1) sb_printf(&key, "%s[%d]", om->name, (int)k);
+        else sb_printf(&key, "%s", om->name);
+        CalcVal e = routine_run_local_get(l, calc_sym(key.s));
+        sb_free(&key);
+        if (e.kind != CV_INT) return false;
+        v |= (uint32_t)(((uint64_t)e.u.i >> (8 * j)) & 0xff) << (8 * b);
+    }
+    *bits = v;
+    return true;
+}
+
+/* A Float at off of the own area: the own Float member there, or four bytes of its integer members. */
+static bool own_float(RrMachine *m, const RrOpaque *o, int64_t off, CalcVal *out)
+{
+    RrLocal *l = routine_run_local_new(m->arena, o->owner);
+    for (size_t i = 0; i < o->own_lay->n; i++) {
+        const RrLayMember *c = &o->own_lay->m[i];
+        if (c->kind != LAY_FLOAT || off < c->off || off >= c->off + 4 * c->count || (off - c->off) % 4) continue;
+        StrBuf key;
+        sb_init(&key);
+        if (c->count > 1) sb_printf(&key, "%s[%d]", c->name, (int)((off - c->off) / 4));
+        else sb_printf(&key, "%s", c->name);
+        CalcVal v = routine_run_local_get(l, calc_sym(key.s));
+        sb_free(&key);
+        if (v.kind != CV_F32) return false;
+        *out = v;
+        return true;
+    }
+    uint32_t bits;
+    if (!own_bytes(m, o, off, 4, &bits)) return false;
+    float f;
+    memcpy(&f, &bits, sizeof f);
+    *out = calc_f32(f);
+    return true;
+}
+
+RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVal *out)
+{
+    const RrOpaque *o = view.u.opaque;
+    const RrLayMember *vm = NULL;
+    for (size_t i = 0; i < o->lay->n && !vm; i++)
+        if (!strcmp(o->lay->m[i].name, name)) vm = &o->lay->m[i];
+    if (!vm) return rr_unknown("a member the struct view does not have: %s", name);
+    if (vm->count != 1) return rr_unknown("an array of a struct over another work's own area: %s", name);
+    if (vm->kind == LAY_INT) {
+        uint32_t bits;
+        if (!own_bytes(m, o, vm->off, vm->size, &bits))
+            return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+        *out = calc_int(routine_run_wrap((int64_t)bits, routine_run_width_bits(vm->width), routine_run_width_signed(vm->width)));
+        return RS_OK;
+    }
+    if (vm->kind == LAY_FLOAT) {
+        if (!own_float(m, o, vm->off, out))
+            return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+        return RS_OK;
+    }
+    if (vm->kind == LAY_VEC3) {
+        RrScratch *v = routine_run_scratch_new(m->arena);
+        v->vector = true;
+        for (int a = 0; a < 3; a++)
+            if (!own_float(m, o, vm->off + 4 * a, &v->xyz[a]))
+                return rr_unknown("a member over another work's own area the run does not hold: %s", name);
+        *out = routine_run_val_scratch(v);
+        return RS_OK;
+    }
+    return rr_unknown("a pointer of a struct over another work's own area: %s", name);
+}
+
 /* int_tables as C reads them, for a preview: a table declared [A][B] whose initializer lists A * B values without
  * inner braces (shl06_01.c: shl06_01_pos_tbl[16][2]) is nested into A rows of B; a table of pointers whose
  * entries are each a table of the file or a row of one (shl06_01_ofs_b_tbl[16] = { shl06_01_ofs_b[0], ... }) holds
@@ -458,6 +743,15 @@ const RrxFile *routine_run_effects_file(const char *stem)
         char *name = pyre_m_group(m, 2);
         smap_set(&f->ltypes, name, smap_val_i(width_for_type(ty)));
         free(ty);
+        free(name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+    smap_init(&f->ftypes);
+    it = pyre_finditer(pyre_cached("^\\s*Float\\s+(\\w+)\\s*;", PYRE_M), text, 0, PYRE_END);
+    while ((m = pyre_iter_next(it)) != NULL) {
+        char *name = pyre_m_group(m, 1);
+        if (!smap_get(&f->ltypes, name, NULL)) smap_set(&f->ftypes, name, smap_val_i(1));
         free(name);
         pyre_match_free(m);
     }
@@ -891,6 +1185,14 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         types = own_types;
     }
     wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), types);
+    /* src/hit_work.c:92: work_get2 clears the whole work, and a file's own struct lies in it (obj_mtx or obj_flag, as
+     * src/shl06_01.c:40 SHL06_01_LW); a declared integer member read before any write is 0 (src/shl06_01.c:203-213
+     * makes the first trail work without setting its alt_flag, read at :398). */
+    if (m->preview) {
+        wfx->own->zero_default = true;
+        /* A Float member of the own struct (src/shl06_01.c:27-32 ground_x, ground_y, cut_x, cut_y) holds a float. */
+        wfx->own->ftypes = &f->ftypes;
+    }
     if (rocket) {
         calc_map_set(wfx->own->local,calc_sym("cnt"),calc_int(0));
         calc_map_set(wfx->own->local,calc_sym("mov.x"),calc_f32(0.0f));
@@ -1043,7 +1345,27 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
                 vs = rrx_view_struct(m->arena, m->fx->cur_file->stripped, ty);
                 ok = vs != NULL;
             }
-            if (ok && vs) {
+            const RrLayout *lay = NULL, *own_lay = NULL;
+            if (!ok && !strcmp(param, use) && !int_type_width(ty, &bits, &uns) &&
+                (!strcmp(field, "obj_mtx") || !strcmp(field, "obj_flag")) && args[0].u.work->fx &&
+                args[0].u.work->fx->own && args[0].u.work->fx->stem) {
+                /* `( ( T * )&( w )->obj_mtx )` with T a struct of the file, over a live effect whose own struct lies
+                 * at the same field (src/pls06_01.c:11-18 PLS06_01_TRAIL over a shl06_01 work, whose own is
+                 * SHL06_01_LOCAL_W, src/shl06_01.c:12-40): its members read the own members at their byte offsets. */
+                lay = rrx_layout(m->fx->cur_file->stripped, ty);
+                own_lay = lay ? rrx_own_layout(routine_run_effects_file(args[0].u.work->fx->stem), field) : NULL;
+                ok = lay && own_lay;
+            }
+            if (ok && lay) {
+                RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("own_view"));
+                o->owner = args[0].u.work->fx->own;
+                o->member = calc_sym(field);
+                o->row = 0;
+                o->lay = lay;
+                o->own_lay = own_lay;
+                *out = routine_run_val_opaque(o);
+                *taken = true;
+            } else if (ok && vs) {
                 RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("struct_view"));
                 o->owner = args[0].u.work;
                 o->member = calc_sym(field);

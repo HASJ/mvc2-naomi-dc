@@ -224,6 +224,36 @@ static void test_cyclops(const StRows *g)
     static const char *const mega[] = {"a dereference the run does not read", "SHL06_01_LW",
                                        "argument the run does not hold: row", "scr_in_x_ck", "too many statements", NULL};
     test_followed(g, "Hypers", "Mega Optic Blast", "shl06_02", mega);
+    /* Optic Blast: the row carries sp_type 0 (com_catch's 0x000d no longer makes it ambiguous, src/s_pl06.c:61,200-209),
+     * so shl06_01_pos_set (src/shl06_01.c:477) places the head; the first trail work reads its cleared alt_flag
+     * (src/hit_work.c:92, src/shl06_01.c:398); the ground and cut marks of pls06_01 read the beam's own area through
+     * PLS06_01_TRAIL (src/pls06_01.c:11-18,421,441). Every work of the beam is followed to its free. */
+    static const char *const blast[] = {"pl_sp_type", "alt_flag", "PLS06_01_TRAIL", "pos_a", "pos_b",
+                                        "a field of a pointer the run does not hold", NULL};
+    /* Optic Sweep's ground mark reads pos_a, the beam's Float ground_x and ground_y (src/shl06_01.c:27-28,361-362); the
+     * mark is hidden (no row) until the beam reaches the ground (src/pls06_01.c:418-423). */
+    static const char *const labels[] = {"Optic Blast (LP)", "Optic Blast (HP)", "Optic Sweep"};
+    for (size_t k = 0; k < 3; k++) {
+        test_followed(g, "Specials", labels[k], "shl06_01", blast);
+        const EdMove *mv = rows_find(g, "Specials", labels[k]);
+        if (!mv) continue;
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, mv, &p), MOVE_PREVIEW_MODELED);
+        size_t n = 0, freed = 0, marks = 0;
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (!s->stem || (strncmp(s->stem, "shl06_01", 8) && strncmp(s->stem, "pls06_01", 8))) continue;
+            n++;
+            if (!strncmp(s->stem, "pls06_01", 8)) marks++;
+            if (s->end == RR_SHOT_FREED) freed++;
+            else fprintf(stderr, "shot_tracks: %s: a work of %s ends %d: %s\n", labels[k], s->stem, (int)s->end,
+                         s->why ? s->why : "-");
+        }
+        CHECK(n >= 4);
+        CHECK(marks >= 1);
+        CHECK_INT_EQ((long long)freed, (long long)n);
+        move_preview_free(&p);
+    }
 }
 
 static void test_morrigan(const StRows *g)
