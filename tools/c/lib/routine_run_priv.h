@@ -124,19 +124,39 @@ typedef struct RrTailField {
     const char *why, *later_why;
 } RrTailField;
 /* The fighter's fall after an air end call: pos.y, spd.y and acc.y (y, v and a on frame 0, pl_jump_move's steps after it,
- * pl_land_ck's and pl_land_set's from frame land_k on; cy, cv, ca on frame cur_k) and pos.x. f holds each one's plan:
+ * pl_land_ck's and pl_land_set's from frame land_k on; cy, cv, ca on frame cur_k), pos.x and spd.x. f holds each one's plan:
  * set on frames set_from .. set_until - 1, unknown from lose_from on (why), and what the fighter had before the tail. */
+/* pos.x and spd.x (f[3], f[4]) in the tail of an air end call (routine_run_tail.c, x_setup and x_step): on (pos.x) and
+ * sx_on (spd.x) say each is given frame by frame, else it is unknown from frame 1 for why or sx_why (has_x, has_sx:
+ * the run held it at the end call; one it did not hold is left as it is); x and sx at the end call, cx and csx after
+ * frame cur_k; drift says pl_jump_move moves them until the landing (else spd.x stays 0); lo and hi are pl_jump_move's
+ * bounds; dir is pl_dir (-1 unknown), scx and scy the fighter's scale; stances the push box stances (a bit per
+ * pl_stance) the fighter may have when the fall is not modelled (0: the fall's); turn_from the first frame of
+ * act_land's pl_turn_ck and stand_k the first of act_stand's (0: none); lost: pos.x became unknown on an earlier frame;
+ * loose_ok: after the landing pos.x and spd.x go on past the other fields' end, from loose_from with any facing and
+ * stance. */
+typedef struct RrTailX {
+    bool on, sx_on, drift, has_x, has_sx, lost, loose_ok;
+    int32_t cur_k, turn_from, stand_k, loose_from;
+    unsigned stances;
+    float x, sx, cx, csx, lo, hi, scx, scy;
+    int64_t dir;
+    const char *why, *sx_why;
+} RrTailX;
+/* storm: Storm's EX0 runs before pl_jump_move each frame of the fall (src/pl_main.c:556): storm_h is ground_ck's
+ * height and storm_top the stage's top (src/o_sub1.c:171-178). */
 typedef struct RrTailFall {
-    bool on;
+    bool on, storm;
     int32_t land_k, cur_k;
-    float y, v, a, gy, cy, cv, ca;
+    float y, v, a, gy, cy, cv, ca, storm_h, storm_top;
     struct {
         CalcSym s;
         bool had, was_poisoned, set_last;
         CalcVal old, last;
         int32_t set_from, set_until, lose_from;
         const char *why;
-    } f[4];
+    } f[5];
+    RrTailX xs;
 } RrTailFall;
 typedef struct RrTail {
     size_t n;

@@ -980,19 +980,9 @@ static void test_tail_air_35(const StRows *g)
 {
     test_all_freed(g, "Normals", "Jump MP", "shl35_04", 1);
 }
-/* What the air tail does not hold is lost with its cause: Beat Plane's fighter falls with spd.x not 0, so act_land's
- * pl_turn_ck (src/pl_main.c:576) has no pos.x; Moonsault Slash ends in pl_jump_ret2, whose jump_ret_set picks the pose
- * by jump_dir, the direction of the jump before the move, which the player's stick picks (src/pl_act.c:131-133,
- * 1380-1383); Guile's air Somersault Kick falls with spd.x not 0, so the camera, which follows the fighter's pos.x
- * (scr_x_normal, src/scr.c:842-867), is unknown to its scr_in_x_ck (src/shl02_06.c:99). */
-static void test_tail_air_lost_02(const StRows *g)
-{
-    test_lost_names(g, "Specials", "Somersault Kick (air) (HK)", "shl02_06", "the camera follows the fighter's pos.x");
-}
-static void test_tail_air_lost_1c(const StRows *g)
-{
-    test_lost_names(g, "Hypers", "Beat Plane", "pls1c_07", "act_land's pl_turn_ck needs the fighter's pos.x");
-}
+/* What the air tail does not hold is lost with its cause: Moonsault Slash ends in pl_jump_ret2, whose jump_ret_set
+ * picks the pose by jump_dir, the direction of the jump before the move, which the player's stick picks
+ * (src/pl_act.c:131-133,1380-1383). (Beat Plane and Guile's air Somersault Kick are followed now: test_briar_*.) */
 static void test_tail_air_lost_21(const StRows *g)
 {
     test_lost_names(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "jump_ret_set's pose depends on jump_dir");
@@ -1030,6 +1020,28 @@ static void test_briar_ends(const StRows *g, const char *category, const char *l
 static void test_briar_air_set_35(const StRows *g)
 {
     test_briar_ends(g, "Hypers", "Armageddon", "shl35_02", RR_SHOT_FREED, 2, "sjump_flag is unknown");
+}
+/* The fall's sideways drift (pl_jump_move, src/pl_sub.c:910-918) and pl_wall_ck (src/pl_sub.c:1089-1120) give the
+ * fighter's pos.x, which the camera follows (scr_x_normal, src/scr.c:842-867): Guile's air Somersault Kick's
+ * scr_in_x_ck (src/shl02_06.c:99) is answered until the shot is freed. */
+static void test_briar_drift_02(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Somersault Kick (air) (HK)", "shl02_06", RR_SHOT_FREED, 1, "camera");
+    test_briar_ends(g, "Specials", "Somersault Kick (air) (LK)", "shl02_06", RR_SHOT_FREED, 1, "camera");
+}
+/* Hail Storm: Storm's EX0 (pl2a_float, src/pl_main.c:556, src/s_pl2a.c:1617-1640) slows the fall, the drift moves
+ * pos.x to the landing, and after it pos.x stays through the hovering stand (src/pl_main.c:385-397): every hail
+ * stone leaves the screen (src/shl2a_03.c:94). */
+static void test_briar_hail_2a(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Hail Storm", "shl2a_03", RR_SHOT_LEFT_SCREEN, 64, "pos.x");
+}
+/* Mega Man's main moves pos.x only in hit stop (src/s_pl1c.c:706-709), which is 0 in the tail: Beat Plane's Beat
+ * (src/pls1c_07.c:135) and the Jump HP shot (src/shl1c_00.c:111) are followed until they are freed. */
+static void test_briar_hit_stop_1c(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Beat Plane", "pls1c_07", RR_SHOT_FREED, 1, "pos.x");
+    test_briar_ends(g, "Normals", "Jump HP", "shl1c_00", RR_SHOT_FREED, 1, "pos.x");
 }
 
 void suite_shot_tracks(void)
@@ -1215,12 +1227,14 @@ void suite_shot_tracks(void)
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_tail_air_35(&p2);
     rows_close(&p2);
-    if (rows_open(&p2, 0x1c)) test_tail_air_lost_1c(&p2);
-    rows_close(&p2);
     if (rows_open(&p2, 0x21)) test_tail_air_lost_21(&p2);
     rows_close(&p2);
-    if (rows_open(&p2, 0x02)) test_tail_air_lost_02(&p2);
-    rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_briar_air_set_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x02)) test_briar_drift_02(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2a)) test_briar_hail_2a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_briar_hit_stop_1c(&p2);
     rows_close(&p2);
 }
