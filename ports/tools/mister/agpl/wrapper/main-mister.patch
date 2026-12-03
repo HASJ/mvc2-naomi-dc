@@ -49,11 +49,12 @@ index 0272742..9a927b3 100644
  	app_restart(!strcasecmp(name, "menu.rbf") ? "menu.rbf" : path, xml);
  	return ret;
  }
-@@ -612,8 +630,17 @@ char *getappname()
+@@ -612,8 +630,19 @@ char *getappname()
  	return dest;
  }
  
 +extern volatile sig_atomic_t g_child_pid;
++void mvc2_release_console();
 +
  void app_restart(const char *path, const char *xml, const char *exe)
  {
@@ -61,8 +62,9 @@ index 0272742..9a927b3 100644
 +	if (child > 0)
 +	{
 +		kill(child, SIGTERM);
-+		waitpid(child, NULL, 0);
++		while (waitpid(child, NULL, 0) < 0 && errno == EINTR) {}
 +	}
++	mvc2_release_console();
 +
  	sync();
  	fpga_core_reset(1);
@@ -80,7 +82,7 @@ index cba66c3..a828942 100644
  void reboot(int cold);
  void app_restart(const char *path, const char *xml = 0, const char *exe = 0);
 diff --git a/input.cpp b/input.cpp
-index 1389006..36c6d21 100644
+index 1389006..a23568d 100644
 --- a/input.cpp
 +++ b/input.cpp
 @@ -1413,6 +1413,7 @@ static uint32_t tmp_axis[4];
@@ -172,7 +174,20 @@ index 1389006..36c6d21 100644
  				{
  					if (ev->value <= 1)
  					{
-@@ -5935,6 +5959,10 @@ void key_update_frames_held()
+@@ -4803,7 +4827,11 @@ int input_test(int getchar)
+ 		input_uinp_setup();
+ 		memset(pool, -1, sizeof(pool));
+ 
+-		signal(SIGINT, INThandler);
++		// Keep the game wrapper's shutdown handler when it has installed one.
++		struct sigaction current = {};
++		if (sigaction(SIGINT, nullptr, &current) == 0 &&
++		    (current.sa_handler == SIG_DFL || current.sa_handler == SIG_IGN))
++			signal(SIGINT, INThandler);
+ 		pool[NUMDEV].fd = set_watch();
+ 		pool[NUMDEV].events = POLLIN;
+ 
+@@ -5935,6 +5963,10 @@ void key_update_frames_held()
  	}
  }
  
@@ -183,7 +198,7 @@ index 1389006..36c6d21 100644
  int input_poll(int getchar)
  {
  
-@@ -5989,6 +6017,7 @@ int input_poll(int getchar)
+@@ -5989,6 +6021,7 @@ int input_poll(int getchar)
  	for (int i = 0; i < NUMPLAYERS; i++) {
  		joy_mask[i] = build_joy_mask(i);
  		autofire_mask[i] = build_autofire_mask(i);
@@ -191,7 +206,7 @@ index 1389006..36c6d21 100644
  	}
  
  	if (grabbed)
-@@ -6001,16 +6030,24 @@ int input_poll(int getchar)
+@@ -6001,16 +6034,24 @@ int input_poll(int getchar)
  				joy_mask_prev[i] = joy_mask[i];
  				user_io_digital_joystick(i, joy_mask[i], newdir);
  			}
@@ -218,7 +233,7 @@ index 1389006..36c6d21 100644
  	}
  
  	if (mouse_req)
-@@ -6410,7 +6447,7 @@ static void input_advanced_save_filename(char *fname, size_t pathlen, int dev_nu
+@@ -6410,7 +6451,7 @@ static void input_advanced_save_filename(char *fname, size_t pathlen, int dev_nu
    char *id = get_unique_mapping(dev_num);
  
  	if (def || is_menu()) snprintf(fname, pathlen, "advanced_input_%s%s_v1.map", id, input[dev_num].mod ? "_m" : "");
@@ -227,7 +242,7 @@ index 1389006..36c6d21 100644
  }
  
  void input_advanced_save(int dev_num, bool do_delete)
-@@ -6547,3 +6584,25 @@ void input_advanced_save_entry(advancedButtonMap *abm_entry, int devnum)
+@@ -6547,3 +6588,25 @@ void input_advanced_save_entry(advancedButtonMap *abm_entry, int devnum)
  		return;
  	}
  }
