@@ -1347,6 +1347,116 @@ const IntVec *routine_run_effects_const_writes(const char *stem, const char *mem
     return vals;
 }
 
+/* ---- own_index_writes ---- */
+
+static StrMap own_index_cache;
+static bool own_index_init;
+
+/* Every write the effect file stem makes to a member `->member` is to its element [ew->sub_type], the work's own
+ * sub_type, and the file sets that sub_type only when it makes the work: so a work of the file writes no element of
+ * member but the one at its own sub_type, as Spiral's swords (src/shl31_00.c:150,184,207,214 write only
+ * plw->sword_flag[ew->sub_type]; sub_type is set by shl31_00_set alone, src/shl31_00.c:46). False when any write of
+ * `->member` has another index or none, or is a prefix ++/--; when a function of the file other than its set
+ * functions (<stem>_set...) writes a `->sub_type`; or when a function of the file calls one of its set functions (a
+ * work of the file that makes another one, which could have any sub_type). Lexical, as routine_run_effects_lw_writers
+ * is. Cached for the process. */
+bool routine_run_effects_own_index_writes(const char *stem, const char *member)
+{
+    StrBuf key, pat;
+    SmapVal sv;
+    const RrxFile *f;
+    char *esc;
+    PyRe *re;
+    PyReIter *it;
+    PyReMatch *mt;
+    bool ok = true, any = false;
+    size_t fi = 0;
+    const char *fname;
+    SmapVal fv;
+
+    if (!own_index_init) {
+        smap_init(&own_index_cache);
+        own_index_init = true;
+    }
+    sb_init(&key);
+    sb_printf(&key, "%s\x1f%s", stem, member);
+    if (smap_get(&own_index_cache, key.s, &sv)) {
+        (void)routine_run_effects_file(stem); /* what the entry was computed from: notes its files */
+        sb_free(&key);
+        return sv.i != 0;
+    }
+    f = routine_run_effects_file(stem);
+    if (!f) ok = false;
+    esc = pyre_escape(member);
+    sb_init(&pat);
+    if (ok) {
+        sb_printf(&pat, "->\\s*%s\\b\\s*(\\[[^\\]]*\\]\\s*)?([-+*/%%&|^]=|<<=|>>=|=(?!=)|\\+\\+|--)", esc);
+        re = pyre_compile(pat.s, 0, NULL);
+        if (!re) util_die("routine_run_effects own_index_writes: bad write pattern");
+        it = pyre_finditer(re, f->stripped, 0, PYRE_END);
+        while (ok && (mt = pyre_iter_next(it)) != NULL) {
+            char *idx = pyre_m_start(mt, 1) >= 0 ? pyre_m_group(mt, 1) : NULL;
+            StrBuf flat;
+            sb_init(&flat);
+            for (const char *c = idx; c && *c; c++)
+                if (!isspace((unsigned char)*c)) sb_printf(&flat, "%c", *c);
+            if (!flat.s || strcmp(flat.s, "[ew->sub_type]")) ok = false;
+            any = true;
+            sb_free(&flat);
+            free(idx);
+            pyre_match_free(mt);
+        }
+        pyre_iter_free(it);
+        pyre_free(re);
+    }
+    if (ok) {
+        sb_clear(&pat);
+        sb_printf(&pat, "(\\+\\+|--)\\s*\\w+\\s*->\\s*%s\\b", esc);
+        re = pyre_compile(pat.s, 0, NULL);
+        if (!re) util_die("routine_run_effects own_index_writes: bad pre pattern");
+        mt = pyre_search(re, f->stripped, 0, PYRE_END);
+        if (mt) {
+            ok = false;
+            pyre_match_free(mt);
+        }
+        pyre_free(re);
+    }
+    if (ok) {
+        char set_prefix[64];
+        PyRe *sub_w = pyre_cached("->\\s*sub_type\\b\\s*([-+*/%&|^]=|<<=|>>=|=(?!=)|\\+\\+|--)|(\\+\\+|--)\\s*\\w+\\s*->"
+                                  "\\s*sub_type\\b",
+                                  0);
+        snprintf(set_prefix, sizeof set_prefix, "%s_set", stem);
+        sb_clear(&pat);
+        sb_printf(&pat, "\\b%s_set\\w*\\s*\\(", stem);
+        re = pyre_compile(pat.s, 0, NULL);
+        if (!re) util_die("routine_run_effects own_index_writes: bad call pattern");
+        while (ok && smap_next(f->funcs, &fi, &fname, &fv)) {
+            char *text = csrc_func_text(fv.p);
+            const char *body = strchr(text, '{');
+            if (body) {
+                if ((mt = pyre_search(re, body, 0, PYRE_END))) {
+                    ok = false;
+                    pyre_match_free(mt);
+                }
+                if (ok && strncmp(fname, set_prefix, strlen(set_prefix)) &&
+                    (mt = pyre_search(sub_w, body, 0, PYRE_END))) {
+                    ok = false;
+                    pyre_match_free(mt);
+                }
+            }
+            free(text);
+        }
+        pyre_free(re);
+    }
+    sb_free(&pat);
+    free(esc);
+    ok = ok && any;
+    smap_set(&own_index_cache, key.s, smap_val_i(ok));
+    sb_free(&key);
+    return ok;
+}
+
 /* ---- lw_writers ---- */
 
 static StrMap lw_writers_cache;
@@ -1894,6 +2004,7 @@ static void rrx_fx_cleanup(void *p)
     SmapVal v;
     VEC_FREE(&fx->spawned);
     calc_set_free(fx->lost);
+    calc_set_free(fx->lost_subs);
     VEC_FREE(&fx->resets);
     VEC_FREE(&fx->reset_attrs);
     VEC_FREE(&fx->hits);
@@ -1916,6 +2027,7 @@ RrxFx *rrx_fx(RrMachine *m)
     if (!m->fx) {
         RrxFx *fx = calc_arena_alloc(m->arena, sizeof *fx);
         fx->lost = calc_set_new();
+        fx->lost_subs = calc_set_new();
         /* The whole lexical set (routine_run_machine.c's start value): the round start may have narrowed the
          * fighter's set before the move's first effect (routine_run_round.c), not what the move's effects write. */
         fx->base_foreign = routine_run_foreign_lw_writes((int)m->data->char_id);
@@ -2142,6 +2254,41 @@ static void pending_free(StrMap *p)
 
 static void arena_set_cleanup(void *p) { calc_set_free(p); }
 
+/* A preview's works of stem that the run does not follow each write only the element of member at their own sub_type
+ * (routine_run_effects_own_index_writes), and the run held the sub_type of every one of them it lost: every spawn of
+ * stem was exact (a spawn whose arguments it did not hold could have made any sub_type) and each loss is in
+ * fx->lost_subs with its number. Then what the game writes there that the run does not see is those elements alone,
+ * and the rest of member keeps what the run holds (the other swords of Dancing Sword read their own
+ * sword_flag[ew->sub_type], src/shl31_00.c:144,176, when one of them is lost). */
+static bool rrx_lost_by_element(const RrxFx *fx, CalcSym stem, const char *member)
+{
+    size_t it = 0, len = strlen(stem);
+    CalcSym s;
+    bool any = false;
+    for (size_t i = 0; i < fx->spawned.n; i++)
+        if (fx->spawned.v[i].stem == stem && !fx->spawned.v[i].exact) return false;
+    if (!routine_run_effects_own_index_writes(stem, member)) return false;
+    while (calc_set_next(fx->lost_subs, &it, &s)) {
+        if (strncmp(s, stem, len) || s[len] != '\x1f') continue;
+        if (s[len + 1] == '?') return false;
+        any = true;
+    }
+    return any;
+}
+
+/* member[N] into out for each work of stem rrx_lose lost with sub_type N. */
+static void rrx_add_lost_elements(const RrxFx *fx, CalcSym stem, const char *member, CalcSet *out)
+{
+    size_t it = 0, len = strlen(stem);
+    CalcSym s;
+    while (calc_set_next(fx->lost_subs, &it, &s)) {
+        char key[160];
+        if (strncmp(s, stem, len) || s[len] != '\x1f') continue;
+        snprintf(key, sizeof key, "%s[%s]", member, s + len + 1);
+        calc_set_add(out, calc_sym(key));
+    }
+}
+
 void rrx_refresh(RrMachine *m, RrxFx *fx)
 {
     StrMap *pending = util_xmalloc(sizeof *pending);
@@ -2191,6 +2338,7 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
         SmapVal wv;
         bool has_unfollowed = false;
         bool all_const_held = true;
+        bool by_element = m->preview;
         CalcVal held = calc_none();
         bool held_int = calc_map_get(m->fighter->local, name, &held) && held.kind == CV_INT;
         if (smap_get(writers, name, &wv)) {
@@ -2214,6 +2362,7 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
                         !strcmp(name, "line_st") && held_int && held.u.i == -1)
                         continue;
                     has_unfollowed = true;
+                    if (by_element && !rrx_lost_by_element(fx, fstem, name)) by_element = false;
                     if (!held_int) {
                         all_const_held = false;
                     } else if (all_const_held) {
@@ -2221,6 +2370,14 @@ void rrx_refresh(RrMachine *m, RrxFx *fx)
                         if (!cw || cw->n != 1 || cw->v[0] != held.u.i) all_const_held = false;
                     }
                 }
+            }
+            if (has_unfollowed && !all_const_held && by_element) {
+                /* Only the lost works' own elements are the game's alone (rrx_lost_by_element). */
+                fi = 0;
+                while (calc_set_next(files, &fi, &fstem))
+                    if (calc_set_has(spawned, fstem) && !calc_set_has(followed, fstem))
+                        rrx_add_lost_elements(fx, fstem, name, new_foreign);
+                continue;
             }
         }
         if (has_unfollowed && !all_const_held) calc_set_add(new_foreign, name);
@@ -2279,7 +2436,17 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
         !strcmp(w->fx->stem, "shl22_00") &&
         !calc_set_has(w->poisoned, calc_sym("type")) &&
         routine_run_val_eq(routine_run_work_get(w, calc_sym("type")), calc_int(5));
-    if (!detached_spark) calc_set_add(fx->lost, w->fx->stem);
+    if (!detached_spark) {
+        CalcVal sub;
+        char key[96];
+        calc_set_add(fx->lost, w->fx->stem);
+        if (!calc_set_has(w->poisoned, calc_sym("sub_type")) && calc_map_get(w->fields, calc_sym("sub_type"), &sub) &&
+            sub.kind == CV_INT)
+            snprintf(key, sizeof key, "%s\x1f%lld", w->fx->stem, (long long)sub.u.i);
+        else
+            snprintf(key, sizeof key, "%s\x1f?", w->fx->stem);
+        calc_set_add(fx->lost_subs, calc_sym(key));
+    }
     f = routine_run_effects_file(w->fx->stem);
     if ((!f || f->attacks) && !fx->has_lost_attack_tick) {
         fx->has_lost_attack_tick = true;

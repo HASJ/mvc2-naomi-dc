@@ -571,6 +571,8 @@ struct RrMachine {
     CalcSym main;        /* NULL for None */
     CalcSet *main_writes;
     char *main_failed;   /* NULL for None; malloc'ed */
+    CalcMap *main_consts; /* routine_run_main_const_writes of the main (preview only, else NULL) */
+    CalcMap *main_kept;   /* the names of main_consts a failed main left known (rr_main_failed_keep), with their K */
     bool join_unknown;
     StrMap *pending;     /* field -> StrList * (see the top of this header) */
     const StrMap *tables; /* name -> const CTable * */
@@ -661,6 +663,10 @@ CalcSet *routine_run_tlocal_statics(const char *stem);
 CalcSet *routine_run_field_writes(const char *text);
 /* main_routine_writes(funcs, main): funcs is name -> CFunc *; a new set the caller frees. */
 CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main);
+/* main_const_writes(funcs, main): name -> K for each member that every write in the code the main reaches (`->name`,
+ * as routine_run_main_routine_writes finds them) sets to the same integer constant K, without an index; a new map the
+ * caller frees. */
+CalcMap *routine_run_main_const_writes(const StrMap *funcs, const char *main);
 
 /* _shot_src(stem): the routines (name -> CFunc *) and, per routine, its jump tables (name -> StrMap * of table name ->
  * StrList *, a copy of code_timing_local_tables, empty where it refused). Cached for the process, so that a clear of

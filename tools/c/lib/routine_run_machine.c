@@ -91,6 +91,10 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
     if (opts.main && smap_get(funcs, opts.main, NULL)) {
         m->main = calc_sym(opts.main);
         m->main_writes = routine_run_main_routine_writes(funcs, opts.main);
+        if (opts.preview) {
+            m->main_consts = routine_run_main_const_writes(funcs, opts.main);
+            m->main_kept = calc_map_new();
+        }
     } else {
         m->main = NULL;
         m->main_writes = calc_set_new();
@@ -558,6 +562,8 @@ void rr_machine_free(RrMachine *m)
     if (!m) return;
     VEC_FREE(&m->decisions);
     calc_set_free(m->main_writes);
+    calc_map_free(m->main_consts);
+    calc_map_free(m->main_kept);
     free(m->main_failed);
     if (m->pending) {
         it = 0;
@@ -5344,11 +5350,65 @@ static bool trace_has(const RrTraceVec *v, RrTraceRec r)
     return false;
 }
 
+/* The integer the fighter holds under name, as a field or a member of its tlocal struct; false when it holds none. */
+static bool rr_main_held(const RrWork *f, CalcSym name, int64_t *out)
+{
+    CalcVal v;
+    if (calc_set_has(f->poisoned, name)) return false;
+    if (!(calc_map_get(f->fields, name, &v) || (f->local && calc_map_get(f->local, name, &v))) || v.kind != CV_INT)
+        return false;
+    *out = v.u.i;
+    return true;
+}
+
+/* The character's main (TBL_MAIN, src/pl_main.c:257) failed in the run, which does not run it again: every frame from
+ * now on the game runs it and the run does not know what it writes, so what it writes is unknown. Except a member the
+ * main writes only with one integer constant K (routine_run_main_const_writes) that the fighter holds as K: whatever
+ * path the main takes, the member is K after it (Silver Samurai's elem_cnt only sets elem = 0, src/s_pl2f.c:373-376;
+ * Iceman's pl09_main only arm_flag = 0, src/s_pl09.c:246). It stays known while the run holds K there
+ * (rr_main_failed_recheck). Preview only (main_consts); what would make it false is a write the lexical scan does not
+ * see, as for main_writes itself (a pointer to the member, a memcpy). */
+static void rr_main_failed_poison(RrMachine *m)
+{
+    RrWork *f = m->fighter;
+    size_t it = 0;
+    CalcSym k;
+    while (calc_set_next(m->main_writes, &it, &k)) {
+        CalcVal c;
+        int64_t held;
+        if (m->main_consts && calc_map_get(m->main_consts, k, &c) && rr_main_held(f, k, &held) && held == c.u.i)
+            calc_map_set(m->main_kept, k, c);
+        else
+            calc_set_add(f->poisoned, k);
+    }
+}
+
+/* On each frame after the main failed, before the main would run: a kept member the fighter no longer holds as K (the
+ * move wrote another value) becomes unknown, since the main may set it back to K on this frame or any later one. */
+static void rr_main_failed_recheck(RrMachine *m)
+{
+    RrWork *f = m->fighter;
+    size_t it = 0;
+    CalcSym k;
+    CalcVal c;
+    CalcMap *still;
+    if (!m->main_kept || !calc_map_len(m->main_kept)) return;
+    still = calc_map_new();
+    while (calc_map_next(m->main_kept, &it, &k, &c)) {
+        int64_t held;
+        if (rr_main_held(f, k, &held) && held == c.u.i) calc_map_set(still, k, c);
+        else calc_set_add(f->poisoned, k);
+    }
+    calc_map_free(m->main_kept);
+    m->main_kept = still;
+}
+
 RrStatus rr_run_main(RrMachine *m)
 {
     RrWork *f = m->fighter;
     MainOutVec outs = {0};
     RrStatus st;
+    if (m->main && m->main_failed) rr_main_failed_recheck(m);
     if (!m->main || m->main_failed) return RS_OK;
     m->join_unknown = true;
     calc_set_free(m->main_float_writes);
@@ -5410,7 +5470,7 @@ RrStatus rr_run_main(RrMachine *m)
     if (st == RS_UNKNOWN) {
         m->main_failed = util_xstrdup(routine_run_err.why ? routine_run_err.why : "");
         routine_run_err_clear();
-        calc_set_update(f->poisoned, m->main_writes);
+        rr_main_failed_poison(m);
         st = RS_OK;
     } else if (st == RS_MOVE_END) {
         st = rr_unknown("the main routine %s ends the move", m->main);

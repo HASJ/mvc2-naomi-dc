@@ -1294,6 +1294,25 @@ static void test_fern_assist_36(const StRows *g)
 {
     test_briar_ends(g, "Assists", "Death Sphere (L)", "shl36_03", RR_SHOT_LEFT_SCREEN, 1, "");
 }
+/* Rowan. Strider's life is 144 from round start (pl_restart_set, src/pl_sub.c:214) and only the opponent's hit lowers
+ * it: Ouroboros's orbs (src/shl05_00.c:143) and Formation B's robot (src/shl05_02.c:660) read it as not 0. */
+static void test_rowan_vital_05(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Ouroboros", "shl05_00", RR_SHOT_LEFT_SCREEN, 2, "vital_new");
+    test_not_lost_on(g, "Specials", "Formation B (Robot) (LP)", "shl05_02", "vital_new");
+}
+/* Each of Dancing Sword's swords writes only its own sword_flag[ew->sub_type] (src/shl31_00.c:150,184,207,214): one
+ * lost sword leaves the others' elements known (src/shl31_00.c:176). */
+static void test_rowan_sword_31(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Dancing Sword: the swords come out", "shl31_00", "sword_flag");
+}
+/* Silver Samurai's main fails in the run (Rnd, src/s_pl2f.c:404) but only ever writes elem = 0
+ * (src/s_pl2f.c:373-376), its round-start value: Cho-Shuriken's stars (src/shl2f_00.c:90) are followed. */
+static void test_rowan_main_const_2f(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Cho-Shuriken", "shl2f_00", RR_SHOT_FREED, 3, "elem");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1562,5 +1581,11 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x33)) test_fern_assist_33(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x36)) test_fern_assist_36(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x05)) test_rowan_vital_05(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x31)) test_rowan_sword_31(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2f)) test_rowan_main_const_2f(&p2);
     rows_close(&p2);
 }

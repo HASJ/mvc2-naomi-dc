@@ -328,6 +328,70 @@ CalcSet *routine_run_field_writes(const char *text)
     return out;
 }
 
+/* The writes of text into consts (name -> K) and bad (names written otherwise): a match of rr_field_write_re is a
+ * constant write when it is `->name = K ;` with no index and a plain `=`, also at the end of a chain
+ * (`a->x = b->y = 0 ;`); a ++/--, a compound operator, an index or any other right side is not. */
+static void add_const_writes(CalcMap *consts, CalcSet *bad, const char *text)
+{
+    PyReIter *it = pyre_finditer(rr_field_write_re(), text, 0, PYRE_END);
+    PyReMatch *m;
+    while ((m = pyre_iter_next(it))) {
+        CalcSym name = first_group(m);
+        ptrdiff_t s0 = pyre_m_start(m, 0), e0 = pyre_m_end(m, 0);
+        bool ok = pyre_m_start(m, 1) >= 0 && e0 >= 2 && text[e0 - 1] == '=' &&
+                  !strchr("+-*/%&|^<>!=", text[e0 - 2]) && !memchr(text + s0, '[', (size_t)(e0 - s0));
+        int64_t k = 0;
+        if (ok) {
+            PyReMatch *z = pyre_match(pyre_cached("\\s*(?:\\w+(?:\\s*(?:->|\\.)\\s*\\w+|\\s*\\[[^\\]]*\\])*\\s*=(?!=)\\s*)*"
+                                                  "(-?(?:0[xX][0-9a-fA-F]+|[0-9]+))\\s*;",
+                                                  0),
+                                      text, (size_t)e0, PYRE_END);
+            if (!z) ok = false;
+            else {
+                char *num = pyre_m_group(z, 1);
+                k = num ? (int64_t)strtoll(num, NULL, 0) : 0;
+                free(num);
+                pyre_match_free(z);
+            }
+        }
+        if (ok) {
+            CalcVal had;
+            if (calc_map_get(consts, name, &had) && !(had.kind == CV_INT && had.u.i == k)) calc_set_add(bad, name);
+            else calc_map_set(consts, name, calc_int(k));
+        } else
+            calc_set_add(bad, name);
+        pyre_match_free(m);
+    }
+    pyre_iter_free(it);
+}
+
+CalcMap *routine_run_main_const_writes(const StrMap *funcs, const char *main)
+{
+    CalcMap *consts = calc_map_new(), *out = calc_map_new();
+    CalcSet *bad = calc_set_new();
+    if (has_func(funcs, main)) {
+        CalcSet *reach = routine_run_reach_of(funcs, main);
+        size_t it = 0;
+        CalcSym n;
+        while (calc_set_next(reach, &it, &n)) {
+            char *text = csrc_func_text(get_func(funcs, n));
+            add_const_writes(consts, bad, text);
+            free(text);
+        }
+        calc_set_free(reach);
+    }
+    {
+        size_t it = 0;
+        CalcSym k;
+        CalcVal v;
+        while (calc_map_next(consts, &it, &k, &v))
+            if (!calc_set_has(bad, k)) calc_map_set(out, k, v);
+    }
+    calc_map_free(consts);
+    calc_set_free(bad);
+    return out;
+}
+
 CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main)
 {
     CalcSet *names = calc_set_new();

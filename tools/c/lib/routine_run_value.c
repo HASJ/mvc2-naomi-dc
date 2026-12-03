@@ -638,7 +638,11 @@ CalcVal routine_run_local_get(const RrLocal *l, CalcSym name)
 {
     CalcSym base = base_name(name);
     CalcVal v;
-    if ((l->work->foreign && calc_set_has(l->work->foreign, base)) || calc_set_has(l->work->poisoned, base)) return calc_none();
+    /* foreign names a whole member, or one element "name[k]" of it that a lost work may write (rrx_refresh's
+     * rrx_lost_by_element, routine_run_effects.c) */
+    if ((l->work->foreign && (calc_set_has(l->work->foreign, base) || (base != name && calc_set_has(l->work->foreign, name)))) ||
+        calc_set_has(l->work->poisoned, base))
+        return calc_none();
     bool is_float = l->work->ftypes && smap_get(l->work->ftypes, base, NULL);
     if (calc_map_get(l->work->local, name, &v))
         return is_float && v.kind == CV_INT ? calc_f32((float)v.u.i) : v; /* C converts an integer stored in a Float */

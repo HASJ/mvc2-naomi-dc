@@ -95,6 +95,9 @@ struct RrxFx {
     bool hidden[RRX_W_DM + 1]; /* the list holds lost works only: the run holds none of its works, the game does */
     VEC(RrxSpawned) spawned;
     CalcSet *lost;
+    /* "stem\x1fN" for each work of stem rrx_lose lost while the run held its sub_type N, "stem\x1f?" for one whose
+     * sub_type it did not hold (rrx_refresh, routine_run_effects_own_index_writes) */
+    CalcSet *lost_subs;
     CalcSym preview_released_line; /* sole Web Throw line has committed its terminal miss */
     bool has_lost_attack_tick;
     int32_t lost_attack_tick;
@@ -142,6 +145,9 @@ const RrxFile *routine_run_effects_func_home(const char *name);
 /* const_writes(stem, member): unique integer constants written to `->member`, or NULL when any write is non-const
  * or stem is missing. Cached for the process. */
 const IntVec *routine_run_effects_const_writes(const char *stem, const char *member);
+/* own_index_writes(stem, member): every write the effect file makes to `->member` is to its element [ew->sub_type], and
+ * the file sets sub_type only in its set functions and makes no work of its own kind. Cached for the process. */
+bool routine_run_effects_own_index_writes(const char *stem, const char *member);
 /* lw_writers(char_id, typed): fighter local-work member -> CalcSet * of writer stems. Cached for the process. With
  * typed, a write through a pointer the file declares only as another *_LOCAL_W type (shl06_01.c: SHL06_01_LOCAL_W *lw)
  * is that work's own local, not the fighter's, and does not count. */
