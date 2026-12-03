@@ -8,7 +8,8 @@ did.
 To play on Windows, unzip a release, put the game's data in `roms/mvsc2` and `disc` beside `mvc2.exe`, and
 run it; `PLAYING.md` has the keys and settings. On Linux the same, with the `.AppImage`. For the 3DS, see
 [3DS.md](3DS.md); for the PSP, which plays the Dreamcast version, [PSP.md](PSP.md); for the MiSTer, with the
-Pinedra GPU core, [MISTER.md](MISTER.md).
+Pinedra GPU core, [MISTER.md](MISTER.md). [OSC.md](OSC.md) has the fight's state sent over the network, for
+scoreboards and lights (PC, Linux and MiSTer).
 
 For the Dreamcast version, on the PC, the 3DS and the PSP alike, put any one of these in `disc`:
 

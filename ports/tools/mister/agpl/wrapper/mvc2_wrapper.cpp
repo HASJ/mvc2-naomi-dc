@@ -500,11 +500,25 @@ int net_rows(char (*line)[32], int max, uint32_t *pick, int *raw)
 		}
 		else strcpy(line[n++], " On this network, they join");
 		if (!code[0]) strcpy(line[n++], " with \"Join on this network\"");
+		if (st & MVC2_NET_OTHER)
+		{
+			line[n++][0] = 0;
+			strcpy(line[n++], " A player here has another");
+			strcpy(line[n++], " version: both need the");
+			strcpy(line[n++], " same release");
+		}
 	}
 	else if (g_net == NET_LAN)
 	{
 		strcpy(line[n++], " Looking for a game on");
 		strcpy(line[n++], " this network");
+		if (st & MVC2_NET_OTHER)
+		{
+			line[n++][0] = 0;
+			strcpy(line[n++], " A game here runs another");
+			strcpy(line[n++], " version: both need the");
+			strcpy(line[n++], " same release");
+		}
 	}
 	else
 	{

@@ -369,6 +369,11 @@ void netmenu_lobby_draw(uint32_t* frame, int w, int h) {
     if (lobby_note[0] != 0) {
         text_at(0, y + 1, lobby_note, YELLOW);
     }
+    if (net_other_version()) {
+        text_at(0, y + 3, net_hosting() ? "A PLAYER HERE HAS ANOTHER VERSION." : "A GAME HERE RUNS ANOTHER VERSION.",
+                YELLOW);
+        text_at(0, y + 4, "BOTH NEED THE SAME RELEASE.", YELLOW);
+    }
     if (theirs.editing) {
         text_at(0, 24, "UP/DOWN LETTER   LEFT/RIGHT MOVE", GREY);
         text_at(0, 25, "A ENTER   B DONE", GREY);

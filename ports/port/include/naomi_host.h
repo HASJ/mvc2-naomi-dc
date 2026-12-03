@@ -43,11 +43,46 @@ typedef struct {
     char* bss_end;
 } HOST_SPAN;
 
+/* a fight as the game holds it, copied by the running program (port/game/fight.c) for the OSC output */
+enum { HOST_SCENE_BOOT, HOST_SCENE_ATTRACT, HOST_SCENE_DEMO, HOST_SCENE_SELECT, HOST_SCENE_VERSUS, HOST_SCENE_FIGHT,
+       HOST_SCENE_RESULT, HOST_SCENE_CONTINUE, HOST_SCENE_ENDING, HOST_SCENE_OVER, HOST_SCENE_MENU };
+typedef struct {
+    int16_t vital, vital_red;   /* 144 full, 0 once beaten; the red part, which comes back, ends at vital_red */
+    uint8_t pl_type;
+    uint8_t team_no;            /* its place in the team: 0 on point */
+    uint8_t assist;             /* its assist type: 0 alpha, 1 beta, 2 gamma */
+    uint8_t be_flag;            /* on the screen: on point, called in, or in a team hyper combo */
+    uint8_t in_hyper;           /* in a hyper combo */
+} HOST_FIGHTER;
+
+typedef struct {
+    HOST_FIGHTER pl[3];         /* as picked */
+    int16_t gauge;              /* the hyper combo gauge within its level, of 144 */
+    int16_t combo;              /* the hits of its combo */
+    int8_t gauge_level;         /* 0 to 5 */
+    int8_t cpu, win_cnt;
+    uint8_t hyper_cnt;          /* the hyper combos chained, 1 to 3 */
+    uint8_t team_hyper;
+} HOST_TEAM;
+
+typedef struct {
+    HOST_TEAM team[2];
+    int8_t scene;               /* a HOST_SCENE_ */
+    int8_t fight;               /* the rest is a fight's: the game's, or the attract demo's */
+    int8_t vs_st;               /* the fight's step (the decomp's VS_): 4 the fight, 5 on after it */
+    int8_t round_cnt;           /* the fights before this one in the match: Abyss's forms */
+    int8_t round_time;          /* seconds left, -1 with no clock */
+    int8_t time_over;
+    int8_t winner_id;           /* from vs_st 5: the side, or -1 for a draw */
+    int8_t stage_no;
+} HOST_FIGHT;
+
 /* port/game/program.c */
 typedef struct {
     void (*main)(void);
     const HOST_RELOC* reloc;
     HOST_SPAN span;
+    void (*fight)(HOST_FIGHT* f);   /* the fight's state (port/game/fight.c), or NULL in a build without OSC */
 } HOST_PROGRAM;
 
 extern const HOST_PROGRAM arc_program;

@@ -78,7 +78,7 @@ static u32 panel(const ART* v, int x, int y, int chosen) {
 }
 
 static void draw_bottom(const ART* v, int chosen) {
-    u16* fb = (u16*)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    u16* fb = ctr_art_bottom();
     int x, y, y0 = (240 - PANEL_H) / 2;
     for (x = 0; x < 320; x++) {
         for (y = 0; y < 240; y++) {
@@ -86,6 +86,7 @@ static void draw_bottom(const ART* v, int chosen) {
             fb[x * 240 + 239 - y] = (u16)((c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x1F));
         }
     }
+    ctr_art_flush();
 }
 
 /* the panel between the pillars */
@@ -193,6 +194,66 @@ int ctr_ask(const char* text) {
     return result;
 }
 
+/* drawn here, then shown at once: the bottom screen has one framebuffer, read by the display as it is drawn, so a
+   screen drawn in place shows half drawn and in blocks as the cache writes it back. In place if there is no memory */
+static u16* drawn;
+
+u16* ctr_art_bottom(void) {
+    u16* fb = (u16*)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    if (drawn == NULL) {
+        drawn = host_try_malloc(320 * 240 * 2);
+    }
+    return drawn != NULL ? drawn : fb;
+}
+
+void ctr_art_flush(void) {
+    u16* fb = (u16*)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
+    if (drawn != NULL) {
+        memcpy(fb, drawn, 320 * 240 * 2);
+    }
+    GSPGPU_FlushDataCache(fb, 320 * 240 * 2);
+}
+
+/* a touch steadied: the panel's first reading after the finger lands is its least sure and is passed over, and a
+   reading must hold for TOUCH_STEADY frames to change the box held, so a touch shaking at a box's edge or sliding as
+   the finger lifts keeps it. Only the box first touched can be held, and it acts when let go */
+enum { TOUCH_STEADY = 3 };
+
+int ctr_touch(CTR_TOUCH* s, int (*at)(const void* ctx, int x, int y), const void* ctx, int* act) {
+    *act = -1;
+    if (hidKeysHeld() & KEY_TOUCH) {
+        touchPosition t;
+        int now;
+        hidTouchRead(&t);
+        now = at(ctx, t.px, t.py);
+        if (s->readings++ == 0) {
+            s->first = s->box = now;        /* the box if the finger goes at once */
+            s->latched = 0;
+            return -1;
+        }
+        if (!s->latched) {
+            s->latched = 1;
+            s->first = s->box = now;
+            s->changing = 0;
+            return s->box;
+        }
+        now = now == s->first ? now : -1;
+        if (now == s->box) {
+            s->changing = 0;
+        } else if (++s->changing >= TOUCH_STEADY) {
+            s->box = now;
+            s->changing = 0;
+        }
+        return s->box;
+    }
+    if (s->readings > 0) {
+        *act = s->box;
+    }
+    s->readings = 0;
+    s->box = -1;
+    return -1;
+}
+
 void* ctr_art_unpack(const unsigned char* lz, unsigned size, size_t bytes) {
     void* px = host_try_malloc(bytes);
     if (px != NULL && !decompress(px, bytes, NULL, (void*)lz, size)) {
@@ -245,7 +306,6 @@ int ctr_ask_bottom(int current) {
         if (chosen != shown || ctr_bottom_lost) {
             ctr_bottom_lost = 0;
             draw_bottom(&v, chosen);
-            GSPGPU_FlushDataCache(gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL), 320 * 240 * 2);
             shown = chosen;
         }
         gspWaitForVBlank();

@@ -100,6 +100,7 @@ static int want_limited;    /* this side's wish */
 static int lockstep;        /* no rollback: each frame waits for the other side's input (a prediction window of 0) */
 static double ping_ms = -1;
 static int finding;         /* joining "lan": the first host on this network that answers */
+static int other_version;   /* a game or a player on this network runs another version (which, never said) */
 static unsigned short lan_port = LAN_PORT;
 
 /* the room code: this side's public address, as a STUN server sees the game's socket; and the other side's code
@@ -653,6 +654,17 @@ static int nearby(const char* from) {
     return (code_private(ip) && (ip & 0xFFC00000u) != 0x64400000u) || net_udp_on_link(ip);
 }
 
+/* another version on this network: shown once, without which; the address only in the log */
+static void other_seen(const char* from, const char* what) {
+    static char last[64];
+    static int logged;
+    other_version = 1;
+    if (strcmp(last, from) != 0 && logged++ < 5) {
+        snprintf(last, sizeof last, "%s", from);
+        host_log("netplay: %s at %s runs another version", what, from);
+    }
+}
+
 /* the key a hello's (or a ready's) tag was made with: the host's code's, or none from this network or with
    net_open = on. 0 for any other: asked first, so that a stranger learns nothing more of the host (n: its size) */
 static int hello_key(const char* from, const unsigned char* p, int n, uint64_t* k) {
@@ -721,13 +733,18 @@ static void handle(const GekkoNetResult* r) {
         /* a player on this network looking for a game: answered as long as it has no second player, only from a
            private address or one on this host's networks (a VPN's too), as often as a refusal at most; the answer
            is no larger than the question */
-        if (n == FIND_SIZE && p[5] == PROTO && get64(p + 6) == build && !ready && nearby(from) &&
-            answer_ok(&heres, from)) {
+        if (n == FIND_SIZE && !ready && nearby(from)) {
             unsigned char h[FIND_SIZE];
-            int k = header(h, M_HERE);
-            h[k++] = PROTO;
-            put64(h + k, build);
-            send_to(from, h, FIND_SIZE);
+            int k = header(h, M_HERE), same = p[5] == PROTO && get64(p + 6) == build;
+            if (!same) {
+                other_seen(from, "a player looking for a game");
+            }
+            if (answer_ok(&heres, from)) {
+                /* to another version, an answer that says only that: no protocol, no code */
+                h[k++] = same ? PROTO : 0;
+                put64(h + k, same ? build : 0);
+                send_to(from, h, FIND_SIZE);
+            }
         }
         return;
     }
@@ -736,6 +753,8 @@ static void handle(const GekkoNetResult* r) {
             snprintf(peer, sizeof peer, "%s", from);
             finding = 0;
             host_log("netplay: a game found on this network at %s", from);
+        } else if (n == FIND_SIZE && p[5] == 0 && get64(p + 6) == 0 && nearby(from)) {
+            other_seen(from, "a game");
         }
         return;
     }
@@ -1079,6 +1098,7 @@ int net_start(const NET_FRONT* f) {
         sock = w;
         relayed = 1;
     }
+    other_version = 0;
     if (role == JOIN && (strcmp(peer, "lan") == 0 || strncmp(peer, "lan:", 4) == 0)) {
         /* "lan" or "lan:PORT": the first host on this network that answers, found by broadcast */
         lan_port = (unsigned short)(peer[3] == ':' ? number(peer + 4, 1, 65535, LAN_PORT) : LAN_PORT);
@@ -1615,6 +1635,11 @@ const char* net_doing(void) {
         snprintf(text, sizeof text, "Joining");
     }
     return text;
+}
+
+/* while connecting: 1 once a game or a player of another version was seen on this network */
+int net_other_version(void) {
+    return other_version;
 }
 
 int net_hosting(void) {

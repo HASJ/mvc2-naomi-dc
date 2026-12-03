@@ -120,6 +120,7 @@ typedef struct GekkoGameEvent {
             unsigned char* inputs;
             bool rolling_back;
             bool running_ahead;
+            bool predicted;
         } adv;
         struct GekkoSave {
             int frame;

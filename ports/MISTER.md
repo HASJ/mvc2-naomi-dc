@@ -118,6 +118,10 @@ MiSTer.ini's `spd_quirk` (1 to 3, for a board whose HDMI chip makes the OSD or t
 under `[MiSTer]` or `[MVC2 Pinedra]`; `games/mvc2/logs/wrapper.log` says `spd_quirk=N` when it's set. It's off
 unless you set it: 3 is safe without Direct Video and a scaler made for the MiSTer.
 
+`osc = HOST:PORT` in `games/mvc2/mvc2.cfg` sends the fight's state over the network as OSC, for a scoreboard or stage
+lights on another machine (OSC.md, in the source, lists the messages); it is off by default. The sending is done on a
+thread of its own, so the game's frame doesn't wait for it.
+
 ## Netplay
 
 Two players over a LAN or the internet, against another MiSTer, a PC or a Steam Machine on the same release. F12,

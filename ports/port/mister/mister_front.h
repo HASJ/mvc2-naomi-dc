@@ -50,6 +50,7 @@ void mister_unpacking(const char* name, uint32_t done_kb, uint32_t total_kb);
 void mister_note(const char* text);
 /* netplay's state for the wrapper's Netplay page: MISTER_NET_*, the ping in ms (-1 unknown), this side's room code */
 enum { MISTER_NET_OFF, MISTER_NET_CONNECTING, MISTER_NET_PLAYING, MISTER_NET_OVER };
+#define MISTER_NET_OTHER 0x200   /* connecting: another version seen on this network */
 void mister_net_status(unsigned state, int ping, const char* code);
 /* the exit status of a run that was netplay's: the wrapper starts the game again as it was */
 #define MISTER_NET_EXIT 20

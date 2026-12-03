@@ -204,6 +204,7 @@ bool Gekko::GameEventSystem::AddAdvanceEvent(SyncSystem& sync, bool rolling_back
     event->data.adv.frame = frame;
     event->data.adv.rolling_back = rolling_back;
     event->data.adv.running_ahead = running_ahead;
+    event->data.adv.predicted = sync.GetMinReceivedFrame() < frame;
 
     if (event->data.adv.inputs) {
         std::memcpy(event->data.adv.inputs, inputs.get(), event->data.adv.input_len);

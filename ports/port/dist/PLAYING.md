@@ -154,6 +154,13 @@ Japanese board has its own unlock order, its own curve for the computer's diffic
 and pictures; each country has its own warning screen. Changing it puts the test menu's settings back to that
 country's defaults. The Dreamcast version is the USA disc's either way.
 
+### OSC output (`osc`)
+
+`osc = HOST:PORT` (or `osc = HOST`, port 9000) sends the fight's state over the network as OSC, for a scoreboard,
+stage lights or visuals on another program or machine: each team's characters, their vital and red vital, who is on
+point, the hyper combo gauge and hyper combos, the combo count, the clock and the winner. It is off by default, and
+costs nothing while off. OSC.md, in the source, lists the messages.
+
 ### Console (Windows)
 
 `console = yes` opens a console beside the game with what it reports: the data it found, the controllers,

@@ -17,6 +17,14 @@ void* ctr_art_unpack(const unsigned char* lz, unsigned size, size_t bytes);   /*
 int ctr_art_texel(int x, int y, int w);                 /* x, y's place in such a picture w wide */
 int ctr_ask_bottom(int current);                        /* the version chooser alone: 0, 1, or -1 for neither */
 extern volatile int ctr_bottom_lost;                    /* the bottom screen to draw again (after the HOME Menu) */
+uint16_t* ctr_art_bottom(void);                         /* the bottom screen to draw on */
+void ctr_art_flush(void);                               /* and then shown */
+/* a touch on the bottom screen's boxes, steadied (ctr_art.c): each frame after hidScanInput, with at the box at a
+   point (-1 none); returns the box held (-1 none) and sets *act to the box let go on (-1 none) */
+typedef struct {
+    int readings, latched, first, box, changing;
+} CTR_TOUCH;
+int ctr_touch(CTR_TOUCH* s, int (*at)(const void* ctx, int x, int y), const void* ctx, int* act);
 
 /* the options on the bottom screen while the game runs (ctr_options.c) */
 enum { OPT_NONE, OPT_SWITCH, OPT_RESTART };

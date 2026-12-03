@@ -43,6 +43,7 @@ const char* net_over_text(void);        /* why, for the player */
 int net_ping(void);                     /* ms, -1 unknown */
 const char* net_code(void);             /* this side's room code, or "" */
 const char* net_doing(void);            /* while connecting: hosting, looking on the LAN or joining, as text */
+int net_other_version(void);    /* while connecting: another version seen on this network (never which) */
 int net_hosting(void);
 int net_relayed(void);                  /* hosting through a relay (net_relay): the code is the relay's */
 int net_open_way(const char* code);     /* the host, while waiting: the other side's code; 0 when it isn't one */

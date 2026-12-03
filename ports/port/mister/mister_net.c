@@ -22,7 +22,7 @@ static void wait_ms(int ms) {
 static int waiting(void) {
     HOST_INPUT in = { 0 };
     mister_input_read(&in);
-    mister_net_status(MISTER_NET_CONNECTING, net_ping(), net_code());
+    mister_net_status(MISTER_NET_CONNECTING | (net_other_version() ? MISTER_NET_OTHER : 0), net_ping(), net_code());
     return !mister_input_quit() && !mister_stopping();
 }
 

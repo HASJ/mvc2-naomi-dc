@@ -987,8 +987,16 @@ void Gekko::MessageSystem::OnSyncResponse(NetAddress& addr, NetPacket& pkt)
 
         for (auto& player : *current) {
             if (player->GetStatus() == Connected) {
-                // connected but the remote is still asking ? maybe high packet loss? send a response again
-                should_send++;
+                // connected but the remote is still asking ? maybe high packet loss? send a response again:
+                // to that peer, once a SYNC_MSG_DELAY at most, and to a player only till its inputs come (it is
+                // connected then). Two connected sides answered a late or repeated response back and forth for
+                // good, at every poll.
+                if (player->address.Equals(addr) &&
+                    now - player->stats.last_sent_sync_message >= NetStats::SYNC_MSG_DELAY &&
+                    (i == 1 || _net_player_queue[player->handle].last_added_input < 0)) {
+                    player->stats.last_sent_sync_message = now;
+                    should_send++;
+                }
                 continue;
             }
 

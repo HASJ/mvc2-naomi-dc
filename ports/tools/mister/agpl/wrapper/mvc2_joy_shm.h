@@ -27,12 +27,13 @@ typedef struct {
 	char     unpack_name[32];
 	uint32_t note_serial;
 	char     note[96];
-	uint32_t net_state;              // MVC2_NET_*, and 0x100 delay-based, the delay << 16
+	uint32_t net_state;              // MVC2_NET_*, and 0x100 delay-based, 0x200 another version seen, the delay << 16
 	uint32_t net_ping;               // ms, ~0 unknown
 	char     net_code[24];           // this side's room code, or ""
 } MisterJoyShm;
 
 enum { MVC2_NET_OFF, MVC2_NET_CONNECTING, MVC2_NET_PLAYING, MVC2_NET_OVER };
+#define MVC2_NET_OTHER 0x200         // connecting: another version seen on this network (never which)
 #define MVC2_NET_EXIT 20             // a netplay run's exit: the game started again as it was
 
 #endif

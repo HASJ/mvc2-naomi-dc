@@ -31,6 +31,9 @@
 #include "netplay.h"
 #include "netmenu_sdl.h"
 #endif
+#ifdef MVC2_OSC
+#include "osc.h"
+#endif
 #ifdef _WIN32
 #include "console_win32.h"
 #include "display_win32.h"
@@ -1548,6 +1551,9 @@ int main(int argc, char** argv) {
         menu_open_join(net_link());     /* a mvc2://join/CODE link: the player chooses to join */
     }
 #endif
+#ifdef MVC2_OSC
+    osc_init();
+#endif
     while (!quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -1703,10 +1709,16 @@ int main(int argc, char** argv) {
                 memset(&fl, 0, sizeof fl);
             }
         }
+#ifdef MVC2_OSC
+        osc_update();
+#endif
         if ((frames_left > 0 && --frames_left == 0) || hunt_done) {
             quit = 1;
         }
     }
+#ifdef MVC2_OSC
+    osc_close();
+#endif
     save_window();
 #ifdef MVC2_NETPLAY
     net_report();

@@ -12,6 +12,9 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(__ARM_NEON) && !defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 #include "host_cache.h"
 #include "naomi_host.h"
@@ -254,9 +257,20 @@ static inline __attribute__((always_inline)) void colour(const XFORM* g, const O
 static inline __attribute__((always_inline)) void transform(const XFORM* g, const uint8_t* r, OVTX* o) {
     float x = flt(r), y = flt(r + 4), z = flt(r + 8);
     const float* m = g->m;
+#if defined(__ARM_NEON) && !defined(__aarch64__)
+    /* w, x and y at once, each sum in the same order (the A9's NEON multiply-add rounds the product first, as
+       the VFP's does) */
+    float32x4_t a = vmulq_n_f32(vld1q_f32(m), x);
+    a = vmlaq_n_f32(a, vld1q_f32(m + 4), y);
+    a = vmlaq_n_f32(a, vld1q_f32(m + 8), z);
+    a = vaddq_f32(a, vld1q_f32(m + 12));
+    vst1_f32(&o->w, vget_low_f32(a));
+    vst1q_lane_f32(&o->y, a, 2);
+#else
     o->w = x * m[0] + y * m[4] + z * m[8] + m[12];
     o->x = x * m[1] + y * m[5] + z * m[9] + m[13];
     o->y = x * m[2] + y * m[6] + z * m[10] + m[14];
+#endif
     o->u = flt(r + 24);
     o->v = flt(r + 28);
     if (g->vtxcol) {

@@ -17,8 +17,12 @@ compression.h, session/game_session.h):
 - The first magic a peer gives in a sync request or response is kept; a request with another is not answered (one
   request changed the magic in the middle of a session and stopped it).
 - A sync response from a player that left does not connect it again.
+- A connected side answers a sync response only from that peer, once in 200 ms at most, and from a player only
+  till its inputs come (two connected sides answered a late or repeated response back and forth for good).
 - The session magic comes from std::random_device and the clock, and is never 0 (it was srand(time), rand()).
 - The time in a network check is sent with a random base added (it was the machine's uptime).
 - No printf for a packet that is dropped or can't be read.
+- The advance event says whether a player's input for its frame is a guess (predicted): a session can roll back
+  only to the frame before such a one, so the game keeps only those frames' states.
 - include/private/gekko_types.h: the 32-bit types are int and unsigned int, which newlib's int32_t (long) isn't.
 Built with NDEBUG, so an unknown message type is dropped rather than stopping the game.

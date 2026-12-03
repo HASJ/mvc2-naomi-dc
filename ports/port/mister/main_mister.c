@@ -31,6 +31,9 @@
 #include "snd_drv.h"
 #include "test_mode.h"
 #include "menu_font.h"
+#ifdef MVC2_OSC
+#include "../sdl/osc.h"
+#endif
 #ifdef MVC2_NETPLAY
 #include "net_play.h"
 #endif
@@ -354,10 +357,11 @@ typedef struct {
     uint64_t sum, most, last;
 } SPAN;
 
-enum { T_GAME, T_CPU, T_DRAW, T_OUT, T_SOUND, T_MAKE, T_WAIT, T_FRAME, T_SPANS };
+enum { T_GAME, T_CPU, T_DRAW, T_OUT, T_SOUND, T_MAKE, T_WAIT, T_FRAME, T_OSC, T_SPANS };
 /* cpu: the game's time on its CPU (the rest of game it waited for one); sound: the game's thread's part; make: the
-   sound's own thread's; wait: the game's for it */
-static const char* const span_names[T_SPANS] = { "game", "cpu", "draw", "out", "sound", "make", "wait", "frame" };
+   sound's own thread's; wait: the game's for it; osc: the OSC output's, while it sends */
+static const char* const span_names[T_SPANS] = { "game", "cpu", "draw", "out", "sound", "make", "wait", "frame",
+                                                 "osc" };
 static SPAN spans[T_SPANS];
 static unsigned stat_frames, stat_every;
 static uint64_t present_us, present_cpu, stat_start;
@@ -963,6 +967,9 @@ int main(int argc, char** argv) {
         return pick_why() != PICK_QUIT ? 10 + pick_why() : 1;
     }
     game_priority();
+#ifdef MVC2_OSC
+    osc_init();
+#endif
     GAP gap = { 0 };
     for (;;) {
         uint64_t start, presenting, sounded, cpu, cpu_presenting;
@@ -1048,6 +1055,13 @@ int main(int argc, char** argv) {
         span_add(T_MAKE, mister_audio_make_us);
         span_add(T_WAIT, mister_audio_wait_us - waited);
         span_add(T_GAME, sounded - start - (present_us - presenting));
+#ifdef MVC2_OSC
+        if (osc_on()) {
+            uint64_t sent = span_us();
+            osc_update();
+            span_add(T_OSC, span_us() - sent);
+        }
+#endif
         if (frame_start != 0) {
             span_add(T_FRAME, start - frame_start);
         }
@@ -1082,6 +1096,9 @@ int main(int argc, char** argv) {
 #endif
     mister_save_flush();
     mister_prof_stop();
+#ifdef MVC2_OSC
+    osc_close();
+#endif
     snd_close();
     mister_audio_close();
     mister_gl_exit();
