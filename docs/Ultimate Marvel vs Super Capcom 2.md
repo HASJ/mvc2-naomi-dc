@@ -321,9 +321,20 @@ The mod's movelist generator, calculator, editor and supporting tools now run in
 
 # v0.6.70: Speed and optimization research
 
-Deferred from v0.6.50 on 2026-11-26: it comes after the tools and the move editor are in C.
+Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor were in C. Measured on 2026-12-02 (before) and 2026-12-03 (after) on the same machine; the numbers, the method and what was dropped are in [the design's Baseline and After sections](superpowers/specs/2026-12-01-v0.6.70-speed-design.md) and in Beads `mvc2-naomi-dc-gcw`. The generated pages and the measured rows did not change.
 
-- [/] Speed and optimization research (Beads `mvc2-naomi-dc-gcw`). The serial 59-character baseline and the first two-process comparison are recorded there. The research will profile generation and check byte-for-byte output parity when building character pages in parallel.
+- [x] Timing: `MVC2_TIMING` records how long each step of the editor, the generator and the measure takes, both test runners print each suite's seconds, and `move_editor_bench` loads characters without a window
+- [x] Move editor start-up loads only the character it shows: 3.76 s to 2.47 s
+- [x] Character switch
+  - [x] Recently opened characters are kept, each checked against its files before it is shown again: a switch back takes 0.31 s instead of 1.54 s
+  - [x] The Character and Assists & Timers panels keep the widgets the next character also has: a switch to a new character takes 0.67 s instead of 0.92 s
+  - [x] A kept character keeps its copy of the source files (the source stage)
+  - Dropped: caching the repeated source parses of a load. Measured at under 5% of a switch
+- [x] Measure & Update for one character: 176.6 s to 12.8 s
+  - [x] Only the characters whose inputs changed are generated again (each page has a stamp of the files, folders and values it was built from)
+  - [x] The game runs the measure with sound emulation off (26.3 s to 8.0 s; all 59 characters measured once, every row equal)
+- [x] Tests: both runners run their suites in parallel hidden processes (`tools_c_tests` 601.8 s to 262.6 s, `move_editor_tests` 700.1 s to 358.4 s), and the pages suites build their pages with a parallel generation
+- [x] Full generation builds the pages in 4 processes: 72.8 s to 41.2 s. Charlie's page (character `21`) alone takes 29 s and bounds the run
 
 # v0.7: All characters modified
 - [] Wall/Ground Bounce
