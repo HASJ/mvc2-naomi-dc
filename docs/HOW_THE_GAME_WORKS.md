@@ -903,8 +903,9 @@ counts. In the air the guard takes the air knock-back and `Char_Air_Guard` 2
 
 **If it hit,** the damage is worked out in layers, each a table lookup and a multiply. Most rates are counted in 32nds:
 
-1. The row's `damage`. If the computer threw it, a rate for its level of play is applied (75% at the lowest level, 125%
-   at the highest).
+1. The row's `damage`. If the computer threw it, a rate of 75% is applied, and the computer takes 75% too. The rate
+   tables have a row for each level of play, up to 125%, but they are read by `vs_sys_w->cpu_level`, which nothing sets,
+   so it is always their first row.
 2. Combo scaling, from `dm_hit_rate_tbl`. The first four hits of a combo do full damage, then it steps down, to a half
    by the ninth hit and to almost nothing by the seventeenth. Hyper combos use kinder rows.
 3. The defender's rate (`def_rate_tbl`). This is where characters differ: Ryu takes 32/32, Zangief 28/32, Morrigan
@@ -1125,10 +1126,12 @@ every attack row has a number (`cpu_answer_no`) that picks the computer's answer
 mode is taken, and which of its lists is run, is a draw of `Rnd` against tables of 32 entries. The tables are indexed by
 the level of play, so a stronger computer runs the same lists with better odds.
 
-**The level of play** is `cpu_level_work.level`, 0 to 31 (`src/cpu_level.c`). It follows how well the human is doing:
-the player earns points for every five seconds a fight lasts and for the share of attacks that land, and the level is
-the points in steps of 80. A table caps it, by the DIFFICULTY setting and by which of the eight fights this is, so the
-first opponents can't play at full strength however well you do.
+**The level of play** is `cpu_level_work.level`, 0 to 31 (`src/cpu_level.c`). It rises with the time a fight
+lasts: outside versus mode both sides earn points every five seconds, and the level is the human side's points in steps
+of 80. The routines that would add points for the share of attacks that land (`cpu_level_hit`) and take points away
+(`cpu_level_down`) are never called, so the level doesn't follow how well the human is doing. A table caps it, by the
+DIFFICULTY setting and by which of the eight fights this is, so the first opponents can't play at full strength however
+long a fight lasts.
 
 **One shortcut.** The computer doesn't waggle its stick through special-move motions. The script command `SP_CMD` names
 the move by number, and `com_nml_ck` starts with this:
