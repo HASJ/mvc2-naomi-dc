@@ -1547,8 +1547,18 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
          (!strcmp(name, "shl22_01_set") && m->data->char_id == 0x22 && n->n == 3));
     bool throw_marker = m->preview_throw_air && m->data->char_id == 0x11 &&
         (!strcmp(name,"nage_hit_set") || !strcmp(name,"hit_mark_set"));
-    bool allow_float_call = beam_set || throw_marker || smap_get(&m->hooks->calls, name, NULL) || smap_get(m->funcs, name, NULL);
     bool fx_any_call = m->preview && m->fx && m->fx->cur_file;
+    /* A shot's own constructor called from an effect's code with Float arguments (src/shl36_01.c:117-118
+     * pls36_00_set( ew, x, ew->pos.y, 0x100 ), src/pls36_00.c:19-37): the effect dispatcher runs the set routine
+     * in its own file with the actual arguments, its writes to the caller (w->dir ^= 1) included. */
+    bool fx_spawn = false;
+    if (fx_any_call) {
+        PyReMatch *sm = pyre_match(rr_spawn_re(), name, 0, PYRE_END);
+        fx_spawn = sm != NULL;
+        pyre_match_free(sm);
+    }
+    bool allow_float_call = beam_set || throw_marker || fx_spawn || smap_get(&m->hooks->calls, name, NULL) ||
+        smap_get(m->funcs, name, NULL);
     if (allow_float_call || fx_any_call) {
         CalcVal *args = util_xcalloc(n->n ? n->n : 1, sizeof *args);
         bool has_float_arg = false;

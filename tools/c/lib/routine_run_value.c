@@ -654,6 +654,14 @@ void routine_run_local_set(RrLocal *l, CalcSym name, CalcVal v)
     int64_t t;
     if (v.kind == CV_INT && width_of(l->work->ltypes, base_name(name), &t))
         v = calc_int(routine_run_wrap(v.u.i, routine_run_width_bits(t), routine_run_width_signed(t)));
+    SmapVal pv;
+    if (v.kind == CV_TBL && v.u.tbl->kind == 'p' && l->work->ptypes && smap_get(l->work->ptypes, base_name(name), &pv) &&
+        pv.i == v.u.tbl->bits && !strcmp(base_name(name), name)) {
+        /* an integer pointer member of an effect's own struct keeps the table pointer of its pointee type stored in
+         * it (src/shl28_01.c:14,311,327-330 lw->step_p = &shl28_01_step_tbl[2], p = lw->step_p, lw->step_p = p) */
+        calc_map_set(l->work->local, name, v);
+        return;
+    }
     CalcVal stored = v.kind == CV_INT ? v : calc_none();
     calc_map_set(l->work->local, name, stored);
     /* include/pl_work.h:18-22: keep CHAR_NO union views (.w, .s, .b.grp, .b.no) synced on local structs. A char_no

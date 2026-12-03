@@ -791,15 +791,16 @@ static void test_other_header_1d(const StRows *g)
 {
     test_not_lost_on(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "a name the run does not know");
 }
-/* What stays lost names the exact thing: the frame past pl17_grp27_17's three (data/char_17.c:2510-2514), and a file
- * static whose value earlier play may have changed (src/shl12_00.c:7,177). */
+/* What stays lost names the exact thing: the frame past pl17_grp27_17's three (data/char_17.c:2510-2514). The file
+ * static shl12_00_time is no longer one of them: its only write is its initializer, and its address is kept only in a
+ * pointer the file reads through (src/shl12_00.c:7,165,177-178), so earlier play cannot change it (test_alder_12). */
 static void test_stays_lost_17(const StRows *g)
 {
     test_lost_names(g, "Specials", "Viper Beam (LP)", "pls17_00", "a frame past the end of animation 27:17: 3");
 }
 static void test_stays_lost_12(const StRows *g)
 {
-    test_lost_names(g, "Hypers", "Plasma Field", "shl12_00", "a static the run does not hold: shl12_00_time");
+    test_not_lost_on(g, "Hypers", "Plasma Field", "shl12_00", "shl12_00_time");
 }
 
 /* Rowan, group 3: records over a work's own area. Shuma-Gorath's after-images keep four SHL2D_02_REC in obj_mtx and
@@ -896,6 +897,27 @@ static void test_alder_2f(const StRows *g)
     static const char *const x[] = {"scr_in_x_ck", NULL};
     test_followed(g, "Specials", "Shuriken", "shl2f_00", x);
     test_followed(g, "Assists", "Shuriken (H)", "shl2f_00", x);
+    /* EF_WK( ew )->work[k] = v writes the work's own area (include/effect.h:13-16, src/pls2f_04.c:120,122) */
+    test_not_lost_on(g, "Hypers", "Toki-Rai / Toki-Hyo / Toki-En (P / LK / HK)", "pls2f_04", "EF_WK");
+}
+/* A shot's constructor called from an effect's code with Float arguments runs (src/shl36_01.c:117-118,
+ * src/pls36_00.c:19-37): Gauntlet Reality's lightning and its sparks are followed to their free. */
+static void test_alder_36(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Gauntlet Reality", "shl36_01", 2);
+    test_all_freed(g, "Hypers", "Gauntlet Reality", "pls36_00", 100);
+}
+/* A file static whose only write is its initializer holds it (src/shl12_00.c:7,177-178 shl12_00_time = 20, read
+ * through *tp): the Plasma Field and its parts are followed to their free. */
+static void test_alder_12(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Plasma Field", "shl12_00", 15);
+}
+/* An integer pointer member of the own struct keeps the table pointer stored in it (src/shl28_01.c:14,311,327-330
+ * lw->step_p): Cajun Explosion's kind 3 walks its steps. */
+static void test_alder_28(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Cajun Explosion", "shl28_01", "a dereference the run does not read");
 }
 
 void suite_shot_tracks(void)
@@ -1052,5 +1074,11 @@ void suite_shot_tracks(void)
     if (rows_open(&alder, 0x25)) test_alder_25(&alder);
     rows_close(&alder);
     if (rows_open(&alder, 0x2f)) test_alder_2f(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x36)) test_alder_36(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x12)) test_alder_12(&alder);
+    rows_close(&alder);
+    if (rows_open(&alder, 0x28)) test_alder_28(&alder);
     rows_close(&alder);
 }

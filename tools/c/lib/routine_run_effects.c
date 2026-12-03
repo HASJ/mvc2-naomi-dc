@@ -1088,6 +1088,33 @@ const RrxFile *routine_run_effects_file(const char *stem)
         pyre_match_free(m);
     }
     pyre_iter_free(it);
+    /* An integer pointer member of the file's own struct (src/shl28_01.c:14 `Sint16 *step_p ;`), which may hold a
+     * pointer into an integer table (:311 lw->step_p = &shl28_01_step_tbl[2]). A name declared twice with different
+     * pointee types, or also as another member, is left out. */
+    smap_init(&f->ptypes);
+    {
+        StrMap clash;
+        smap_init(&clash);
+        it = pyre_finditer(pyre_cached("^\\s*([SU]int(?:8|16|32))\\s*\\*\\s*(\\w+)\\s*;", PYRE_M), text, 0, PYRE_END);
+        while ((m = pyre_iter_next(it)) != NULL) {
+            char *ty = pyre_m_group(m, 1), *name = pyre_m_group(m, 2);
+            int bits = atoi(ty + 4), type = ty[0] == 'U' ? -bits : bits;
+            SmapVal pv;
+            if (smap_get(&f->ltypes, name, NULL) || smap_get(&f->ftypes, name, NULL) || smap_get(&f->vtypes, name, NULL) ||
+                (smap_get(&f->ptypes, name, &pv) && pv.i != type))
+                smap_set(&clash, name, smap_val_i(1));
+            else
+                smap_set(&f->ptypes, name, smap_val_i(type));
+            free(ty);
+            free(name);
+            pyre_match_free(m);
+        }
+        pyre_iter_free(it);
+        size_t ci = 0;
+        const char *ck;
+        while (smap_next(&clash, &ci, &ck, NULL)) smap_del(&f->ptypes, ck);
+        smap_free(&clash);
+    }
 
     m = pyre_search(re_atck_flag_write(), text, 0, PYRE_END);
     f->attacks = m != NULL;
@@ -1557,6 +1584,8 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         wfx->own->ftypes = &f->ftypes;
         /* A VEC3 member (src/shl16_01.c:22 aim_pos, copied whole at :110) holds three floats. */
         wfx->own->vtypes = &f->vtypes;
+        /* An integer pointer member (src/shl28_01.c:14 step_p) holds the table pointer stored in it. */
+        wfx->own->ptypes = &f->ptypes;
     }
     if (rocket) {
         calc_map_set(wfx->own->local,calc_sym("cnt"),calc_int(0));
@@ -1583,8 +1612,16 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
 static RrStatus rrx_efwk_get(RrMachine *m, void *self, CalcSym name, CalcVal *out)
 {
     RrxEfWk *ef = self;
+    int k = -1;
+    char c1 = 0, c2 = 0;
     if (!strcmp(name, "work")) {
         *out = routine_run_val_local(routine_run_local_new(m->arena, ef->w->fx->own));
+    } else if (m->preview && ef->w && ef->w->fx && ef->w->fx->own && sscanf(name, "work[%d%c%c", &k, &c1, &c2) == 2 &&
+               c1 == ']' && k >= 0 && k < 4) {
+        /* EF_WK( w )->work[k] read back: what rrx_efwk_set kept there (src/pls2f_04.c:120 writes work[3], :147 reads
+         * it); a slot nothing wrote is not held. */
+        RrLocal l = {ef->w->fx->own};
+        *out = routine_run_local_get(&l, name);
     } else {
         *out = calc_none();
     }
@@ -1593,10 +1630,18 @@ static RrStatus rrx_efwk_get(RrMachine *m, void *self, CalcSym name, CalcVal *ou
 
 static RrStatus rrx_efwk_set(RrMachine *m, void *self, CalcSym name, CalcVal v)
 {
-    (void)m;
-    (void)self;
-    (void)name;
-    (void)v;
+    RrxEfWk *ef = self;
+    int k = -1;
+    char c1 = 0, c2 = 0;
+    /* EF_WK( w )->work[k] = v: EF_LOCAL_W is Sint32 work[4] over obj_flag (include/effect.h:13-16), the same own area
+     * rrx_efwk_get reads EF_WK( w )->work from (src/pls2f_04.c:120,122 writes work[3] and work[2], :128,151 read
+     * them). An integer is kept as the Sint32 C stores. */
+    if (m->preview && ef->w && ef->w->fx && ef->w->fx->own && sscanf(name, "work[%d%c%c", &k, &c1, &c2) == 2 &&
+        c1 == ']' && k >= 0 && k < 4) {
+        RrLocal l = {ef->w->fx->own};
+        routine_run_local_set(&l, name, v.kind == CV_INT ? calc_int(routine_run_wrap(v.u.i, 32, true)) : calc_none());
+        return RS_OK;
+    }
     return rr_unknown("a write to EF_WK( w ) itself");
 }
 
@@ -1887,6 +1932,82 @@ bool rrx_stopped(const RrMachine *m)
 
 /* ---- _in_file, _sync_master, _refresh, _lose ---- */
 
+static size_t rrx_count(const char *pat, const char *text)
+{
+    PyReFindall r = pyre_findall(pyre_cached(pat, 0), text, 0, PYRE_END);
+    size_t n = r.n;
+    pyre_findall_free(&r);
+    return n;
+}
+
+/* A file static of an integer type whose only write is its constant initializer holds that value: C gives it the
+ * value at load, and a static is reached only from its own file. Every other use of it is a read, or keeps its address
+ * in a pointer the file only reads through (src/shl12_00.c:7,165,177-178: shl12_00_time = 20, ew->timer0 = *tp). */
+static CalcVal rrx_static_initial(const RrxFile *f, CalcSym name)
+{
+    CalcVal out = calc_none();
+    if (!f->stripped || !name) return out;
+    const char *s = f->stripped;
+    char *esc = pyre_escape(name);
+    StrBuf p;
+    sb_init(&p);
+    sb_printf(&p, "^[ \\t]*static[ \\t]+(?:const[ \\t]+)?([SU]int(?:8|16|32))[ \\t]+%s[ \\t]*=[ \\t]*"
+                  "(-?(?:0x[0-9a-fA-F]+|\\d+))[ \\t]*;", esc);
+    PyReMatch *dm = pyre_search(pyre_cached(p.s, PYRE_M), s, 0, PYRE_END);
+    bool ok = dm != NULL;
+    sb_clear(&p);
+    sb_printf(&p, "(?<![\\w.>])%s\\s*(?:[-+*/%%|&^]|<<|>>)?=(?!=)", esc);
+    if (ok) ok = rrx_count(p.s, s) == 1; /* the initializer alone */
+    sb_clear(&p);
+    sb_printf(&p, "(?:\\+\\+|--)\\s*%s\\b|(?<![\\w.>])%s\\s*(?:\\+\\+|--)", esc, esc);
+    if (ok) ok = rrx_count(p.s, s) == 0;
+    sb_clear(&p);
+    sb_printf(&p, "&\\s*\\(?\\s*%s\\b", esc);
+    size_t addrs = ok ? rrx_count(p.s, s) : 0;
+    if (ok && addrs) {
+        /* each &name is `P = &name ;`, and P is only declared, set so, or read as *P */
+        sb_clear(&p);
+        sb_printf(&p, "(?<![\\w.>])(\\w+)\\s*=\\s*&\\s*%s\\s*;", esc);
+        PyReIter *it = pyre_finditer(pyre_cached(p.s, 0), s, 0, PYRE_END);
+        PyReMatch *mm;
+        size_t kept = 0;
+        while ((mm = pyre_iter_next(it)) != NULL) {
+            char *ptr = pyre_m_group(mm, 1);
+            char *pe = pyre_escape(ptr);
+            StrBuf q;
+            sb_init(&q);
+            sb_printf(&q, "(?<![\\w.>])%s\\b", pe);
+            size_t all = rrx_count(q.s, s);
+            sb_clear(&q);
+            sb_printf(&q, "(?<![\\w.>])%s\\s*=\\s*&\\s*%s\\s*;", pe, esc);
+            size_t sets = rrx_count(q.s, s);
+            sb_clear(&q);
+            sb_printf(&q, "(?<![\\w.>&])(?<!\\+\\+)(?<!--)\\*\\s*%s\\b(?!\\s*(?:[-+*/%%|&^]|<<|>>)?=(?!=))"
+                          "(?!\\s*(?:\\+\\+|--))(?!\\s*\\[)", pe);
+            size_t derefs = rrx_count(q.s, s);
+            if (all != sets + derefs) ok = false;
+            sb_free(&q);
+            free(pe);
+            free(ptr);
+            pyre_match_free(mm);
+            kept++;
+        }
+        pyre_iter_free(it);
+        if (kept != addrs) ok = false;
+    }
+    if (ok) {
+        char *ty = pyre_m_group(dm, 1), *v = pyre_m_group(dm, 2);
+        int bits = atoi(ty + 4);
+        out = calc_int(routine_run_wrap((int64_t)strtoll(v, NULL, 0), bits, ty[0] == 'S'));
+        free(ty);
+        free(v);
+    }
+    pyre_match_free(dm);
+    sb_free(&p);
+    free(esc);
+    return out;
+}
+
 RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,
                           size_t n, CalcVal *out)
 {
@@ -1919,7 +2040,8 @@ RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *wor
         size_t it = 0;
         CalcSym k;
         statics = calc_map_new();
-        while (calc_set_next(f->statics, &it, &k)) calc_map_set(statics, k, calc_none());
+        while (calc_set_next(f->statics, &it, &k))
+            calc_map_set(statics, k, m->preview ? rrx_static_initial(f, k) : calc_none());
         smap_set(&fx->statics, f->stem, smap_val_p(statics));
     }
 

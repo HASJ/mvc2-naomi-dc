@@ -61,6 +61,8 @@ typedef struct RrxFile {
     StrMap ltypes;          /* member -> ROUTINE_RUN_WIDTH */
     StrMap ftypes;          /* a Float member (or Float array) of the file's structs that no integer member shares the name of */
     StrMap vtypes;          /* a VEC3 member (not an array) of the file's structs that no other member shares the name of */
+    StrMap ptypes;          /* an integer pointer member (`Sint16 *step_p ;`) that no other member shares the name of: its
+                             * pointee type as bits, negative when unsigned */
     bool attacks;
     StrMap defines;         /* name -> int64_t */
     bool anchored;

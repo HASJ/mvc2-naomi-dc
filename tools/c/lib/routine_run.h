@@ -399,6 +399,7 @@ struct RrWork {
     bool zero_default;    /* _Zero: a missing field reads 0 through get (an effect work) */
     const StrMap *ftypes; /* an effect's own work in a preview: its file's Float members and arrays, held as floats */
     const StrMap *vtypes; /* an effect's own work in a preview: its file's VEC3 members, held as "<name>.x/.y/.z" floats */
+    const StrMap *ptypes; /* an effect's own work in a preview: its file's integer pointer members, by pointee type */
     const RrWorkOps *ops; /* NULL for a plain work */
     RrxWorkFx *fx;
 };
