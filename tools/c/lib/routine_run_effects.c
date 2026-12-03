@@ -1867,7 +1867,9 @@ RrxFx *rrx_fx(RrMachine *m)
     if (!m->fx) {
         RrxFx *fx = calc_arena_alloc(m->arena, sizeof *fx);
         fx->lost = calc_set_new();
-        fx->base_foreign = m->fighter->foreign;
+        /* The whole lexical set (routine_run_machine.c's start value): the round start may have narrowed the
+         * fighter's set before the move's first effect (routine_run_round.c), not what the move's effects write. */
+        fx->base_foreign = routine_run_foreign_lw_writes((int)m->data->char_id);
         fx->base_consts = m->consts;
         smap_init(&fx->consts);
         smap_init(&fx->statics);

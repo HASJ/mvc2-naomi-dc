@@ -1388,6 +1388,9 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
                     m->preview_cam_fixed = m->preview_assist;
                     m->preview_cam_x_mode = 0;
                     m->preview_cam_y_mode = 0;
+                    /* The same round start holds the fighter's own state (routine_run_round.c); an assist's partner
+                     * comes in by pl_tlocal_init and the call-in (src/pl_team.c:477,608), not by round start. */
+                    if (!m->preview_assist) rr_round_start_setup(m);
                     if (preview_char_size_top(m->preview_source_root, data->char_id, &self_top)) {
                         m->preview_cam_self_top = self_top;
                         m->preview_cam_eye_y = 95.0f;

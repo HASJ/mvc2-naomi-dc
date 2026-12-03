@@ -12,6 +12,9 @@
 /* _header_types(name): member name -> ROUTINE_RUN_WIDTH of include/<name>, cached for the process ({} for a missing
  * file). */
 const StrMap *rr_header_types(const char *name);
+/* routine_run_round.c: called with the round-start fight camera, before the first tick: the fighter's fields and tlocal
+ * members of the round-start table that the run does not hold yet are given their round-start values. */
+void rr_round_start_setup(RrMachine *m);
 PyRe *rr_member_re(void);
 PyRe *rr_ident_call_re(void); /* _IDENT_CALL_RE */
 /* _reach(funcs, name, memo): memo is name -> CalcSet * (owned by the memo; free them with rr_reach_memo_free). */

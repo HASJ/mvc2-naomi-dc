@@ -824,6 +824,24 @@ static void test_stays_lost_38(const StRows *g)
     test_lost_names(g, "Hypers", "Captain Sword", "shl38_02",
                     "an index past the end of the float table shl38_02_head_tbl: 510 of 36");
 }
+/* The round start (routine_run_round.c): the fighter's own state a first action of the round reads. PL35_LOCAL_W.shot_no
+ * is 0 (src/pl_sub.c:408,433-436; src/shl35_04.c:1887), speed_up_flag is 0 (src/pl_sub.c:354, src/pl_main.c:285-288;
+ * src/shl09_00.c:188) and PL13_LOCAL_W.mille_shot_flag is 0 (src/shl13_00.c:646,790). */
+static void test_round_start_35(const StRows *g)
+{
+    static const char *const sn[] = {"pl_lw->shot_no != lw->shot_no", NULL};
+    test_followed(g, "Normals", "Stand HK", "shl35_04", sn);
+    test_not_lost_on(g, "Normals", "Stand HP", "shl35_04", "shot_no");
+}
+static void test_round_start_09(const StRows *g)
+{
+    static const char *const su[] = {"speed_up_flag", NULL};
+    test_followed(g, "Normals", "Crouch HP", "shl09_00", su);
+}
+static void test_round_start_13(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Fantome (LK)", "shl13_00", "mille_shot_flag");
+}
 
 void suite_shot_tracks(void)
 {
@@ -873,6 +891,12 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x17)) test_stays_lost_17_assist(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x38)) test_stays_lost_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_round_start_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x09)) test_round_start_09(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x13)) test_round_start_13(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
