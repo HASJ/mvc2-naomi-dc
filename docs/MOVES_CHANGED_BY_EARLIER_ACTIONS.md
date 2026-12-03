@@ -1,0 +1,60 @@
+# Moves that change with earlier actions
+
+Some moves, or the shots they spawn, read a value that the fighter's earlier actions in the round have changed: a counter of shots already out, a power taken from the opponent, an install that is still running. The move then does something different from what it does as the first action of a round.
+
+The move editor's ordinary preview shows a move as the fighter's first action of a round, against a still opponent, so it shows only the round-start version of these moves (user ruling, 2026-12-03: round start is enough for now). The values and the game source that sets each are in `tools/c/lib/routine_run_round.c`.
+
+This file lists every such move found so far, so that the other versions can be added to the preview later. When a new one comes up, add a row.
+
+## Shown in its round-start version
+
+| Character | Move or shot | Value it reads | What changes the value | The preview shows |
+|---|---|---|---|---|
+| Wolverine (07) | the shot of Berserker Barrage X (`shl07_00_init`, `src/shl07_00.c:64`) | `pl_w->type` | the special barrage (`src/s_pl07.c:1906-1924`); escape and win (`src/pl_act.c:531,545,1687`) | `type` 0 |
+| Iceman (09) | `shl09_00_move` (`src/shl09_00.c:188`) | `pl_w->speed_up_flag`, made every frame from `speed_up_timer` and `speed_plus_timer` (`src/pl_main.c:285-288`) | a speed-up set in a character's own file (`src/s_pl07.c:2714-2715`, `src/s_pl0a.c:364`, `src/s_pl31.c:1539`, `src/s_pl39.c:2682`) | no speed-up |
+| Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:121`), and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers `tlocal[11..19]` (`include/pl0a_def.h:35-58`) | the drains and the Dive Punch (`src/s_pl0a.c:1397-1452,2283-2310`), the catches that take a power (`:1432-1433,2041-2042`, `power_set` `:3410-3514`) | no power taken |
+| Ruby Heart (13) | the Fantome effects (`src/shl13_00.c:790,863,2837`) | `mille_shot_flag` (`include/pl13_def.h:52`) | Mille Fantomes sets it (`src/shl13_00.c:632-646`) and clears it at its end (`:2628-2658`) | Fantome without Mille Fantomes running |
+| Dhalsim (25) | `shl25_04_init` (`src/shl25_04.c:75,106`) | `flame_no` (`include/pl25_def.h:12`) | Yoga Inferno (`src/s_pl25.c:1849-1850`) | `flame_no` 0 |
+| Silver Samurai (2f) | every move the element changes: see "Silver Samurai's element" below | `elem` (`include/pl2f_def.h`) | a Toki hyper combo sets it (`src/s_pl2f.c:1680`); it returns to 0 when the element runs out (`src/s_pl2f.c:361,373-376`) | no element |
+| Blackheart (35) | `shl35_04` (`src/shl35_04.c:1628,1887`) | `shot_no` (`include/pl35_def.h:54`), compared with the shot's own copy | `shot_init` of the heavy normals counts it (`src/s_pl35.c:1963-1967`) | the first shot of the round |
+| every character | a shot that reads the fighter's `alpha` | `pl_w->alpha` | round start sets 1 (`src/pl_sub.c:213,311,401`) | the fighter fully opaque |
+
+## Silver Samurai's element
+
+`elem` is 0 with no element, 1 with lightning (Toki-Rai), 2 with ice (Toki-Hyo) and 3 with fire (Toki-En) (`raimei_tbl`, `src/s_pl2f.c:185`). It changes more than the attacks' properties: several moves play another animation or become another move. The preview shows all of them with no element.
+
+| Move | What the element changes | Source |
+|---|---|---|
+| Shuriken (ground, air) | his own animation: `Char_Special` row 56 or 60 plus `elem` | `src/s_pl2f.c:904,931` |
+| Shuriken's shot (`shl2f_00`) | not its animation (always 21:2), but its speed (lightning 1.5 times, fire divided by 0.75), its time out (ice 4 times), its number of hits and its attack number | `src/shl2f_00.c:88-112` |
+| Hyakuretsutou | its animation, by element and strength (`rapid_char_tbl`), and its attack number | `src/s_pl2f.c:1070-1094,1108` |
+| Running Hyakuretsutou (`sp_dash_move`) | its attack number | `src/s_pl2f.c:1368-1371` |
+| Raimeiken (236+KK) | the move itself: Hyougaken with ice, Homuraken with fire | `src/s_pl2f.c:185-193,351` |
+| Cho-Shuriken | in the air only with lightning | `src/s_pl2f.c:164-175` |
+| Jumping normals | with lightning they use the super jump's table | `src/s_pl2f.c:442-457,480` |
+| The launcher (`pl2f_upper`) | attack number 93 instead of 61 with fire | `src/s_pl2f.c:698-699` |
+
+## The fighter's place in the team
+
+These do not come from an earlier move but from a tag or an assist call. The ordinary preview shows the fighter on point and in the fight; an assist's preview does not use these values.
+
+| Character | Move or shot | Value it reads | The preview shows |
+|---|---|---|---|
+| Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:98`) | the owner's `be_flag` (`include/pl_work.h:39`) | 1, in the fight |
+| Jill (11) | `shl11_01_a_move` (`src/shl11_01.c:164`) | `pl_w->team_no` (`include/pl_work.h:371`) | 0, on point |
+| B.B. Hood (1f) | Apple for You's scrap (`shl1f_03_scrap_move`, `src/shl1f_03.c:298`) | `pl_w->team_no` | 0, on point |
+
+## Not shown yet
+
+The preview still loses these shots, because the value has no round-start rule yet.
+
+| Character | Move or shot | Value it reads | What changes the value |
+|---|---|---|---|
+| Morrigan (03) | Diagonal Soul Fist (LP), (HP) (`shl03_00_flag_free`, `src/shl03_00.c:83-86`) | `shot_flag` and `shot_gen` (`include/pl03_def.h:122,126`): one Soul Fist may be out at a time (`src/s_pl03.c:227,247,307`) | each Soul Fist sets the flag (`src/s_pl03.c:1726,1775,2088`); `src/s_pl03.c:1871-1872` clears it and counts `shot_gen` |
+| Jill (11) | Zombie Escape (HK) (`shl11_01_c_fly`, `src/shl11_01.c:732`) | `voice_timer` of the shot's shared work | counted down by the shot itself; set to 180 when it reaches 0 |
+| Cable (17) | Viper Beam as an assist (`shl17_00_curve`, `src/shl17_00.c:281`) | `beam_lv[0]`, the beam's level | `beam_lv_ck` raises and lowers it (`src/s_pl17.c:1811-1826`); `src/s_pl17.c:142,188` clear it, and an assist returns before the checks that clear it |
+
+## Adding a move
+
+1. Add a row to the table that fits: the character with its id, the move or shot with the routine and line that reads the value, the value, what changes it, and what the preview shows.
+2. If the preview should show the round-start version, add the value to `rr_round_table` in `tools/c/lib/routine_run_round.c` with the game source that sets it at round start.
