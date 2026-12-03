@@ -246,6 +246,27 @@ static bool stand_pose(RrMachine *m, RrWork *f, int id, bool hb, int64_t wb, int
     return true;
 }
 
+/* fly_flag or sjump_flag at the end call into *v. A preview's move is the fighter's first action of the round, made on
+ * the ground or in the air from a normal jump (routine_run_round.c, the head comment): round start clears both
+ * (pl_work_init's memset of 0x238 bytes from act_st at 0x1d0, src/pl_sub.c:354; sjump_flag at 0x1fc and fly_flag at
+ * 0x201, include/pl_work.h:217,222), act_jump clears sjump_flag again (src/pl_act.c:1373) and its fall (act_jump_air,
+ * src/pl_main.c:548-567) writes neither. sjump_flag is set by a super jump (act_sjump, src/pl_act.c:1543), a recovery
+ * or a tag (src/pl_act.c:1585, src/pl_main.c:1449,1865) and a hit (src/pl_main.c:2012,2376), fly_flag only by a
+ * flight's own routine (src/s_pl0f.c:2076, src/s_pl1c.c:3211, src/s_pl1d.c:3113, src/s_pl25.c:2265,
+ * src/s_pl26.c:2655, src/s_pl2a.c:1156, src/s_pl2e.c:1829, src/s_pl33.c:1668): none of them comes before such a
+ * move. So a flag the move's own run did not write (the run holds no value and has not made it unknown) is 0 at the end
+ * call. Only for the tail: the move's run itself is left as it is. Not for an assist, which comes in by its own action
+ * (act_change_assist, src/pl_main.c:1652-1696), or Strider's wall action, which starts from his wall cling. */
+static bool start_flag(const RrMachine *m, const RrWork *f, const char *name, int64_t *v)
+{
+    CalcSym s = calc_sym(name);
+    if (rrv_get_int(f, name, v)) return true;
+    if (m->preview_assist || m->preview_wall_action || calc_set_has(f->poisoned, s) || calc_map_get(f->fields, s, NULL))
+        return false;
+    *v = 0;
+    return true;
+}
+
 /* The ground end call (see the top). */
 static void ground_end(RrMachine *m, RrTailField *fs)
 {
@@ -262,7 +283,7 @@ static void ground_end(RrMachine *m, RrTailField *fs)
     int id = m->data->char_id;
 
     /* src/pl_act.c:54-57: a flight's N_FLY is not modelled. */
-    if (!rrv_get_int(f, "fly_flag", &fly) || fly) {
+    if (!start_flag(m, f, "fly_flag", &fly) || fly) {
         for (size_t i = 0; i < N_AFTER; i++)
             field_set(&fs[i], 0, 0, fly ? "pl_stand_ret starts the flight's N_FLY (src/pl_act.c:54-57), not modelled"
                                          : "pl_stand_ret's fly_flag is unknown (src/pl_act.c:54)");
@@ -481,9 +502,9 @@ static void air_end(RrMachine *m, RrTail *t)
     /* pl_jump_ret2 (src/pl_act.c:99-109): a flight's N_FLY is not modelled; with sjump_flag it goes on into
      * pl_sjump_ret. */
     if (!sjump) {
-        if (!rrv_get_int(f, "fly_flag", &fly)) stop = "pl_jump_ret2's fly_flag is unknown (src/pl_act.c:102)";
+        if (!start_flag(m, f, "fly_flag", &fly)) stop = "pl_jump_ret2's fly_flag is unknown (src/pl_act.c:102)";
         else if (fly) stop = "pl_jump_ret2 starts the flight's N_FLY (src/pl_act.c:102), not modelled";
-        else if (!rrv_get_int(f, "sjump_flag", &sj)) stop = "pl_jump_ret2's sjump_flag is unknown (src/pl_act.c:103)";
+        else if (!start_flag(m, f, "sjump_flag", &sj)) stop = "pl_jump_ret2's sjump_flag is unknown (src/pl_act.c:103)";
         else sjump = sj != 0;
     }
     /* pl_jump_ret's pl_dir_set (src/pl_act.c:92, :570-579) against the still opponent: a turn is not modelled. */
@@ -503,7 +524,7 @@ static void air_end(RrMachine *m, RrTail *t)
      * (src/pl_act.c:1102-1105), and act_land, N_TURN and N_STAND do not move it. A flight's N_FLY (pl_jump_ret2,
      * src/pl_act.c:102; pl_sjump_ret does not look at fly_flag, :114-120) is not modelled, and the character's main
      * may write pos.x. */
-    if (call != RR_END_SJUMP_RET && !(rrv_get_int(f, "fly_flag", &fly) && !fly)) {
+    if (call != RR_END_SJUMP_RET && !(start_flag(m, f, "fly_flag", &fly) && !fly)) {
         x_lost = true;
         x_why = "pl_jump_ret2 may start the flight's N_FLY, which is not modelled (src/pl_act.c:102)";
     } else if (main_writes_float(m, "pos.x")) {
@@ -513,6 +534,10 @@ static void air_end(RrMachine *m, RrTail *t)
         x_lost = !(rrv_get_float(m, f, "spd.x", &sx) && sx == 0.0f);
         x_why = "pl_jump_move moves pos.x by spd.x, which is not held at 0 (src/pl_sub.c:898-917)";
     }
+    /* fly_flag 0 at the end call stays: no air end call, fall, landing or stand sets it (src/pl_act.c:88-137,
+     * 1100-1121,1314-1345, src/pl_main.c:548-583), only a flight's own routine (start_flag), unless the main may. */
+    if (start_flag(m, f, "fly_flag", &fly) && !fly && !main_may_write(m, "fly_flag", &scanned, &calls_act, &calls_char))
+        field_set(&fs[12], RRX_TAIL_LIMIT, 0, NULL);
     fl->on = true;
     fl->a = a;
     if (stop) {

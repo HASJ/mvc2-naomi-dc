@@ -981,9 +981,10 @@ static void test_tail_air_35(const StRows *g)
     test_all_freed(g, "Normals", "Jump MP", "shl35_04", 1);
 }
 /* What the air tail does not hold is lost with its cause: Beat Plane's fighter falls with spd.x not 0, so act_land's
- * pl_turn_ck (src/pl_main.c:576) has no pos.x; Moonsault Slash ends in pl_jump_ret2 with fly_flag unknown
- * (src/pl_act.c:102); Guile's air Somersault Kick falls with spd.x not 0, so the camera, which follows the fighter's
- * pos.x (scr_x_normal, src/scr.c:842-867), is unknown to its scr_in_x_ck (src/shl02_06.c:99). */
+ * pl_turn_ck (src/pl_main.c:576) has no pos.x; Moonsault Slash ends in pl_jump_ret2, whose jump_ret_set picks the pose
+ * by jump_dir, the direction of the jump before the move, which the player's stick picks (src/pl_act.c:131-133,
+ * 1380-1383); Guile's air Somersault Kick falls with spd.x not 0, so the camera, which follows the fighter's pos.x
+ * (scr_x_normal, src/scr.c:842-867), is unknown to its scr_in_x_ck (src/shl02_06.c:99). */
 static void test_tail_air_lost_02(const StRows *g)
 {
     test_lost_names(g, "Specials", "Somersault Kick (air) (HK)", "shl02_06", "the camera follows the fighter's pos.x");
@@ -994,7 +995,41 @@ static void test_tail_air_lost_1c(const StRows *g)
 }
 static void test_tail_air_lost_21(const StRows *g)
 {
-    test_lost_names(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "pl_jump_ret2's fly_flag is unknown");
+    test_lost_names(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "jump_ret_set's pose depends on jump_dir");
+}
+
+/* Briar: the fighter after an air end call. At least min_n tracks of the stem end with want_end, and none is lost on
+ * why_part. */
+static void test_briar_ends(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                            RrShotEnd want_end, size_t min_n, const char *why_part)
+{
+    const EdMove *m = rows_find(g, category, label);
+    size_t n = 0;
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        if (s->end == want_end) n++;
+        if (s->end == RR_SHOT_LOST && s->why && strstr(s->why, why_part)) {
+            fprintf(stderr, "shot_tracks: %s %s: %s lost: %s\n", category, label, s->stem, s->why);
+            CHECK(false);
+        }
+    }
+    if (n < min_n) fprintf(stderr, "shot_tracks: %s %s: %zu %s tracks end %d, want %zu\n", category, label, n,
+                           stem_prefix, (int)want_end, min_n);
+    CHECK(n >= min_n);
+    move_preview_free(&p);
+}
+
+/* Armageddon's pl_air_set from the ground clears sjump_flag (src/pl_act.c:1199-1209), so its pl_jump_ret2 goes to
+ * N_JUMP_AIR (src/pl_act.c:103-107) and the side shots, which wait for the fighter to leave N_SUPER
+ * (src/shl35_02.c:336), are followed until they are freed. */
+static void test_briar_air_set_35(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Armageddon", "shl35_02", RR_SHOT_FREED, 2, "sjump_flag is unknown");
 }
 
 void suite_shot_tracks(void)
@@ -1185,5 +1220,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x21)) test_tail_air_lost_21(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x02)) test_tail_air_lost_02(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_briar_air_set_35(&p2);
     rows_close(&p2);
 }

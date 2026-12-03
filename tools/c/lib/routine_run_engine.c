@@ -9,6 +9,7 @@
 #include "input_log.h"
 #include "routine_run.h"
 #include "routine_run_priv.h"
+#include "routine_run_victim.h"
 
 StrList rr_split_semicolons(const char *text)
 {
@@ -376,13 +377,28 @@ RrStatus rr_c_sp_ok_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVa
     return rr_unknown("sp_ok_ck outside N_SUPER / non-hit N_SPECIAL");
 }
 
+/* pl_air_set (src/pl_act.c:1199-1209): in the air already it returns (:1201); from another stance it sets STANCE_AIR
+ * and clears sjump_flag, hop_stop_cnt, jump_com_cnt, jump_dash_cnt and air_jump_cnt, and gives jump_atk_cnt JATK_ONE
+ * (0x11, include/pl_work.h:617). A stance the run holds as the ground (stand or crouch, routine_run_val_ground) is not
+ * STANCE_AIR either way. With the stance unknown only pl_stance is written: the other fields may be the call's or the
+ * ones before it. */
 RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
+    CalcSym st = calc_sym("pl_stance");
+    CalcVal v = calc_set_has(w->poisoned, st) ? calc_none() : routine_run_work_get(w, st);
     (void)self;
     (void)m;
     (void)args;
     (void)n;
-    calc_map_set(w->fields, calc_sym("pl_stance"), calc_int(2));
     *out = calc_none();
+    if (v.kind == CV_INT && v.u.i == ROUTINE_RUN_STANCE_AIR) return RS_OK;
+    if (v.kind == CV_GROUND || v.kind == CV_INT) {
+        static const char *const zero[] = {"sjump_flag", "hop_stop_cnt", "jump_com_cnt", "jump_dash_cnt", "air_jump_cnt"};
+        for (size_t i = 0; i < sizeof zero / sizeof zero[0]; i++) rrv_put_int(w, zero[i], 0);
+        rrv_put_int(w, "jump_atk_cnt", 0x11);
+        rrv_put_int(w, "pl_stance", ROUTINE_RUN_STANCE_AIR);
+        return RS_OK;
+    }
+    calc_map_set(w->fields, st, calc_int(ROUTINE_RUN_STANCE_AIR));
     return RS_OK;
 }
