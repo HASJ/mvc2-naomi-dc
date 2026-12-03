@@ -4,7 +4,9 @@
  * which has its own tail, does not get the general one. With the fighter at its round-start x, the
  * Shinkuu Hadouken beam has a horizontal position on every tick. Cyclops's beams (Super Optic Blast, Optic Sweep,
  * Mega Optic Blast) and Morrigan's Finishing Shower each have a shot followed to its free with its animation rows, and
- * none of their shots is lost for a reason the runner now models. */
+ * none of their shots is lost for a reason the runner now models. So do Gambit's Kinetic Card (its copy macro, and a
+ * Sint8 local that wraps), Sonic Boom of character 21 (a loop on a Sint8 local) and Stand MP of character 35
+ * (SHL35_04_LW over EF_WK( w )->work). */
 #include "move_preview.h"
 #include "routine_run_effects.h"
 #include "editor_data.h"
@@ -208,7 +210,11 @@ static void test_cyclops(const StRows *g)
                                        "argument the run does not hold: row", NULL};
     test_followed(g, "Hypers", "Super Optic Blast", "shl06_01", beam);
     test_followed(g, "Specials", "Optic Sweep", "shl06_01", beam);
-    test_followed(g, "Hypers", "Mega Optic Blast", "shl06_02", beam);
+    /* shl06_02: the head freed with its rows needs the fighter's beam_st (shl06_02.c:167); a piece may still stop at
+     * char_set:343 when the work it copies beam_st from (a lost neighbour's link) is not held. */
+    static const char *const mega[] = {"a dereference the run does not read", "SHL06_01_LW",
+                                       "argument the run does not hold: row", NULL};
+    test_followed(g, "Hypers", "Mega Optic Blast", "shl06_02", mega);
 }
 
 static void test_morrigan(const StRows *g)
@@ -217,8 +223,36 @@ static void test_morrigan(const StRows *g)
     test_followed(g, "Hypers", "Finishing Shower", "shl03_01", shower);
 }
 
+/* Step 2: a file's copy macros, the Sint8 locals of effect code and the EF_WK( w )->work accessor. */
+static void test_gambit(const StRows *g)
+{
+    static const char *const card[] = {"_COPY", "too many statements", NULL};
+    test_followed(g, "Specials", "Kinetic Card (LP)", "shl28_00", card);
+}
+
+static void test_sonic(const StRows *g)
+{
+    static const char *const boom[] = {"a loop that does not end", NULL};
+    test_followed(g, "Specials", "Sonic Boom", "shl21_00", boom);
+}
+
+static void test_ef_wk_lw(const StRows *g)
+{
+    static const char *const lw[] = {"SHL35_04_LW", NULL};
+    test_followed(g, "Normals", "Stand MP", "shl35_04", lw);
+}
+
 void suite_shot_tracks(void)
 {
+    StRows gambit;
+    if (rows_open(&gambit, 0x28)) test_gambit(&gambit);
+    rows_close(&gambit);
+    StRows sonic;
+    if (rows_open(&sonic, 0x21)) test_sonic(&sonic);
+    rows_close(&sonic);
+    StRows c35;
+    if (rows_open(&c35, 0x35)) test_ef_wk_lw(&c35);
+    rows_close(&c35);
     StRows cyclops;
     if (rows_open(&cyclops, 0x06)) test_cyclops(&cyclops);
     rows_close(&cyclops);

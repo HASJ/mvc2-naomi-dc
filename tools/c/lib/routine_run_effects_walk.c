@@ -476,6 +476,7 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
                     sb_printf(&why, "%s: %s", name, routine_run_err.why ? routine_run_err.why : "");
                 rrx_track_close(m, fx, after.v[i], RR_SHOT_LOST, why.s);
                 sb_free(&why);
+                rrx_mark_lost_neighbours(fx, after.v[i]);
                 rrx_unlink(fx, after.v[i]);
             }
         }

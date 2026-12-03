@@ -681,13 +681,28 @@ static bool is_dot(const RrExpr *callee)
     return callee && callee->kind == RX_ID && (!strcmp(callee->s, "DOT_X") || !strcmp(callee->s, "DOT_Y"));
 }
 
+/* lw->name where lw holds an effect's own area (the "<work>.work" of SHLxx_yy_LW) and the file's own structs declare
+ * name with an integer type: shl34_03.c:14 Sint8 f, which PLAYER_WORK's Float f (pl_work.h:35) would otherwise make
+ * a float by its name alone. */
+bool rrf_own_int_member(const RrExpr *n, const CalcMap *vars)
+{
+    CalcVal v = calc_none();
+    SmapVal tv;
+    if (!n || n->kind != RX_MEM || !n->a || n->a->kind != RX_ID || !vars || !calc_map_get(vars, n->a->s, &v) ||
+        v.kind != CV_LOCAL || !v.u.local || !v.u.local->work || !v.u.local->work->ltypes)
+        return false;
+    const char *wn = v.u.local->work->name;
+    size_t len = wn ? strlen(wn) : 0;
+    return len > 5 && !strcmp(wn + len - 5, ".work") && smap_get(v.u.local->work->ltypes, n->s, &tv);
+}
+
 bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *tables)
 {
     if (!n) return false;
     switch (n->kind) {
     case RX_FLT: return true;
     case RX_MEM:
-        if (rrf_is_float_name(n->s)) return true;
+        if (rrf_is_float_name(n->s) && !rrf_own_int_member(n, vars)) return true;
         break;
     case RX_ID: {
         const CalcSet *fv = rrf_float_vars(vars);

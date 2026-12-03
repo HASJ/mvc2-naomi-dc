@@ -23,7 +23,8 @@ static PyRe *re_lw_macro(void)
 {
     return pyre_cached(
         "^\\s*#\\s*define\\s+((?:SHL|PLS)[0-9A-F]{2}_[0-9A-F]{2}_LW)\\s*\\(\\s*\\w+\\s*\\)\\s*"
-        "\\(\\s*\\([^)]*\\*\\s*\\)\\s*&\\s*\\(?\\s*\\w+\\s*\\)?\\s*->\\s*(?:obj_flag|obj_mtx)\\b",
+        "\\(\\s*\\([^)]*\\*\\s*\\)\\s*(?:&\\s*\\(?\\s*\\w+\\s*\\)?\\s*->\\s*(?:obj_flag|obj_mtx)\\b|"
+        "EF_WK\\s*\\(\\s*\\w+\\s*\\)\\s*->\\s*work\\b)",
         PYRE_M);
 }
 
@@ -986,6 +987,14 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
         *out = routine_run_val_local(routine_run_local_new(m->arena, args[0].u.work->fx->own));
         return RS_OK;
     }
+    /* The macro only computes an address (shl34_03.c:248 takes SHL34_03_LW( ew->ef_w ) of the head, whose ef_w nothing
+     * set, and reads it only for a part): of a work the run does not hold it is a pointer the run does not hold, and
+     * a read through it loses the shot there. */
+    if (m->preview && m->fx && m->fx->cur_file && calc_set_has(m->fx->cur_file->lw_macros, name) && n == 1) {
+        *taken = true;
+        *out = calc_none();
+        return RS_OK;
+    }
     /* NAME( w ) of a file macro `#define NAME( w ) ( ( T * )&( w )->field )` (shl06_00.c:9 SHL06_00_FLASH, pls0d_00.c:8
      * PLS0D_00_ANIM): a T pointer into that work field, read and written through its bytes (routine_run_field_view). */
     if (m->preview && m->fx && m->fx->cur_file && m->fx->cur_file->stripped && n == 1 && routine_run_is_work(args[0])) {
@@ -1350,6 +1359,7 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
         fx->lost_attack_tick = m->tick;
     }
     rrx_track_close(m, fx, w, RR_SHOT_LOST, why);
+    rrx_mark_lost_neighbours(fx, w);
     rrx_unlink(fx, w);
     rrx_refresh(m, fx);
 }
@@ -1425,25 +1435,36 @@ RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode)
     }
     if (!top && (mode == RRX_LIST_TOP || mode == RRX_LIST_END)) {
         fx->top[kind] = fx->end[kind] = w;
+        if (mode == RRX_LIST_TOP) w->fx->behind_unknown = fx->hidden[kind];
+        else w->fx->before_unknown = fx->hidden[kind];
+        fx->hidden[kind] = false;
     } else if (mode == RRX_LIST_TOP) {
         w->fx->before = NULL;
         w->fx->behind = top;
+        w->fx->behind_unknown = top->fx->before_unknown;
+        top->fx->before_unknown = false;
         top->fx->before = w;
         fx->top[kind] = w;
     } else if (mode == RRX_LIST_END) {
         w->fx->behind = NULL;
         w->fx->before = end;
+        w->fx->before_unknown = end->fx->behind_unknown;
+        end->fx->behind_unknown = false;
         end->fx->behind = w;
         fx->end[kind] = w;
     } else if (mode == RRX_LIST_BEHIND) {
         w->fx->before = base;
         w->fx->behind = base->fx->behind;
+        w->fx->behind_unknown = base->fx->behind_unknown;
+        base->fx->behind_unknown = false;
         if (!base->fx->behind) fx->end[kind] = w;
         else base->fx->behind->fx->before = w;
         base->fx->behind = w;
     } else if (mode == RRX_LIST_BEFORE) {
         w->fx->before = base->fx->before;
         w->fx->behind = base;
+        w->fx->before_unknown = base->fx->before_unknown;
+        base->fx->before_unknown = false;
         if (!base->fx->before) fx->top[kind] = w;
         else base->fx->before->fx->behind = w;
         base->fx->before = w;
@@ -1453,12 +1474,24 @@ RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode)
     return RS_OK;
 }
 
+/* A lost work keeps its place in the game's list: the links of the works next to it become unknown. */
+void rrx_mark_lost_neighbours(RrxFx *fx, RrWork *w)
+{
+    if (!w->fx->linked) return;
+    if (!w->fx->before && !w->fx->behind) fx->hidden[w->fx->kind] = true;
+    if (w->fx->before) w->fx->before->fx->behind_unknown = true;
+    if (w->fx->behind) w->fx->behind->fx->before_unknown = true;
+}
+
 void rrx_unlink(RrxFx *fx, RrWork *w)
 {
     int kind;
     if (!w->fx->linked) return;
     w->fx->linked = false;
     calc_map_set(w->fields, calc_sym("disp_flag"), calc_int(0));
+    if (!w->fx->before && !w->fx->behind && (w->fx->before_unknown || w->fx->behind_unknown)) fx->hidden[w->fx->kind] = true;
+    if (w->fx->before) w->fx->before->fx->behind_unknown = w->fx->before->fx->behind_unknown || w->fx->behind_unknown;
+    if (w->fx->behind) w->fx->behind->fx->before_unknown = w->fx->behind->fx->before_unknown || w->fx->before_unknown;
     kind = w->fx->kind;
     if (!w->fx->before) {
         fx->top[kind] = w->fx->behind;

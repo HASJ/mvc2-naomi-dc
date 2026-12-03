@@ -38,6 +38,10 @@ struct RrxWorkFx {
     int kind;
     RrWork *before;
     RrWork *behind;
+    /* A lost work stays in the game's list where the run no longer holds it: the neighbour link next to it is not known
+     * (before_w / behind_w read as unknown), though the run's own links skip it. */
+    bool before_unknown;
+    bool behind_unknown;
     bool linked;
     bool hit_zero;
     bool in_hit_list;
@@ -84,6 +88,7 @@ typedef struct RrxEffectHit {
 struct RrxFx {
     RrWork *top[RRX_W_DM + 1]; /* engine work-list indices */
     RrWork *end[RRX_W_DM + 1];
+    bool hidden[RRX_W_DM + 1]; /* the list holds lost works only: the run holds none of its works, the game does */
     VEC(RrxSpawned) spawned;
     CalcSet *lost;
     CalcSym preview_released_line; /* sole Web Throw line has committed its terminal miss */
@@ -148,6 +153,7 @@ void rrx_track_close(RrMachine *m, RrxFx *fx, RrWork *w, RrShotEnd end, const ch
 void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter);
 RrStatus rrx_link(RrxFx *fx, RrWork *w, RrWork *base, int64_t mode);
 void rrx_unlink(RrxFx *fx, RrWork *w);
+void rrx_mark_lost_neighbours(RrxFx *fx, RrWork *w);
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
 bool rrx_stopped(const RrMachine *m);
 RrStatus rrx_in_file_call(RrMachine *m, RrxFx *fx, const RrxFile *f, RrWork *work, CalcSym fn_name, const CalcVal *args,

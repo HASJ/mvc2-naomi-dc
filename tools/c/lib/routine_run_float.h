@@ -112,6 +112,8 @@ const CalcSet *rrf_float_vars(const CalcMap *vars);
 bool rrf_is_float_value(CalcVal v);
 /* touches_float(n, vars, tables): tables is name -> RrfTable * (NULL for ()), vars may be NULL for {}. */
 bool rrf_touches_float(const RrExpr *n, const CalcMap *vars, const StrMap *tables);
+/* lw->name of an effect own area whose file declares name as an integer (routine_run_float.c). */
+bool rrf_own_int_member(const RrExpr *n, const CalcMap *vars);
 /* _pure(n). */
 bool rrf_pure(const RrExpr *n);
 

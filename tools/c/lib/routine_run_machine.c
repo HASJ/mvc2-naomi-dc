@@ -914,8 +914,11 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         /* hit_work.c:98-155: a live work's neighbours in its list are the run's own links. */
         if (m->preview && w->fx && w->fx->linked &&
             (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
-            RrWork *neighbor = !strcmp(name,"before_w") ? w->fx->before : w->fx->behind;
-            *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
+            bool before = !strcmp(name,"before_w");
+            RrWork *neighbor = before ? w->fx->before : w->fx->behind;
+            /* A lost neighbour is still in the game's list: that link is not known. */
+            if (before ? w->fx->before_unknown : w->fx->behind_unknown) *out = calc_none();
+            else *out = neighbor ? routine_run_val_work(neighbor) : calc_int(0);
             return RS_OK;
         }
         /* shl30_01_end frees each of the 14 parts before walking its
@@ -1425,6 +1428,19 @@ static CalcSym rr_iptr_key(CalcSym name)
     return key;
 }
 
+/* A scalar local that effect code declares with a sized type (Sint8 no ; shl28_00.c:163) keeps that width on every
+ * store, as C converts on assignment: "no &= 0xfe" of -2 stays -2 (shl28_00.c:169,174). Recorded at the
+ * declaration, in effect code of a preview only, as the bits (negative when unsigned). */
+static CalcSym rr_lwidth_key(CalcSym name)
+{
+    StrBuf b;
+    sb_init(&b);
+    sb_printf(&b, "$lwidth:%s", name);
+    CalcSym key = calc_sym(b.s);
+    sb_free(&b);
+    return key;
+}
+
 /* PL3A_LOCAL_W.piece_cnt at offset 0x10 overlays four Uint32 words
  * and sixteen Sint8 bytes (include/pl3a_def.h). Dreamcast is little
  * endian. The source indexes the first fifteen kinds; no other local
@@ -1600,6 +1616,9 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
     RrStatus st;
     if (target->kind == RX_ID) {
         if ((st = rr_iptr_assignment(m, vars, target->s, &v)) != RS_OK) return st;
+        CalcVal lw;
+        if (m->preview && v.kind == CV_INT && calc_map_get(vars, rr_lwidth_key(target->s), &lw) && lw.kind == CV_INT)
+            v = calc_int(routine_run_wrap(v.u.i, (int)(lw.u.i < 0 ? -lw.u.i : lw.u.i), lw.u.i > 0));
         if (m->preview_coil && fn) rr_coil_auto_wrap(m, fn->name, target->s, &v); /* routine_run_coil.c */
         if (!calc_map_get(vars, target->s, NULL) && calc_map_get(m->statics, target->s, NULL)) {
             calc_map_set(m->statics, target->s, v);
@@ -1703,7 +1722,8 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
         *out = v.kind == CV_INT ? calc_int(routine_run_wrap(v.u.i, 8, true)) : calc_none();
         return RS_OK;
     }
-    if (lhs->kind == RX_MEM && (routine_run_float_prefix(lhs->s) || calc_set_has(m->hooks->float_fields, lhs->s))) {
+    if (lhs->kind == RX_MEM && (routine_run_float_prefix(lhs->s) || calc_set_has(m->hooks->float_fields, lhs->s)) &&
+        !rrf_own_int_member(lhs, vars)) {
         if ((st = routine_run_skippable(rhs)) != RS_OK) return st;
         if (m->join_unknown) {
             CalcVal owner;
@@ -3139,12 +3159,10 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         }
         return RS_OK;
     }
-    if (m->preview_corner_whiff && m->cur_func && !strcmp(name,"scr_in_ck") &&
-        n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
-        ((m->data->char_id == 0x11 && !strcmp(m->cur_func,"shl11_00_b_move") &&
-          !strcmp(args[0].u.work->fx->stem,"shl11_00")) ||
-         (m->data->char_id == 0x2b && !strcmp(m->cur_func,"shl2b_00_move") &&
-          !strcmp(args[0].u.work->fx->stem,"shl2b_00"))))
+    /* o_sub1.c:98-115: a shot's whole-body screen check (shl2b_01.c:123, pls2b_00.c:101, shl0e_03.c:157) answers as
+     * scr_in_x_ck does, from the work's position, or loses the shot for the position it does not hold. */
+    if (m->preview && m->cur_func && !strcmp(name,"scr_in_ck") && n == 1 && routine_run_is_work(args[0]) &&
+        args[0].u.work->fx && m->fx_ops && m->fx_ops->in_effect(m))
         return rrx_preview_scr_in_ck(m,args[0].u.work,out);
     if (m->preview && m->data->char_id==0x0c && n>=1 &&
         routine_run_is_work(args[0]) && args[0].u.work->fx &&
@@ -3311,19 +3329,10 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* shadow.c's W_BACK sprite never affects the master's lifecycle. */
+    /* shadow.c:13-72: the shadow is a W_BACK sprite that only reads its master (and frees itself once the master's
+     * routine_0 reaches 2); it never writes the master, so a shot's shadow changes nothing the preview follows. */
     if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_shadow_set") &&
-        n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx &&
-        (!strcmp(m->fx->cur_file->stem, "shl03_02") ||
-         /* shl14_01.c:173: Tenchi Tsuukan's staff head only sets its own shadow sprite. */
-         (m->data->char_id == 0x14 && m->entry && !strcmp(m->entry,"sp_tenchi") &&
-          !strcmp(m->fx->cur_file->stem,"shl14_01") && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem)) ||
-         (m->preview_corner_whiff && !strcmp(m->fx->cur_file->stem,args[0].u.work->fx->stem) &&
-          ((m->data->char_id == 0x11 && !strcmp(m->fx->cur_file->stem,"shl11_00")) ||
-           (m->data->char_id == 0x2b && !strcmp(m->fx->cur_file->stem,"shl2b_00")) ||
-           (m->data->char_id == 0x3a && !strcmp(m->fx->cur_file->stem,"shl3a_01")) ||
-           (m->data->char_id == 0x20 && m->entry && !strcmp(m->entry,"help_main") &&
-            !strcmp(m->fx->cur_file->stem,"shl20_01")))))) {
+        n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx) {
         *out = calc_none();
         return RS_OK;
     }
@@ -4125,6 +4134,9 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
                     calc_map_set(vars, rr_iptr_key(nsym), calc_int(ptr_signed ? ptr_bits : -ptr_bits));
             }
         }
+        if (m->preview && !has_star && !strchr(part, '[') && m->fx_ops && m->fx_ops->in_effect(m) &&
+            type_width(ty, &ptr_bits, &ptr_signed))
+            calc_map_set(vars, rr_lwidth_key(nsym), calc_int(ptr_signed ? ptr_bits : -ptr_bits));
         if (is_float_ty && !has_star) {
             CalcSym fkey = calc_sym("$float");
             CalcVal fv;

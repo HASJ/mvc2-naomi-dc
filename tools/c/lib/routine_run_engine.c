@@ -38,12 +38,23 @@ static RrStatus rr_int(CalcVal v, const char *what, int64_t *out)
     return RS_OK;
 }
 
+/* In a preview the fighter's animation is the fighter's code's: a shot that sets or steps it (pls2d_00.c:389
+ * pl_char_move( pl_w ), Chaos Dimension's flash) is lost with this reason, as a shot's write of cg_ctr is
+ * (routine_run_work_set). */
+static RrStatus rr_shot_on_fighter(const RrMachine *m, const RrWork *w, const char *call)
+{
+    if (m->preview && w == m->fighter && m->fx && m->fx_ops && m->fx_ops->in_effect(m))
+        return rr_unknown("a shot's %s of the fighter, whose animation the preview keeps to the fighter's code", call);
+    return RS_OK;
+}
+
 RrStatus rr_c_char_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
     int64_t grp = 0, anim = 0;
     RrStatus st;
     (void)self;
     if (n < 3) return rr_internal("IndexError", "list index out of range");
+    if ((st = rr_shot_on_fighter(m, w, "pl_char_set")) != RS_OK) return st;
     if ((st = rr_int(args[1], "group", &grp)) != RS_OK) return st;
     if ((st = rr_int(args[2], "animation", &anim)) != RS_OK) return st;
     if ((st = rr_char_set(m, w, grp, anim, 0)) != RS_OK) return st;
@@ -57,6 +68,7 @@ RrStatus rr_c_char_set2(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     RrStatus st;
     (void)self;
     if (n < 4) return rr_internal("IndexError", "list index out of range");
+    if ((st = rr_shot_on_fighter(m, w, "pl_char_set2")) != RS_OK) return st;
     if ((st = rr_int(args[1], "group", &grp)) != RS_OK) return st;
     if ((st = rr_int(args[2], "animation", &anim)) != RS_OK) return st;
     if ((st = rr_int(args[3], "row", &row)) != RS_OK) return st;
@@ -72,6 +84,7 @@ RrStatus rr_c_char_move(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     (void)self;
     (void)args;
     (void)n;
+    if ((st = rr_shot_on_fighter(m, w, "pl_char_move")) != RS_OK) return st;
     if (w == m->fighter && !m->join_unknown) {
         RrStepper s = {m->tick, m->cur_func};
         VEC_PUSH(&m->steppers, s);
