@@ -14,6 +14,7 @@ This file lists every such move found so far, so that the other versions can be 
 | Wolverine (07) | the shot of Berserker Barrage X (`shl07_00_init`, `src/shl07_00.c:64`) | `pl_w->type` | the special barrage (`src/s_pl07.c:1906-1924`); escape and win (`src/pl_act.c:531,545,1687`) | `type` 0 |
 | Iceman (09) | `shl09_00_move` (`src/shl09_00.c:188`) | `pl_w->speed_up_flag`, made every frame from `speed_up_timer` and `speed_plus_timer` (`src/pl_main.c:285-288`) | a speed-up set in a character's own file (`src/s_pl07.c:2714-2715`, `src/s_pl0a.c:364`, `src/s_pl31.c:1539`, `src/s_pl39.c:2682`) | no speed-up |
 | Rogue (0a) | `pls0a_02_move` (`src/pls0a_02.c:121`), and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers `tlocal[11..19]` (`include/pl0a_def.h:35-58`) | the drains and the Dive Punch (`src/s_pl0a.c:1397-1452,2283-2310`), the catches that take a power (`:1432-1433,2041-2042`, `power_set` `:3410-3514`) | no power taken |
+| Tron (10) | Kobun Launch: the Servbot's landing (`shl10_01_land`, `src/shl10_01.c:210`; `shl10_01_safe_land`, `:344`); the move is refused while a Servbot is out (`kobun_ck`, `src/s_pl10.c:168`) | `throw_cnt` (`include/pl10_def.h:41`) | each Servbot launched counts it (`src/shl10_01.c:35`) and takes it back when it lands | no Servbot out before |
 | Ruby Heart (13) | the Fantome effects (`src/shl13_00.c:790,863,2837`) | `mille_shot_flag` (`include/pl13_def.h:52`) | Mille Fantomes sets it (`src/shl13_00.c:632-646`) and clears it at its end (`:2628-2658`) | Fantome without Mille Fantomes running |
 | Dhalsim (25) | `shl25_04_init` (`src/shl25_04.c:75,106`) | `flame_no` (`include/pl25_def.h:12`) | Yoga Inferno (`src/s_pl25.c:1849-1850`) | `flame_no` 0 |
 | Spiral (31) | Dancing Sword and its assists (`shl31_00_out`, `src/shl31_00.c:144`; `shl31_00_follow`, `:176`); the move is refused with all six swords out (`src/s_pl31.c:144-145`) | `sword_flag[6]` (`include/pl31_def.h:44`) | the move sets a flag for each sword it makes (`src/s_pl31.c:1280,1999`); a sword clears its own when it is fired or she is hit (`src/shl31_00.c:150,184,207,214`) | no sword out before: six swords come out |
@@ -48,6 +49,8 @@ These do not come from an earlier move but from a tag or an assist call. The ord
 | Strider (05) | Ouroboros (`shl05_00_move`, `src/shl05_00.c:128`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:656`) | the owner's `disp_flag` (`include/pl_work.h:100`) | 1, in the fight |
 | Jin (37) | Blodia Vulcan (`shl37_01_0_ride`, `src/shl37_01.c:246`) | `pl_w->disp_flag` | 1, in the fight |
 | Cable (17) | Viper Beam as an assist (`shl17_00_curve`, `src/shl17_00.c:281`) | `beam_lv[0]`, the beam's level: on point `beam_lv_ck` raises and lowers it with the buttons (`src/s_pl17.c:1811-1826`); an assist's partner keeps its round-start 0 until it has acted on point (`src/pl_sub.c:168-181,408`) | level 0 |
+| Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen`, as on point above; an assist's partner keeps its round-start 0 until it has acted on point | 0: no shot was dash-cancelled before |
+| Rogue (0a) | Power Drain (H) as an assist (`pls0a_02_move`, `src/pls0a_02.c:121`) and her main (`src/s_pl0a.c:344-400`) | `power_type`, `glow_timer` and the power timers, as on point above; a partner that has not acted on point has taken no power | no power taken |
 
 ## After the move's end
 
@@ -62,6 +65,14 @@ The preview goes on after the move's end while its shots are out, with nothing p
 | the opponent's place | the push between the bodies and the turn after landing compare with its x (`pl_push`, `src/pl_sub.c:589-641`; `pl_turn_ck`, `src/pl_act.c:553-565`) | the opponent at its round-start place |
 | Storm (2a): the stick and buttons in her fall | held, they steer her hover (`pl2a_float`, `src/s_pl2a.c:1617-1640`), which changes where she is after Hail Storm and so when its hail leaves the screen | nothing held |
 
+## Buttons held after the command
+
+The preview presses the move's own command and then nothing. A move that reads a button still held after its command is shown as if the button were let go.
+
+| Character | Move or shot | Value it reads | The preview shows |
+|---|---|---|---|
+| Cable (17) | Electrap: the trap (`src/shl17_01.c:144-147`) | `sw_hold[0]`, the kicks of the command while they stay held (`electrap_ck`, `src/s_pl17.c:216-217`; `pl17_main`, `:301`) | the kicks let go: the trap bursts when its timer ends. Held, they keep it for up to 60 more frames |
+
 ## Not shown yet
 
 The preview still loses these shots, because the value has no round-start rule yet.
@@ -69,7 +80,6 @@ The preview still loses these shots, because the value has no round-start rule y
 | Character | Move or shot | Value it reads | What changes the value |
 |---|---|---|---|
 | Captain America (0b) | Shield Slash (LP), (HP) and as an assist (`shl0b_01_move`, `src/shl0b_01.c:118`); the move is refused while the shield is out (`src/s_pl0b.c:202`) and several normals change with it (`src/s_pl0b.c:329,336,360,367,379`) | `shield_st` (`include/pl0b_def.h:52`) | the shield sets it when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) |
-| Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen` | as on point; the round-start value is not given to an assist's partner yet |
 | Strider (05) | Ouroboros (`shl05_00_circle`, `src/shl05_00.c:143`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:660`) | the owner's `vital_new`, his life | the opponent's hits (`src/pl_dmg.c:443,1199,2227-2228,2252-2253`) |
 | Charlie (21) | Moonsault Slash (LK), (HK): the pose he falls in after the move, which its shot compares with its own copy (`shl21_00_follow_move`, `src/shl21_00.c:192`) | `jump_dir` (`jump_ret_set` picks `Char_Jump` 9, 10 or 11 by it, `src/pl_act.c:131-133`) | the jump before this air special: the stick at takeoff sets it (`act_jump`, `src/pl_act.c:1380-1383`: neutral -1, forward 0, back 1) |
 | Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main` `:209`; `shl15_00_head_move` `:283`) | `pl_w->team_no` | a tag or a change (`src/pl_team.c`); an assist's place is not the point's 0 and the preview does not hold it |
