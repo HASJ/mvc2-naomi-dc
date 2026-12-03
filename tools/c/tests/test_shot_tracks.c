@@ -959,6 +959,43 @@ static void test_tail_either_1c(const StRows *g)
 {
     test_lost_names(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "N_STAND or N_STAND_UP");
 }
+/* The fighter after an air end call (routine_run_tail.c): pl_jump_ret2's N_JUMP_AIR with jump_ret_set's pose Char_Jump
+ * 9, 10 or 11 (src/pl_act.c:99-137), then the fall of pl_jump_move until pl_land_ck lands it (src/pl_sub.c:896-897,
+ * src/pl_act.c:1043-1064), pl_land_set's N_LAND (src/pl_act.c:1100-1121) and act_land's N_STAND (src/pl_main.c:582).
+ * The jump normals' shots that read the pose are followed: Iceman's (src/shl09_00.c:221), SonSon's
+ * (src/pls14_02.c:296), Iron Man's (src/shl33_05.c:118) and Blackheart's (src/shl35_04.c:1222). */
+static void test_tail_air_09(const StRows *g)
+{
+    test_all_freed(g, "Normals", "Jump LP", "shl09_00", 1);
+}
+static void test_tail_air_14(const StRows *g)
+{
+    test_all_freed(g, "Normals", "Jump LP", "pls14_02", 1);
+}
+static void test_tail_air_33(const StRows *g)
+{
+    test_all_freed(g, "Normals", "Jump MP", "shl33_05", 1);
+}
+static void test_tail_air_35(const StRows *g)
+{
+    test_all_freed(g, "Normals", "Jump MP", "shl35_04", 1);
+}
+/* What the air tail does not hold is lost with its cause: Beat Plane's fighter falls with spd.x not 0, so act_land's
+ * pl_turn_ck (src/pl_main.c:576) has no pos.x; Moonsault Slash ends in pl_jump_ret2 with fly_flag unknown
+ * (src/pl_act.c:102); Guile's air Somersault Kick falls with spd.x not 0, so the camera, which follows the fighter's
+ * pos.x (scr_x_normal, src/scr.c:842-867), is unknown to its scr_in_x_ck (src/shl02_06.c:99). */
+static void test_tail_air_lost_02(const StRows *g)
+{
+    test_lost_names(g, "Specials", "Somersault Kick (air) (HK)", "shl02_06", "the camera follows the fighter's pos.x");
+}
+static void test_tail_air_lost_1c(const StRows *g)
+{
+    test_lost_names(g, "Hypers", "Beat Plane", "pls1c_07", "act_land's pl_turn_ck needs the fighter's pos.x");
+}
+static void test_tail_air_lost_21(const StRows *g)
+{
+    test_lost_names(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "pl_jump_ret2's fly_flag is unknown");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1134,5 +1171,19 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x35)) test_tail_stand_up_35(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1c)) test_tail_either_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x09)) test_tail_air_09(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x14)) test_tail_air_14(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x33)) test_tail_air_33(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_tail_air_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_tail_air_lost_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x21)) test_tail_air_lost_21(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x02)) test_tail_air_lost_02(&p2);
     rows_close(&p2);
 }

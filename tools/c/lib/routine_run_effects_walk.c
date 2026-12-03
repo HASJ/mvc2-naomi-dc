@@ -548,9 +548,19 @@ RrStatus rrx_on_spawn(RrMachine *m, CalcSym name, const CalcVal *args, size_t n)
 static void rrx_tail_note(RrMachine *m, const RrxFx *fx, StrBuf *why)
 {
     static const char *const via[] = {"pl_w->", "plw->", "master_w->"};
+    const char *name;
     if (!fx->tail || !why->s) return;
-    for (size_t i = 0; i < fx->tail->n; i++) {
-        const char *name = fx->tail->f[i].s, *note;
+    /* A camera x the tail lost on the fighter's pos.x it made unknown (scr_x_normal, src/scr.c:842-867). */
+    if (strstr(why->s, "camera x the run does not hold") && m->preview_cam_x_lost_pos &&
+        calc_set_has(m->fighter->poisoned, calc_sym("pos.x"))) {
+        const char *note = rr_tail_why(fx->tail, "pos.x", fx->tail_k);
+        if (note) {
+            sb_printf(why, " (after the end call: the camera follows the fighter's pos.x: %s)", note);
+            return;
+        }
+    }
+    for (size_t i = 0; (name = rr_tail_name(fx->tail, i)); i++) {
+        const char *note;
         bool hit = false;
         if (!calc_set_has(m->fighter->poisoned, calc_sym(name))) continue;
         for (size_t v = 0; v < sizeof via / sizeof via[0] && !hit; v++) {
@@ -773,7 +783,7 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
             if (fx.kind == CV_F32 && isfinite(fx.u.f))
                 rrv_cam_x_normal(fx.u.f, m->preview_cam_rival_x, &m->preview_cam_goal_x, &m->preview_cam_eye_x);
             else
-                m->preview_cam_x_ok = false;
+                m->preview_cam_x_ok = false, m->preview_cam_x_lost_pos = true;
         } else if (m->preview_cam_x_mode == 1 || m->preview_cam_x_mode == 2) {
             /* scr_x_stop (src/scr.c:895-903): eye.x stays */
         } else {

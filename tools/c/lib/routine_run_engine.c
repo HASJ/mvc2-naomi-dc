@@ -129,13 +129,17 @@ RrStatus rr_c_end(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *ar
  * act_st_set( N_JUMP_AIR ) or, with sjump_flag, pl_sjump_ret's (:102-107). jump_ret_set's guard (:136), the one
  * pl_act_set that could follow, needs old_act_st N_AIR_DASH, which act_st_set makes the act_st before the call
  * (:1219). They start no other action and run none of the character's code, so the end tick's other values are
- * the move's. rrx_shot_tail reads routine_1 and act_st on the end tick (routine_run_effects_walk.c). */
-static RrStatus rr_end_air(RrMachine *m, RrWork *w, bool sjump)
+ * the move's. rrx_shot_tail reads routine_1 and act_st on the end tick (routine_run_effects_walk.c). call is the end
+ * call (RR_END_JUMP_RET, RR_END_JUMP_RET2, RR_END_SJUMP_RET): end_air_call keeps it when the fighter's own code made
+ * it (not a shot's, as rr_c_end), for routine_run_tail.c. */
+static RrStatus rr_end_air(RrMachine *m, RrWork *w, int call)
 {
     CalcVal fly = routine_run_work_get(w, calc_sym("fly_flag")), sj = routine_run_work_get(w, calc_sym("sjump_flag"));
     CalcVal act = routine_run_work_get(w, calc_sym("act_st"));
+    bool sjump = call == RR_END_SJUMP_RET;
     if (w != m->fighter) return RS_MOVE_END;
     m->end_air = true;
+    if (!(m->fx && m->fx_ops && m->fx_ops->in_effect(m))) m->end_air_call = (int8_t)call;
     if (act.kind != CV_INT || act.u.i == 26 /* N_AIR_DASH, include/pl_def.h:94 */) return RS_MOVE_END;
     if (sjump) m->end_act = 14; /* N_SJUMP_AIR, include/pl_def.h:82 */
     else if (fly.kind != CV_INT || fly.u.i || sj.kind != CV_INT) return RS_MOVE_END;
@@ -144,13 +148,23 @@ static RrStatus rr_end_air(RrMachine *m, RrWork *w, bool sjump)
     return RS_MOVE_END;
 }
 
+/* pl_jump_ret: pl_dir_set, then pl_jump_ret2 (src/pl_act.c:89-93). */
+RrStatus rr_c_end_jump(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)args;
+    (void)n;
+    (void)out;
+    return rr_end_air(m, w, RR_END_JUMP_RET);
+}
+
 RrStatus rr_c_end_air(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
     (void)self;
     (void)args;
     (void)n;
     (void)out;
-    return rr_end_air(m, w, false);
+    return rr_end_air(m, w, RR_END_JUMP_RET2);
 }
 
 RrStatus rr_c_end_sjump(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -159,7 +173,7 @@ RrStatus rr_c_end_sjump(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     (void)args;
     (void)n;
     (void)out;
-    return rr_end_air(m, w, true);
+    return rr_end_air(m, w, RR_END_SJUMP_RET);
 }
 
 RrStatus rr_c_hyper_start(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)

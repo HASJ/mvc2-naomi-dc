@@ -477,6 +477,8 @@ typedef struct RrFxOps {
     void (*restore)(RrMachine *m, const RrFxSnap *s);
 } RrFxOps;
 struct RrxFx; /* FX's _Fx, opaque outside FX */
+/* RrMachine.end_air_call: the air end call (rr_c_end_jump, rr_c_end_air, rr_c_end_sjump in routine_run_engine.c). */
+enum { RR_END_JUMP_RET = 1, RR_END_JUMP_RET2 = 2, RR_END_SJUMP_RET = 3 };
 
 /* Machine: the members of Machine.__init__ in its order, then the ones the stages and the C add. */
 struct RrMachine {
@@ -507,6 +509,9 @@ struct RrMachine {
     float preview_camera_eye_y, preview_camera_self_top, preview_camera_rival_top;
     /* Ordinary preview fight camera (src/scr.c:309-368, 461-474, 842-890, 1069-1085). */
     bool preview_cam_x_ok, preview_cam_y_ok, preview_cam_fixed;
+    /* the camera x was lost because scr_x_normal's fighter pos.x is unknown (rrx_preview_cam_step); the shot tail
+     * reads it to name the cause (rrx_tail_note) */
+    bool preview_cam_x_lost_pos;
     float preview_cam_eye_x, preview_cam_goal_x, preview_cam_rival_x;
     /* the opponent standing still at its round-start place (pos.x preview_cam_rival_x, pos.y and ground_y 0), the
      * fighter's target_w as a shot reads it; every other field unknown. NULL until a shot reads target_w. */
@@ -558,6 +563,7 @@ struct RrMachine {
     bool end_act_held;   /* and end_act is the act_st that call gave the fighter (rr_c_end_air) */
     int64_t end_act;
     bool end_ground;     /* the move ended in pl_stand_ret or pl_stop_stand_ret, called by the fighter's own code (rr_c_end) */
+    int8_t end_air_call; /* the air end call the fighter's own code made (RR_END_JUMP_RET ...), 0 for none */
     bool preview_assist_init; /* executing the actual assist selection routine */
     bool preview_release_after_command;
     CalcSym main;        /* NULL for None */
