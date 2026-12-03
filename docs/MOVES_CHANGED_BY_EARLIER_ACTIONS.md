@@ -49,6 +49,19 @@ These do not come from an earlier move but from a tag or an assist call. The ord
 | Jin (37) | Blodia Vulcan (`shl37_01_0_ride`, `src/shl37_01.c:246`) | `pl_w->disp_flag` | 1, in the fight |
 | Cable (17) | Viper Beam as an assist (`shl17_00_curve`, `src/shl17_00.c:281`) | `beam_lv[0]`, the beam's level: on point `beam_lv_ck` raises and lowers it with the buttons (`src/s_pl17.c:1811-1826`); an assist's partner keeps its round-start 0 until it has acted on point (`src/pl_sub.c:168-181,408`) | level 0 |
 
+## After the move's end
+
+The preview goes on after the move's end while its shots are out, with nothing pressed. What the fighter does then (`tools/c/lib/routine_run_tail.c`) rests on these values, which earlier actions change:
+
+| Value | What changes it | The preview shows |
+|---|---|---|
+| `sjump_flag` at the end of an air move (`pl_jump_ret2`, `src/pl_act.c:103`) | a super jump before the move sets it (`act_sjump`, `src/pl_act.c:1543`), and the move then ends in the super jump's fall | a normal jump before the move |
+| `fly_flag` at the end of a move (`src/pl_act.c:54,102`) | a flight started before the move (the character's own routine sets it) | no flight |
+| `speed_up_timer`, `speed_plus_timer` | a speed-up widens the bounds of the sideways speed in a fall (`src/pl_main.c:285-288`, `src/pl_sub.c:899-901`); this changes the fall after Guile's air Somersault Kick and Storm's Hail Storm | no speed-up |
+| `wall_ng_timer`, `wall_wide_timer` | a tag, a change, an assist or a hit sets them (`src/pl_main.c:1365-1824`, `src/pl_team.c:489-759`, `src/pl_dm.c:621,756`, `src/pl_bounce.c:411`); while one is set the fighter is not held by the camera's edge at 285 (`pl_wall_ck`, `src/pl_sub.c:1089-1120`) | both 0 |
+| the opponent's place | the push between the bodies and the turn after landing compare with its x (`pl_push`, `src/pl_sub.c:589-641`; `pl_turn_ck`, `src/pl_act.c:553-565`) | the opponent at its round-start place |
+| Storm (2a): the stick and buttons in her fall | held, they steer her hover (`pl2a_float`, `src/s_pl2a.c:1617-1640`), which changes where she is after Hail Storm and so when its hail leaves the screen | nothing held |
+
 ## Not shown yet
 
 The preview still loses these shots, because the value has no round-start rule yet.
@@ -58,7 +71,7 @@ The preview still loses these shots, because the value has no round-start rule y
 | Captain America (0b) | Shield Slash (LP), (HP) and as an assist (`shl0b_01_move`, `src/shl0b_01.c:118`); the move is refused while the shield is out (`src/s_pl0b.c:202`) and several normals change with it (`src/s_pl0b.c:329,336,360,367,379`) | `shield_st` (`include/pl0b_def.h:52`) | the shield sets it when it is thrown (`src/shl0b_00.c:1034`) and clears it when it comes back (`:292`) |
 | Morrigan (03) | Soul Fist (H) as an assist (`shl03_00_flag_free`, `src/shl03_00.c:85`) | `shot_gen` | as on point; the round-start value is not given to an assist's partner yet |
 | Strider (05) | Ouroboros (`shl05_00_circle`, `src/shl05_00.c:143`) and Formation B (`shl05_02_4_wait`, `src/shl05_02.c:660`) | the owner's `vital_new`, his life | the opponent's hits (`src/pl_dmg.c:443,1199,2227-2228,2252-2253`) |
-| Charlie (21) | Moonsault Slash (LK), (HK): what he does after the move, which its shot reads (`shl21_00`, `src/shl21_00.c:192`) | `sjump_flag` and `fly_flag` at the move's end (`pl_jump_ret2`, `src/pl_act.c:102-103`) | the jump before this air special: a super jump sets `sjump_flag` (`pl_sjump_ret`, `src/pl_act.c:118`), and the move then ends in the super jump's fall instead of the jump's |
+| Charlie (21) | Moonsault Slash (LK), (HK): the pose he falls in after the move, which its shot compares with its own copy (`shl21_00_follow_move`, `src/shl21_00.c:192`) | `jump_dir` (`jump_ret_set` picks `Char_Jump` 9, 10 or 11 by it, `src/pl_act.c:131-133`) | the jump before this air special: the stick at takeoff sets it (`act_jump`, `src/pl_act.c:1380-1383`: neutral -1, forward 0, back 1) |
 | Amingo (15) | Bite (H) as an assist (`shl15_00_ck`, `src/shl15_00.c:131`; `shl15_00_dm_main` `:209`; `shl15_00_head_move` `:283`) | `pl_w->team_no` | a tag or a change (`src/pl_team.c`); an assist's place is not the point's 0 and the preview does not hold it |
 
 ## Adding a move
