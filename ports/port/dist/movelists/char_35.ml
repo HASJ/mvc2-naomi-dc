@@ -28,7 +28,8 @@ MOVE	NORM	Jump MK	j.MK	8	8	6	+18	-	M	Overhead,AirFin,Calc:Act/Rec
 MOVE	NORM	Jump HK	j.HK	-	-	-	-	-	-	
 MOVE	SPEC	Dark Thunder (LP)	41236+LP	18	1	86	KD	-55	M	Projectile
 MOVE	SPEC	Dark Thunder (HP)	41236+HP	18	1	86	KD	-61	M	Projectile,Calc:Blk
-MOVE	SPEC	Inferno	63214+P	33	1	79	KD	-59	M	
+MOVE	SPEC	Inferno (LP)	63214+LP	33	1	79	KD	-59	M	
+MOVE	SPEC	Inferno (HP)	63214+HP	33	1	79	KD	-59	M	
 MOVE	HYPER	Heart of Darkness	236+PP	19	1	155	Launch	-4	M	Projectile
 MOVE	HYPER	Armageddon	236+KK	32	1	97	KD	+20	M	
 MOVE	HYPER	Judgement Day	214+PP	20	1	119	Launch	-28	M	Projectile,Calc:Blk

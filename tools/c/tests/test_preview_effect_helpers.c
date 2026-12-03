@@ -112,7 +112,9 @@ void suite_preview_effect_helpers(void)
         {0x28,"Specials","Kinetic Card (LP)",49}, {0x28,"Specials","Kinetic Card (HP)",57},
         {0x28,"Specials","Trick Card (LP)",58}, {0x28,"Specials","Trick Card (HP)",68},
         {0x28,"Assists","Kinetic Card (H)",57},
-        {0x35,"Specials","Inferno",112}, {0x35,"Assists","Inferno (H)",112},
+        /* Inferno is two rows since its override `strength_versions`: the fiends gather 160 px ahead for LP and at
+         * the target's x for HP (src/shl35_03.c:147-155); Blackheart's own routine, and so the total, is the same */
+        {0x35,"Specials","Inferno (LP)",112}, {0x35,"Specials","Inferno (HP)",112}, {0x35,"Assists","Inferno (H)",112},
         {0x36,"Specials","Death Sphere (LK)",49}, {0x36,"Specials","Death Sphere (HK)",58},
         {0x36,"Assists","Death Sphere (L)",49},
     };

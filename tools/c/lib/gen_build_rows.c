@@ -1202,7 +1202,10 @@ static void build_moves(BuildPage *build, const McCatalog *catalog, const PyJson
         size_t n_versions = m->versions.n ? m->versions.n : 1;
         BuiltVersion *built = util_xcalloc(n_versions, sizeof *built);
         const PyJson *shown = get(mo, "versions_display");
+        /* a move whose override asks for its versions by strength (`strength_versions`, see move_catalog_build_catalog) keeps
+         * them as rows even when they read the same: the strength changes only the shot it starts */
         bool collapse = m->versions.n && !truth(shown) &&
+                        !truth(get(mo, "strength_versions")) &&
                         !(m->versions.n == 1 && !strcmp(m->versions.v[0].key, "*"));
         for (size_t v = 0; v < n_versions; v++) {
             const char *vk = m->versions.n ? m->versions.v[v].key : "*";

@@ -154,42 +154,6 @@
   {
     "char": "35",
     "name": "Blackheart",
-    "move_id": "sp_inferno:*",
-    "move": "Inferno",
-    "input": "63214+P",
-    "kind": "SPEC",
-    "air": false,
-    "status": "OK",
-    "computed": {
-      "st": "-",
-      "act": "-",
-      "rec": "-",
-      "hit": "-",
-      "blk": "-"
-    },
-    "measured": {
-      "st": "33",
-      "act": "1",
-      "rec": "79",
-      "hit": "KD",
-      "blk": "-59"
-    },
-    "deltas": {
-      "st": null,
-      "act": null,
-      "rec": null,
-      "hit": null,
-      "blk": null
-    },
-    "note": "",
-    "code_timers": [
-      "inferno_init:1324 timer0 {'*': 112}",
-      "inferno_move:1341 cancel_timer {'*': 16}"
-    ]
-  },
-  {
-    "char": "35",
-    "name": "Blackheart",
     "move_id": "sp_heart:*",
     "move": "Heart of Darkness",
     "input": "236+PP",
@@ -290,6 +254,78 @@
       "judgement_init:1396 timer1 {'LP': 2, 'HP': 2}",
       "shl35_04_jjudgement_init:1406 timer0 {'LP': 96, 'HP': 96}",
       "judgement_move:1434 timer1 {'LP': 4, 'HP': 4}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_inferno:LP",
+    "move": "Inferno (LP)",
+    "input": "63214+LP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "33",
+      "act": "1",
+      "rec": "79",
+      "hit": "KD",
+      "blk": "-59"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "",
+    "code_timers": [
+      "inferno_init:1324 timer0 {'LP': 112, 'HP': 112}",
+      "inferno_move:1341 cancel_timer {'LP': 16, 'HP': 16}"
+    ]
+  },
+  {
+    "char": "35",
+    "name": "Blackheart",
+    "move_id": "sp_inferno:HP",
+    "move": "Inferno (HP)",
+    "input": "63214+HP",
+    "kind": "SPEC",
+    "air": false,
+    "status": "OK",
+    "computed": {
+      "st": "-",
+      "act": "-",
+      "rec": "-",
+      "hit": "-",
+      "blk": "-"
+    },
+    "measured": {
+      "st": "33",
+      "act": "1",
+      "rec": "79",
+      "hit": "KD",
+      "blk": "-59"
+    },
+    "deltas": {
+      "st": null,
+      "act": null,
+      "rec": null,
+      "hit": null,
+      "blk": null
+    },
+    "note": "st_from_hit",
+    "code_timers": [
+      "inferno_init:1324 timer0 {'LP': 112, 'HP': 112}",
+      "inferno_move:1341 cancel_timer {'LP': 16, 'HP': 16}"
     ]
   }
 ]

@@ -19,7 +19,8 @@ RES	35	norm_jmk	OK	8	1	1	0	+18	-	st_from_hit,keep_act,keep_rec,chain,chain_whiff
 RES	35	norm_jhk	SKIP	-	-	-	-	-	-	
 RES	35	sp_thunder:LP	OK	18	1	1	86	KD	-55	st_from_hit
 RES	35	sp_thunder:HP	OK	18	1	1	86	KD	-	unblocked
-RES	35	sp_inferno:*	OK	33	1	1	79	KD	-59	
 RES	35	sp_heart:*	OK	19	1	1	155	Launch	-4	
 RES	35	sp_armageddon:*	OK	32	1	1	97	KD	+20	st_from_hit
 RES	35	sp_judgement:*	OK	20	1	1	119	Launch	-	st_from_hit,unblocked
+RES	35	sp_inferno:LP	OK	33	1	1	79	KD	-59	
+RES	35	sp_inferno:HP	OK	33	1	1	79	KD	-59	st_from_hit

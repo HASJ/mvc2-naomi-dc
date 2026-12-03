@@ -1,6 +1,6 @@
 # Computed versus measured mismatches: Blackheart (35)
 
-9 move(s) where the in-game measurement differs from the computed frame data.
+10 move(s) where the in-game measurement differs from the computed frame data.
 
 ## Blackheart (35): Stand HP `norm_5hp`
 
@@ -68,20 +68,6 @@ Input `41236+HP`, status OK.
 Harness note: unblocked
 - code timer: `thunder_init:1277 timer0 {'LP': 80, 'HP': 80}`
 
-## Blackheart (35): Inferno `sp_inferno:*`
-
-Input `63214+P`, status OK.
-
-| Field | Computed | Measured | Delta |
-|-------|---------:|---------:|------:|
-| st | - | 33 |  |
-| act | - | 1 |  |
-| rec | - | 79 |  |
-| hit | - | KD |  |
-| blk | - | -59 |  |
-- code timer: `inferno_init:1324 timer0 {'*': 112}`
-- code timer: `inferno_move:1341 cancel_timer {'*': 16}`
-
 ## Blackheart (35): Heart of Darkness `sp_heart:*`
 
 Input `236+PP`, status OK.
@@ -130,3 +116,33 @@ Harness note: st_from_hit,unblocked
 - code timer: `judgement_init:1396 timer1 {'LP': 2, 'HP': 2}`
 - code timer: `shl35_04_jjudgement_init:1406 timer0 {'LP': 96, 'HP': 96}`
 - code timer: `judgement_move:1434 timer1 {'LP': 4, 'HP': 4}`
+
+## Blackheart (35): Inferno (LP) `sp_inferno:LP`
+
+Input `63214+LP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 33 |  |
+| act | - | 1 |  |
+| rec | - | 79 |  |
+| hit | - | KD |  |
+| blk | - | -59 |  |
+- code timer: `inferno_init:1324 timer0 {'LP': 112, 'HP': 112}`
+- code timer: `inferno_move:1341 cancel_timer {'LP': 16, 'HP': 16}`
+
+## Blackheart (35): Inferno (HP) `sp_inferno:HP`
+
+Input `63214+HP`, status OK.
+
+| Field | Computed | Measured | Delta |
+|-------|---------:|---------:|------:|
+| st | - | 33 |  |
+| act | - | 1 |  |
+| rec | - | 79 |  |
+| hit | - | KD |  |
+| blk | - | -59 |  |
+
+Harness note: st_from_hit
+- code timer: `inferno_init:1324 timer0 {'LP': 112, 'HP': 112}`
+- code timer: `inferno_move:1341 cancel_timer {'LP': 16, 'HP': 16}`

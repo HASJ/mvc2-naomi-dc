@@ -58,7 +58,7 @@ computed from `PLXX_DAT.BIN`.
 | 32 | [Colossus](char_32_colossus.txt) | full | 26 | 25 | 0 |
 | 33 | [Iron Man](char_33_iron_man.txt) | full | 30 | 24 | 0 |
 | 34 | [Sentinel](char_34_sentinel.txt) | full | 25 | 23 | 0 |
-| 35 | [Blackheart](char_35_blackheart.txt) | full | 24 | 19 | 0 |
+| 35 | [Blackheart](char_35_blackheart.txt) | full | 25 | 20 | 0 |
 | 36 | [Thanos](char_36_thanos.txt) | full | 28 | 28 | 0 |
 | 37 | [Jin](char_37_jin.txt) | full | 28 | 26 | 1 |
 | 38 | [Captain Commando](char_38_captain_commando.txt) | full | 27 | 27 | 0 |

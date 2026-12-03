@@ -779,7 +779,8 @@ static void free_derive(Derive *d)
 }
 
 bool move_catalog_derive_move(const char *key, const char *const *roots, size_t nroots, const McSrc *src, const McDefs *defs, const int64_t *sp_types,
-                              size_t ntypes, const McCommand *command, const StrMap *form_env, McMove **out, const char **err)
+                              size_t ntypes, const McCommand *command, const StrMap *form_env, bool strength_versions,
+                              McMove **out, const char **err)
 {
     CVer probe[4];
     size_t nprobe = 0;
@@ -842,7 +843,7 @@ bool move_catalog_derive_move(const char *key, const char *const *roots, size_t 
         sb_init(&all);
         join_texts(&all, &texts_probe.texts);
         join_texts(&all, &texts_probe.texts); /* `"\n".join(texts) + "\n".join(texts)`: no separator between the two */
-        uses_level = strstr(all.s, "atck_level") != NULL;
+        uses_level = strength_versions || strstr(all.s, "atck_level") != NULL;
         uses_pk = strstr(all.s, "atck_pk") != NULL;
         sb_free(&all);
     }

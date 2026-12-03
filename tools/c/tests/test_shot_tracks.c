@@ -1495,6 +1495,50 @@ static void test_lark_peak_21(const StRows *g)
     test_followed(g, "Specials", "Moonsault Slash (HK)", "shl21_00", jd);
 }
 
+/* The farthest x a shl35_03_start track of the row reaches (its first one: the fiend that gathers last). */
+static bool pike_gather_x(const StRows *g, const char *label, float *out)
+{
+    const EdMove *m = rows_find(g, "Specials", label);
+    bool found = false;
+    CHECK(m != NULL && !strcmp(m->label, label));
+    if (!m) return false;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    for (size_t i = 0; i < p.shots.n && !found; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "shl35_03") || !s->set_func || strcmp(s->set_func, "shl35_03_start")) continue;
+        for (size_t t = 0; t < s->ticks.n; t++)
+            if (s->ticks.v[t].x_known && (!found || s->ticks.v[t].x > *out)) {
+                *out = s->ticks.v[t].x;
+                found = true;
+            }
+    }
+    move_preview_free(&p);
+    return found;
+}
+/* Blackheart's Inferno is two moves: com_sw_set gives atck_level 0 for a light punch and 1 for a heavy one
+ * (src/pl_com.c:1478-1479), and the four fiends of shl35_03_start gather 160 px ahead of him for LP and at the target's
+ * x for HP (src/shl35_03.c:147-155). Only the shot reads the strength, so the override `strength_versions`
+ * (tools/move_editor/move_overrides/char_35.json) gives the move its (LP) and (HP) rows, each run with its own
+ * atck_level; the fiends are no longer lost at shl35_03_base_init and are followed to their free. The still opponent
+ * stands at its round-start place, 2 * DOT_X(128) ahead (src/pl_data_tbl.c:150-152, include/player.h:53), so the HP
+ * fiends gather further ahead than the LP ones. */
+static void test_pike_inferno_35(const StRows *g)
+{
+    float lp = 0.0f, hp = 0.0f;
+    test_all_freed(g, "Specials", "Inferno (LP)", "shl35_03", 4);
+    test_all_freed(g, "Specials", "Inferno (HP)", "shl35_03", 4);
+    test_not_lost_on(g, "Specials", "Inferno (LP)", "shl35_03", "shl35_03_base_init");
+    test_not_lost_on(g, "Specials", "Inferno (HP)", "shl35_03", "shl35_03_base_init");
+    CHECK(rows_find(g, "Specials", "Inferno (") != NULL);
+    for (size_t i = 0; i < g->moves.n; i++)
+        CHECK(strcmp(g->moves.v[i].category, "Specials") || strcmp(g->moves.v[i].label, "Inferno"));
+    CHECK(pike_gather_x(g, "Inferno (LP)", &lp));
+    CHECK(pike_gather_x(g, "Inferno (HP)", &hp));
+    if (!(hp - lp > 100.0f)) fprintf(stderr, "shot_tracks: Inferno gathers at %g (LP) and %g (HP)\n", lp, hp);
+    CHECK(hp - lp > 100.0f);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1808,5 +1852,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x04)) test_lark_peak_04(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x21)) test_lark_peak_21(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_pike_inferno_35(&p2);
     rows_close(&p2);
 }

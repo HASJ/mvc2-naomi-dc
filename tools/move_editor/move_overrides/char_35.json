@@ -13,6 +13,7 @@
   "moves": {
     "sp_inferno": {
       "name": "Inferno",
+      "strength_versions": true,
       "measure": {
         "*": {
           "distance": "close",

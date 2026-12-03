@@ -46,7 +46,8 @@ Specials
   ------------------+----------+----+-----+-----+-----+-----+-----+--------------------
   Dark Thunder (LP) | 41236+LP | 18 | 1   | 86  | KD  | -55 | [M] | Projectile
   Dark Thunder (HP) | 41236+HP | 18 | 1   | 86  | KD  | -61 | [M] | Projectile,Calc:Blk
-  Inferno           | 63214+P  | 33 | 1   | 79  | KD  | -59 | [M] |
+  Inferno (LP)      | 63214+LP | 33 | 1   | 79  | KD  | -59 | [M] |
+  Inferno (HP)      | 63214+HP | 33 | 1   | 79  | KD  | -59 | [M] |
 
 Hypers
 ------

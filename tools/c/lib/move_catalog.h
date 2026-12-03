@@ -438,9 +438,12 @@ McMove *move_catalog_move_copy(const McMove *m);
 /* ---- deriving a move (move_catalog_derive.c) ---- */
 
 /* _derive_move(key, roots, src, defs, sp_types, command, form_env): `form_env` is NULL for None (name -> SmapVal.i). True with *out (a
- * new move). False when the Python raises: *err names the exception (a literal) and *out is NULL. */
+ * new move). False when the Python raises: *err names the exception (a literal) and *out is NULL. `strength_versions` (the move's
+ * override key of that name, read by move_catalog_build_catalog) gives the move its versions by atck_level as if its own routines
+ * read it: for a move whose strength only a shot it starts reads. */
 bool move_catalog_derive_move(const char *key, const char *const *roots, size_t nroots, const McSrc *src, const McDefs *defs, const int64_t *sp_types,
-                              size_t ntypes, const McCommand *command, const StrMap *form_env, McMove **out, const char **err);
+                              size_t ntypes, const McCommand *command, const StrMap *form_env, bool strength_versions,
+                              McMove **out, const char **err);
 
 /* The walks of one stance (`_stance_states`, `_stance_hits`): the states and the hits it read, and whether it is complete. The three
  * dicts of the Python (`walks` of states, `walks` of hits and `complete`) have the same keys in the same order, so one array holds them. */

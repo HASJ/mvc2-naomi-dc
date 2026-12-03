@@ -661,7 +661,7 @@ static void run_case(const Mc2Case *tc, StrBuf *out)
         const char *err = NULL;
         if (!jnull(fe)) intmap(fe, &env);
         if (move_catalog_derive_move(key, (const char *const *)roots.v, roots.n, src, defs_of(tc->cid), types.v, types.n, &cmd,
-                                     jnull(fe) ? NULL : &env, &m, &err)) {
+                                     jnull(fe) ? NULL : &env, false, &m, &err)) {
             sb_puts(out, "= move\n");
             dump_catalog2_put_move(out, m);
         } else {
@@ -1686,6 +1686,45 @@ static void free_all(void)
     move_catalog_src_cache_clear();
 }
 
+/* The keys of the versions of sp_inferno in Blackheart's catalog, joined by spaces ("" when it has no such move). */
+static char *pike_inferno_versions(bool use_overrides, const char *json)
+{
+    PyJson *ovr = json ? pyjson_loads(json, strlen(json), NULL) : NULL;
+    char *od = move_catalog_override_dir(test_root()), *err = NULL;
+    McCatalog *cat = move_catalog_build_catalog(test_root(), 0x35, NULL, use_overrides, ovr, od, &err);
+    StrBuf sb;
+    sb_init(&sb);
+    CHECK(cat != NULL);
+    for (size_t i = 0; cat && i < cat->moves.n; i++)
+        if (!strcmp(cat->moves.v[i]->key, "sp_inferno"))
+            for (size_t v = 0; v < cat->moves.v[i]->versions.n; v++)
+                sb_printf(&sb, "%s%s", sb.len ? " " : "", cat->moves.v[i]->versions.v[v].key);
+    if (cat) move_catalog_catalog_free(cat);
+    free(err);
+    free(od);
+    pyjson_free(ovr);
+    return sb_take(&sb);
+}
+
+/* A move's override `"strength_versions": true` gives it its versions by atck_level although only a shot it starts reads
+ * it: Blackheart's Inferno (src/shl35_03.c:147-155), from the override file and from an overrides object; without the
+ * key the move keeps its one version "*". */
+static void test_strength_versions(void)
+{
+    char *s = pike_inferno_versions(true, NULL);
+    CHECK_STR_EQ(s, "LP HP");
+    free(s);
+    s = pike_inferno_versions(true, "{\"moves\": {\"sp_inferno\": {\"strength_versions\": true}}}");
+    CHECK_STR_EQ(s, "LP HP");
+    free(s);
+    s = pike_inferno_versions(true, "{\"moves\": {\"sp_inferno\": {\"strength_versions\": false}}}");
+    CHECK_STR_EQ(s, "*");
+    free(s);
+    s = pike_inferno_versions(false, NULL);
+    CHECK_STR_EQ(s, "*");
+    free(s);
+}
+
 void suite_move_catalog2(void);
 void suite_move_catalog2(void)
 {
@@ -1700,5 +1739,6 @@ void suite_move_catalog2(void)
     test_shots_and_starts();
     test_override_entries();
     test_rowless_and_signatures();
+    test_strength_versions();
     free_all();
 }

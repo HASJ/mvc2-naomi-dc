@@ -634,7 +634,22 @@ typedef struct {
     size_t ntypes;
     const char *const *roots;
     size_t nroots;
+    bool strength_versions;
 } MakeCtx;
+
+/* The move's override `"strength_versions": true` (overrides["moves"][fname]): the catalog gives the move its versions by the
+ * button's strength (atck_level), which it otherwise does only when the fighter's own routines read atck_level or atck_pk (see
+ * move_catalog_derive_move). It is for a move whose strength only a shot it starts reads: Blackheart's Inferno, whose fiends
+ * gather 160 px ahead for a light punch and at the target's x for a heavy one (src/shl35_03.c:147-155), with atck_level set from
+ * the button by com_sw_set (src/pl_com.c:1478-1479). The walk does not follow that shot (it starts through shl35_03_start, not a
+ * `_set` call). */
+static bool strength_versions_of(const PyJson *data, const char *fname)
+{
+    const PyJson *moves = data && pyjson_type(data) == PYJSON_OBJECT ? pyjson_obj_get(data, "moves") : NULL;
+    const PyJson *mo = moves && pyjson_type(moves) == PYJSON_OBJECT ? pyjson_obj_get(moves, fname) : NULL;
+    const PyJson *v = mo && pyjson_type(mo) == PYJSON_OBJECT ? pyjson_obj_get(mo, "strength_versions") : NULL;
+    return v && pyjson_type(v) == PYJSON_BOOL && pyjson_get_bool(v);
+}
 
 static bool sp_is_hyper(const McDefs *defs, const int64_t *sp_types, size_t n)
 {
@@ -654,7 +669,8 @@ static McMove *make_move(void *vctx, const McCommand *cmd, const StrList *alts, 
     const MakeCtx *c = vctx;
     McMove *move = NULL;
     const char *err = NULL;
-    if (!move_catalog_derive_move(c->fname, c->roots, c->nroots, c->src, c->defs, c->sp_types, c->ntypes, cmd, form_env, &move, &err))
+    if (!move_catalog_derive_move(c->fname, c->roots, c->nroots, c->src, c->defs, c->sp_types, c->ntypes, cmd, form_env,
+                                  c->strength_versions, &move, &err))
         util_die("build_catalog: _derive_move(%s) raised %s; the Python turns it into a note with the exception's message, which the C "
                  "does not model",
                  c->fname, err ? err : "an exception");
@@ -746,6 +762,8 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
     McDefs *defs = move_catalog_src_parse_defs(root, char_id);
     McCatalog *cat = move_catalog_catalog_new(char_id);
     McForms *cfg = NULL;
+    PyJson *loaded = NULL;
+    const PyJson *ovr = NULL;
     McSrc *src;
     char rel[64], *path;
     *err = NULL;
@@ -760,10 +778,11 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
     if (use_overrides) {
         if (overrides) {
             cfg = move_catalog_parse_forms(overrides);
+            ovr = overrides;
         } else {
-            PyJson *data = move_catalog_load_overrides(override_dir, char_id);
-            cfg = move_catalog_parse_forms(data);
-            pyjson_free(data);
+            loaded = move_catalog_load_overrides(override_dir, char_id);
+            cfg = move_catalog_parse_forms(loaded);
+            ovr = loaded;
         }
     }
     cat->forms = cfg;
@@ -798,6 +817,7 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
                 move_catalog_sp_table_free(&table);
                 move_catalog_src_free(src);
                 free(path);
+                pyjson_free(loaded);
                 move_catalog_src_defs_free(defs);
                 move_catalog_catalog_free(cat);
                 return NULL;
@@ -849,6 +869,7 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
                 mc.ntypes = sp_types.n;
                 mc.roots = (const char *const *)roots.v;
                 mc.nroots = roots.n;
+                mc.strength_versions = strength_versions_of(ovr, fname);
                 if (!cfg) {
                     const McCommand *first = NULL;
                     McCommand def = default_command(), cmd;
@@ -898,6 +919,7 @@ McCatalog *move_catalog_build_catalog(const char *root, int char_id, const McAct
         move_catalog_src_free(src);
     }
     free(path);
+    pyjson_free(loaded);
     if (use_overrides && !move_catalog_apply_overrides(cat, override_dir, char_id, overrides, err)) {
         move_catalog_src_defs_free(defs);
         move_catalog_catalog_free(cat);

@@ -1691,7 +1691,10 @@
     {0x34, UINT64_C(0x2515bbc2e6f46c25), UINT64_C(0xe0c89595c1ee5903)},
     {0x34, UINT64_C(0xcfa72d0b18ab82a3), UINT64_C(0x1342a8f3aae8511f)},
     {0x34, UINT64_C(0x335c20066ee28632), UINT64_C(0x8e007e6e28e9f920)},
-    {0x35, UINT64_C(0x3318b3ea60985e7c), UINT64_C(0x3ef72221602822b8)},
+    /* Blackheart's Inferno: the one row (sp_inferno:*) is its (LP) and (HP) rows since the override strength_versions (the
+     * fiends gather 160 px ahead for LP, at the target's x for HP: src/shl35_03.c:147-155); his own trace is the same */
+    {0x35, UINT64_C(0xf412482266a1cd71), UINT64_C(0x3ef72221602822b8)},
+    {0x35, UINT64_C(0x4d362dedba239ebd), UINT64_C(0x3ef72221602822b8)},
     {0x35, UINT64_C(0x61f1ec76af31cb1e), UINT64_C(0x5991cc36c5228569)},
     {0x35, UINT64_C(0xf77424c2f3291789), UINT64_C(0x3ef72221602822b8)},
     {0x35, UINT64_C(0x76031a187e997195), UINT64_C(0x95d04fdbccdc2ef8)},
