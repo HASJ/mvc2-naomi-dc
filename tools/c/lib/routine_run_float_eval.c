@@ -1318,6 +1318,8 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     }
     if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) || tenchi_dust ||
         (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4) ||
+        /* burst_ef.c:368-420: only allocates W_EF works and reads the first argument (see routine_run_machine.c). */
+        (m->preview && !strcmp(name, "burst_set") && n->n == 4) ||
         /* ef_dust.c:108-125: dust_set reads the caster and fills one W_EF work (scale 3.8, 0.4);
          * nothing of the fighter changes. s_pl14.c:enou_rush:2383 only. */
         (m->preview_giant == 3 && !strcmp(name, "dust_set") && n->n == 5 && m->cur_func &&
@@ -1624,6 +1626,14 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             copy->vec_array[i]=v.u.scratch;
             calc_map_set(e->vars,lhs->a->s,routine_run_val_scratch(copy));
             *out=v;
+            return RS_OK;
+        }
+        /* view->member[k] = float: the element is an integer of the view (shl33_02.c trail->x[i] = ew->pos.x) */
+        if (m->preview && routine_run_view_base(lhs->a, e->vars)) {
+            CalcVal vb, vi;
+            if ((st = fe_ev(e, lhs->a, &vb)) != RS_OK || (st = fe_ev(e, lhs->b, &vi)) != RS_OK) return st;
+            if ((st = routine_run_view_store(m, vb, vi, v)) != RS_OK) return st;
+            *out = v;
             return RS_OK;
         }
         const RrExpr *root = lhs;

@@ -6,7 +6,8 @@
  * Mega Optic Blast) and Morrigan's Finishing Shower each have a shot followed to its free with its animation rows, and
  * none of their shots is lost for a reason the runner now models. So do Gambit's Kinetic Card (its copy macro, and a
  * Sint8 local that wraps), Sonic Boom of character 21 (a loop on a Sint8 local) and Stand MP of character 35
- * (SHL35_04_LW over EF_WK( w )->work). */
+ * (SHL35_04_LW over EF_WK( w )->work). Iron Man's Smart Bomb (shl33_02: a struct view over spd and acc, an inert
+ * burst_set) has every one of its works followed to its free. */
 #include "move_preview.h"
 #include "routine_run_effects.h"
 #include "editor_data.h"
@@ -242,6 +243,30 @@ static void test_ef_wk_lw(const StRows *g)
     test_followed(g, "Normals", "Stand MP", "shl35_04", lw);
 }
 
+/* Iron Man's Smart Bomb (shl33_02): both bombs and their trail images are followed to their free. The trail keeps its
+ * last four places as Sint16 x[4] and y[4] over the work's spd and acc (a struct view), and burst_set is inert. */
+static void test_smart_bomb(const StRows *g)
+{
+    static const char *const gone[] = {"burst_set", "SHL33_02_TRAIL", "an assignment target the run does not read",
+                                       "a field view of a float", "a float that is not a finite number", NULL};
+    test_followed(g, "Command Normals", "Smart Bomb", "shl33_02", gone);
+    const EdMove *m = rows_find(g, "Command Normals", "Smart Bomb");
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t n = 0, freed = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, "shl33_02", 8)) continue;
+        n++;
+        if (s->end == RR_SHOT_FREED) freed++;
+        else fprintf(stderr, "shot_tracks: Smart Bomb: a work of %s ends %d: %s\n", s->stem, (int)s->end, s->why ? s->why : "-");
+    }
+    CHECK(n >= 4);
+    CHECK_INT_EQ((long long)freed, (long long)n);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
     StRows gambit;
@@ -253,6 +278,9 @@ void suite_shot_tracks(void)
     StRows c35;
     if (rows_open(&c35, 0x35)) test_ef_wk_lw(&c35);
     rows_close(&c35);
+    StRows ironman;
+    if (rows_open(&ironman, 0x33)) test_smart_bomb(&ironman);
+    rows_close(&ironman);
     StRows cyclops;
     if (rows_open(&cyclops, 0x06)) test_cyclops(&cyclops);
     rows_close(&cyclops);

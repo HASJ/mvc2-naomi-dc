@@ -293,6 +293,16 @@ typedef struct RrScratch {
     CalcVal xyz[3];
     struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
 } RrScratch;
+/* The members of a struct a file casts a work's fields to (shl33_02.c SHL33_02_TRAIL: Sint16 x[4], y[4]): each at a byte
+ * offset in the struct, of integer elements of that width. */
+typedef struct RrViewStruct {
+    size_t n;
+    struct RrViewMember {
+        CalcSym name;
+        int64_t off;   /* byte offset in the struct */
+        int64_t width; /* ROUTINE_RUN_WIDTH of an element */
+    } m[8];
+} RrViewStruct;
 typedef struct RrOpaque {
     CalcSym label;
     int64_t row;    /* -1 unless a bounded animation identity */
@@ -300,6 +310,8 @@ typedef struct RrOpaque {
                      * label "field_view": the work whose field it points into */
     CalcSym member; /* label "lw_member" or "field_view": that member or field */
     int64_t width;  /* label "field_view": the ROUTINE_RUN_WIDTH of the element it reads; row is its byte offset in the field */
+    const RrViewStruct *vs; /* label "struct_view": a pointer to this struct laid over the work's fields from member on (a
+                             * VEC3 and the ones after it, as the game's memory has them); its members are field views */
 } RrOpaque; /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
@@ -692,6 +704,10 @@ RrStatus routine_run_frame_jump(RrMachine *m, RrWork *w);
 RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out);
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v);
 RrStatus routine_run_ev_text(RrMachine *m, const char *text, CalcMap *vars, const CFunc *fn, CalcVal *out);
+/* A store of v (an integer or a float, which C truncates) through element idx of a field view (routine_run_effects.c macros,
+ * view->member of a struct view), and whether an index base is one. */
+RrStatus routine_run_view_store(RrMachine *m, CalcVal view, CalcVal idx, CalcVal v);
+bool routine_run_view_base(const RrExpr *base, CalcMap *vars);
 RrStatus routine_run_key(RrMachine *m, const RrExpr *node, CalcMap *vars, const CFunc *fn, CalcVal *obj_out,
                          CalcSym *name_out);
 CalcVal routine_run_cast(const CalcSym *words, size_t nwords, CalcVal v);

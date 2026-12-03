@@ -216,6 +216,52 @@ static bool int_type_width(const char *ty, unsigned *bits, bool *is_unsigned)
     return true;
 }
 
+/* `typedef struct [TAG] { Sint16 x[4]; Sint16 y[4]; } NAME;` of the comment-stripped file text: its members (integer
+ * scalars or arrays, each aligned to its own size, as the compiler lays them out), or NULL when NAME is not such a
+ * struct or does not fit in the 24 bytes of spd and acc (include/pl_work.h:72-73). */
+static RrViewStruct *rrx_view_struct(CalcArena *arena, const char *text, const char *name)
+{
+    StrBuf pat;
+    PyReMatch *dm, *mm;
+    PyReIter *it;
+    RrViewStruct *vs = NULL;
+    char *body;
+    int64_t off = 0;
+    bool ok = true;
+    if (!text || !*name) return NULL;
+    sb_init(&pat);
+    sb_printf(&pat, "typedef[ \\t\\r\\n]+struct[ \\t\\r\\n]*\\w*[ \\t\\r\\n]*\\{([^}]*)\\}[ \\t\\r\\n]*%s[ \\t\\r\\n]*;", name);
+    dm = pyre_search(pyre_cached(pat.s, PYRE_M), text, 0, PYRE_END);
+    sb_free(&pat);
+    if (!dm) return NULL;
+    body = pyre_m_group(dm, 1);
+    pyre_match_free(dm);
+    vs = calc_arena_alloc(arena, sizeof *vs);
+    it = pyre_finditer(pyre_cached("(\\w+)[ \\t\\r\\n]+(\\w+)[ \\t\\r\\n]*(?:\\[[ \\t]*(\\d+)[ \\t]*\\])?[ \\t\\r\\n]*;", 0), body, 0, PYRE_END);
+    while (ok && (mm = pyre_iter_next(it)) != NULL) {
+        char *ty = pyre_m_group(mm, 1), *mn = pyre_m_group(mm, 2), *cnt = pyre_m_start(mm, 3) >= 0 ? pyre_m_group(mm, 3) : NULL;
+        unsigned bits = 0;
+        bool uns = false;
+        if (!int_type_width(ty, &bits, &uns) || vs->n >= 8) ok = false;
+        else {
+            int64_t sz = bits / 8, n = cnt ? (int64_t)strtoul(cnt, NULL, 10) : 1;
+            off = (off + sz - 1) / sz * sz;
+            vs->m[vs->n].name = calc_sym(mn);
+            vs->m[vs->n].off = off;
+            vs->m[vs->n].width = ROUTINE_RUN_WIDTH(bits, !uns);
+            vs->n++;
+            off += sz * n;
+        }
+        free(ty);
+        free(mn);
+        free(cnt);
+        pyre_match_free(mm);
+    }
+    pyre_iter_free(it);
+    free(body);
+    return ok && vs->n && off <= 24 ? vs : NULL;
+}
+
 /* int_tables as C reads them, for a preview: a table declared [A][B] whose initializer lists A * B values without
  * inner braces (shl06_01.c: shl06_01_pos_tbl[16][2]) is nested into A rows of B; a table of pointers whose
  * entries are each a table of the file or a row of one (shl06_01_ofs_b_tbl[16] = { shl06_01_ofs_b[0], ... }) holds
@@ -827,6 +873,12 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
             rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93: work_get2 zeroes the allocation. */
     }
+    if (m->preview && !strcmp(f->stem,"shl33_02")) {
+        /* The trail images keep their last places in the bytes of spd and acc (shl33_02.c SHL33_02_TRAIL_W): a store
+         * of one element leaves the rest of its float as it was, which is the zero work_get2 gave (hit_work.c:93). */
+        const char *zero[] = {"spd.x","spd.y","spd.z","acc.x","acc.y","acc.z"};
+        for (size_t i = 0; i < sizeof zero / sizeof *zero; i++) rrf_fset(m,ew,zero[i],calc_f32(0.0f));
+    }
     if (m->preview && !strcmp(f->stem,"pls0c_04")) {
         const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
         for (size_t i=0;i<sizeof zero/sizeof *zero;i++)
@@ -1013,7 +1065,21 @@ static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args
             bool ok = !strcmp(param, use) && int_type_width(ty, &bits, &uns) &&
                       smap_get(rr_header_types("pl_work.h"), field, &fw) &&
                       bits <= (unsigned)routine_run_width_bits(fw.i);
-            if (ok) {
+            RrViewStruct *vs = NULL;
+            if (!ok && !strcmp(param, use) && !int_type_width(ty, &bits, &uns) && !strcmp(field, "spd")) {
+                /* `( ( T * )&( w )->spd )` with T a struct of the file (shl33_02.c SHL33_02_TRAIL over spd and acc) */
+                vs = rrx_view_struct(m->arena, m->fx->cur_file->stripped, ty);
+                ok = vs != NULL;
+            }
+            if (ok && vs) {
+                RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("struct_view"));
+                o->owner = args[0].u.work;
+                o->member = calc_sym(field);
+                o->row = 0;
+                o->vs = vs;
+                *out = routine_run_val_opaque(o);
+                *taken = true;
+            } else if (ok) {
                 RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("field_view"));
                 o->owner = args[0].u.work;
                 o->member = calc_sym(field);

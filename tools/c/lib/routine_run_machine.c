@@ -991,10 +991,42 @@ static bool rr_field_view(CalcVal v)
 
 /* The base of base[k] that may be a field view: a variable holding one, or a call of an upper-case macro
  * (SHL06_00_FLASH( ew )[0], shl06_00.c:145). */
+static bool rr_struct_view(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->vs && !strcmp(v.u.opaque->label, "struct_view");
+}
+
+/* view->member of a pointer to a struct laid over a work's fields: the member's elements, as a field view. */
+static RrStatus rr_struct_member(RrMachine *m, CalcVal v, const char *name, CalcVal *out)
+{
+    const RrViewStruct *vs = v.u.opaque->vs;
+    for (size_t i = 0; i < vs->n; i++) {
+        RrOpaque *o;
+        if (strcmp(vs->m[i].name, name)) continue;
+        o = routine_run_opaque_new(m->arena, calc_sym("field_view"));
+        *o = *v.u.opaque;
+        o->label = calc_sym("field_view");
+        o->vs = NULL;
+        o->row += vs->m[i].off;
+        o->width = vs->m[i].width;
+        *out = routine_run_val_opaque(o);
+        return RS_OK;
+    }
+    return rr_unknown("a member the struct view does not have: %s", name);
+}
+
+/* view->member[k] in an expression: the base of an index that may be a field view. */
+static bool rr_struct_member_expr(const RrExpr *e, CalcMap *vars)
+{
+    CalcVal v;
+    return e->kind == RX_MEM && e->a && e->a->kind == RX_ID && calc_map_get(vars, e->a->s, &v) && rr_struct_view(v);
+}
+
 static bool rr_view_base(const RrExpr *e, CalcMap *vars)
 {
     CalcVal v;
     if (e->kind == RX_ID) return calc_map_get(vars, e->s, &v) && rr_field_view(v);
+    if (rr_struct_member_expr(e, vars)) return true;
     if (e->kind != RX_CALL || e->a->kind != RX_ID) return false;
     for (const char *p = e->a->s; *p; p++)
         if (islower((unsigned char)*p)) return false;
@@ -1016,11 +1048,84 @@ static RrStatus rr_field_view_at(const RrOpaque *o, int64_t k, int *shift, int *
     return RS_OK;
 }
 
+/* A view that starts at spd (include/pl_work.h:72-73: spd VEC3 at 0x5c and acc VEC3 at 0x68 follow each other, six floats of
+ * four bytes): element k is bytes of one of those floats, read and written through the float's bits as the target
+ * (little-endian) lays them out. */
+static bool rr_float_span_view(const RrOpaque *o) { return !strcmp(o->member, "spd"); }
+
+static RrStatus rr_float_span_at(const RrOpaque *o, int64_t k, const char **comp, int *shift, int *bits)
+{
+    static const char *const names[] = {"spd.x", "spd.y", "spd.z", "acc.x", "acc.y", "acc.z"};
+    int64_t off;
+    *bits = routine_run_width_bits(o->width);
+    off = o->row + k * (*bits / 8);
+    if (off < 0 || off + *bits / 8 > 24 || off % 4 + *bits / 8 > 4) return rr_unknown("a field view outside its floats");
+    *comp = names[off / 4];
+    *shift = (int)(off % 4) * 8;
+    return RS_OK;
+}
+
+/* The bits of a span float: the float the run holds, or, for a pattern that is not a finite number (two Sint16 whose
+ * upper half has the exponent all ones: a NaN the run cannot hold as a float), the bits kept beside it. */
+static bool rr_float_span_bits(RrMachine *m, RrWork *w, const char *comp, uint32_t *u)
+{
+    CalcVal fv = rrf_fget(m, w, comp), sv;
+    char key[16];
+    if (fv.kind == CV_F32) {
+        memcpy(u, &fv.u.f, sizeof *u);
+        return true;
+    }
+    snprintf(key, sizeof key, "%s#bits", comp);
+    if (fv.kind == CV_NONE && calc_map_get(w->fields, calc_sym(key), &sv) && sv.kind == CV_INT) {
+        *u = (uint32_t)sv.u.i;
+        return true;
+    }
+    return false;
+}
+
+static RrStatus rr_float_span_get(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal *out)
+{
+    const char *comp = NULL;
+    int shift = 0, bits = 0;
+    uint32_t u;
+    RrStatus st;
+    if ((st = rr_float_span_at(o, k, &comp, &shift, &bits)) != RS_OK) return st;
+    if (!rr_float_span_bits(m, o->owner, comp, &u)) return rr_unknown("a field view of a float the run does not hold: %s", comp);
+    *out = calc_int(routine_run_wrap((int64_t)(u >> shift), bits, routine_run_width_signed(o->width)));
+    return RS_OK;
+}
+
+static RrStatus rr_float_span_set(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal v)
+{
+    const char *comp = NULL;
+    int shift = 0, bits = 0;
+    uint32_t u, mask;
+    float f;
+    char key[16];
+    RrStatus st;
+    if ((st = rr_float_span_at(o, k, &comp, &shift, &bits)) != RS_OK) return st;
+    snprintf(key, sizeof key, "%s#bits", comp);
+    if (v.kind != CV_INT || !rr_float_span_bits(m, o->owner, comp, &u)) {
+        calc_map_del(o->owner->fields, calc_sym(key));
+        return rrf_fset(m, o->owner, comp, calc_none()); /* its other bytes are lost too */
+    }
+    mask = (bits >= 32 ? 0xffffffffu : ((1u << bits) - 1u)) << shift;
+    u = (u & ~mask) | (((uint32_t)v.u.i << shift) & mask);
+    memcpy(&f, &u, sizeof f);
+    if (isfinite(f)) {
+        calc_map_del(o->owner->fields, calc_sym(key));
+        return rrf_fset(m, o->owner, comp, calc_f32(f));
+    }
+    calc_map_set(o->owner->fields, calc_sym(key), calc_int((int64_t)u));
+    return rrf_fset(m, o->owner, comp, calc_none());
+}
+
 static RrStatus rr_field_view_get(RrMachine *m, const RrOpaque *o, int64_t k, CalcVal *out)
 {
     int shift, bits, fbits;
     CalcVal fv;
     RrStatus st;
+    if (rr_float_span_view(o)) return rr_float_span_get(m, o, k, out);
     if ((st = rr_field_view_at(o, k, &shift, &bits, &fbits)) != RS_OK) return st;
     if ((st = routine_run_read(m, routine_run_val_work(o->owner), o->member, &fv)) != RS_OK) return st;
     if (fv.kind != CV_INT) return rr_unknown("a field view of a field the run does not hold: %s", o->member);
@@ -1034,6 +1139,7 @@ static RrStatus rr_field_view_set(RrMachine *m, const RrOpaque *o, int64_t k, Ca
     CalcVal fv;
     RrStatus st;
     uint64_t mask;
+    if (rr_float_span_view(o)) return rr_float_span_set(m, o, k, v);
     if ((st = rr_field_view_at(o, k, &shift, &bits, &fbits)) != RS_OK) return st;
     if ((st = routine_run_read(m, routine_run_val_work(o->owner), o->member, &fv)) != RS_OK) return st;
     if (fv.kind != CV_INT || v.kind != CV_INT) {
@@ -1043,6 +1149,22 @@ static RrStatus rr_field_view_set(RrMachine *m, const RrOpaque *o, int64_t k, Ca
     mask = (bits >= 64 ? ~(uint64_t)0 : (((uint64_t)1 << bits) - 1)) << shift;
     return routine_run_work_set(m, o->owner, o->member,
                                 calc_int((int64_t)(((uint64_t)fv.u.i & ~mask) | (((uint64_t)v.u.i << shift) & mask))));
+}
+
+bool routine_run_view_base(const RrExpr *base, CalcMap *vars) { return rr_view_base(base, vars); }
+
+RrStatus routine_run_view_store(RrMachine *m, CalcVal view, CalcVal idx, CalcVal v)
+{
+    if (!rr_field_view(view)) return rr_unknown("a store through something that is not a field view");
+    if (idx.kind != CV_INT) return rr_unknown("a field view with an unknown index");
+    if (v.kind == CV_F32 || v.kind == CV_DBL) {
+        /* a float stored into an integer element: C truncates it toward zero */
+        double d = rrf_as_double(v);
+        if (!(d > -2147483648.0 && d < 2147483648.0))
+            return rr_unknown("a float outside the integer range stored through a field view");
+        v = calc_int((int64_t)d);
+    }
+    return rr_field_view_set(m, view.u.opaque, idx.u.i, v);
 }
 
 RrStatus routine_run_write(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
@@ -1864,10 +1986,19 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             return rr_unknown("pad_sw.on read before the command's input window ends");
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
+        if (m->preview && rr_struct_view(obj)) return rr_struct_member(m, obj, n->s, out);
         return routine_run_read(m, obj, n->s, out);
     }
     case RX_IDX: {
         const RrExpr *inner = n->a;
+        /* view->member[k] of a struct view over a work's fields (shl33_02.c: trail->x[i]) */
+        if (m->preview && rr_struct_member_expr(n->a, vars)) {
+            CalcVal base, iv;
+            if ((st = routine_run_ev(m, n->a, vars, fn, &base)) != RS_OK) return st;
+            if ((st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
+            if (iv.kind != CV_INT) return rr_unknown("a field view with an unknown index");
+            return rr_field_view_get(m, base.u.opaque, iv.u.i, out);
+        }
         CalcVal base, iv;
         /* s_pl11.c:2626,2673: resolve the point slot of this assist's
          * own side. No other team array or index is supplied. */
@@ -3245,12 +3376,11 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             return RS_OK;
         }
     }
-    /* burst_ef.c:368: cosmetic particle allocation, no master writes. */
-    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x13 &&
-        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl13_00") &&
-        !strcmp(name, "burst_set") && n == 4 && routine_run_is_work(args[0]) &&
-        args[0].u.work->fx && routine_run_val_eq(args[2], calc_int(1)) &&
-        routine_run_val_eq(args[3], calc_int(0xc9))) {
+    /* burst_ef.c:368-420: burst_set only allocates W_EF works (burst_smoke/ring/flash/spark_set, which
+     * write the new work), counts them in vs_sys_work.burst_cnt and draws nlRand; its first argument is
+     * only read (burst_ef.c:373-379, 191-192). Nothing of the fighter or of the shot changes, so in a
+     * preview every caller (pl_main.c:2799, pl_appear.c:80, shl13_00.c, shl33_02.c:189) can skip it. */
+    if (m->preview && !strcmp(name, "burst_set") && n == 4 && routine_run_is_work(args[0])) {
         *out = calc_none();
         return RS_OK;
     }
