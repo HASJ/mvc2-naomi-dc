@@ -1366,6 +1366,28 @@ static void test_moss_charge_flag_11(const StRows *g)
 {
     test_all_freed(g, "Specials", "Zombie Escape (LK)", "shl11_01", 2);
 }
+/* Wren. An assist's partner has put out no Flowers yet, so PL1D_LOCAL_W.shot_cnt is 0 when the assist starts
+ * (tlocal_clear, src/pl_sub.c:408,433-436): shl1d_00_set counts it to 1 (src/shl1d_00.c:36) and shl1d_00_end takes it back
+ * (src/shl1d_00.c:184), so the assist's Flowers are followed to their free. */
+static void test_wren_shot_cnt_1d(const StRows *g)
+{
+    test_all_freed(g, "Assists", "Flowers (H)", "shl1d_00", 1);
+}
+/* An assist's partner holds its slot as team_no, the first partner's 1 in a preview; Bite's body copies it into sub_no
+ * (src/shl15_00.c:19,37) and only compares the two (src/shl15_00.c:131,209,283), so its three parts are followed to
+ * their free. */
+static void test_wren_team_no_15(const StRows *g)
+{
+    test_all_freed(g, "Assists", "Bite (H)", "shl15_00", 3);
+}
+/* Iceman's main fails in the run (Rnd, src/s_pl09.c:251), but its one write of arm_flag runs only while arm_flag &&
+ * !arm_hit_cnt (src/s_pl09.c:246); Ice Fist sets arm_hit_cnt = 3 and arm_flag = 1 (src/s_pl09.c:1253-1254), so the buff
+ * (src/pls09_02.c:113) is followed. With nothing pressed the arm stays on, and the run stops at its limit. */
+static void test_wren_main_guard_09(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Ice Fist (buff) (LP)", "pls09_02", RR_SHOT_CUT, 1, "arm_flag");
+    test_not_lost_on(g, "Specials", "Ice Fist (buff) (HP)", "pls09_02", "arm_flag");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1654,5 +1676,11 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x1f)) test_moss_jump_dir_1f(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x11)) test_moss_charge_flag_11(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_wren_shot_cnt_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x15)) test_wren_team_no_15(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x09)) test_wren_main_guard_09(&p2);
     rows_close(&p2);
 }

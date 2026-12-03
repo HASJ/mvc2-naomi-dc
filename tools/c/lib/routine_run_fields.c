@@ -392,6 +392,95 @@ CalcMap *routine_run_main_const_writes(const StrMap *funcs, const char *main)
     return out;
 }
 
+/* Iceman's pl09_main writes arm_flag only as `if( lw->arm_flag && !lw->arm_hit_cnt ) lw->arm_flag = 0 ;`
+ * (src/s_pl09.c:246): on a frame where a term is false the write does not run, whatever path the rest of the main
+ * takes. Only the main's own body is read, where pl_w is the fighter (its parameter) and lw its tlocal (`lw = ( ... * )
+ * pl_w->tlocal` or `lw = PLxx_LW( pl_w )`), and only for a name the code the main reaches writes once. */
+RrMainGuardVec routine_run_main_const_guards(const StrMap *funcs, const char *main, const CalcMap *consts)
+{
+    RrMainGuardVec out = {0};
+    CalcMap *count = calc_map_new();
+    char *text;
+    if (!has_func(funcs, main) || !consts) {
+        calc_map_free(count);
+        return out;
+    }
+    {
+        CalcSet *reach = routine_run_reach_of(funcs, main);
+        size_t it = 0;
+        CalcSym n;
+        while (calc_set_next(reach, &it, &n)) {
+            char *t = csrc_func_text(get_func(funcs, n));
+            PyReIter *wi = pyre_finditer(rr_field_write_re(), t, 0, PYRE_END);
+            PyReMatch *m;
+            while ((m = pyre_iter_next(wi))) {
+                CalcSym name = first_group(m);
+                CalcVal c;
+                int64_t had = calc_map_get(count, name, &c) && c.kind == CV_INT ? c.u.i : 0;
+                calc_map_set(count, name, calc_int(had + 1));
+                pyre_match_free(m);
+            }
+            pyre_iter_free(wi);
+            free(t);
+        }
+        calc_set_free(reach);
+    }
+    const CFunc *mf = get_func(funcs, main);
+    text = csrc_func_text(mf);
+    PyReMatch *param = mf->head ? pyre_search(pyre_cached("\\(\\s*PLAYER_WORK\\s*\\*\\s*pl_w\\s*\\)", 0), mf->head, 0,
+                                              PYRE_END)
+                                : NULL;
+    PyReMatch *alias = pyre_search(
+        pyre_cached("\\blw\\s*=\\s*(?:\\(\\s*\\w+\\s*\\*\\s*\\)\\s*pl_w\\s*->\\s*tlocal\\b|\\w+_LW\\s*\\(\\s*pl_w\\s*\\))", 0),
+        text, 0, PYRE_END);
+    bool own = param && alias;
+    pyre_match_free(param);
+    pyre_match_free(alias);
+    if (own) {
+        PyReIter *it = pyre_finditer(
+            pyre_cached("\\bif\\s*\\(\\s*((?:!?\\s*(?:lw|pl_w)\\s*->\\s*\\w+\\s*&&\\s*){0,3}!?\\s*(?:lw|pl_w)\\s*->\\s*\\w+)"
+                        "\\s*\\)\\s*(?:lw|pl_w)\\s*->\\s*(\\w+)\\s*=\\s*(-?(?:0[xX][0-9a-fA-F]+|[0-9]+))\\s*;",
+                        0),
+            text, 0, PYRE_END);
+        PyReMatch *mt;
+        while ((mt = pyre_iter_next(it))) {
+            char *terms = pyre_m_group(mt, 1), *name_s = pyre_m_group(mt, 2), *num = pyre_m_group(mt, 3);
+            CalcSym name = calc_sym(name_s);
+            CalcVal k, c;
+            if (calc_map_get(consts, name, &k) && k.kind == CV_INT && k.u.i == (int64_t)strtoll(num, NULL, 0) &&
+                calc_map_get(count, name, &c) && c.kind == CV_INT && c.u.i == 1) {
+                RrMainGuard g = {0};
+                PyReIter *ti = pyre_finditer(pyre_cached("(!?)\\s*(lw|pl_w)\\s*->\\s*(\\w+)", 0), terms, 0, PYRE_END);
+                PyReMatch *tm;
+                g.name = name;
+                while ((tm = pyre_iter_next(ti))) {
+                    char *neg = pyre_m_group(tm, 1), *ptr = pyre_m_group(tm, 2), *mem = pyre_m_group(tm, 3);
+                    if (g.n < 4) {
+                        g.t[g.n].member = calc_sym(mem);
+                        g.t[g.n].local = !strcmp(ptr, "lw");
+                        g.t[g.n].neg = neg && *neg;
+                        g.n++;
+                    }
+                    free(neg);
+                    free(ptr);
+                    free(mem);
+                    pyre_match_free(tm);
+                }
+                pyre_iter_free(ti);
+                if (g.n) VEC_PUSH(&out, g);
+            }
+            free(terms);
+            free(name_s);
+            free(num);
+            pyre_match_free(mt);
+        }
+        pyre_iter_free(it);
+    }
+    free(text);
+    calc_map_free(count);
+    return out;
+}
+
 CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main)
 {
     CalcSet *names = calc_set_new();

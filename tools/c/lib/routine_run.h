@@ -481,6 +481,21 @@ struct RrxFx; /* FX's _Fx, opaque outside FX */
 /* RrMachine.end_air_call: the air end call (rr_c_end_jump, rr_c_end_air, rr_c_end_sjump in routine_run_engine.c). */
 enum { RR_END_JUMP_RET = 1, RR_END_JUMP_RET2 = 2, RR_END_SJUMP_RET = 3 };
 
+/* A member of main_const_writes whose one write in the code the main reaches stands in the main's own body as
+ * `if( T && T ... ) lw->name = K ;` (or pl_w->name), each term T a test `x->m` or `!x->m` of the fighter's work (pl_w)
+ * or its tlocal (lw): the write runs only on a frame where every term is true (routine_run_main_const_guards). */
+typedef struct RrMainGuardTerm {
+    CalcSym member;
+    bool local; /* lw->member, else pl_w->member */
+    bool neg;   /* !x->member */
+} RrMainGuardTerm;
+typedef struct RrMainGuard {
+    CalcSym name;
+    size_t n;
+    RrMainGuardTerm t[4];
+} RrMainGuard;
+typedef VEC(RrMainGuard) RrMainGuardVec;
+
 /* Machine: the members of Machine.__init__ in its order, then the ones the stages and the C add. */
 struct RrMachine {
     const StrMap *file_defs; /* name -> const char * (file_defines) */
@@ -573,6 +588,7 @@ struct RrMachine {
     char *main_failed;   /* NULL for None; malloc'ed */
     CalcMap *main_consts; /* routine_run_main_const_writes of the main (preview only, else NULL) */
     CalcMap *main_kept;   /* the names of main_consts a failed main left known (rr_main_failed_keep), with their K */
+    RrMainGuardVec main_guards; /* routine_run_main_const_guards of the main (preview only) */
     bool join_unknown;
     StrMap *pending;     /* field -> StrList * (see the top of this header) */
     const StrMap *tables; /* name -> const CTable * */
@@ -667,6 +683,9 @@ CalcSet *routine_run_main_routine_writes(const StrMap *funcs, const char *main);
  * as routine_run_main_routine_writes finds them) sets to the same integer constant K, without an index; a new map the
  * caller frees. */
 CalcMap *routine_run_main_const_writes(const StrMap *funcs, const char *main);
+/* main_const_guards(funcs, main, consts): the guards of the names of consts that have one (above); a new vector the
+ * caller frees with VEC_FREE. */
+RrMainGuardVec routine_run_main_const_guards(const StrMap *funcs, const char *main, const CalcMap *consts);
 
 /* _shot_src(stem): the routines (name -> CFunc *) and, per routine, its jump tables (name -> StrMap * of table name ->
  * StrList *, a copy of code_timing_local_tables, empty where it refused). Cached for the process, so that a clear of

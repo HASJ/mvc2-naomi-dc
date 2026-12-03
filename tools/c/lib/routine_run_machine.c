@@ -93,6 +93,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         m->main_writes = routine_run_main_routine_writes(funcs, opts.main);
         if (opts.preview) {
             m->main_consts = routine_run_main_const_writes(funcs, opts.main);
+            m->main_guards = routine_run_main_const_guards(funcs, opts.main, m->main_consts);
             m->main_kept = calc_map_new();
         }
     } else {
@@ -477,6 +478,16 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         if ((data->char_id == 0x17 && opts.assist_sp_type == 4) ||
             (data->char_id == 0x12 && opts.assist_sp_type == 0))
             calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(1));
+        /* Amingo's assist: the partner's team_no is its slot, 1 or 2 (vs_sys_work.team_w[pl_no][idx], idx 1..2, which
+         * the call-in does not write: change_delay, src/pl_team.c:952-989). shl15_00_set copies it into the shot's
+         * sub_no (src/shl15_00.c:19), shl15_00_part_set copies that (:37), and the shot only compares the two
+         * (src/shl15_00.c:131,209,283), so slot 1 and slot 2 give the same track; the preview shows the first partner,
+         * one version. Nothing else an assist's preview reaches branches on the slot: Amingo's own files read team_no
+         * only in shl15_00 (:344 reads the opponent's), the run's press check takes any team_no but 0 alike
+         * (rr_c_renda_ck, routine_run_engine.c), and pl_main.c's reads of the slot (:1199-1225 after a KO, :1539 the
+         * team hyper's gattai) are not on an assist's path. False if the partner tags in before the shot ends. */
+        if (data->char_id == 0x15)
+            calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(1));
         if (data->char_id == 0x37 && opts.assist_sp_type == 1) {
             /* First-round partner before Saotome Shine; pl37_tlocal_init
              * clears all remaining local fields. */
@@ -565,6 +576,7 @@ void rr_machine_free(RrMachine *m)
     calc_map_free(m->main_consts);
     calc_map_free(m->main_kept);
     free(m->main_failed);
+    VEC_FREE(&m->main_guards);
     if (m->pending) {
         it = 0;
         while (smap_next(m->pending, &it, &k, &v)) {
@@ -5370,13 +5382,38 @@ static bool rr_main_held(const RrWork *f, CalcSym name, int64_t *out)
     return true;
 }
 
+/* The main's write of k does not run on this frame: k has a guard (routine_run_main_const_guards) one of whose terms
+ * the fighter holds false now, before the main runs. A term's member is read as the main would read it only when the
+ * main writes it nowhere, or it is k itself, whose one write is the guarded one, after the test. Iceman's pl09_main
+ * writes arm_flag = 0 only while arm_flag && !arm_hit_cnt (src/s_pl09.c:246); Ice Fist's fist_move sets arm_hit_cnt = 3
+ * and arm_flag = 1 (src/s_pl09.c:1253-1254) and only the arm's hits count arm_hit_cnt down (src/shl09_04.c:99), so the
+ * failed main leaves arm_flag at 1 and the buff (pls09_02_move, src/pls09_02.c:113) is followed. */
+static bool rr_main_guard_false(const RrMachine *m, CalcSym k)
+{
+    const RrWork *f = m->fighter;
+    for (size_t i = 0; i < m->main_guards.n; i++) {
+        const RrMainGuard *g = &m->main_guards.v[i];
+        if (g->name != k) continue;
+        for (size_t j = 0; j < g->n; j++) {
+            const RrMainGuardTerm *t = &g->t[j];
+            CalcVal v;
+            if (t->member != k && calc_set_has(m->main_writes, t->member)) continue;
+            if (calc_set_has(f->poisoned, t->member)) continue;
+            if (!calc_map_get(t->local ? f->local : f->fields, t->member, &v) || v.kind != CV_INT) continue;
+            if (t->neg ? v.u.i != 0 : v.u.i == 0) return true;
+        }
+    }
+    return false;
+}
+
 /* The character's main (TBL_MAIN, src/pl_main.c:257) failed in the run, which does not run it again: every frame from
  * now on the game runs it and the run does not know what it writes, so what it writes is unknown. Except a member the
  * main writes only with one integer constant K (routine_run_main_const_writes) that the fighter holds as K: whatever
  * path the main takes, the member is K after it (Silver Samurai's elem_cnt only sets elem = 0, src/s_pl2f.c:373-376;
  * Iceman's pl09_main only arm_flag = 0, src/s_pl09.c:246). It stays known while the run holds K there
  * (rr_main_failed_recheck). Preview only (main_consts); what would make it false is a write the lexical scan does not
- * see, as for main_writes itself (a pointer to the member, a memcpy). */
+ * see, as for main_writes itself (a pointer to the member, a memcpy). A member held as another value stays known too
+ * while the guard of its one write is false (rr_main_guard_false). */
 static void rr_main_failed_poison(RrMachine *m)
 {
     RrWork *f = m->fighter;
@@ -5385,7 +5422,8 @@ static void rr_main_failed_poison(RrMachine *m)
     while (calc_set_next(m->main_writes, &it, &k)) {
         CalcVal c;
         int64_t held;
-        if (m->main_consts && calc_map_get(m->main_consts, k, &c) && rr_main_held(f, k, &held) && held == c.u.i)
+        if (m->main_consts && calc_map_get(m->main_consts, k, &c) &&
+            ((rr_main_held(f, k, &held) && held == c.u.i) || rr_main_guard_false(m, k)))
             calc_map_set(m->main_kept, k, c);
         else
             calc_set_add(f->poisoned, k);
@@ -5393,7 +5431,8 @@ static void rr_main_failed_poison(RrMachine *m)
 }
 
 /* On each frame after the main failed, before the main would run: a kept member the fighter no longer holds as K (the
- * move wrote another value) becomes unknown, since the main may set it back to K on this frame or any later one. */
+ * move wrote another value) becomes unknown, since the main may set it back to K on this frame or any later one, unless
+ * the guard of its one write is false on this frame (rr_main_guard_false). */
 static void rr_main_failed_recheck(RrMachine *m)
 {
     RrWork *f = m->fighter;
@@ -5405,7 +5444,7 @@ static void rr_main_failed_recheck(RrMachine *m)
     still = calc_map_new();
     while (calc_map_next(m->main_kept, &it, &k, &c)) {
         int64_t held;
-        if (rr_main_held(f, k, &held) && held == c.u.i) calc_map_set(still, k, c);
+        if ((rr_main_held(f, k, &held) && held == c.u.i) || rr_main_guard_false(m, k)) calc_map_set(still, k, c);
         else calc_set_add(f->poisoned, k);
     }
     calc_map_free(m->main_kept);

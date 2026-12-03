@@ -199,6 +199,19 @@ static const RrRoundEntry rr_round_table[] = {
     {false, 0x0a, "tlocal[17]", 0, {NULL, NULL}, true, true},
     {false, 0x0a, "tlocal[18]", 0, {NULL, NULL}, true, true},
     {false, 0x0a, "tlocal[19]", 0, {NULL, NULL}, true, true},
+    /* Roll's PL1D_LOCAL_W.shot_cnt (include/pl1d_def.h:70), her Flowers out, is 0 by tlocal_clear. Only shl1d_00 counts
+     * it: shl1d_00_set adds one (src/shl1d_00.c:36) and shl1d_00_end takes one back (src/shl1d_00.c:184); flower_ck
+     * reads it (src/s_pl1d.c:488-490). A partner that has not acted on point has put out no Flowers, so the assist's
+     * Flowers count from 0 and each one's end reads the count its own set gave. On point flower_ck already gives the
+     * run its 0. What would make it false: Flowers of an earlier action still out when the assist is called. */
+    {true, 0x1d, "shot_cnt", 0, {NULL, NULL}, false, true},
+    /* Iceman's PL09_LOCAL_W.arm_flag (include/pl09_def.h:33), the ice arm, is 0 by tlocal_clear. Only Ice Fist's
+     * fist_move sets it, with arm_hit_cnt = 3 (src/s_pl09.c:1253-1254); fist_ck starts Ice Fist only while it is 0
+     * (src/s_pl09.c:193). pl09_main writes it back to 0 when the arm's hits are used up (src/s_pl09.c:246), a write of
+     * the round-start value, which the scan lets keep it; only the arm's hits count arm_hit_cnt down (shl09_04,
+     * src/shl09_04.c:99). Read by pls09_02_move (src/pls09_02.c:113), shl09_00 (src/shl09_00.c:90) and the normals
+     * (src/s_pl09.c:583-667). After the move's end it changes only when a punch of the player's uses the arm. */
+    {true, 0x09, "arm_flag", 0, {NULL, NULL}, false, false},
 };
 
 /* `->name = K ;` with K an integer constant, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the
