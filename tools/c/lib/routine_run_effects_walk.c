@@ -694,6 +694,27 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
         if (m->preview_cam_y_ok) rrx_preview_quake(m);
         return;
     }
+    float rival_top = 0.0f;
+    bool has_rival_top = false;
+    if (m->preview_cam_throw) {
+        /* side 1's point is the held target (src/scr.c:637-638): scr_x_normal reads its pos.x and scr_y_normal its
+         * pos.y + DOT_Y(size_top) (src/scr.c:842-890) */
+        RrWork *e = m->preview_throw_target;
+        CalcVal ex = e ? rrf_fget(m, e, "pos.x") : calc_none();
+        CalcVal ey = e ? rrf_fget(m, e, "pos.y") : calc_none();
+        bool pos_lost = !e || calc_set_has(e->poisoned, calc_sym("pos"));
+        if (pos_lost || ex.kind != CV_F32 || !isfinite(ex.u.f) || calc_set_has(e->poisoned, calc_sym("pos.x")))
+            m->preview_cam_x_ok = false;
+        else
+            m->preview_cam_rival_x = ex.u.f;
+        if (pos_lost || ey.kind != CV_F32 || !isfinite(ey.u.f) || calc_set_has(e->poisoned, calc_sym("pos.y"))) {
+            m->preview_cam_y_ok = false;
+        } else {
+            volatile float t = ey.u.f + m->preview_cam_rival_top;
+            rival_top = t;
+            has_rival_top = true;
+        }
+    }
     if (m->preview_cam_x_ok) {
         if (stopped) {
             /* src/pl_sub.c:1575, src/scr.c:1069-1075,1379-1382: x_mode 1 stays; stop_x_mode 10 holds goal_x. */
@@ -718,9 +739,15 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
              * grounded non-Abyss opponent has size_top * DOT_Y(1) <= 342.86 <= 350, so rise_y depends only on
              * this fighter's height. */
             CalcVal fy = rrf_fget(m, m->fighter, "pos.y");
-            if (fy.kind == CV_F32 && isfinite(fy.u.f))
-                rrv_cam_y_follow(fy.u.f + m->preview_cam_self_top, true, NULL, &m->preview_cam_eye_y);
-            else
+            if (fy.kind == CV_F32 && isfinite(fy.u.f)) {
+                volatile float top = fy.u.f + m->preview_cam_self_top;
+                float t = top;
+                /* scr_y_normal: the higher of the two tops (src/scr.c:881-884); in a throw the target's is held
+                 * each frame. A stop's scr_y_stop_pl and modes 3 and 4 follow the fighter alone (src/scr.c:970-988,
+                 * 1081-1085). */
+                if (has_rival_top && !stopped && m->preview_cam_y_mode == 0 && !(t > rival_top)) t = rival_top;
+                rrv_cam_y_follow(t, true, NULL, &m->preview_cam_eye_y);
+            } else
                 m->preview_cam_y_ok = false;
         } else if (m->preview_cam_y_mode == 7) {
             rrv_cam_y_follow(0.0f, false, NULL, &m->preview_cam_eye_y); /* scr_y_base (src/scr.c:1029-1036) */

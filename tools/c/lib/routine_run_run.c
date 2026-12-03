@@ -1402,6 +1402,31 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             }
         }
     }
+    if (st == RS_OK && opts.preview && opts.preview_throw_opponent && !opts.airborne && !m->preview_corner_whiff &&
+        !m->grav && !m->bee && !m->maximum && !m->preview_coil && !opts.preview_wall_action && !m->preview_assist &&
+        (data->char_id < 0x18 || data->char_id > 0x1a)) {
+        /* A ground throw (routine_run_throw.c): the fight camera's scr_x_normal and scr_y_normal follow both points
+         * (src/scr.c:842-890), side 1's being the held target (src/scr.c:637-638). Before the catch both stand
+         * still with the camera at rest at eye (0, 95); rr_ground_throw_start keeps it only where that rest holds.
+         * Each point's size_top is pl_size_tbl's (src/pl_sub.c:377, the only fighter write). */
+        float self_top = 0.0f, rival_top = 0.0f;
+        if (preview_char_size_top(m->preview_source_root, data->char_id, &self_top) &&
+            preview_char_size_top(m->preview_source_root, opts.preview_throw_opponent->char_id, &rival_top)) {
+            m->preview_cam_throw = true;
+            m->preview_cam_x_ok = m->preview_cam_y_ok = true;
+            m->preview_cam_fixed = false;
+            m->preview_cam_eye_x = m->preview_cam_goal_x = 0.0f;
+            m->preview_cam_eye_y = 95.0f;
+            m->preview_cam_x_mode = m->preview_cam_y_mode = 0;
+            m->preview_cam_self_top = self_top;
+            m->preview_cam_rival_top = rival_top;
+            /* the round-start unit scale (src/pl_sub.c:386-388), as the throw model has it (routine_run_throw.c:78);
+             * only a float the run does not hold is set */
+            st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
+        }
+    }
     if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.preview ? opts.normal_init : NULL,
                                        opts.preview ? opts.preview_range : 0, opts.preview_wall_action,
                                        &opts, opts.limit, &total);

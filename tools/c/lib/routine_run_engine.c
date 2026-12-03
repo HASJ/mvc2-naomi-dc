@@ -120,6 +120,9 @@ RrStatus rr_c_hyper_start(const RrCall *self, RrMachine *m, RrWork *w, const Cal
     if (m->flash_tick.kind != CV_NONE) return rr_unknown("a second flash");
     m->flash_tick = calc_int(m->tick);
     VEC_PUSH(&m->uncounted, m->tick);
+    /* every flash ends in hyper_stop_set, which stops a screen quake (src/pl_sub.c:1402-1420,1448,1504,1568-1575) */
+    m->preview_quake_level = 0;
+    m->preview_quake_flag = 1;
     if (smf.kind != CV_INT || smf.u.i != 0) {
         if (m->freeze.kind == CV_NONE) return rr_unknown("a flash with stop_move_flag set and no freeze length");
         m->stop_lo = m->tick + 1;

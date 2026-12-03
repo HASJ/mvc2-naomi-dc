@@ -441,6 +441,13 @@ RrStatus rr_ground_throw_start(RrMachine *m, const RrRunOpts *opts)
         (st=rrf_fset(m,e,"pos.y",calc_f32(ej.y)))!=RS_OK ||
         (st=rrf_fset(m,e,"ground_y",calc_f32(0)))!=RS_OK ||
         (st=rrf_fset(m,f,"ground_y",calc_f32(0)))!=RS_OK) return st;
+    if (m->preview_cam_throw) {
+        /* The camera at rest at eye (0, 95) before the catch: scr_x_normal moves eye_goal.x off 0 only for a point
+         * past +-200 of it (src/scr.c:846-862), scr_y_normal rises only for a top past 350 (src/scr.c:881-885). */
+        volatile float ex0=fx+contact_x, ft=fj.y+m->preview_cam_self_top, et=ej.y+m->preview_cam_rival_top;
+        if (!(fabsf(fx)<=200.0f && fabsf(ex0)<=200.0f)) m->preview_cam_x_ok=false;
+        if (!(ft<=350.0f && et<=350.0f)) m->preview_cam_y_ok=false;
+    }
     if (air && ((st=rrf_fset(m,f,"spd.y",calc_f32(fj.sy)))!=RS_OK ||
         (st=rrf_fset(m,f,"acc.y",calc_f32(fj.ay)))!=RS_OK ||
         (st=rrf_fset(m,f,"spd.x",calc_f32(fj.sx)))!=RS_OK ||

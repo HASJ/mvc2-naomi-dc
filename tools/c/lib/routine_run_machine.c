@@ -596,6 +596,7 @@ void rr_machine_free(RrMachine *m)
     }
     smap_free(&m->itabs);
     calc_set_free(m->main_float_writes);
+    calc_map_free(m->main_float_vals);
     VEC_FREE(&m->moved);
     calc_arena_free(m->arena);
     free(m);
@@ -1909,7 +1910,23 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
         if (m->join_unknown) {
             CalcVal owner;
             if ((st = routine_run_ev(m, lhs->a, vars, fn, &owner)) != RS_OK) return st;
-            if (owner.kind == CV_WORK && owner.u.work == m->fighter) calc_set_add(m->main_float_writes, lhs->s);
+            if (owner.kind == CV_WORK && owner.u.work == m->fighter) {
+                calc_set_add(m->main_float_writes, lhs->s);
+                if (m->main_float_vals) {
+                    /* a float constant, as pl14_main's scale.x = 1.0f (src/s_pl14.c:383-387) */
+                    const RrExpr *r = rhs;
+                    bool neg = false;
+                    CalcVal fv = calc_none();
+                    if (r->kind == RX_UN && r->s && !strcmp(r->s, "-") && r->a) { neg = true; r = r->a; }
+                    if (!strcmp(op, "=") && r->kind == RX_FLT && r->s) {
+                        char *end = NULL;
+                        volatile float x = strtof(r->s, &end);
+                        if (end && end != r->s && (!*end || ((*end == 'f' || *end == 'F') && !end[1])) && isfinite(x))
+                            fv = calc_f32(neg ? -x : x);
+                    }
+                    calc_map_set(m->main_float_vals, lhs->s, fv);
+                }
+            }
         }
         *out = calc_none();
         return RS_OK;
@@ -4762,6 +4779,7 @@ typedef struct {
     RrRunStateVec states;
     RrSpawnVec spawns;
     RrTraceVec trace;
+    CalcMap *fvals; /* m->main_float_vals of this path */
 } MainOut;
 typedef VEC(MainOut) MainOutVec;
 typedef VEC(bool) BoolVec;
@@ -4774,6 +4792,7 @@ static void main_outs_free(MainOutVec *outs)
         VEC_FREE(&outs->v[i].states);
         VEC_FREE(&outs->v[i].spawns);
         VEC_FREE(&outs->v[i].trace);
+        calc_map_free(outs->v[i].fvals);
     }
     VEC_FREE(outs);
 }
@@ -4802,6 +4821,8 @@ static RrStatus rr_main_paths(RrMachine *m, MainOutVec *outs)
         m->decisions.n = 0;
         for (size_t i = 0; i < dec.n; i++) VEC_PUSH(&m->decisions, dec.v[i]);
         m->dpos = 0;
+        calc_map_free(m->main_float_vals);
+        m->main_float_vals = calc_map_new();
         st = routine_run_call(m, f, m->main, &arg, 1, &dummy);
         if (st == RS_FORK) {
             BoolVec d_false = {0}, d_true = {0};
@@ -4847,9 +4868,13 @@ static RrStatus rr_main_paths(RrMachine *m, MainOutVec *outs)
             for (size_t i = snap.n_states; i < m->states.n; i++) VEC_PUSH(&mo.states, m->states.v[i]);
             for (size_t i = snap.n_spawns; i < m->spawns.n; i++) VEC_PUSH(&mo.spawns, m->spawns.v[i]);
             for (size_t i = snap.n_trace; i < m->trace.n; i++) VEC_PUSH(&mo.trace, m->trace.v[i]);
+            mo.fvals = m->main_float_vals;
+            m->main_float_vals = NULL;
             VEC_PUSH(outs, mo);
         }
     }
+    calc_map_free(m->main_float_vals);
+    m->main_float_vals = NULL;
     if (st == RS_OK) rr_restore(m, &snap, NULL);
     todo_free(&todo);
     rr_snap_free(&snap);
@@ -4928,7 +4953,22 @@ RrStatus rr_run_main(RrMachine *m)
             f->fields = fields;
             f->local = local;
             f->cur = first->snap.cur;
-            calc_set_update(f->poisoned, m->main_float_writes);
+            /* a fighter float every path of the main writes with the same float constant holds it after the main
+             * (pl14_main's scale.x = 1.0f, src/s_pl14.c:383-387); any other float the main writes is unknown */
+            size_t fit = 0;
+            CalcSym fname;
+            while (calc_set_next(m->main_float_writes, &fit, &fname)) {
+                CalcVal v0 = calc_none();
+                bool same = outs.n > 0;
+                for (size_t i = 0; i < outs.n && same; i++) {
+                    CalcVal vi;
+                    if (!outs.v[i].fvals || !calc_map_get(outs.v[i].fvals, fname, &vi) || vi.kind != CV_F32) same = false;
+                    else if (i == 0) v0 = vi;
+                    else if (memcmp(&vi.u.f, &v0.u.f, sizeof vi.u.f) != 0) same = false;
+                }
+                if (same && rrf_fset(m, f, fname, v0) == RS_OK) calc_set_discard(f->poisoned, fname);
+                else calc_set_add(f->poisoned, fname);
+            }
             m->statics = statics;
             for (size_t i = 0; i < first->states.n; i++) VEC_PUSH(&m->states, first->states.v[i]);
             for (size_t i = 0; i < outs.n; i++) {

@@ -507,6 +507,10 @@ struct RrMachine {
     RrWork *preview_still_rival;
     float preview_cam_eye_y, preview_cam_self_top;
     unsigned preview_cam_x_mode, preview_cam_y_mode;
+    /* A ground throw under the ordinary camera: side 1's point is the held target (src/scr.c:637-638), whose x and
+     * height the camera follows each frame; preview_cam_rival_top is its DOT_Y(size_top) (src/pl_sub.c:377). */
+    bool preview_cam_throw;
+    float preview_cam_rival_top;
     /* The screen quake under the ordinary camera (src/scr.c:286-302,1136-1179): scr_work.quake_level and quake_flag
      * as the run wrote them (0 at the start, src/hit_work.c:20), and scr_quake_0's quake_on, timer, dir, quake_size
      * and step. A quake starts only on a write of quake_flag, which resets quake_on (src/scr.c:1141-1144).
@@ -588,6 +592,9 @@ struct RrMachine {
     int32_t branch_depth;
     bool freeze_stepped;
     CalcSet *main_float_writes;
+    /* the current path of the main routine: each fighter float it writes -> the float constant it wrote last, or
+     * none for any other value (rr_run_main keeps a write every path makes with the same constant) */
+    CalcMap *main_float_vals;
     /* added by the stages and the C */
     CalcArena *arena;      /* the run's small objects (Part 5) */
     CalcVal ret;           /* the value of RS_RETURN */

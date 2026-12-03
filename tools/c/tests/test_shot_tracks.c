@@ -693,6 +693,24 @@ static void test_quake_04(void)
     rows_close(&r);
 }
 
+/* Beam Throw: the camera follows both points in a ground throw (src/scr.c:842-890), so the beam's screen check is
+ * held and its tracks reach the end of the move. Shienbu: pl14_main's scale.x = 1.0f on every path
+ * (src/s_pl14.c:383-387) is held, so the shot's scale copy is known. */
+static void test_screen_06_14(void)
+{
+    StRows r;
+    if (rows_open(&r, 0x06)) {
+        static const char *const b[] = {"scr_in_x_ck", NULL};
+        test_followed_end(&r, "Throws", "Beam Throw", "shl06_01", RR_SHOT_OPEN, b);
+    }
+    rows_close(&r);
+    if (rows_open(&r, 0x14)) {
+        static const char *const s[] = {"horizontal size or scale", NULL};
+        test_followed(&r, "Specials", "Shienbu", "shl14_00", s);
+    }
+    rows_close(&r);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -714,6 +732,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2c)) test_clock_attack_2c(&p2);
     rows_close(&p2);
     test_quake_04();
+    test_screen_06_14();
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);
