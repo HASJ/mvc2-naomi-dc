@@ -6,7 +6,11 @@
  * one cache of that preview the canvas and the Projectiles tab share (app_shots_model), maps a row to the states that
  * show it (app_shots_row_owners), and draws the works alive on a tick:
  *   - while a frame of the move's strip is selected, on the first tick of the preview span that shows that frame (the
- *     n-th time the strip plays the state takes the n-th such span);
+ *     n-th time the strip plays the state takes the n-th such span), plus the ticks the player has stepped into it;
+ *   - while a "shot" row of the move tree is selected (app_tree.c gives a move entry one per shot file its move spawns),
+ *     on the tick of that row's strip, which app_dock.c draws one block per tick from the file's first work's first
+ *     tick to its last work's last; only that file's works, against the fighter's place on the shot's first tick, with
+ *     the fighter's sprite (the frame the preview shows) while the move lasts. Nothing of it is editable.
  * Each work is drawn with its sprite and its attack boxes, read-only, at its position minus the fighter's on that
  * tick, from the game's world units to the canvas's dots: DOT_X and DOT_Y (include/player.h:53-54; src/hit.c:241-254
  * places a box at pos.x + DOT_X(box.x), negated when disp_dir is set, and pos.y - DOT_Y(box.y)). A work whose place or
@@ -33,6 +37,7 @@ enum { RUN_FIGHTER_DIR = 1 }; /* the fighter's disp_dir in every editor preview 
 typedef struct {
     double x0, y0, x1, y1;
     int32_t row;
+    const char *stem; /* the shot file of the work (interned by the preview), NULL when not known */
 } ShotPart;
 
 typedef struct AppShots {
@@ -48,6 +53,10 @@ typedef struct AppShots {
     VEC(ShotPart) parts;
     size_t unplaced; /* parts alive on the tick the last redraw could not place */
     int32_t tick;    /* the preview tick the last redraw drew, -1 for none */
+    /* the shot row opened last (app_shots_open_row): its entry key and the file's stem, and the tick its cursor is on
+     * (-1: the first) */
+    char *row_entry, *row_stem;
+    int32_t row_tick;
 } AppShots;
 
 static AppShots *state(App *app)
@@ -285,14 +294,14 @@ static const MovePreviewPos *fighter_at(const MovePreview *m, int32_t t)
 }
 
 /* One work on the canvas: its sprite and attack boxes with its origin at (px, py). */
-static bool draw_part(App *app, const FdPlDatCharData *d, const MovePreviewShotTick *q, bool mirror, double px,
-                      double py, double sx, double sy)
+static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, const MovePreviewShotTick *q, bool mirror,
+                      double px, double py, double sx, double sy)
 {
     AppShots *p = state(app);
     const CGFrame *fr = &d->rows.v[q->row];
     double bb[4];
     if (!app_canvas_sprite_at(app, fr, mirror, sx, sy, px, py, "shot shot_sprite", bb)) return false;
-    ShotPart part = {bb[0], bb[1], bb[2], bb[3], q->row};
+    ShotPart part = {bb[0], bb[1], bb[2], bb[3], q->row, stem};
     static const char *const slots[2] = {"atck_box", "atck_box2"};
     FrameBox *fb = app_get_frame_box(app, q->box_no);
     for (int i = 0; i < 2; i++) {
@@ -316,15 +325,17 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const MovePreviewShotT
     return true;
 }
 
-/* The works alive on tick t, against the fighter's place on tick `ref` drawn at (ox, oy). notes counts the lines of
+/* The works alive on tick t (only those of the file `stem` when it is not NULL), against the fighter's place `ref` drawn
+ * at (ox, oy). notes counts the lines of
  * text already on the canvas. */
-static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, int32_t t, const MovePreviewPos *ref,
-                      double ox, double oy, double sx, double sy, bool face_right, int *notes)
+static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, const char *stem, int32_t t,
+                      const MovePreviewPos *ref, double ox, double oy, double sx, double sy, bool face_right, int *notes)
 {
     AppShots *p = state(app);
     size_t alive = 0, no_place = 0, no_row = 0;
     bool same = face_right == (RUN_FIGHTER_DIR == 1);
     for (size_t i = 0; i < m->shots.n; i++) {
+        if (stem && (!m->shots.v[i].stem || strcmp(m->shots.v[i].stem, stem))) continue;
         const MovePreviewShotTick *q = track_at(&m->shots.v[i], t);
         if (!q) continue;
         alive++;
@@ -339,7 +350,7 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
         double dx = (double)(q->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
         double dy = -(double)(q->y - ref->y) / CONST_DOT_Y_SCALE;
         bool mirror = (q->dir == RUN_FIGHTER_DIR) == same ? face_right : !face_right;
-        if (!draw_part(app, d, q, mirror, ox + dx * sx, oy + dy * sy, sx, sy)) return false;
+        if (!draw_part(app, d, m->shots.v[i].stem, q, mirror, ox + dx * sx, oy + dy * sy, sx, sy)) return false;
     }
     p->unplaced = no_place;
     char line[160];
@@ -378,7 +389,7 @@ bool app_shots_draw(App *app, double ox, double oy, double sx, double sy, bool f
         int32_t t = strip_frame_tick(app, m, d, app->current_frame_idx, app->current_tick_in_frame);
         p->tick = t;
         if (t < 0) put_note(app, notes++, "Shots: the run does not show this frame");
-        else ok = draw_tick(app, m, d, t, fighter_at(m, t), ox, oy, sx, sy, face_right, &notes);
+        else ok = draw_tick(app, m, d, NULL, t, fighter_at(m, t), ox, oy, sx, sy, face_right, &notes);
     }
     if (tmp) {
         frame_data_free(tmp);
@@ -424,9 +435,10 @@ bool app_shots_click(App *app, double x, double y)
     AppShots *p = app->shots;
     if (!p || !app->move_tree) return false;
     int32_t row = -1;
+    const char *stem = NULL;
     for (size_t i = p->parts.n; i-- > 0 && row < 0;) {
         const ShotPart *s = &p->parts.v[i];
-        if (s->x0 <= x && x <= s->x1 && s->y0 <= y && y <= s->y1) row = s->row;
+        if (s->x0 <= x && x <= s->x1 && s->y0 <= y && y <= s->y1) row = s->row, stem = s->stem;
     }
     if (row < 0) return false;
     const FdPlDatCharData *d = NULL;
@@ -441,6 +453,16 @@ bool app_shots_click(App *app, double x, double y)
     }
     const SgEntry *cur = app_current_tree_entry(app), *e = NULL;
     const SgItem *it = NULL;
+    /* a row several states hold: first a state whose tree row names a routine of the part's own shot file, else the
+     * first that has a row */
+    for (size_t i = 0; i < own.n && !it && stem; i++) {
+        const SgEntry *oe = NULL;
+        const SgItem *oi = state_row(app, cur, own.v[i].group, own.v[i].anim, &oe);
+        for (size_t k = 0; oi && k < oi->funcs.n && !it; k++) {
+            char fs[9];
+            if (state_groups_shot_stem(oi->funcs.v[k], fs) && !strcmp(fs, stem)) it = oi, e = oe;
+        }
+    }
     for (size_t i = 0; i < own.n && !it; i++) it = state_row(app, cur, own.v[i].group, own.v[i].anim, &e);
     VEC_FREE(&own);
     if (!it) {
@@ -457,6 +479,8 @@ void app_shots_free(App *app)
     if (!p) return;
     model_drop(p);
     VEC_FREE(&p->parts);
+    free(p->row_entry);
+    free(p->row_stem);
     free(p);
     app->shots = NULL;
 }
@@ -478,4 +502,197 @@ bool app_shots_follow_ticks(App *app)
 int32_t app_shots_tick(const App *app)
 {
     return app->shots ? app->shots->tick : -1;
+}
+
+/* ---- the shot row ---- */
+
+/* The ticks the works of the file `stem` are alive on: the first tick of the first to the last tick of the last; false
+ * when the run made no work of it. */
+static bool row_span(const MovePreview *m, const char *stem, int32_t *first, int32_t *last)
+{
+    *first = INT32_MAX;
+    *last = -1;
+    for (size_t i = 0; i < m->shots.n; i++) {
+        const MovePreviewShot *s = &m->shots.v[i];
+        if (!s->stem || strcmp(s->stem, stem)) continue;
+        if (s->first_tick < *first) *first = s->first_tick;
+        if (s->last_tick > *last) *last = s->last_tick;
+    }
+    return *last >= 0 && *first <= *last;
+}
+
+static int32_t row_cursor(const AppShots *p, int32_t first, int32_t last)
+{
+    return p->row_tick < first ? first : p->row_tick > last ? last : p->row_tick;
+}
+
+static void drop_tmp(FdPlDatCharData *tmp)
+{
+    if (!tmp) return;
+    frame_data_free(tmp);
+    free(tmp);
+}
+
+void app_shots_open_row(App *app, const SgEntry *e, const SgItem *item)
+{
+    AppShots *p = state(app);
+    app_stop_play(app);
+    free(p->row_entry);
+    free(p->row_stem);
+    p->row_entry = util_xstrdup(e && e->key ? e->key : "");
+    p->row_stem = util_xstrdup(item && item->key ? item->key : "");
+    p->row_tick = -1;
+    /* opening the move's strip may have highlighted one of its states: the shot row stays the selected one */
+    if (app->move_tree) move_tree_view_highlight(app->move_tree, move_tree_view_find_item(app->move_tree, item));
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
+}
+
+bool app_shots_row_active(App *app)
+{
+    AppShots *p = app->shots;
+    const SgEntry *e = NULL;
+    const SgItem *it = NULL;
+    if (!p || !p->row_stem || !app->move_tree || !move_tree_view_selected(app->move_tree, &e, &it)) return false;
+    return e && it && !strcmp(it->kind, "shot") && it->key && !strcmp(it->key, p->row_stem) && e->key &&
+           !strcmp(e->key, p->row_entry);
+}
+
+/* 2 when a work of `stem` alive on tick t has an attack box, 1 when one is alive, else 0. */
+static unsigned char tick_kind(App *app, const MovePreview *m, const char *stem, int32_t t)
+{
+    unsigned char k = 0;
+    for (size_t i = 0; i < m->shots.n && k < 2; i++) {
+        if (!m->shots.v[i].stem || strcmp(m->shots.v[i].stem, stem)) continue;
+        const MovePreviewShotTick *q = track_at(&m->shots.v[i], t);
+        if (!q) continue;
+        k = 1;
+        if (q->box_no < 0) continue;
+        HitBox *hb = NULL;
+        app_resolve_box_for_slot(app, app_get_frame_box(app, q->box_no), "atck_box", &hb);
+        if (hb && (hb->w || hb->h)) k = 2;
+    }
+    return k;
+}
+
+bool app_shots_row_ticks(App *app, AppShotRow *out, unsigned char **kinds)
+{
+    AppShots *p = app->shots;
+    if (kinds) *kinds = NULL;
+    if (!p || !p->row_stem) return false;
+    const FdPlDatCharData *d = NULL;
+    FdPlDatCharData *tmp = NULL;
+    const char *why = NULL;
+    const MovePreview *m = app_shots_model(app, true, &d, &tmp, &why);
+    bool ok = m && row_span(m, p->row_stem, &out->first, &out->last);
+    if (ok) {
+        out->total = m->total;
+        out->cur = row_cursor(p, out->first, out->last);
+        if (kinds) {
+            size_t n = (size_t)(out->last - out->first + 1);
+            *kinds = util_xmalloc(n);
+            for (size_t i = 0; i < n; i++) (*kinds)[i] = tick_kind(app, m, p->row_stem, out->first + (int32_t)i);
+        }
+    }
+    drop_tmp(tmp);
+    return ok;
+}
+
+bool app_shots_row_move(App *app, int how, int64_t n)
+{
+    if (!app_shots_row_active(app)) return false;
+    AppShots *p = app->shots;
+    AppShotRow r;
+    if (!app_shots_row_ticks(app, &r, NULL)) {
+        app_stop_play(app);
+        return true;
+    }
+    int64_t span = (int64_t)r.last - r.first + 1, t = r.cur;
+    if (how == SHOT_ROW_SET) {
+        t = n;
+    } else if (how == SHOT_ROW_STEP) {
+        t = r.first + util_py_mod((int64_t)r.cur - r.first + n, span);
+    } else {
+        t = (int64_t)r.cur + n;
+        if (t > r.last) {
+            if (tkc_var_get_bool(app->tk, app->var_loop)) {
+                t = r.first + (t - r.first) % span;
+            } else {
+                t = r.last;
+                app_stop_play(app);
+            }
+        }
+    }
+    if (t < r.first) t = r.first;
+    if (t > r.last) t = r.last;
+    p->row_tick = (int32_t)t;
+    app_refresh_timeline(app);
+    app_redraw_canvas(app);
+    return true;
+}
+
+bool app_shots_draw_row(App *app, double ox, double oy, double sx, double sy, bool face_right)
+{
+    AppShots *p = state(app);
+    p->parts.n = 0;
+    p->unplaced = 0;
+    p->tick = -1;
+    const FdPlDatCharData *d = NULL;
+    FdPlDatCharData *tmp = NULL;
+    const char *why = NULL;
+    const MovePreview *m = app_shots_model(app, true, &d, &tmp, &why);
+    const char *stem = p->row_stem;
+    int notes = 0;
+    bool ok = true;
+    char line[512];
+    int32_t first = 0, last = 0;
+    if (!m) {
+        snprintf(line, sizeof line, "Shot %s: not drawn, the move is not modeled (%s)", stem,
+                 why ? why : "no preview of this move");
+        put_note(app, notes++, line);
+    } else if (!row_span(m, stem, &first, &last)) {
+        snprintf(line, sizeof line, "Shot %s: not drawn, the move's preview made no work of it", stem);
+        put_note(app, notes++, line);
+    } else {
+        int32_t t = row_cursor(p, first, last);
+        p->tick = t;
+        const MovePreviewPos *ref = fighter_at(m, first);
+        bool ref_known = ref && ref->x_known && ref->y_known;
+        bool same = face_right == (RUN_FIGHTER_DIR == 1);
+        if (t < m->total) {
+            /* the fighter, while the move lasts, with the frame the preview shows on the tick */
+            const MovePreviewSpan *sp = move_preview_at(m, t);
+            const MovePreviewPos *at = fighter_at(m, t);
+            if (sp && ref_known && at && at->x_known && at->y_known) {
+                double dx = (double)(at->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
+                double dy = -(double)(at->y - ref->y) / CONST_DOT_Y_SCALE;
+                double bb[4];
+                ok = app_canvas_sprite_at(app, &sp->frame, face_right, sx, sy, ox + dx * sx, oy + dy * sy,
+                                          "shot shot_fighter", bb);
+            } else if (sp) {
+                put_note(app, notes++, "The fighter is not drawn: his position on this tick is not known");
+            }
+        } else {
+            snprintf(line, sizeof line, "The move ended after tick %d: the shot plays on alone", (int)m->total);
+            put_note(app, notes++, line);
+        }
+        if (ok) ok = draw_tick(app, m, d, stem, t, ref, ox, oy, sx, sy, face_right, &notes);
+        /* the works the run lost: how long it followed each, and why */
+        size_t lost = 0;
+        for (size_t i = 0; i < m->shots.n; i++) {
+            const MovePreviewShot *s = &m->shots.v[i];
+            if (!s->stem || strcmp(s->stem, stem) || s->end != RR_SHOT_LOST) continue;
+            if (lost++ >= 4) continue;
+            snprintf(line, sizeof line, "The run lost a work of this shot after following it %d tick%s (to tick %d): %s",
+                     (int)(s->last_tick - s->first_tick + 1), s->last_tick == s->first_tick ? "" : "s",
+                     (int)s->last_tick + 1, s->why ? s->why : "no reason recorded");
+            put_note(app, notes++, line);
+        }
+        if (lost > 4) {
+            snprintf(line, sizeof line, "... and %zu more lost works", lost - 4);
+            put_note(app, notes++, line);
+        }
+    }
+    drop_tmp(tmp);
+    return ok;
 }

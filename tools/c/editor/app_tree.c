@@ -330,6 +330,44 @@ static void tree_inputs(const App *app, ThrowSpecVec *specs, SgThrowKinds *kinds
     free(text);
 }
 
+/* Each shot file a move entry's move spawns (the shots the Projectiles tab lists) gets one "shot" item of the entry,
+ * key the file's stem, before the entry's fx and hit rows: a pick of it plays the shot on the canvas (app_shots.c). */
+static void add_shot_items(App *app, SgTree *tree)
+{
+    for (size_t f = 0; tree && f < tree->folders.n; f++) {
+        SgFolder *fo = tree->folders.v[f];
+        for (size_t i = 0; i < fo->entries.n; i++) {
+            SgEntry *e = fo->entries.v[i];
+            if (!e->kind || strcmp(e->kind, "move")) continue;
+            SmapVal v;
+            const McMove *mv = NULL;
+            if (smap_get(&app->em_by_key, e->key, &v)) {
+                const EdMove *em = v.p;
+                mv = em->catalog_key && *em->catalog_key && app->char_catalog
+                         ? move_catalog_catalog_move_by_key(app->char_catalog, em->catalog_key)
+                         : NULL;
+            } else if (smap_get(&app->cat_by_key, e->key, &v)) {
+                mv = v.p;
+            }
+            StrList stems = {0}, calls = {0};
+            app_projectiles_shot_files(app, e, mv, &stems, &calls);
+            size_t at = 0;
+            while (at < e->items.n && !e->items.v[at]->effect && strcmp(e->items.v[at]->kind, "hit")) at++;
+            for (size_t k = 0; k < stems.n; k++) {
+                SgItem *it = state_groups_item_new("shot", (int64_t)k, 0, stems.v[k], calls.v[k], "set", NULL, false,
+                                                    "select to play the shot");
+                free(it->key);
+                it->key = util_xstrdup(stems.v[k]);
+                VEC_PUSH(&e->items, it);
+                memmove(&e->items.v[at + 1], &e->items.v[at], (e->items.n - 1 - at) * sizeof e->items.v[0]);
+                e->items.v[at++] = it;
+            }
+            strlist_free(&stems);
+            strlist_free(&calls);
+        }
+    }
+}
+
 /* _populate_move_tree */
 void app_populate_move_tree(App *app)
 {
@@ -373,6 +411,7 @@ void app_populate_move_tree(App *app)
     }
     SgTree *old = app->sg_tree;
     app->sg_tree = tree;
+    add_shot_items(app, tree);
     if (app->move_tree) move_tree_view_set_tree(app->move_tree, tree);
     if (app->goto_win) {
         char *query = util_xstrdup(tkc_var_get(app->tk, app->goto_var));
@@ -488,7 +527,14 @@ static void on_tree_pick(void *ctx, const SgEntry *entry, const SgItem *item)
     else if (!strcmp(kind, "branch")) /* a Ground or Air branch of the move: its strip, from its first state */
         app_open_tree_branch(app, app_tree_entry_by_key(app, key), (unsigned)ref0, sync);
     else if (!strcmp(kind, "ver")) app_set_version(app, ikey); /* a version of the move: what the Version box did */
-    else app_select_atck_no(app, ref0, false);
+    else if (!strcmp(kind, "shot")) {
+        /* a shot of the move: the move's strip as a pick of its entry opens it, then the strip and the canvas play the
+         * shot (app_shots.c) while this row stays selected */
+        SmapVal v;
+        if (smap_get(&app->em_by_key, key, &v)) app_pick_editor_move(app, v.p);
+        else if (smap_get(&app->cat_by_key, key, &v)) app_select_catalog_move(app, v.p);
+        app_shots_open_row(app, entry, item);
+    } else app_select_atck_no(app, ref0, false);
     if (!strcmp(kind, "anim")) pick_ground_throw_preview(app, key, input);
     app_move_preview_summary(app, NULL);
     free(input);

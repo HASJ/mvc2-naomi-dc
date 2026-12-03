@@ -213,13 +213,13 @@ static void scan_calls(App *app, ProjShots *out, const SgEntry *e, const char *f
 }
 
 /* The stems an fx item's state is tied to: the item's functions, the catalog state's, else the action's hints. */
-static void item_stems(App *app, const SgItem *it, StrList *stems)
+static void item_stems(App *app, const McMove *mv, const SgItem *it, StrList *stems)
 {
     char stem[9];
     for (size_t k = 0; k < it->funcs.n; k++)
         if (stem_of_func(it->funcs.v[k], stem) && !strlist_contains(stems, stem)) strlist_push(stems, stem);
-    for (size_t i = 0; !stems->n && app->current_move && i < app->current_move->states.n; i++) {
-        const McState *st = app->current_move->states.v[i];
+    for (size_t i = 0; !stems->n && mv && i < mv->states.n; i++) {
+        const McState *st = mv->states.v[i];
         if (st->group != it->ref[0] || st->anim != it->ref[1]) continue;
         for (size_t k = 0; k < st->funcs.n; k++)
             if (stem_of_func(st->funcs.v[k], stem) && !strlist_contains(stems, stem)) strlist_push(stems, stem);
@@ -229,14 +229,12 @@ static void item_stems(App *app, const SgItem *it, StrList *stems)
         if (stem_of_func(act->routine_hints.v[h], stem) && !strlist_contains(stems, stem)) strlist_push(stems, stem);
 }
 
-/* The shots of the selected move: first the set calls in the order the catalog walked the routines, then the fx rows. */
-static ProjShots collect(App *app, const SgEntry **entry)
+/* The shots of the move mv listed under the tree entry e: first the set calls in the order the catalog walked the
+ * routines, then the fx rows of e. */
+static ProjShots collect_for(App *app, const SgEntry *e, const McMove *mv)
 {
     ProjShots out = {0};
-    const SgEntry *e = app->char_data ? app_current_tree_entry(app) : NULL;
-    *entry = e;
     if (!app->char_data) return out;
-    const McMove *mv = app->current_move;
     if (mv && mv->funcs_seen.n) {
         const StrMap *funcs = source_funcs(app);
         StrList done = {0};
@@ -253,12 +251,32 @@ static ProjShots collect(App *app, const SgEntry **entry)
         const SgItem *it = e->items.v[i];
         if (strcmp(it->kind, "anim") || !it->effect) continue;
         StrList stems = {0};
-        item_stems(app, it, &stems);
+        item_stems(app, mv, it, &stems);
         for (size_t k = 0; k < stems.n; k++) shot_add_state(shot_get(app, &out, stems.v[k], e), it->ref[0], it->ref[1]);
         if (!stems.n) shot_add_state(shot_get(app, &out, NULL, e), it->ref[0], it->ref[1]);
         strlist_free(&stems);
     }
     return out;
+}
+
+/* The shots of the selected move. */
+static ProjShots collect(App *app, const SgEntry **entry)
+{
+    const SgEntry *e = app->char_data ? app_current_tree_entry(app) : NULL;
+    *entry = e;
+    return collect_for(app, e, app->current_move);
+}
+
+void app_projectiles_shot_files(App *app, const SgEntry *e, const McMove *mv, StrList *stems, StrList *calls)
+{
+    ProjShots shots = collect_for(app, e, mv);
+    for (size_t i = 0; i < shots.n; i++) {
+        if (!shots.v[i]->stem) continue;
+        strlist_push(stems, shots.v[i]->stem);
+        strlist_push(calls, shots.v[i]->calls.n ? shots.v[i]->calls.v[0] : "");
+    }
+    shots_clear(&shots);
+    VEC_FREE(&shots);
 }
 
 /* The signature of a list of shots: what the blocks show depends on it. */

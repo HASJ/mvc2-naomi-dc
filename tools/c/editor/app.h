@@ -502,6 +502,9 @@ int app_projectiles_preview_builds(const App *app);
 double app_projectiles_preview_secs(const App *app);
 /* True when the selected move spawns a shot (the tab lists one); cached per move and tree. */
 bool app_projectiles_move_has_shots(App *app);
+/* The shot files ("shl00_01") the move mv spawns under the tree entry e, as the Projectiles tab lists them, appended to
+ * stems in that order; calls gets, for each, the first set call that spawns it ("sp_shinkuu (s_pl00.c:1563)") or "". */
+void app_projectiles_shot_files(App *app, const SgEntry *e, const McMove *mv, StrList *stems, StrList *calls);
 
 /* ---- app_shots.c: a move's shots on the canvas (the same design, part 5) ---- */
 
@@ -545,6 +548,30 @@ bool app_shots_follow_ticks(App *app);
 /* The preview tick whose shots the last redraw drew; -1 when it drew none (for the tests). */
 int32_t app_shots_tick(const App *app);
 void app_shots_free(App *app);
+/* ---- the shot row: a "shot" item of the move tree (key: the shot file's stem) plays that shot on the canvas ---- */
+/* The ticks of the selected shot row's strip: the first tick of the file's first work to the last tick of its last
+ * (tail included), the tick the cursor is on, and the move's length in ticks; preview ticks, counted from 0 (the strip
+ * and the Projectiles tab show them counted from 1). */
+typedef struct {
+    int32_t first, last, cur, total;
+} AppShotRow;
+/* Opens the shot row `item` of entry e: its strip and canvas show the shot from its first tick. */
+void app_shots_open_row(App *app, const SgEntry *e, const SgItem *item);
+/* True while the move tree's selected row is the shot row opened last: the strip and the canvas show it. */
+bool app_shots_row_active(App *app);
+/* The selected shot row's ticks; false when it has none (the move is not modeled, or the run made no work of it). *kinds
+ * (when kinds is not NULL; the caller frees it) gets one byte per tick from first: 2 when a work alive on it has an
+ * attack box, 1 when one is alive, else 0. */
+bool app_shots_row_ticks(App *app, AppShotRow *out, unsigned char **kinds);
+/* Moves the shot row's cursor: SHOT_ROW_SET to tick n, SHOT_ROW_STEP by n ticks (wrapping), SHOT_ROW_PLAY n ticks
+ * on (looping with the Loop switch, else stopping the play on the last tick); then redraws the strip and the canvas.
+ * False when no shot row is shown (nothing is done). */
+enum { SHOT_ROW_SET, SHOT_ROW_STEP, SHOT_ROW_PLAY };
+bool app_shots_row_move(App *app, int how, int64_t n);
+/* Draws the shot row's tick on the canvas: every work of its file alive on the tick and, while the move lasts, the
+ * fighter's sprite with the frame the preview shows, against the fighter's place on the shot's first tick at (ox, oy).
+ * False when a redraw must stop. */
+bool app_shots_draw_row(App *app, double ox, double oy, double sx, double sy, bool face_right);
 /* app_canvas.c: draws the sprite of fr with its origin at canvas (x, y), tagged `tags`; bbox gets its rectangle (x0 >
  * x1 when nothing is drawn). False when the image would be too large (printed). */
 bool app_canvas_sprite_at(App *app, const CGFrame *fr, bool face_right, double sx, double sy, double x, double y,

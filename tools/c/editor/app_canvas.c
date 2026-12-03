@@ -767,10 +767,18 @@ static bool redraw_canvas(App *app)
 
     CGFrame *fr = app_current_frame(app);
     if (app->shots) app_shots_forget_parts(app); /* the shot parts of the last redraw are gone with its items */
+    bool face_right = false;
+    if (app->char_data && app_shots_row_active(app)) {
+        /* a shot row of the move tree: its tick, read-only, with no editable box (app_shots.c) */
+        if (!boolvar_get(tk, app->var_face_right, &face_right)) return false;
+        if (!app_shots_draw_row(app, ox, oy, sx, sy, face_right)) return false;
+        canvas_oval(tk, c, ox - 4.0, oy - 4.0, ox + 4.0, oy + 4.0, theme_c(app->theme, "origin_fill"),
+                    theme_c(app->theme, "origin_line"));
+        return true;
+    }
     if (!fr || !app->char_data) return true;
 
     /* Render sprite */
-    bool face_right = false;
     if (!boolvar_get(tk, app->var_face_right, &face_right)) return false;
     if (app->pl_archive && fr->spr >= 0) {
         SpriteCacheEntry *ent = NULL;
