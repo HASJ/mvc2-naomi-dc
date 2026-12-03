@@ -850,15 +850,13 @@ static RrStatus fe_bin(Fe *e, const RrExpr *n, CalcVal *out)
     RrStatus st;
     bool t;
     if (!strcmp(op, "&&") || !strcmp(op, "||")) {
-        char what[16];
-        snprintf(what, sizeof what, "left of %s", op);
-        if ((st = fe_ev(e, n->a, &a)) != RS_OK || (st = routine_run_truth(a, what, &t)) != RS_OK) return st;
+        if ((st = fe_ev(e, n->a, &a)) != RS_OK || (st = routine_run_truth(a, rr_logic_what(n, true), &t)) != RS_OK) return st;
         if (!strcmp(op, "&&") ? !t : t) {
             *out = calc_int(t ? 1 : 0);
             return RS_OK;
         }
         if ((st = fe_ev(e, n->b, &b)) != RS_OK) return st;
-        if ((st = routine_run_truth(b, !strcmp(op, "&&") ? "right of &&" : "right of ||", &t)) != RS_OK) return st;
+        if ((st = routine_run_truth(b, rr_logic_what(n, false), &t)) != RS_OK) return st;
         *out = calc_int(t ? 1 : 0);
         return RS_OK;
     }

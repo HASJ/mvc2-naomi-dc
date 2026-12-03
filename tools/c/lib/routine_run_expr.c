@@ -1,6 +1,7 @@
 /* routine_run_expr: the expression reader of routine_run.py (`_TOK_RE`, `_tokenize`, `_ExprParser`, `parse_expr` and its
  * cache, `_is_float_text`, `_pure_expr`, `_split_commas`) and the regexes the run reads names with (`_LOCAL_W_RE`,
  * `_LW_MACRO_RE`, `_SPAWN_RE`, `_DECL_RE`). The trees and the cache live for the process. */
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +68,7 @@ typedef struct {
     char kind;   /* n f i o s */
     int64_t num; /* n */
     CalcSym s;   /* f i o: the text; s: unused */
+    size_t at, end; /* the token's place in the stripped text */
 } Tok;
 typedef VEC(Tok) TokVec;
 
@@ -78,7 +80,7 @@ static CalcArena *expr_arena(void)
 }
 
 /* RS_OK, RS_UNKNOWN or RS_INTERNAL (a ValueError of ct._number) */
-static RrStatus tokenize(const char *raw, TokVec *out)
+static RrStatus tokenize(const char *raw, TokVec *out, char **kept)
 {
     char *text = util_py_strip(raw);
     size_t len = strlen(text), pos = 0;
@@ -126,12 +128,16 @@ static RrStatus tokenize(const char *raw, TokVec *out)
         } else {
             t.kind = 's';
         }
+        t.at = pos;
+        while (t.at < len && isspace((unsigned char)text[t.at])) t.at++;
         pos = (size_t)pyre_m_end(m, 0);
+        t.end = pos;
         pyre_match_free(m);
         if (st != RS_OK) break;
         VEC_PUSH(out, t);
     }
-    free(text);
+    if (kept) *kept = text;
+    else free(text);
     return st;
 }
 
@@ -141,7 +147,22 @@ typedef struct {
     const TokVec *t;
     size_t i;
     bool failed; /* routine_run_err holds the Unknown */
+    const char *src; /* the stripped text the tokens index */
 } Parser;
+
+/* The source text of tokens [from, to), kept in the trees' arena (an operand's own text for a reason). */
+static const char *span_text(const Parser *p, size_t from, size_t to)
+{
+    size_t a, b;
+    char *s;
+    if (!p->src || from >= to || to > p->t->n) return NULL;
+    a = p->t->v[from].at;
+    b = p->t->v[to - 1].end;
+    s = calc_arena_alloc(expr_arena(), b - a + 1);
+    memcpy(s, p->src + a, b - a);
+    s[b - a] = 0;
+    return s;
+}
 
 static const Tok *peek(const Parser *p, size_t k) { return p->i + k < p->t->n ? &p->t->v[p->i + k] : NULL; }
 
@@ -258,18 +279,25 @@ static const RrExpr *p_assign(Parser *p)
 static const RrExpr *p_binary(Parser *p, size_t lvl)
 {
     const RrExpr *e;
+    size_t from = p->i;
     if (lvl == N_BIN) return p_unary(p);
     if (!(e = p_binary(p, lvl + 1))) return NULL;
     for (;;) {
+        size_t op_at = p->i;
         CalcSym o = take_op(p, bin_ops[lvl]);
         const RrExpr *r;
         RrExpr *b;
+        bool logic = o && (!strcmp(o, "&&") || !strcmp(o, "||"));
         if (!o) return e;
         if (!(r = p_binary(p, lvl + 1))) return NULL;
         b = node(RX_BIN);
         b->s = o;
         b->a = e;
         b->b = r;
+        if (logic) { /* the operands' own text, for a branch the run cannot take */
+            b->ta = span_text(p, from, op_at);
+            b->tb = span_text(p, op_at + 1, p->i);
+        }
         e = b;
     }
 }
@@ -486,14 +514,16 @@ RrStatus routine_run_parse_expr(const char *text, const RrExpr **out)
     }
     if (!smap_get(&cache, text, &v)) {
         TokVec toks = {0};
-        RrStatus st = tokenize(text, &toks);
+        char *src = NULL;
+        RrStatus st = tokenize(text, &toks, &src);
         if (st == RS_INTERNAL) { /* the ValueError is not cached */
             VEC_FREE(&toks);
+            free(src);
             return st;
         }
         hit = calc_arena_alloc(expr_arena(), sizeof *hit);
         if (st == RS_OK) {
-            Parser p = {&toks, 0, false};
+            Parser p = {&toks, 0, false, src};
             const RrExpr *e = p_comma(&p);
             if (e && p.i != toks.n) {
                 rr_unknown("trailing tokens");
@@ -503,6 +533,7 @@ RrStatus routine_run_parse_expr(const char *text, const RrExpr **out)
         }
         if (!hit->tree) hit->why = calc_arena_strdup(expr_arena(), routine_run_err.why ? routine_run_err.why : "");
         VEC_FREE(&toks);
+        free(src);
         v = smap_val_p(hit);
         smap_set(&cache, text, v);
     }
@@ -550,4 +581,12 @@ StrList routine_run_split_commas(const char *text)
     strlist_push(&out, cur.s ? cur.s : "");
     sb_free(&cur);
     return out;
+}
+
+const char *rr_logic_what(const RrExpr *n, bool left)
+{
+    bool is_and = !strcmp(n->s, "&&");
+    const char *t = left ? n->ta : n->tb;
+    if (t && *t) return t;
+    return left ? (is_and ? "left of &&" : "left of ||") : (is_and ? "right of &&" : "right of ||");
 }

@@ -2464,7 +2464,7 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         CalcVal lv, rv;
         bool at, bt;
         if ((st = routine_run_ev(m, n->a, vars, fn, &lv)) != RS_OK) return st;
-        if ((st = rr_test(m, lv, is_and ? "left of &&" : "left of ||", &at)) != RS_OK) return st;
+        if ((st = rr_test(m, lv, rr_logic_what(n, true), &at)) != RS_OK) return st;
         if (is_and && !at) {
             *out = calc_int(0);
             return RS_OK;
@@ -2474,7 +2474,7 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
             return RS_OK;
         }
         if ((st = routine_run_ev(m, n->b, vars, fn, &rv)) != RS_OK) return st;
-        if ((st = rr_test(m, rv, is_and ? "right of &&" : "right of ||", &bt)) != RS_OK) return st;
+        if ((st = rr_test(m, rv, rr_logic_what(n, false), &bt)) != RS_OK) return st;
         *out = calc_int(bt ? 1 : 0);
         return RS_OK;
     }
@@ -2500,14 +2500,14 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
                 return RS_OK;
             }
         }
-        if ((st = routine_run_truth(lv, is_and ? "left of &&" : "left of ||", &at)) != RS_OK) return st;
+        if ((st = routine_run_truth(lv, rr_logic_what(n, true), &at)) != RS_OK) return st;
         if (is_and) {
             if (!at) {
                 *out = calc_int(0);
                 return RS_OK;
             }
             if ((st = routine_run_ev(m, n->b, vars, fn, &rv)) != RS_OK) return st;
-            if ((st = routine_run_truth(rv, "right of &&", &bt)) != RS_OK) return st;
+            if ((st = routine_run_truth(rv, rr_logic_what(n, false), &bt)) != RS_OK) return st;
             *out = calc_int(bt ? 1 : 0);
             return RS_OK;
         }
@@ -2516,7 +2516,7 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
             return RS_OK;
         }
         if ((st = routine_run_ev(m, n->b, vars, fn, &rv)) != RS_OK) return st;
-        if ((st = routine_run_truth(rv, "right of ||", &bt)) != RS_OK) return st;
+        if ((st = routine_run_truth(rv, rr_logic_what(n, false), &bt)) != RS_OK) return st;
         *out = calc_int(bt ? 1 : 0);
         return RS_OK;
     }

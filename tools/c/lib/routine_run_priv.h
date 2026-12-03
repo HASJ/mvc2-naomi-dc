@@ -32,6 +32,9 @@ PyRe *rr_decl_re(void);
 /* _pure_expr(n). Unlike _pure it does not look into the items of a comma or the arguments of a call (a list is not a
  * tuple in the Python). */
 bool rr_pure_expr(const RrExpr *n);
+/* The text a branch reason names for an operand of && or ||: its own source text, or "left of &&" and the like
+ * when the tree was built by the run. */
+const char *rr_logic_what(const RrExpr *n, bool left);
 
 /* ---- routine_run_machine.c ---- */
 

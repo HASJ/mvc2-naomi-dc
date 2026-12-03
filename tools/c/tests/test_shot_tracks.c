@@ -626,9 +626,38 @@ static void test_clock_attack_2c(const StRows *g)
     test_not_cut(g, "Hypers", "Magnetic Tempest", "shl2c_01", "Sys->game_timer0 & 3");
 }
 
+
+/* Rowan, group 1: a branch the run cannot take on an operand of || or && names that operand's own text, as the other
+ * branch reasons name their condition (src/pls04_00.c:219 `pl_w->routine_0 == 2 || pl_w->routine_1`). */
+static void test_lost_names(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                            const char *why_part)
+{
+    const EdMove *m = rows_find(g, category, label);
+    bool seen = false;
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        if (s->end == RR_SHOT_LOST && s->why && strstr(s->why, why_part)) seen = true;
+    }
+    if (!seen) fprintf(stderr, "shot_tracks: %s %s: no %s lost on %s\n", category, label, stem_prefix, why_part);
+    CHECK(seen);
+    move_preview_free(&p);
+}
+static void test_logic_operand_04(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "left of");
+    test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "right of");
+    test_lost_names(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "pl_w->routine_0 == 2");
+}
 void suite_shot_tracks(void)
 {
     StRows p2;
+    if (rows_open(&p2, 0x04)) test_logic_operand_04(&p2);
+    rows_close(&p2);
     if (rows_open(&p2, 0x1c)) test_clock_look_1c(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1d)) test_clock_look_1d(&p2);
