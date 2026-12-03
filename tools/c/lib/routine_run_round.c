@@ -79,6 +79,12 @@ static const RrRoundEntry rr_round_table[] = {
      * jumps, fires the air Soul Fist, which shot_flag does not stop (jsoul_move, src/s_pl03.c:1929-1936; soul_ck checks
      * it only for the ground one, :221-227), and dash-cancels it. */
     {true, 0x03, "shot_gen", 0, {NULL, NULL}, false, false},
+    /* PL10_LOCAL_W.throw_cnt (include/pl10_def.h:41) is 0 by tlocal_clear (src/pl_sub.c:408,433-436), and a tag-in's
+     * pl10_tlocal_init clears it too (src/s_pl10.c:2636-2645). Only the Servbots of Kobun Launch count it: shl10_01_set
+     * adds one (src/shl10_01.c:35, from kobun_move, src/s_pl10.c:1782) and each takes it back when it lands
+     * (shl10_01_land and shl10_01_safe_land, src/shl10_01.c:210,344); kobun_ck starts the move only while it is 0
+     * (src/s_pl10.c:168). After the move's end it changes only when the Servbot lands or the player launches another. */
+    {true, 0x10, "throw_cnt", 0, {NULL, NULL}, false, false},
     /* pl_w->team_no (include/pl_work.h:371) is the player's place in the team, 0 on point: the point starts the match
      * with 0 (pl_work_clear_1p and _2p, src/pl_sub.c:127-133,146-152; vs_sys_init, src/vs_sys.c:68-73, with the point's
      * team_order 0, src/s_play.c:106). The fighter of a preview that is not an assist's is on point. Only a change
@@ -137,6 +143,24 @@ static const RrRoundEntry rr_round_table[] = {
      * own command check sets it to 0 (the 0x17 Viper Beam seeding in routine_run_machine.c). by_hand: the scan
      * cannot tell that beam_lv_ck's writes do not run. Read by shl17_00_curve (src/shl17_00.c:281). */
     {true, 0x17, "beam_lv[0]", 0, {NULL, NULL}, true, true},
+    /* Morrigan's PL03_LOCAL_W.shot_gen, as on point above: 0 by tlocal_clear, and only shot_dash_ck counts it
+     * (src/s_pl03.c:1872), a dash cancel on the player's input on point; the assist's Soul Fist (shl03_00_set copies it,
+     * src/shl03_00.c:102; shl03_00_flag_free compares, :85) runs with the round-start 0. */
+    {true, 0x03, "shot_gen", 0, {NULL, NULL}, false, true},
+    /* Rogue's stolen power, as on point above (the by_hand comment there): a partner that has not acted on point has
+     * taken no power, so power_type, glow_timer and the powers' timers are 0. Read by the assist's Power Drain
+     * (pls0a_02_move, src/pls0a_02.c:121) and by pl0a_main (src/s_pl0a.c:344-400). */
+    {true, 0x0a, "power_type", 0, {NULL, NULL}, true, true},
+    {true, 0x0a, "glow_timer", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[11]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[12]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[13]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[14]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[15]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[16]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[17]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[18]", 0, {NULL, NULL}, true, true},
+    {false, 0x0a, "tlocal[19]", 0, {NULL, NULL}, true, true},
 };
 
 /* `->name = K ;` with K an integer constant, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the

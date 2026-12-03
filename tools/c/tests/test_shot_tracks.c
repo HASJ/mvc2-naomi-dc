@@ -1076,6 +1076,37 @@ static void test_cedar_barrage_x(const StRows *g)
 {
     test_all_freed(g, "Hypers", "Berserker Barrage X", "shl07_00", 34);
 }
+/* Cedar. The frame's cg_flag2 is copied with the rest of the frame (src/pl_char.c:105,121); Taiyou no Megumi's hold
+ * reads it (pls15_02_hold, src/pls15_02.c:81). */
+static void test_cedar_cg_flag2_15(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Taiyou no Megumi", "pls15_02", 1);
+}
+/* Cedar. `x & 0` is 0: pl17_main's `sw_hold[0] &= pl_new_lvbt` (src/s_pl17.c:301) clears the switch once nothing is
+ * pressed after the command, so Electrap's trap reads it (shl17_01_move, src/shl17_01.c:144,147) and bursts when its
+ * timer runs out. Its sparks then draw nlRand (shl17_01_spark_init, src/shl17_01.c:421), which waits for the user. */
+static void test_cedar_electrap_17(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Electrap", "shl17_01", "sw_hold");
+    test_not_lost_on(g, "Assists", "Electrap (L)", "shl17_01", "sw_hold");
+}
+/* Cedar. Tron's throw_cnt is 0 at round start (tlocal_clear, src/pl_sub.c:408,433-436); the Servbot counts it and
+ * takes it back when it lands (src/shl10_01.c:35,210). */
+static void test_cedar_throw_cnt_10(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Kobun Launch", "shl10_01", 1);
+}
+/* Cedar. An assist's partner that has not acted on point keeps its round-start tlocal (pl_change_set's
+ * pl_tlocal_init is the only other writer, src/pl_sub.c:415-420): Morrigan's shot_gen (src/shl03_00.c:85) and Rogue's
+ * glow_timer (src/pls0a_02.c:121) are 0. */
+static void test_cedar_assist_03(const StRows *g)
+{
+    test_not_lost_on(g, "Assists", "Soul Fist (H)", "shl03_00", "shot_gen");
+}
+static void test_cedar_assist_0a(const StRows *g)
+{
+    test_not_lost_on(g, "Assists", "Power Drain (H)", "pls0a_02", "glow_timer");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1279,5 +1310,15 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x07)) test_cedar_barrage_x(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x39)) test_cedar_barrage_x(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x15)) test_cedar_cg_flag2_15(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_cedar_electrap_17(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x10)) test_cedar_throw_cnt_10(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x03)) test_cedar_assist_03(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0a)) test_cedar_assist_0a(&p2);
     rows_close(&p2);
 }

@@ -618,6 +618,10 @@ RrStatus rr_load_row(RrMachine *m, RrWork *w, int32_t idx)
     calc_map_set(w->fields, calc_sym("cg_ctr"), calc_int(routine_run_wrap(r->ctr, 8, true)));
     calc_map_set(w->fields, calc_sym("cg_end_flag"), calc_int(routine_run_wrap(r->end, 8, true)));
     calc_map_set(w->fields, calc_sym("cg_flag1"), calc_int(r->flag1 & 255));
+    /* CG( pl_w ) = *( CHAR_DATA * )pl_w->cg_adrs copies the frame's cg_flag2 too (src/pl_char.c:105,121;
+     * include/pl_data.h:123); an effect frame has none (make_frame leaves 0), and ef_char_set clears it
+     * (src/pl_char.c:28,36). Read by pls15_02_hold (src/pls15_02.c:81). */
+    calc_map_set(w->fields, calc_sym("cg_flag2"), calc_int(r->flag2 & 255));
     calc_map_set(w->fields, calc_sym("cg_atck_flag"), calc_int(r->atck & 255));
     calc_map_set(w->fields, calc_sym("cg_rival"), calc_int(routine_run_wrap(r->rival & 0xFFFF, 16, true)));
     return RS_OK;
@@ -2767,6 +2771,15 @@ static RrStatus bin_int_op(const char *op, int64_t a, int64_t b, CalcVal *out)
     return RS_OK;
 }
 
+/* `x & 0` is 0 for every integer x (C's bitwise AND; only integers can be its operands), so an operand the run does
+ * not hold gives 0 there, as pl17_main's `sw_hold[0] &= pl_new_lvbt` (src/s_pl17.c:301) once nothing is pressed
+ * after the command: shl17_01_move then reads the cleared switch (src/shl17_01.c:144,147). */
+static bool rr_and_zero(const char *op, CalcVal a, CalcVal b)
+{
+    if (strcmp(op, "&") != 0) return false;
+    return (a.kind == CV_NONE && b.kind == CV_INT && b.u.i == 0) || (b.kind == CV_NONE && a.kind == CV_INT && a.u.i == 0);
+}
+
 RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out)
 {
     const char *op = n->s;
@@ -2927,6 +2940,10 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         if (op[0] == '-' && b.u.i == INT64_MIN) return rr_unknown("integer pointer offset overflow");
         return rr_int_pointer(m, a, op[0] == '+' ? b.u.i : -b.u.i, 0, out);
     }
+    if (rr_and_zero(op, a, b)) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
     if (a.kind != CV_INT || b.kind != CV_INT) {
         *out = calc_none();
         return RS_OK;
@@ -2940,6 +2957,10 @@ RrStatus routine_run_compound(RrMachine *m, CalcSym op, CalcVal a, CalcVal b, Ca
         (!strcmp(op, "+") || !strcmp(op, "-"))) {
         if (op[0] == '-' && b.u.i == INT64_MIN) return rr_unknown("integer pointer offset overflow");
         return rr_int_pointer(m, a, op[0] == '+' ? b.u.i : -b.u.i, 0, out);
+    }
+    if (rr_and_zero(op, a, b)) {
+        *out = calc_int(0);
+        return RS_OK;
     }
     if (a.kind != CV_INT || b.kind != CV_INT) {
         *out = calc_none();
