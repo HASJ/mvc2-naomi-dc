@@ -115,6 +115,8 @@ struct RrxFx {
     RrShotTrackVec tracks;
     RrPosTickVec fighter_pos;
     CalcSym cur_set; /* the set routine rrx_on_spawn is running; NULL outside one */
+    const struct RrTail *tail; /* rrx_shot_tail: the fighter's fields after the end call (routine_run_tail.c); NULL outside it */
+    int32_t tail_k;            /* and the tail's frame */
 };
 typedef struct RrxFx RrxFx;
 

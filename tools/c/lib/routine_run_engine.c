@@ -109,14 +109,15 @@ RrStatus rr_c_char_move(const RrCall *self, RrMachine *m, RrWork *w, const CalcV
     return RS_OK;
 }
 
+/* pl_stand_ret and pl_stop_stand_ret (src/pl_act.c:47-85,142-149) end the move. Called by the fighter's own code (not by
+ * a shot, whose call loses the shot: rrx_walk), they leave the fighter in the action routine_run_tail.c works out. */
 RrStatus rr_c_end(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
     (void)self;
-    (void)m;
-    (void)w;
     (void)args;
     (void)n;
     (void)out;
+    if (w == m->fighter && !(m->fx && m->fx_ops && m->fx_ops->in_effect(m))) m->end_ground = true;
     return RS_MOVE_END;
 }
 

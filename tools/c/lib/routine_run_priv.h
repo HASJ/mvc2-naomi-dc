@@ -108,4 +108,27 @@ PyRe *rr_step_re(void);
 bool rr_is_keyword(const char *name);
 RrStatus rr_record_freeze_tick(RrMachine *m);
 
+/* ---- routine_run_tail.c ---- */
+
+/* One fighter field of the shot tail's list after_end: its value on the tail's frames 0 .. known_until - 1 (val, or
+ * val_later from frame 1, val_switch from frame switch_k when it is above 0; count_down: minus the frame, floored at
+ * 0), unknown from known_until on; keep: left as the move left it. why and later_why name the cause of the unknown
+ * (on frame 0, and from frame 1 on). */
+typedef struct RrTailField {
+    CalcSym s;
+    bool had, was_poisoned, keep, set_last, has_val_later, count_down;
+    CalcVal old, last;
+    int32_t known_until, switch_k;
+    int64_t val, val_later, val_switch;
+    const char *why, *later_why;
+} RrTailField;
+typedef struct RrTail {
+    size_t n;
+    RrTailField f[16];
+} RrTail;
+void rr_tail_begin(RrMachine *m, RrTail *t);
+void rr_tail_frame(RrMachine *m, RrTail *t, int32_t k);
+void rr_tail_end(RrMachine *m, RrTail *t);
+const char *rr_tail_why(const RrTail *t, const char *name, int32_t k);
+
 #endif

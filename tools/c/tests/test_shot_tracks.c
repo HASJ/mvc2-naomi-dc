@@ -473,22 +473,14 @@ static void test_not_cut(const StRows *g, const char *category, const char *labe
     move_preview_free(&p);
 }
 
-/* War Machine's War Destroyer (pls2e_00 type 5, src/pls2e_00.c:415-424) lives while his char_no's group is Char_Super;
- * after the move's end call the run does not know his next animation, so the column is lost there, not kept for 600
- * passes on the hyper's last char_no. The flight picture's own state is a struct over spd (src/pls2e_00.c:10-14,298). */
+/* War Machine's flight (pls2e_00) is lost, not kept for 600 passes, after the move's end call starts N_FLY, which the
+ * run does not model (src/pl_act.c:54-57); War Destroyer's column is in test_tail_ground_2e. The flight picture's own
+ * state is a struct over spd (src/pls2e_00.c:10-14,298). */
 static void test_war_destroyer(const StRows *g)
 {
-    test_not_cut(g, "Hypers", "War Destroyer", "pls2e_00", "pl_w->char_no.b.grp == Char_Super");
     test_not_cut(g, "Specials", "Flight", "pls2e_00", "pl_w->fly_flag");
     static const char *const anim[] = {"struct_view->anim_no", NULL};
     test_followed(g, "Normals", "Crouch HP", "pls2e_00", anim);
-}
-
-/* Servbot's Smile & Missile: a type 2 mark rides its parent shl1f_01 (src/pls1f_00.c:364-380); when the parent is
- * lost, the mark is lost on the parent's fields rather than kept alive on their last values. */
-static void test_servbot(const StRows *g)
-{
-    test_not_cut(g, "Specials", "Smile & Missile (LP)", "pls1f_00", "pls1f_00_t2_move:368");
 }
 
 /* A shot file's own function-like macros expand as the preprocessor does (SHL22_00_FLY src/shl22_00.c:28-32,
@@ -920,6 +912,54 @@ static void test_alder_28(const StRows *g)
     test_not_lost_on(g, "Hypers", "Cajun Explosion", "shl28_01", "a dereference the run does not read");
 }
 
+/* The fighter after a ground end call (routine_run_tail.c): pl_stand_ret's N_STAND or N_STAND_UP (src/pl_act.c:47-85),
+ * routine_1..3 0 and the pose act_stand or act_stand_up sets (src/pl_act.c:1291-1345,1425-1433), on the end call's
+ * frame and, with the fighter standing still and nothing pressed, on the frames after. The shots that read them are
+ * followed: Fantome (src/shl13_00.c), Captain Sword (src/shl38_01.c:244), Power Gem and Death Sphere (src/shl36_00.c,
+ * src/shl36_03.c), Power Drain (src/pls0a_02.c), Blackheart's Stand HP; War Destroyer's column ends on the stand pose's
+ * group (src/pls2e_00.c:415-424), and B.B. Hood's missile on it (src/shl1f_01.c:122), whose marks follow it
+ * (src/pls1f_00.c:364-380). */
+static const char *const tail_gone[] = {"(after the end call:", NULL};
+static void test_tail_ground_13(const StRows *g)
+{
+    test_followed(g, "Specials", "Fantome (LK)", "shl13_00", tail_gone);
+}
+static void test_tail_ground_38(const StRows *g)
+{
+    test_followed(g, "Hypers", "Captain Sword", "shl38_01", tail_gone);
+}
+static void test_tail_ground_36(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Power Gem", "shl36_00", 6);
+    test_followed_end(g, "Specials", "Death Sphere (LK)", "shl36_03", RR_SHOT_LEFT_SCREEN, tail_gone);
+}
+static void test_tail_ground_0a(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Power Drain (LK)", "pls0a_02", 10);
+}
+static void test_tail_ground_2e(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "War Destroyer", "pls2e_00", 10);
+}
+static void test_tail_ground_1f(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Smile & Missile (LP)", "shl1f_01", 1);
+    test_all_freed(g, "Specials", "Smile & Missile (LP)", "pls1f_00", 16);
+}
+/* N_STAND_UP holds its fields until its animation (Char_Crouch 2 in the character's data) passes its end, then
+ * starts N_STAND (src/pl_main.c:637-655): Blackheart's Crouch HP marks read routine_1 (src/shl35_04.c:1884). */
+static void test_tail_stand_up_35(const StRows *g)
+{
+    test_followed(g, "Normals", "Stand HP", "shl35_04", tail_gone);
+    test_all_freed(g, "Normals", "Crouch HP", "shl35_04", 6);
+}
+/* A move started on the ground in a stance the run does not tell (stand or crouch: the player's input before it)
+ * ends in N_STAND or N_STAND_UP (src/pl_act.c:65-68,84): a shot that reads act_st is lost, and the reason says so. */
+static void test_tail_either_1c(const StRows *g)
+{
+    test_lost_names(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "N_STAND or N_STAND_UP");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -992,8 +1032,6 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x1d)) test_cam_y_own_1d(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2e)) test_war_destroyer(&p2);
-    rows_close(&p2);
-    if (rows_open(&p2, 0x1f)) test_servbot(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x22)) test_file_macros_22(&p2);
     rows_close(&p2);
@@ -1081,4 +1119,20 @@ void suite_shot_tracks(void)
     rows_close(&alder);
     if (rows_open(&alder, 0x28)) test_alder_28(&alder);
     rows_close(&alder);
+    if (rows_open(&p2, 0x13)) test_tail_ground_13(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_tail_ground_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x36)) test_tail_ground_36(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0a)) test_tail_ground_0a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2e)) test_tail_ground_2e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_tail_ground_1f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_tail_stand_up_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_tail_either_1c(&p2);
+    rows_close(&p2);
 }

@@ -557,6 +557,7 @@ struct RrMachine {
     bool end_air;        /* the move ended in pl_jump_ret, pl_jump_ret2 or pl_sjump_ret (rr_c_end_air) */
     bool end_act_held;   /* and end_act is the act_st that call gave the fighter (rr_c_end_air) */
     int64_t end_act;
+    bool end_ground;     /* the move ended in pl_stand_ret or pl_stop_stand_ret, called by the fighter's own code (rr_c_end) */
     bool preview_assist_init; /* executing the actual assist selection routine */
     bool preview_release_after_command;
     CalcSym main;        /* NULL for None */
