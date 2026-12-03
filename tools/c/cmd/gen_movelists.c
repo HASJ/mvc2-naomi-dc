@@ -573,7 +573,9 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
     }
     for (size_t i = 0; i < chars->n; i++) {
         StrBuf *list = &job[assign[i]].list;
-        sb_printf(list, "%s%02llx", list->len ? "," : "", (unsigned long long)chars->v[i]);
+        char hex[24];
+        gen_page_format_id(chars->v[i], hex); /* as --chars reads it: a negative id keeps its sign */
+        sb_printf(list, "%s%s", list->len ? "," : "", hex);
     }
 
     span_begin("gen.jobs");
