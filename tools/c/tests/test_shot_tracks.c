@@ -569,9 +569,78 @@ static void test_cam_y_own_1d(const StRows *g)
     test_followed(g, "Hypers", "Hyper Roll", "shl1d_06", cy);
 }
 
+/* Part 4: every track of the stem in the move is freed, and there are at least min_n. */
+static void test_all_freed(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                           size_t min_n)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t n = 0, freed = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
+        n++;
+        if (s->end == RR_SHOT_FREED) freed++;
+        else fprintf(stderr, "shot_tracks: %s %s: %s ends %d: %s\n", category, label, s->stem, (int)s->end,
+                     s->why ? s->why : "-");
+    }
+    CHECK(n >= min_n);
+    CHECK_INT_EQ((long long)freed, (long long)n);
+    move_preview_free(&p);
+}
+
+/* Part 4: routines that read Sys->game_timer0 only to pick the look are run on the preview's clock (tick - 1) & 15:
+ * the fighter's dir of Hyper Mega Man and Hyper Roll that picks disp_flag (src/s_pl1c.c:3892, src/s_pl1d.c:3794,
+ * src/pls1c_00.c:294-303), the head and part rows of shl1c_05 (src/shl1c_05.c:193-210), a palette (src/pls26_00.c:
+ * 467-489), a blink (src/shl38_00.c:903-906) and a drawing place (src/pls1f_00.c:478-485). A clock that picks an
+ * attack number stays unknown (src/shl2c_01.c:89-95). */
+static void test_clock_look_1c(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Hyper Mega Man", "shl1c_05", 60);
+    test_all_freed(g, "Hypers", "Hyper Mega Man", "pls1c_00", 48);
+}
+static void test_clock_look_1d(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Hyper Roll", "pls1c_00", 64);
+}
+static void test_clock_look_26(const StRows *g)
+{
+    static const char *const ck[] = {"game_timer0", NULL};
+    test_followed(g, "Specials", "Psycho Shot (LP)", "pls26_00", ck);
+}
+static void test_clock_look_38(const StRows *g)
+{
+    static const char *const ck[] = {"game_timer0", NULL};
+    test_followed(g, "Specials", "Commando Strike", "shl38_00", ck);
+}
+static void test_clock_look_1f(const StRows *g)
+{
+    static const char *const ck[] = {"game_timer0", NULL};
+    test_followed(g, "Hypers", "Cool Hunting", "pls1f_00", ck);
+}
+static void test_clock_attack_2c(const StRows *g)
+{
+    test_not_cut(g, "Hypers", "Magnetic Tempest", "shl2c_01", "Sys->game_timer0 & 3");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
+    if (rows_open(&p2, 0x1c)) test_clock_look_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_clock_look_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x26)) test_clock_look_26(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_clock_look_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_clock_look_1f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2c)) test_clock_attack_2c(&p2);
+    rows_close(&p2);
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);

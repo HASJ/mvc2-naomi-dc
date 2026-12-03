@@ -1935,6 +1935,35 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
 
 static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out);
 
+/* Routines (each name is defined once in src/) that read Sys->game_timer0 only to pick how a work looks this frame:
+ * nothing they decide reaches a hit, a speed, a spawn or a value read back by the move. A preview reads the clock as
+ * the convention below does, (tick - 1) & 15.
+ * - hyper_rock_burst, s_pl1c.c:3892 and hyper_roll_burst, s_pl1d.c:3794: pl_w->dir = Sys->game_timer0 & 1; during
+ *   the hyper only pls1c_00_t6 reads it back, to pick ew->disp_flag (pls1c_00.c:294-303); the other readers of a
+ *   fighter's dir (pl_fly.c:80-123, dir_move of Beat s_pl1c.c:3262-3264, em_script.c:635, pl_com.c:215,258) run
+ *   outside the hyper and write dir first or are not reached in a preview.
+ * - pls26_00_color, pls26_00_color3, pls26_00.c:467-489: the clock picks the palette entry ef_color_set copies
+ *   (pl_char.c:342-357).
+ * - shl38_00_t08_move, shl38_00.c:903-906: the clock blinks disp_flag over the last 30 ticks; the routine sets no hit.
+ * - pls1f_00_t8_move, pls1f_00.c:478-485: the clock picks one of two drawing places of an effect work; pls1f_00.c
+ *   sets no hit and nothing reads the work's pos back.
+ * - shl1c_05_head_char, shl1c_05.c:193-200: the clock picks one of two rows of the head work, which never sets a
+ *   hit (shl1c_05_head_move, shl1c_05.c:111-134); the parts read only its pos and type (shl1c_05.c:221-228).
+ * - shl1c_05_part_char, shl1c_05.c:203-210: the clock picks row 2 or 3 (4 or 5) of group 22 animation 29 of
+ *   PL1C_DAT.BIN; each pair has one frame box (73), one atck, ctr and prio, and differs only in the sprite and the
+ *   END bit of row 5. pl_char_set2 copies the row (pl_char.c:141-159); the part never steps its animation
+ *   (shl1c_05_part_move, shl1c_05.c:139-177, calls no pl_char_move), so the END bit is never read. */
+static bool rr_clock_picks_look(CalcSym fn)
+{
+    static const char *const names[] = {"hyper_rock_burst",   "hyper_roll_burst",  "pls26_00_color",
+                                        "pls26_00_color3",    "shl38_00_t08_move", "pls1f_00_t8_move",
+                                        "shl1c_05_head_char", "shl1c_05_part_char"};
+    if (!fn) return false;
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++)
+        if (!strcmp(fn, names[i])) return true;
+    return false;
+}
+
 RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFunc *fn, CalcVal *out)
 {
     RrStatus st;
@@ -1957,7 +1986,8 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
          * dust-only normal: pls10_05.c neither hits nor writes the fighter.
          * No absolute clock value or gameplay timer is inferred. */
         if (m->preview &&
-            ((m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
+            (rr_clock_picks_look(m->cur_func) ||
+             (m->data->char_id == 0x10 && !strcmp(m->cur_func, "crouch_kick_move")) ||
              (m->data->char_id == 0x0c && !strcmp(m->cur_func, "pls0c_04_show")) ||
              /* shl36_04_move: the clock selects only the palette. */
              (m->data->char_id == 0x36 && m->preview_wall_target && m->entry &&
@@ -3602,6 +3632,17 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
+    /* o_sub1.c:dir_move, Cajun Strike's fall only (s_pl28.c:1604). These come before the dir_move call hook
+     * (routine_run_float_eval.c c_dir_move), which takes only a live effect work moving itself. */
+    if (m->preview && m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
+        n == 2 && !strcmp(name,"dir_move") && !strcmp(m->cur_func,"pls36_03_move")) {
+        *out=calc_none();
+        return rrf_preview_dir_move(m,args[0],args[1]);
+    }
+    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x28 && n == 2 &&
+        !strcmp(name, "dir_move") && m->entry && !strcmp(m->entry, "sp_strike") &&
+        !strcmp(m->cur_func, "strike_fall"))
+        { *out = calc_none(); return rrf_preview_dir_move(m, args[0], args[1]); }
     if (smap_get(&m->hooks->calls, name, &sv)) {
         const RrCall *c = sv.p;
         RrWork *w = (n > 0 && routine_run_is_work(args[0])) ? args[0].u.work : m->fighter;
@@ -3679,16 +3720,6 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* o_sub1.c:dir_move, Cajun Strike's fall only (s_pl28.c:1604). */
-    if (m->preview && m->data->char_id == 0x36 && m->entry && !strcmp(m->entry,"sp_soul") &&
-        n == 2 && !strcmp(name,"dir_move") && !strcmp(m->cur_func,"pls36_03_move")) {
-        *out=calc_none();
-        return rrf_preview_dir_move(m,args[0],args[1]);
-    }
-    if (m->preview && m->preview_corner_whiff && m->data->char_id == 0x28 && n == 2 &&
-        !strcmp(name, "dir_move") && m->entry && !strcmp(m->entry, "sp_strike") &&
-        !strcmp(m->cur_func, "strike_fall"))
-        { *out = calc_none(); return rrf_preview_dir_move(m, args[0], args[1]); }
     /* gauge.c:192-195,437-458: the timer gauge observes the timer but
      * does not write to it; scr.c:1271-1288 only resets camera modes.
      * This preview does not model HUD or camera geometry. */
