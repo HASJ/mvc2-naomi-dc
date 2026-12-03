@@ -14,6 +14,7 @@
 #include "routine_run_effects.h"
 #include "routine_run_priv.h"
 #include "routine_run_bee.h"
+#include "routine_run_victim.h"
 #include "char_props.h"
 
 #define N_NML_ATCK 20 /* include/pl_def.h:88-89 */
@@ -2641,6 +2642,65 @@ RrStatus rrf_preview_jump_to_height(RrMachine *m, float height)
         if (st != RS_OK) return st;
     }
     return rr_unknown("height not reached during ascending neutral jump");
+}
+
+/* An air special's preview (RR_PREVIEW_JUMP_PEAK, the user's ruling: "jump's peak"): the neutral normal jump from the
+ * round-start place, the move's command on the jump's top frame. Called after rrf_preview_jump_start(.., 0), which
+ * leaves the fighter as on the first airborne tick (pos.y 0, spd.y and acc.y from jump_spd_tbl, src/chrmove.c:195,
+ * read by jump_spd_from, src/pl_sub.c:793-813, from act_jump, src/pl_act.c:1366-1397, with jump_dir -1 for a
+ * neutral stick, src/pl_act.c:1380-1383), and after the fight camera's round start (routine_run_run.c).
+ *
+ * Each airborne frame the command check runs first (pl_wait_com_ck -> TBL_COM_CK, src/pl_main.c:251,
+ * src/pl_act.c:1790-1797), then act_jump_air moves the fighter (pl_jump_move, src/pl_sub.c:889-920: pos.y += spd.y,
+ * spd.y += acc.y, spd.x clamped to jump_limit_tbl and added to pos.x), then the camera follows (scr_move after the
+ * fighters, src/all_move.c:18,34). acc.y is negative, so pos.y grows while spd.y > 0. The top frame is the first frame
+ * whose command check sees spd.y <= 0: it starts at the greatest pos.y the jump reaches, and the frame before it is
+ * the last one on which the fighter rises. So this plays pl_jump_move and the camera's step once per frame while
+ * spd.y > 0 and stops there; the move's command is then accepted with that pos.y and spd.y. The ground takeoff
+ * frames before the first airborne one move neither the fighter (pos.y stays 0) nor the camera (both fighters at
+ * their round-start places hold the camera's goal at its round-start eye), so they are not played. Other per-frame
+ * work (the character's main, the act's animation, the timers at their round-start 0) is not played: false if a
+ * value a shot reads changes during the rise. */
+RrStatus rrf_preview_jump_to_peak(RrMachine *m)
+{
+    RrWork *w = m->fighter;
+    CalcVal y = rrf_fget(m,w,"pos.y"), sy = rrf_fget(m,w,"spd.y"), ay = rrf_fget(m,w,"acc.y");
+    CalcVal x = rrf_fget(m,w,"pos.x"), sx = rrf_fget(m,w,"spd.x");
+    CalcVal dir = routine_run_work_get(w, calc_sym("pl_dir"));
+    if (!m->preview_jump || !is_flt(y) || !is_flt(sy) || !is_flt(ay) || !is_flt(x) || !is_flt(sx) ||
+        as_float(y) != 0 || as_float(sy) <= 0 || as_float(ay) >= 0 || dir.kind != CV_INT ||
+        (dir.u.i != 0 && dir.u.i != 1) || calc_set_has(w->poisoned, calc_sym("pos.x")) ||
+        calc_set_has(w->poisoned, calc_sym("pos.y")))
+        return rr_unknown("the jump's peak requires a neutral jump on its first airborne tick");
+    /* pl_jump_move's clamp of spd.x (src/pl_sub.c:907-919) with the normal jump's limits */
+    float lo = m->preview_jump_lo, hi = m->preview_jump_hi;
+    if (dir.u.i) { float t = lo; lo = -hi; hi = -t; }
+    for (unsigned t = 0; t < 600; ++t) {
+        if (!(as_float(sy) > 0)) {
+            RrStatus st = rrf_fset(m,w,"pos.y",y);
+            if (st == RS_OK) st = rrf_fset(m,w,"spd.y",sy);
+            if (st == RS_OK) st = rrf_fset(m,w,"pos.x",x);
+            return st == RS_OK ? rrf_fset(m,w,"spd.x",sx) : st;
+        }
+        RrStatus st = rrf_arith("+",y,sy,&y);
+        if (st == RS_OK) st = rrf_arith("+",sy,ay,&sy);
+        if (st != RS_OK) return st;
+        float s = as_float(sx);
+        if (lo > s) s = lo;
+        if (s > hi) s = hi;
+        sx = calc_f32(s);
+        if ((st = rrf_arith("+",x,sx,&x)) != RS_OK) return st;
+        /* the camera's frame (rrx_preview_cam_step): scr_x_normal follows both fighters, the opponent still at its
+         * round-start place; scr_y_normal follows this fighter's top (src/scr.c:842-890) */
+        if (m->preview_cam_fixed) continue;
+        if (m->preview_cam_x_ok)
+            rrv_cam_x_normal(as_float(x), m->preview_cam_rival_x, &m->preview_cam_goal_x, &m->preview_cam_eye_x);
+        if (m->preview_cam_y_ok) {
+            volatile float top = as_float(y) + m->preview_cam_self_top;
+            rrv_cam_y_follow(top, true, NULL, &m->preview_cam_eye_y);
+        }
+    }
+    return rr_unknown("the neutral jump did not reach its peak");
 }
 
 /* o_sub1.c:171-178. Despite its name this is a stage-top test, not

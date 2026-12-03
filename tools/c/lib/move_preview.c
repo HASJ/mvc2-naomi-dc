@@ -21,6 +21,7 @@ void move_preview_free(MovePreview *p)
     p->separate_flash = 0;
     p->forward = false;
     p->neutral_jump = false;
+    p->peak_jump = false;
     p->high_jump = false;
     p->directional_jump = 0;
     p->entry_range = 0;
@@ -730,6 +731,37 @@ retry_scenarios:
             ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &opts, &run);
         }
     }
+    /* An air special or air hyper (the user's ruling, 2026-12-03: "jump's peak") is previewed as a neutral normal jump
+     * from the round-start place, the fight camera started as for a ground move, and the move's command on the jump's
+     * top frame (RR_PREVIEW_JUMP_PEAK, rrf_preview_jump_to_peak). It replaces only the plain airborne run and the
+     * generic first-airborne-tick jump above: a row that needed none of those keeps its own scenario below. The same
+     * held input is tried first; a row whose peak run fails keeps the run above. The air Coil's whiff row keeps the
+     * coil's scenario (its capture rows start on the first airborne tick, see above). */
+    bool peak_jump = false;
+    if (ok && opts.airborne && !opts.normal_preview && !opts.assist_macro && !opts.preview_wall_action &&
+        (!strcmp(pyjson_get_str(kind), "spec") || !strcmp(pyjson_get_str(kind), "hyper")) &&
+        !(data->char_id == 0x30 && key && pyjson_type(key) == PYJSON_STRING &&
+          !strcmp(pyjson_get_str(key), "sp_jcoil"))) {
+        GenRunOpts peak_opts = opts;
+        RrRoutineRun peak = {0};
+        peak_opts.preview_jump = true;
+        peak_opts.preview_jump_direction = RR_PREVIEW_JUMP_PEAK;
+        bool peak_ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &peak_opts, &peak);
+        if (!peak_ok && !forward) {
+            routine_run_result_free(&peak);
+            peak = (RrRoutineRun){0};
+            peak_opts.held_switch = 0x0800;
+            peak_ok = gen_build_routine_run_of(data, row->states.v, row->states.n, row->routines, &peak_opts, &peak);
+            if (peak_ok) forward = true;
+        }
+        if (peak_ok) {
+            routine_run_result_free(&run);
+            run = peak;
+            opts = peak_opts;
+            peak_jump = true;
+            neutral_jump = false;
+        } else routine_run_result_free(&peak);
+    }
     bool needs_range = false;
     for (size_t i = log_start; !ok && opts.normal_preview && i < code_timing_unknown_log.n; i++)
         if (strstr(code_timing_unknown_log.v[i].text, "pl_far_ck requires an explicit normal-entry range scenario"))
@@ -989,8 +1021,9 @@ retry_scenarios:
         if (ok) anchor_shots(data, row->states.v, row->states.n, row->routines, &opts, &run, out);
         out->forward = ok && forward;
         out->neutral_jump = ok && neutral_jump;
+        out->peak_jump = ok && peak_jump;
         out->high_jump = ok && opts.preview_jump_min_height > 0;
-        out->directional_jump = ok ? opts.preview_jump_direction : 0;
+        out->directional_jump = ok && !peak_jump ? opts.preview_jump_direction : 0;
         out->entry_range = ok ? opts.preview_range : 0;
         out->wall_punch = ok && opts.preview_wall_action == 3;
         out->wall_action = ok ? opts.preview_wall_action : 0;

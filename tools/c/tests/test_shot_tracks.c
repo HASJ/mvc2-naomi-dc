@@ -645,7 +645,9 @@ static void test_logic_operand_04(const StRows *g)
 {
     test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "left of");
     test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "right of");
-    test_lost_names(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "pl_w->routine_0 == 2");
+    /* Was lost on pl_w->routine_0 == 2: that routine_0 is the shl04_01 shot's (src/pls04_00.c:219,72,
+     * src/s_pl04.c:1304), which the jump's peak (Lark, test_lark_peak_04) lets the run follow now. */
+    test_not_lost_on(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", "pl_w->routine_0 == 2");
 }
 /* Larch 1: a VEC3 copied whole into a member of the file's own struct (src/shl16_01.c:110-111) or into a VEC3 local
  * (src/shl36_00.c:279-281, src/shl35_02.c:357-361), caldir_pos_256 between two VEC3s (src/o_sub1.c:198-201 over
@@ -1426,6 +1428,73 @@ static void test_onyx_shield_0b(const StRows *g)
     test_not_lost_on(g, "Specials", "Shield Slash (HP)", "shl0b_00", "pl_w->act_st == N_CHANGE");
 }
 
+/* Lark: an air special's preview is a neutral normal jump from the round-start place, the fight camera started as for
+ * a ground move, and the move's command on the jump's top frame (RR_PREVIEW_JUMP_PEAK, rrf_preview_jump_to_peak; the
+ * user's ruling "jump's peak"). The row says so, with no forward hold and no first-airborne-tick or directional jump. */
+static void test_lark_scenario(const StRows *g, const char *category, const char *label)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK(p.peak_jump && !p.neutral_jump && !p.high_jump && !p.directional_jump && !p.forward);
+    move_preview_free(&p);
+}
+/* The shot's camera x is held from the jump's own camera: Ryu's Air Hadouken (src/shl00_00.c:107) and Morrigan's
+ * Soul Fist and Soul Drain (src/shl03_00.c:334) fly until they are freed. */
+static void test_lark_peak_00(const StRows *g)
+{
+    static const char *const cam[] = {"camera x", NULL};
+    test_lark_scenario(g, "Specials", "Air Hadouken (LP)");
+    test_followed(g, "Specials", "Air Hadouken (LP)", "shl00_00", cam);
+    test_followed(g, "Specials", "Air Hadouken (HP)", "shl00_00", cam);
+}
+static void test_lark_peak_03(const StRows *g)
+{
+    static const char *const cam[] = {"camera x", NULL};
+    test_lark_scenario(g, "Specials", "Horizontal Aerial Soul Fist (LP)");
+    test_followed(g, "Specials", "Horizontal Aerial Soul Fist (LP)", "shl03_00", cam);
+    test_followed(g, "Specials", "Horizontal Aerial Soul Fist (HP)", "shl03_00", cam);
+    test_followed(g, "Specials", "Aerial Soul Drain (HK)", "shl03_00", cam);
+    /* the LK drain reaches the floor and reads the gauge (src/shl03_00.c:39): not the camera any more */
+    test_not_lost_on(g, "Specials", "Aerial Soul Drain (LK)", "shl03_00", "camera x");
+}
+/* The fighter's height is held: the shots' floor tests against pl_w->ground_y (src/shl22_00.c:350,526,
+ * src/shl1e_02.c:178, src/shl04_01.c:166) are decided, and Doom's rings, which wait on their shot's routine_0
+ * (src/pls04_00.c:219, ef_w set to the shl04_01 shot by src/s_pl04.c:1304 and src/pls04_00.c:72), follow it. */
+static void test_lark_peak_22(const StRows *g)
+{
+    static const char *const fl[] = {"ground_y", NULL};
+    test_lark_scenario(g, "Specials", "Air Hadouken (LP)");
+    test_followed(g, "Specials", "Air Hadouken (LP)", "shl22_00", fl);
+    test_followed(g, "Specials", "Air Hadouken (HP)", "shl22_00", fl);
+    test_followed(g, "Specials", "Dark Air Hadouken (LP)", "shl22_00", fl);
+    test_followed(g, "Specials", "Dark Air Hadouken (HP)", "shl22_00", fl);
+}
+static void test_lark_peak_1e(const StRows *g)
+{
+    test_lark_scenario(g, "Hypers", "Tenma Gou Zankuu");
+    test_all_freed(g, "Hypers", "Tenma Gou Zankuu", "shl1e_02", 38);
+}
+static void test_lark_peak_04(const StRows *g)
+{
+    test_lark_scenario(g, "Specials", "Royal Judgement (air) (LK)");
+    test_all_freed(g, "Specials", "Royal Judgement (air) (LK)", "shl04_01", 1);
+    test_all_freed(g, "Specials", "Royal Judgement (air) (LK)", "pls04_00", 4);
+    test_all_freed(g, "Specials", "Royal Judgement (air) (HK)", "shl04_01", 1);
+    test_all_freed(g, "Specials", "Royal Judgement (air) (HK)", "pls04_00", 4);
+}
+/* The neutral jump before the move sets jump_dir -1 (src/pl_act.c:1380-1383), so the pose jump_ret_set picks after
+ * Moonsault Slash's end call is known (src/pl_act.c:131-133) and the follower shot is freed. */
+static void test_lark_peak_21(const StRows *g)
+{
+    static const char *const jd[] = {"jump_dir", NULL};
+    test_lark_scenario(g, "Specials", "Moonsault Slash (LK)");
+    test_followed(g, "Specials", "Moonsault Slash (LK)", "shl21_00", jd);
+    test_followed(g, "Specials", "Moonsault Slash (HK)", "shl21_00", jd);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1727,5 +1796,17 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x06)) test_onyx_air_throw_06(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x0b)) test_onyx_shield_0b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x00)) test_lark_peak_00(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x03)) test_lark_peak_03(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x22)) test_lark_peak_22(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1e)) test_lark_peak_1e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x04)) test_lark_peak_04(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x21)) test_lark_peak_21(&p2);
     rows_close(&p2);
 }

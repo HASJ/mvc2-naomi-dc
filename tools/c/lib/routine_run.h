@@ -820,6 +820,11 @@ typedef struct {
     size_t n;
 } RrComboRoute;
 
+/* preview_jump_direction for an air special's preview (move_preview.c): a neutral jump from the round-start place, the
+ * fight camera started as for a ground move, and the move's command on the jump's top frame
+ * (rrf_preview_jump_to_peak). The value only rides on preview_jump_direction; nothing but move_preview.c sets it. */
+#define RR_PREVIEW_JUMP_PEAK 3u
+
 /* Options for routine_run_run. Initialize with routine_run_opts_default(). */
 typedef struct RrRunOpts {
     bool has_level;
@@ -847,7 +852,7 @@ typedef struct RrRunOpts {
     uint16_t held_switch;
     bool preview; /* normal-speed whiff; captures omitted freeze ticks; omits reviewed cosmetic helpers */
     bool preview_jump; /* opt into the first airborne tick of a normal jump */
-    unsigned preview_jump_direction; /* 0 neutral, 1 forward, 2 back */
+    unsigned preview_jump_direction; /* 0 neutral, 1 forward, 2 back, RR_PREVIEW_JUMP_PEAK */
     float preview_jump_min_height;
     bool preview_fresh_entry;
     bool preview_strike;

@@ -221,7 +221,8 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             /* pl_act.c:1373-1397, pl_main.c:529-565: takeoff is
              * Char_Jump 0/1/2, before attack setup replaces it. */
             calc_map_set(fighter->fields, calc_sym("char_no.b.grp"), calc_int(1));
-            calc_map_set(fighter->fields, calc_sym("char_no.b.no"), calc_int(opts.preview_jump_direction));
+            calc_map_set(fighter->fields, calc_sym("char_no.b.no"),
+                         calc_int(opts.preview_jump_direction == RR_PREVIEW_JUMP_PEAK ? 0 : opts.preview_jump_direction));
         }
         /* Only reviewed fields in the character's main routine. Do not
          * treat unknown locals/pointers or subsequent effects as zero. */

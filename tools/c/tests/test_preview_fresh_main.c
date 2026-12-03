@@ -902,7 +902,9 @@ static void test_entry_and_input_context(void)
         {0x25,"Normals","2HK (far)",31,1},
         {0x2c,"Hypers","Magnetic Shockwave",157,1},
         {0x31,"Hypers","Power Dance / Speed Dance",81,1},
-        {0x02,"Hypers","Crossfire Assault (air)",84,1},
+        /* An air hyper is previewed at the top of a neutral jump (the jump's peak, rrf_preview_jump_to_peak): the move
+         * falls from that height to its landing, 61 frames instead of 39 from the first airborne tick, plus the flash. */
+        {0x02,"Hypers","Crossfire Assault (air)",106,1},
         {0x04,"Specials","Mummy Drop (LP)",56,1},
         {0x04,"Specials","Mummy Drop (HP)",56,1},
         {0x04,"Assists","Mummy Drop (H)",56,1},

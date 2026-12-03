@@ -288,6 +288,7 @@ void app_open_move_preview(App *app)
     snprintf(note, sizeof note, "%dF modeled playback | normal-speed whiff, %s%s%s%s%s%s | read-only sprite preview",
              model.total, model.wall_action == 1 ? "up held" :
              model.immediate_release ? "release after command tick" : model.forward ? "forward held" : "released input",
+             model.peak_jump ? ", neutral jump, command on its top frame" :
              model.high_jump ? ", first eligible high neutral-jump tick" :
              model.neutral_jump ? ", first airborne tick of neutral jump" :
              model.directional_jump == 1 ? ", first airborne tick of forward jump" :

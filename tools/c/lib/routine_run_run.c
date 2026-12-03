@@ -1139,6 +1139,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     }
     if (opts.preview && opts.preview_jump && opts.airborne == 1 && !opts.has_guard) {
         st = rrf_preview_jump_start(m, opts.preview_source_root ? opts.preview_source_root : calc_root(),
+                                    opts.preview_jump_direction == RR_PREVIEW_JUMP_PEAK ? 0u :
                                     opts.preview_jump_direction);
         if (st == RS_OK && opts.preview_jump_min_height > 0)
             st = rrf_preview_jump_to_height(m, opts.preview_jump_min_height);
@@ -1415,6 +1416,10 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             }
         }
     }
+    /* An air special's preview: the neutral jump rises to its top frame under the camera started above (the jump's peak,
+     * rrf_preview_jump_to_peak). */
+    if (st == RS_OK && opts.preview && m->preview_jump && opts.preview_jump_direction == RR_PREVIEW_JUMP_PEAK)
+        st = rrf_preview_jump_to_peak(m);
     if (st == RS_OK && opts.preview && opts.preview_throw_opponent && (!opts.airborne || opts.airborne == 1) &&
         !m->preview_corner_whiff &&
         !m->grav && !m->bee && !m->maximum && !m->preview_coil && !opts.preview_wall_action && !m->preview_assist &&

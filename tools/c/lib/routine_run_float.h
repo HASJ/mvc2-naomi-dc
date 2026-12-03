@@ -156,6 +156,9 @@ RrStatus rrf_fset(RrMachine *m, RrWork *w, const char *name, CalcVal v);
 RrStatus rrf_preview_dir_move(RrMachine *m, CalcVal fighter, CalcVal speed);
 RrStatus rrf_preview_jump_start(RrMachine *m, const char *source_root, unsigned direction);
 RrStatus rrf_preview_jump_to_height(RrMachine *m, float height);
+/* An air special's preview (RR_PREVIEW_JUMP_PEAK): after rrf_preview_jump_start(.., 0) and the fight camera's round
+ * start, play the neutral jump's rising frames (the fighter and the camera) up to the top frame. */
+RrStatus rrf_preview_jump_to_peak(RrMachine *m);
 /* float_tables(m, fn): name -> RrfTable *, the routine's own tables over the file's tables named once. fn may be NULL.
  * Cached for the process. */
 const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn);

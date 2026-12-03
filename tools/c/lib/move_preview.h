@@ -55,6 +55,7 @@ typedef struct {
     int64_t separate_flash; /* flash ticks not explicitly stepped by the model */
     bool forward; /* representative forward-held path rather than released input */
     bool neutral_jump; /* first airborne tick of a normal-speed neutral jump */
+    bool peak_jump; /* an air special: a neutral normal jump, the command on its top frame (RR_PREVIEW_JUMP_PEAK) */
     bool high_jump; /* first ascending neutral-jump tick meeting the command height */
     unsigned directional_jump; /* 1 forward, 2 back, first airborne tick */
     unsigned entry_range; /* 0 unspecified, 1 within range, 2 beyond range */
