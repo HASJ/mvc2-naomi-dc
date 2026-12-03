@@ -121,7 +121,7 @@ bool src_stage_trash_wait(unsigned ms);
 /* Mirrors and trash that no live process owns: every folder (not a link) named mvc2_src_g_* in dir that is older than min_age_ms
  * (by its creation time) and that a rename claims (a mirror some process owns is guarded by an open handle, which refuses
  * the rename) is removed; the count is returned. The folders of the older prefix, mvc2_src_pl*, which no handle guards, are
- * taken only when they are older than the time since the last restart (Windows counts a hibernation, so a Shut down with Fast Startup is not a restart) and than 7 days (their owner is gone for certain, even if the clock jumped). src_stage_sweep_start does it for
+ * taken only when they are older than the time since the last restart (Windows counts a hibernation, so a Shut down with Fast Startup is not a restart) and than 7 days (a clock that jumped forward by less than that cannot make a live one look old enough; a larger jump while an editor of those builds still runs can). src_stage_sweep_start does it for
  * the system's temporary folder on a background thread of low priority, with a minute as the age (a folder just made may not
  * be guarded yet); the editor calls it once at start-up. */
 size_t src_stage_sweep(const char *dir, unsigned min_age_ms);

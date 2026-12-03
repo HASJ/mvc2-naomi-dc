@@ -1,7 +1,7 @@
 /* char_keep: the characters the editor opened lately, kept in memory so that switching back to one skips most of its read.
  *
  * What is kept is a NavLoad: everything app_load_char reads before it changes the App (the CharSourceData, the catalog, the
- * editor moves, the PL archive, the tables), and nothing of the window (the Tk widgets are built again from it; the source
+ * editor moves, the PL archive, the tables), and nothing of the window (the panels show it in the widget groups they have and build only those that do not match, char_panel.c; the source
  * stage is part of it, with its mirror folder, which the entry owns: it is used again when every source file is as the copy found it
  * (src_stage_reuse) and removed with the entry). The entry holds the InputLog of the
  * read that made it and a snapshot of that log (gen_stamp_snapshot): char_keep_take gives the entry back only when every
