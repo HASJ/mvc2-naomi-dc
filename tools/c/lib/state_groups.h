@@ -227,8 +227,9 @@ SgEntry *state_groups_tree_entry(const SgTree *t, const char *folder, const char
  * game's code:
  *   1. the stance the catalog's stance walks gave it (McState.stance "air", "ground" or "crouch"), else
  *   2. the routines that play it (SgItem.funcs): the move's code dispatches its two versions through a jump table of two
- *      routines `{ X, jX }` (sp_illusion_jmp = { illusion, jillusion }, indexed by the `type` or `routine_2` its command
- *      check sets from pl_stance); a routine only X reaches is ground, one only jX reaches is air, one both reach is both. */
+ *      routines `{ X, jX }` or `{ X_ground, X_air }` (also `X_gnd` or `X_stand`; sp_illusion_jmp = { illusion, jillusion },
+ *      Iron Man's bomb_jmp = { bomb_ground, bomb_air }, indexed by the `type` or `routine_2` its command check or the move
+ *      sets from pl_stance); a routine only X reaches is ground, one only jX reaches is air, one both reach is both. */
 typedef struct {
     StrList ground, air; /* the move's routines each version reaches, depth-first from X and from jX */
     StrList roots;       /* the pairs found: "X" and "jX" in turn */
