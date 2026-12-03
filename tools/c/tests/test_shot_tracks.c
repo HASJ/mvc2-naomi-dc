@@ -174,17 +174,17 @@ static void test_normal(const StRows *g)
     CHECK(found);
 }
 
-/* A move's tracks of the files stem_prefix names: at least one is followed to its free with an animation row on every
- * tick, and none is lost for any of the reasons in gone (substrings, NULL-terminated), which the run now models. */
-static void test_followed(const StRows *g, const char *category, const char *label, const char *stem_prefix,
-                          const char *const *gone)
+/* A move's tracks of the files stem_prefix names: at least one reaches want_end with an animation row on every tick,
+ * and none is lost for any of the reasons in gone (substrings, NULL-terminated), which the run now models. */
+static void test_followed_end(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                              RrShotEnd want_end, const char *const *gone)
 {
     const EdMove *m = rows_find(g, category, label);
     CHECK(m != NULL);
     if (!m) return;
     MovePreview p = {0};
     CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
-    bool freed = false;
+    bool reached = false;
     for (size_t i = 0; i < p.shots.n; i++) {
         const MovePreviewShot *s = &p.shots.v[i];
         if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
@@ -193,14 +193,21 @@ static void test_followed(const StRows *g, const char *category, const char *lab
                 fprintf(stderr, "shot_tracks: %s %s: %s lost: %s\n", category, label, s->stem, s->why);
                 CHECK(false);
             }
-        if (s->end != RR_SHOT_FREED || !s->ticks.n) continue;
+        if (s->end != want_end || !s->ticks.n) continue;
         bool rows = true;
         for (size_t k = 0; k < s->ticks.n; k++) rows = rows && s->ticks.v[k].row >= 0;
-        freed = freed || rows;
+        reached = reached || rows;
     }
-    if (!freed) fprintf(stderr, "shot_tracks: %s %s: no %s track freed with its rows\n", category, label, stem_prefix);
-    CHECK(freed);
+    if (!reached) fprintf(stderr, "shot_tracks: %s %s: no %s track reached end %d with its rows\n",
+                          category, label, stem_prefix, (int)want_end);
+    CHECK(reached);
     move_preview_free(&p);
+}
+
+static void test_followed(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                          const char *const *gone)
+{
+    test_followed_end(g, category, label, stem_prefix, RR_SHOT_FREED, gone);
 }
 
 /* Cyclops's beams (shl06_01, whose set2 routine is in pls06_01.c, and shl06_02) and Morrigan's Finishing Shower
@@ -208,20 +215,60 @@ static void test_followed(const StRows *g, const char *category, const char *lab
 static void test_cyclops(const StRows *g)
 {
     static const char *const beam[] = {"beam_st", "a dereference the run does not read", "SHL06_01_LW",
-                                       "argument the run does not hold: row", NULL};
+                                       "argument the run does not hold: row", "scr_in_x_ck", "get_2d_pos", NULL};
     test_followed(g, "Hypers", "Super Optic Blast", "shl06_01", beam);
     test_followed(g, "Specials", "Optic Sweep", "shl06_01", beam);
-    /* shl06_02: the head freed with its rows needs the fighter's beam_st (shl06_02.c:167); a piece may still stop at
-     * char_set:343 when the work it copies beam_st from (a lost neighbour's link) is not held. */
+    /* shl06_02: head and pieces all follow through scr_in_x_ck to their free. */
     static const char *const mega[] = {"a dereference the run does not read", "SHL06_01_LW",
-                                       "argument the run does not hold: row", NULL};
+                                       "argument the run does not hold: row", "scr_in_x_ck", "too many statements", NULL};
     test_followed(g, "Hypers", "Mega Optic Blast", "shl06_02", mega);
 }
 
 static void test_morrigan(const StRows *g)
 {
-    static const char *const shower[] = {"BODY_SIZE_SET", "ef_char_set", NULL};
+    static const char *const shower[] = {"BODY_SIZE_SET", "ef_char_set", "scr_in_x_ck", NULL};
     test_followed(g, "Hypers", "Finishing Shower", "shl03_01", shower);
+}
+
+/* Step 3: ordinary fight camera and screen checks (scr_in_x_ck, scr_in_ck, scr_in_y_ck). */
+static void test_iron_man(const StRows *g)
+{
+    static const char *const screen[] = {"scr_in_x_ck", "scr_in_ck", "scr_in_y_ck", NULL};
+    test_followed(g, "Specials", "Unibeam (LP)", "shl33_00", screen);
+    test_followed(g, "Hypers", "Proton Cannon", "shl33_04", screen);
+}
+
+static void test_war_machine(const StRows *g)
+{
+    static const char *const screen[] = {"scr_in_x_ck", "scr_in_ck", "scr_in_y_ck", NULL};
+    test_followed_end(g, "Specials", "Shoulder Cannon (LP)", "shl2e_05", RR_SHOT_LEFT_SCREEN, screen);
+    test_followed(g, "Hypers", "Proton Cannon", "shl2e_06", screen);
+}
+
+static void test_sabretooth(const StRows *g)
+{
+    static const char *const screen[] = {"scr_in_x_ck", "scr_in_ck", "scr_in_y_ck", NULL};
+    test_followed(g, "Hypers", "Hyper Birdie", "shl2b_01", screen);
+    /* pls2b_00 is spawned into W_PLS by shl2b_01 (W_SHL), so its first W_PLS tick is the tick after spawn
+     * (src/all_move.c:29-31, src/pls2b_00.c:24,90,101). Verify it reaches RR_SHOT_FREED with no screen-check loss. */
+    const EdMove *m = rows_find(g, "Hypers", "Hyper Birdie");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    bool freed = false;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strncmp(s->stem, "pls2b_00", 8)) continue;
+        for (const char *const *r = screen; *r; r++)
+            CHECK(!(s->why && strstr(s->why, *r)));
+        if (s->end != RR_SHOT_FREED || s->ticks.n < 2) continue;
+        bool rows = true;
+        for (size_t k = 1; k < s->ticks.n; k++) rows = rows && s->ticks.v[k].row >= 0;
+        freed = freed || rows;
+    }
+    CHECK(freed);
+    move_preview_free(&p);
 }
 
 /* Step 2: a file's copy macros, the Sint8 locals of effect code and the EF_WK( w )->work accessor. */
@@ -287,6 +334,15 @@ void suite_shot_tracks(void)
     StRows morrigan;
     if (rows_open(&morrigan, 0x03)) test_morrigan(&morrigan);
     rows_close(&morrigan);
+    StRows iron_man;
+    if (rows_open(&iron_man, 0x33)) test_iron_man(&iron_man);
+    rows_close(&iron_man);
+    StRows war_machine;
+    if (rows_open(&war_machine, 0x2e)) test_war_machine(&war_machine);
+    rows_close(&war_machine);
+    StRows sabretooth;
+    if (rows_open(&sabretooth, 0x2b)) test_sabretooth(&sabretooth);
+    rows_close(&sabretooth);
     StRows ryu;
     if (rows_open(&ryu, 0x00)) {
         test_shinkuu(&ryu);

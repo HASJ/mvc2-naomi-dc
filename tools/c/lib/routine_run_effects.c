@@ -848,42 +848,22 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
-    if(m->grav && !strcmp(f->stem,"shl2c_03")) {
-        /* work_get2 zeroes all fields (hit_work.c:93). */
-        rrf_fset(m,ew,"ground_y",calc_f32(0.0f));
-        rrf_fset(m,ew,"pos.z",calc_f32(0.0f));
-    }
-    if (m->preview_corner_whiff && (!strcmp(f->stem,"shl0b_00") ||
-        !strcmp(f->stem,"shl11_00") || !strcmp(f->stem,"shl3a_01") || !strcmp(f->stem,"shl2b_00") ||
-        (m->entry && ((!strcmp(m->entry,"sp_explosion") && !strcmp(f->stem,"shl26_00")) ||
-                      (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_pow") && !strcmp(f->stem,"shl14_02")) ||
-                      (m->data->char_id == 0x14 && !strcmp(m->entry,"sp_tenchi") && !strcmp(f->stem,"shl14_01")) ||
-                      (!strcmp(m->entry,"help_main") && !strcmp(f->stem,"shl20_01"))))))
-        rrf_fset(m,ew,"pos.z",calc_f32(0.0f)); /* hit_work.c:93 */
-    bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&
-        !strcmp(f->stem,"shl34_00");
-    if (rocket) {
-        const char *zero[] = {"pos.y","pos.z","spd.y","acc.y"};
+    if (m->preview) {
+        /* work_get2 zeroes the complete allocation (src/hit_work.c:93). pos.x and pos.y stay unknown until written so
+         * an effect whose position the run cannot compute never reads as 0. */
+        const char *zero[] = {"pos.z", "spd.x", "spd.y", "spd.z", "acc.x", "acc.y", "acc.z",
+                              "scale.x", "scale.y", "scale.z", "ground_y"};
         for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
-            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93 */
+            rrf_fset(m, ew, zero[i], calc_f32(0.0f));
     }
     if (m->preview_corner_whiff && m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
         (!strcmp(f->stem,"pls0e_02") || !strcmp(f->stem,"shl0e_02"))) {
-        const char *zero[] = {"pos.x","pos.y","pos.z","spd.x","spd.y","spd.z","acc.x","acc.y","acc.z"};
-        for (size_t i = 0; i < sizeof zero / sizeof *zero; i++)
-            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93: work_get2 zeroes the allocation. */
+        rrf_fset(m, ew, "pos.x", calc_f32(0.0f)); /* hit_work.c:93: work_get2 zeroes the allocation. */
+        rrf_fset(m, ew, "pos.y", calc_f32(0.0f));
     }
-    if (m->preview && !strcmp(f->stem,"shl33_02")) {
-        /* The trail images keep their last places in the bytes of spd and acc (shl33_02.c SHL33_02_TRAIL_W): a store
-         * of one element leaves the rest of its float as it was, which is the zero work_get2 gave (hit_work.c:93). */
-        const char *zero[] = {"spd.x","spd.y","spd.z","acc.x","acc.y","acc.z"};
-        for (size_t i = 0; i < sizeof zero / sizeof *zero; i++) rrf_fset(m,ew,zero[i],calc_f32(0.0f));
-    }
-    if (m->preview && !strcmp(f->stem,"pls0c_04")) {
-        const char *zero[] = {"acc.x","acc.y","acc.z","spd.y","spd.z"};
-        for (size_t i=0;i<sizeof zero/sizeof *zero;i++)
-            rrf_fset(m,ew,zero[i],calc_f32(0.0f)); /* hit_work.c:93 */
-    }
+    bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&
+        !strcmp(f->stem,"shl34_00");
+    if (rocket) rrf_fset(m, ew, "pos.y", calc_f32(0.0f)); /* hit_work.c:93 */
 
     wfx->stem = f->stem;
     wfx->kind = kind;

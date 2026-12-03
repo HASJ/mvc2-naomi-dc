@@ -168,6 +168,10 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out);
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
+/* get_2d_pos (src/o_sub1.c:63-92, src/scr.c:316-392): projects w->pos to the 640x480 screen when the preview holds the
+ * camera and work position; returns false with *why_out naming what is missing otherwise. */
+bool rrx_preview_project_2d(RrMachine *m, RrWork *w, bool need_x, bool need_y, float *sx_out, float *sy_out,
+                            const char **why_out);
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 
 RrStatus rrx_on_start(RrMachine *m);

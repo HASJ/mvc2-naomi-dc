@@ -22,6 +22,37 @@ static void heal_data_free(void *p)
     frame_data_free(p);
 }
 
+/* Cached pl_size_tbl[char_id][0] * DOT_Y(1) (src/chrdef.c:48-108, src/pl_sub.c:377) for the preview camera. */
+static bool preview_char_size_top(const char *root, int char_id, float *out)
+{
+    static bool loaded, ok;
+    static int64_t tops[59];
+    if (!loaded) {
+        CharPropsInts body = {0};
+        SrcPatchErr err = {0};
+        loaded = true;
+        if (char_props_table_values(root ? root : calc_root(), "src/chrdef.c", "pl_size_tbl", &body, &err) &&
+            body.n == 59 * 4) {
+            ok = true;
+            for (int i = 0; i < 59; i++) {
+                if (body.v[i * 4] < 0 || body.v[i * 4] > 255) { ok = false; break; }
+                tops[i] = body.v[i * 4];
+            }
+        }
+        VEC_FREE(&body);
+        src_patch_err_free(&err);
+    }
+    if (!ok || char_id < 0 || char_id >= 59) return false;
+    *out = (float)tops[char_id] * 2.142857f;
+    return true;
+}
+
+static RrStatus preview_set_default_float(RrMachine *m, RrWork *w, const char *name, float val)
+{
+    if (calc_set_has(w->poisoned, calc_sym(name)) || rrf_fget(m, w, name).kind != CV_NONE) return RS_OK;
+    return rrf_fset(m, w, name, calc_f32(val));
+}
+
 /* Verify the explicit standing corner scenario against every row in
  * Ryu's idle loop. Unknown geometry or a real hit rejects the whiff. */
 static RrStatus rr_camera_rival_setup(RrMachine *m,const RrRunOpts *opts,float sign)
@@ -1177,15 +1208,13 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         float gap = (okite ? 1.0f : 2.0f) * 128.0f * 1.6666666f;
         float x = sign * (1280.0f - 320.0f + 285.0f - gap);
         if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x));
-        if (data->char_id == 0x0e || data->char_id == 0x0b || data->char_id == 0x0c ||
-            data->char_id == 0x11 || data->char_id == 0x3a || data->char_id == 0x2b ||
-            cage || okite || help || explosion || rocket || pow || tenchi || timeflip || wall_walk || cajun_explosion || illusion) {
+        if (data->char_id < 0x18 || data->char_id > 0x1a) {
             /* Side zero and unit scale at entry, including the partner landing
              * (pl_sub.c:130,208,386; pl_team.c:984; pl_main.c:1676). */
-            if (st == RS_OK) st = rrf_fset(m, m->fighter, "pos.z", calc_f32(0.0f));
-            if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.x", calc_f32(1.0f));
-            if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.y", calc_f32(1.0f));
-            if (st == RS_OK) st = rrf_fset(m, m->fighter, "scale.z", calc_f32(1.0f));
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "pos.z", 0.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
+            if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
         }
         if (st == RS_OK && (help || timeflip))
             st = routine_run_work_set(m,m->fighter,calc_sym("team_no"),calc_int(0)); /* pl_sub.c:132,151 */
@@ -1315,13 +1344,61 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
         else {
             anchor = RR_ANCHOR_SET;
             st = rrf_fset(m, m->fighter, "pos.x", calc_f32((dir.u.i ? -128.0f : 128.0f) * 1.6666666f));
-            /* A grounded start stands still on the ground; never for a jump, a wall action or the coil. */
+            /* A grounded start stands still on the ground; never for a jump, a wall action or the coil
+             * (src/pl_sub.c:354: round-start fly_flag is 0). */
             if (!opts.airborne && !opts.preview_jump && !opts.preview_wall_action && !opts.preview_coil) {
                 const char *fields[] = {"ground_y", "pos.y", "spd.x", "spd.y", "acc.x", "acc.y"};
                 for (size_t i = 0; i < sizeof fields / sizeof *fields && st == RS_OK; i++)
-                    if (!calc_set_has(m->fighter->poisoned, calc_sym(fields[i])) &&
-                        rrf_fget(m, m->fighter, fields[i]).kind == CV_NONE)
-                        st = rrf_fset(m, m->fighter, fields[i], calc_f32(0.0f));
+                    st = preview_set_default_float(m, m->fighter, fields[i], 0.0f);
+                if (st == RS_OK && !calc_set_has(m->fighter->poisoned, calc_sym("fly_flag")) &&
+                    routine_run_work_get(m->fighter, calc_sym("fly_flag")).kind == CV_NONE)
+                    st = routine_run_work_set(m, m->fighter, calc_sym("fly_flag"), calc_int(0));
+            }
+        }
+    }
+    if (st == RS_OK && opts.preview && !m->preview_corner_whiff && !m->grav && !m->bee && !m->maximum &&
+        !m->preview_coil && !opts.preview_wall_action && !opts.preview_throw_opponent &&
+        (data->char_id < 0x18 || data->char_id > 0x1a)) {
+        /* Ordinary round-start fight camera (src/scr.c:309-368,842-890; src/pl_data_tbl.c:150-152;
+         * src/pl_sub.c:305-312,377,386-388): fighter at its round-start x0 and a stationary grounded opponent at
+         * -x0, camera eye at (0, 95, 320 / nlTan(0xf4a)), x_mode = 0, y_mode = 0. */
+        CalcVal dir = routine_run_work_get(m->fighter, calc_sym("pl_dir"));
+        CalcVal fx = rrf_fget(m, m->fighter, "pos.x");
+        if (dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) && fx.kind == CV_F32) {
+            float x0 = (dir.u.i ? -128.0f : 128.0f) * 1.6666666f;
+            if (m->preview_jump && fx.u.f == 0.0f && !calc_set_has(m->fighter->poisoned, calc_sym("pos.x"))) {
+                /* Ordinary jump takeoff starts at the fighter's round-start X
+                 * (src/pl_data_tbl.c:150-152, src/pl_sub.c:305-307). */
+                st = rrf_fset(m, m->fighter, "pos.x", calc_f32(x0));
+                if (st == RS_OK) fx = calc_f32(x0);
+            }
+            if (st == RS_OK && fx.u.f == x0) {
+                st = preview_set_default_float(m, m->fighter, "pos.z", dir.u.i ? 0.0f : 2.0f);
+                if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.x", 1.0f);
+                if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.y", 1.0f);
+                if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "scale.z", 1.0f);
+                if (st == RS_OK) {
+                    float self_top = 0.0f;
+                    m->preview_cam_x_ok = true;
+                    m->preview_cam_eye_x = 0.0f;
+                    m->preview_cam_goal_x = 0.0f;
+                    m->preview_cam_rival_x = -x0;
+                    m->preview_cam_fixed = m->preview_assist;
+                    m->preview_cam_x_mode = 0;
+                    m->preview_cam_y_mode = 0;
+                    if (preview_char_size_top(m->preview_source_root, data->char_id, &self_top)) {
+                        m->preview_cam_self_top = self_top;
+                        m->preview_cam_eye_y = 95.0f;
+                        if (m->preview_assist) {
+                            m->preview_cam_y_ok = true;
+                        } else {
+                            CalcVal fy = rrf_fget(m, m->fighter, "pos.y");
+                            if (fy.kind == CV_F32 && !calc_set_has(m->fighter->poisoned, calc_sym("pos.y")) &&
+                                fy.u.f + self_top <= 350.0f)
+                                m->preview_cam_y_ok = true;
+                        }
+                    }
+                }
             }
         }
     }

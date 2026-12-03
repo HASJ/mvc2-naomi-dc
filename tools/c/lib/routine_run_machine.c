@@ -2766,6 +2766,10 @@ static RrStatus rr_call_expr(RrMachine *m, const RrExpr *n, CalcMap *vars, const
         if (smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL) &&
             !(m->preview_dynamic_camera && !strcmp(name,"scr_excep_set")) &&
             !(m->bee && !strcmp(name,"scr_excep_set")) &&
+            !((m->preview_cam_x_ok || m->preview_cam_y_ok) &&
+              (!strcmp(name, "scr_excep_set") || !strcmp(name, "scr_excep_clr") ||
+               !strcmp(name, "scr_excep_x_clr") || !strcmp(name, "scr_excep_y_clr") ||
+               !strcmp(name, "scr_demo_set"))) &&
             !(m->preview_corner_whiff && m->preview_wall_target && !strcmp(name,"pl_dir_set") &&
               (m->data->char_id == 0x17 || m->data->char_id == 0x24 || m->data->char_id == 0x26 || m->data->char_id == 0x31))) {
             for (size_t i = 0; i < n->n; i++) {
@@ -2942,6 +2946,55 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
     if (m->preview_dynamic_camera && !strcmp(name,"scr_excep_clr") && n==0) {
         m->preview_camera_y_mode=0;
         *out=calc_none(); return RS_OK;
+    }
+    /* Observe camera mode changes in an ordinary preview without failing the move (src/scr.c:620,1271-1363). */
+    if (!m->preview_dynamic_camera && !m->bee && !m->preview_coil && (m->preview_cam_x_ok || m->preview_cam_y_ok)) {
+        if (!strcmp(name, "scr_excep_set")) {
+            if (n == 3 && ((args[0].kind == CV_INT && args[0].u.i == 0) ||
+                           (args[0].kind == CV_WORK && args[0].u.work == m->fighter))) {
+                bool ignore = args[0].kind == CV_WORK && m->preview_assist; /* src/scr.c:1353: team_no != 0 */
+                if (!ignore) {
+                    if (args[1].kind != CV_INT) m->preview_cam_x_ok = false;
+                    else if (args[1].u.i != 13) {
+                        m->preview_cam_x_mode = (unsigned)args[1].u.i;
+                        if (args[1].u.i != 0 && args[1].u.i != 1 && args[1].u.i != 2) m->preview_cam_x_ok = false;
+                    }
+                    if (args[2].kind != CV_INT) m->preview_cam_y_ok = false;
+                    else if (args[2].u.i != 13) {
+                        m->preview_cam_y_mode = (unsigned)args[2].u.i;
+                        if (args[2].u.i != 0 && args[2].u.i != 1 && args[2].u.i != 2 && args[2].u.i != 7)
+                            m->preview_cam_y_ok = false;
+                    }
+                }
+            } else {
+                m->preview_cam_x_ok = false;
+                m->preview_cam_y_ok = false;
+            }
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (!strcmp(name, "scr_excep_clr") && n == 0) {
+            m->preview_cam_x_mode = 0;
+            m->preview_cam_y_mode = 0;
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (!strcmp(name, "scr_excep_x_clr") && n == 0) {
+            if (m->preview_cam_x_mode != 2) m->preview_cam_x_mode = 0;
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (!strcmp(name, "scr_excep_y_clr") && n == 0) {
+            if (m->preview_cam_y_mode != 2) m->preview_cam_y_mode = 0;
+            *out = calc_none();
+            return RS_OK;
+        }
+        if (!strcmp(name, "scr_demo_set")) {
+            m->preview_cam_x_ok = false;
+            m->preview_cam_y_ok = false;
+            *out = calc_none();
+            return RS_OK;
+        }
     }
     if(m->bee && m->cur_func &&
        !strcmp(m->cur_func,"killerbee_dive") && !strcmp(name,"dir_move") && n==2) {
@@ -4350,11 +4403,14 @@ static RrStatus rr_expr_stmt(RrMachine *m, const char *raw, CalcMap *vars, const
     RrStatus st = RS_OK;
     /* include/pl_def.h:19 expands this object-like macro using the
      * caller's pl_w, not a global macro evaluation environment. */
-    if ((m->preview_dynamic_camera || m->bee) && !strcmp(text,"SCR_EXCEP_SET")) {
+    if ((m->preview_dynamic_camera || m->bee || m->preview_cam_x_ok || m->preview_cam_y_ok) &&
+        !strcmp(text,"SCR_EXCEP_SET")) {
         CalcVal owner, ignored;
         if (!calc_map_get(vars,calc_sym("pl_w"),&owner) || owner.kind != CV_WORK ||
-            owner.u.work != m->fighter) st=rr_unknown("camera reset owner is unknown");
-        else {
+            owner.u.work != m->fighter) {
+            if (m->preview_dynamic_camera || m->bee) st=rr_unknown("camera reset owner is unknown");
+            else { m->preview_cam_x_ok = false; m->preview_cam_y_ok = false; }
+        } else {
             CalcVal args[]={owner,calc_int(0),calc_int(0)};
             st=routine_run_call_named(m,calc_sym("scr_excep_set"),args,3,&ignored);
         }

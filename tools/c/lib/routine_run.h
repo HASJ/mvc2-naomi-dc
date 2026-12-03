@@ -485,6 +485,11 @@ struct RrMachine {
     bool preview_dynamic_camera;
     unsigned preview_camera_y_mode, preview_camera_stop_y_mode;
     float preview_camera_eye_y, preview_camera_self_top, preview_camera_rival_top;
+    /* Ordinary preview fight camera (src/scr.c:309-368, 461-474, 842-890, 1069-1085). */
+    bool preview_cam_x_ok, preview_cam_y_ok, preview_cam_fixed;
+    float preview_cam_eye_x, preview_cam_goal_x, preview_cam_rival_x;
+    float preview_cam_eye_y, preview_cam_self_top;
+    unsigned preview_cam_x_mode, preview_cam_y_mode;
     FdPlDatCharData *preview_camera_rival_data;
     size_t preview_camera_rival_last;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */

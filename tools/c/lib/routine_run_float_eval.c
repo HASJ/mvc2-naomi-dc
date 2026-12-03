@@ -24,6 +24,7 @@ static bool is_flt(CalcVal v) { return v.kind == CV_F32 || v.kind == CV_DBL; }
 static bool is_vec3(const char *name) { return !strcmp(name, "pos") || !strcmp(name, "spd") || !strcmp(name, "acc"); }
 static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 {
+    if (m->preview && m->fx && m->fx->cur_file) return true;
     return m->preview && fn &&
         ((m->data->char_id == 0x15 && (!strcmp(fn->name,"midori_start") ||
            (m->preview_corner_whiff && !strcmp(fn->name,"shl15_02_init")))) ||
@@ -64,6 +65,7 @@ static bool preview_vector_copy(const RrMachine *m, const CFunc *fn)
 
 static bool preview_scale_copy(const RrMachine *m, const CFunc *fn)
 {
+    if (m->preview && m->fx && m->fx->cur_file) return true;
     if (m->data->char_id == 0x0e || m->data->char_id == 0x0c || m->data->char_id == 0x30 || m->data->char_id == 0x36 ||
         m->preview_heal_partner || (m->data->char_id == 0x2c && m->grav))
         return preview_vector_copy(m,fn);
@@ -635,8 +637,32 @@ static bool bee_float_member(const RrExpr *n)
     return false;
 }
 
+/* src/scr.c:362-364,1451-1458, include/scr.h: Float members of scr_work readable by effect routines. */
+static bool preview_scr_float_member(const RrExpr *n)
+{
+    if (!n) return false;
+    if (n->kind == RX_MEM && n->a) {
+        if (n->a->kind == RX_ID && !strcmp(n->a->s, "scr_work") &&
+            (!strcmp(n->s, "scr_left") || !strcmp(n->s, "scr_right") ||
+             !strcmp(n->s, "scr_top") || !strcmp(n->s, "scr_bottom") ||
+             !strcmp(n->s, "center_y") || !strcmp(n->s, "stage_left") ||
+             !strcmp(n->s, "stage_right") || !strcmp(n->s, "stage_top")))
+            return true;
+        if ((!strcmp(n->s, "x") || !strcmp(n->s, "y")) && n->a->kind == RX_IDX &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
+            return true;
+    }
+    if (preview_scr_float_member(n->a) || preview_scr_float_member(n->b) || preview_scr_float_member(n->c))
+        return true;
+    for (size_t i = 0; i < n->n; i++)
+        if (preview_scr_float_member(n->items[i])) return true;
+    return false;
+}
+
 static bool fe_floaty(const Fe *e, const RrExpr *n)
 {
+    if (e->m->preview && e->m->fx && e->m->fx->cur_file && preview_scr_float_member(n)) return true;
     if (e->m->preview_dynamic_camera && camera_edge_expr(n)) return true;
     if(e->m->bee && bee_float_member(n)) return true;
     if (e->m->preview && e->m->data->char_id == 0x30 && e->m->fx && e->m->fx->cur_file &&
@@ -1306,6 +1332,36 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         if ((st = rrf_literal(name[4] == 'X' ? "1.6666666f" : "2.142857f", &k)) != RS_OK) return st;
         return rrf_arith("*", v, k, out);
     }
+    /* get_2d_pos(&w->pos, scr) (src/o_sub1.c:63-92, src/shl06_01.c:582): projects w->pos into Float scr[2]. */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "get_2d_pos") && n->n == 2 &&
+        n->items[0]->kind == RX_ADDR && n->items[0]->a->kind == RX_MEM && !strcmp(n->items[0]->a->s, "pos") &&
+        n->items[1]->kind == RX_ID) {
+        const CalcSet *fv = rrf_float_vars(e->vars);
+        CalcVal wv;
+        float sx = 0.0f, sy = 0.0f;
+        const char *why = NULL;
+        if (!fv || !calc_set_has(fv, n->items[1]->s))
+            return rr_unknown("get_2d_pos into a target the run does not hold");
+        if ((st = routine_run_ev(m, n->items[0]->a->a, e->vars, e->fn, &wv)) != RS_OK) return st;
+        if (wv.kind != CV_WORK) return rr_unknown("get_2d_pos of a work the run does not hold");
+        if (!rrx_preview_project_2d(m, wv.u.work, true, true, &sx, &sy, &why))
+            return rr_unknown("get_2d_pos of %s", why ? why : "a work whose position the run does not hold");
+        CalcVal cur = calc_none();
+        calc_map_get(e->vars, n->items[1]->s, &cur);
+        if (cur.kind == CV_NONE) {
+            RrfLocalArr *a = calc_arena_alloc(m->arena, sizeof *a);
+            a->items = calc_intmap_new();
+            calc_arena_on_free(m->arena, flocal_cleanup, a->items);
+            cur.kind = CV_FLOCAL;
+            cur.u.farr = a;
+            calc_map_set(e->vars, n->items[1]->s, cur);
+        }
+        if (cur.kind != CV_FLOCAL) return rr_unknown("get_2d_pos into a non-array local");
+        calc_intmap_set(cur.u.farr->items, 0, calc_f32(sx));
+        calc_intmap_set(cur.u.farr->items, 1, calc_f32(sy));
+        *out = calc_none();
+        return RS_OK;
+    }
     /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four W_EF dust works at the point
      * (no land_flag, no vibration); shl14_01.c:264 passes -1. It writes nothing of the fighter. */
     bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->data->char_id == 0x14 &&
@@ -1725,6 +1781,22 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
             n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work"))
             return routine_run_ev(m, n, e->vars, e->fn, out);
+        if (m->preview && m->fx && m->fx->cur_file &&
+            (!strcmp(n->s, "x") || !strcmp(n->s, "y")) && n->a && n->a->kind == RX_IDX &&
+            n->a->b && n->a->b->kind == RX_NUM && n->a->b->num == 0 &&
+            n->a->a && n->a->a->kind == RX_MEM && !strcmp(n->a->a->s, "eye") &&
+            n->a->a->a && n->a->a->a->kind == RX_ID && !strcmp(n->a->a->a->s, "scr_work")) {
+            /* src/scr.c:309-316,842-890: camera eye coordinates for effect routines. */
+            if (!strcmp(n->s, "x")) {
+                if (m->preview_corner_whiff) { *out = calc_f32(m->preview_corner_eye_x); return RS_OK; }
+                if (m->preview_cam_x_ok) { *out = calc_f32(m->preview_cam_eye_x); return RS_OK; }
+            } else {
+                if (m->preview_dynamic_camera) { *out = calc_f32(m->preview_camera_eye_y); return RS_OK; }
+                if (m->preview_cam_y_ok) { *out = calc_f32(m->preview_cam_eye_y); return RS_OK; }
+            }
+            *out = calc_none();
+            return RS_OK;
+        }
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
         if (obj.kind == CV_WORK) {
             if (is_vec3(n->s) || (!strcmp(n->s,"scale") && preview_scale_copy(m,e->fn))) {
@@ -1762,6 +1834,25 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
                 if (!strcmp(n->s,"scr_bottom")) { *out=calc_f32(center-240.0f); return RS_OK; }
             }
             if (!strcmp(n->s, "stage_top")) return to_f32_val(calc_dbl(900.0 + 98.4 + 240.0), out); /* src/scr.c:364 */
+            if (m->preview && m->fx && m->fx->cur_file && !calc_set_has(obj.u.vs->written, calc_sym(n->s))) {
+                /* src/scr.c:362-363: stage_left and stage_right are constant across every fight. */
+                if (!strcmp(n->s, "stage_left")) { *out = calc_f32(-1280.0f); return RS_OK; }
+                if (!strcmp(n->s, "stage_right")) { *out = calc_f32(1280.0f); return RS_OK; }
+                /* src/scr.c:1451-1458: screen edges from the preview camera eye. */
+                if (m->preview_corner_whiff) {
+                    if (!strcmp(n->s, "scr_left")) { *out = calc_f32(m->preview_corner_eye_x - 320.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_right")) { *out = calc_f32(m->preview_corner_eye_x + 320.0f); return RS_OK; }
+                } else if (m->preview_cam_x_ok) {
+                    if (!strcmp(n->s, "scr_left")) { *out = calc_f32(m->preview_cam_eye_x - 320.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_right")) { *out = calc_f32(m->preview_cam_eye_x + 320.0f); return RS_OK; }
+                }
+                if (m->preview_cam_y_ok) {
+                    float cy = m->preview_cam_eye_y + 98.4f;
+                    if (!strcmp(n->s, "center_y")) { *out = calc_f32(cy); return RS_OK; }
+                    if (!strcmp(n->s, "scr_top")) { *out = calc_f32(cy + 240.0f); return RS_OK; }
+                    if (!strcmp(n->s, "scr_bottom")) { *out = calc_f32(cy - 240.0f); return RS_OK; }
+                }
+            }
             /* s_pl0c.c:2032 holds camera X; scr.c:1453-1454 defines its edges. */
             if (m->preview_corner_whiff && m->data->char_id == 0x0c &&
                 m->entry && !strcmp(m->entry,"sp_maximum") &&

@@ -15,6 +15,7 @@
 #include "routine_run_maximum.h"
 #include "routine_run_priv.h"
 #include "routine_run_coil.h"
+#include "routine_run_victim.h"
 #include <math.h>
 
 /* all_move.c: W_DM runs after the ordinary shot lists, not in freeze. */
@@ -194,127 +195,158 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
     return RS_OK;
 }
 
-static RrStatus rrx_screen_visibility(RrMachine *m, RrWork *ew, bool both_axes, CalcVal *out)
+/* src/scr.c:163,318,384-391; src/lib/libnaomi/nlproj.c:270-334,446-459; src/o_sub1.c:63-92:
+ * The fight camera has fov_x = 43 deg (0x1e94 -> half-angle 0xf4a), aspect = 4/3, shift_y = -0.41, roll = 0,
+ * eye.z = 320 / nlTan(0xf4a) = 812.3573, and target = (eye.x, eye.y, 0). At depth (eye.z - z):
+ *   scr.x = 320 + (pos.x - eye.x) * (eye.z / (eye.z - pos.z))
+ *   scr.y = 240 + 98.4 - (pos.y - eye.y) * (eye.z / (eye.z - pos.z))
+ * where 98.4 = -shift_y * 240 (src/scr.c:1455). At pos.z == 0 the ratio is 1. */
+#define RRX_CAM_EYE_Z 812.3573f
+
+bool rrx_preview_project_2d(RrMachine *m, RrWork *w, bool need_x, bool need_y, float *sx_out, float *sy_out,
+                            const char **why_out)
 {
-    if (ew) {
-        if (!both_axes && m->preview_corner_whiff && m->data->char_id == 0x17 &&
-            m->entry && !strcmp(m->entry,"sp_timeflip") && !strcmp(ew->fx->stem,"shl17_05")) {
-            /* The source shot stays inside the normal camera during
-             * its 24-update countdown. o_sub1.c:121-135: at unit
-             * scale, Z=0, nonnegative body extents cannot exclude a
-             * center inside the horizontal camera bounds. */
-            CalcVal x=rrf_fget(m,ew,"pos.x"), z=rrf_fget(m,ew,"pos.z"),
-                s=rrf_fget(m,ew,"scale.x"), owner=routine_run_work_get(ew,calc_sym("master_w"));
-            if (owner.kind==CV_WORK && owner.u.work==m->fighter &&
-                x.kind==CV_F32 && z.kind==CV_F32 && z.u.f==0.0f &&
-                s.kind==CV_F32 && s.u.f==1.0f && x.u.f>=m->preview_corner_eye_x-320.0f &&
-                x.u.f<=m->preview_corner_eye_x+320.0f) {
-                *out=calc_int(1);
-                return RS_OK;
-            }
-            return rr_unknown("Time Flip requires its owned shot inside the camera");
+    float eye_x = 0.0f, eye_y = 95.0f;
+    if (!m->preview || !w) {
+        if (why_out) *why_out = "a work whose position the run does not hold";
+        return false;
+    }
+    if (need_x) {
+        if (m->preview_corner_whiff) eye_x = m->preview_corner_eye_x;
+        else if (m->preview_cam_x_ok) eye_x = m->preview_cam_eye_x;
+        else {
+            if (why_out) *why_out = "a work whose camera x the run does not hold";
+            return false;
         }
-        if (!both_axes && m->preview_corner_whiff && m->data->char_id == 0x0b &&
-            !strcmp(ew->fx->stem,"shl0b_00")) {
-            CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
-            CalcVal s = rrf_fget(m,ew,"scale.x");
-            /* o_sub1.c:121-135: at unit scale and Z=0 every unsigned
-             * body extent satisfies the visibility test while x is
-             * inside the normal camera's horizontal bounds. */
-            if (x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
-                s.kind == CV_F32 && s.u.f == 1.0f &&
-                x.u.f >= m->preview_corner_eye_x-320.0f &&
-                x.u.f <= m->preview_corner_eye_x+320.0f) {
+    }
+    if (need_y) {
+        if (m->preview_dynamic_camera) {
+            eye_y = m->preview_camera_eye_y;
+        } else if (m->preview_corner_whiff) {
+            /* src/scr.c:317,873-890,1455: non-Abyss grounded point fighters have pos.y + DOT_Y(size_top) <= 350. */
+            CalcVal my = rrf_fget(m, m->fighter, "pos.y"), gy = rrf_fget(m, m->fighter, "ground_y");
+            if (my.kind != CV_F32 || gy.kind != CV_F32 || my.u.f != 0.0f || gy.u.f != 0.0f ||
+                (m->data->char_id >= 0x18 && m->data->char_id <= 0x1a)) {
+                if (why_out) *why_out = "a work whose camera y the run does not hold";
+                return false;
+            }
+            eye_y = 95.0f;
+        } else if (m->preview_cam_y_ok) {
+            eye_y = m->preview_cam_eye_y;
+        } else {
+            if (why_out) *why_out = "a work whose camera y the run does not hold";
+            return false;
+        }
+    }
+    CalcVal zv = rrf_fget(m, w, "pos.z");
+    if (zv.kind != CV_F32 || !isfinite(zv.u.f) || RRX_CAM_EYE_Z - zv.u.f <= 0.1f) {
+        if (why_out) *why_out = "a work whose depth the run does not hold";
+        return false;
+    }
+    float persp = zv.u.f == 0.0f ? 1.0f : RRX_CAM_EYE_Z / (RRX_CAM_EYE_Z - zv.u.f);
+    if (need_x) {
+        CalcVal xv = rrf_fget(m, w, "pos.x");
+        if (xv.kind != CV_F32 || !isfinite(xv.u.f) || !(xv.u.f > -30000.0f && xv.u.f < 30000.0f)) {
+            if (why_out) *why_out = "a work whose position the run does not hold";
+            return false;
+        }
+        if (sx_out) *sx_out = zv.u.f == 0.0f ? (xv.u.f - eye_x + 320.0f) : (320.0f + (xv.u.f - eye_x) * persp);
+    }
+    if (need_y) {
+        CalcVal yv = rrf_fget(m, w, "pos.y");
+        if (yv.kind != CV_F32 || !isfinite(yv.u.f) || !(yv.u.f >= -30000.0f && yv.u.f <= 30000.0f)) {
+            if (why_out) *why_out = "a work whose position the run does not hold";
+            return false;
+        }
+        if (sy_out) *sy_out = zv.u.f == 0.0f ? (eye_y + 98.4f + 240.0f - yv.u.f)
+                                             : (240.0f + 98.4f - (yv.u.f - eye_y) * persp);
+    }
+    return true;
+}
+
+/* src/o_sub1.c:98-151: scr_in_ck (both), scr_in_x_ck (x only), scr_in_y_ck (y only). */
+static RrStatus rrx_screen_check(RrMachine *m, RrWork *ew, bool check_x, bool check_y, CalcVal *out)
+{
+    const char *cname = check_x && check_y ? "scr_in_ck" : check_x ? "scr_in_x_ck" : "scr_in_y_ck";
+    if (ew && m->preview) {
+        float sx = 0.0f, sy = 0.0f;
+        const char *why = NULL;
+        if (rrx_preview_project_2d(m, ew, check_x, check_y, &sx, &sy, &why)) {
+            bool ok = true;
+            if (check_x) {
+                CalcVal front = routine_run_work_get(ew, calc_sym("size_front"));
+                CalcVal back = routine_run_work_get(ew, calc_sym("size_back"));
+                CalcVal dir = routine_run_work_get(ew, calc_sym("disp_dir"));
+                CalcVal scx = rrf_fget(m, ew, "scale.x");
+                if (front.kind != CV_INT || back.kind != CV_INT || dir.kind != CV_INT ||
+                    scx.kind != CV_F32 || !isfinite(scx.u.f) ||
+                    calc_set_has(ew->poisoned, calc_sym("size_front")) ||
+                    calc_set_has(ew->poisoned, calc_sym("size_back")) ||
+                    calc_set_has(ew->poisoned, calc_sym("disp_dir"))) {
+                    ok = false;
+                    why = "a work whose horizontal size or scale the run does not hold";
+                } else {
+                    float f = (float)(uint8_t)front.u.i * scx.u.f * 1.6666666f;
+                    float b = (float)(uint8_t)back.u.i * scx.u.f * 1.6666666f;
+                    float x_ofs = !dir.u.i ? b : f;
+                    float size0 = f + b + 128.0f * 1.6666666f;
+                    uint16_t at = (uint16_t)(int)(sx + 64.0f * 1.6666666f + x_ofs);
+                    uint16_t limit = (uint16_t)(int)(size0 + 640.0f);
+                    if (at > limit) {
+                        *out = calc_int(0);
+                        return RS_OK;
+                    }
+                }
+            }
+            if (ok && check_y) {
+                CalcVal top = routine_run_work_get(ew, calc_sym("size_top"));
+                CalcVal bottom = routine_run_work_get(ew, calc_sym("size_bottom"));
+                CalcVal scy = rrf_fget(m, ew, "scale.y");
+                if (top.kind != CV_INT || bottom.kind != CV_INT ||
+                    scy.kind != CV_F32 || !isfinite(scy.u.f) ||
+                    calc_set_has(ew->poisoned, calc_sym("size_top")) ||
+                    calc_set_has(ew->poisoned, calc_sym("size_bottom"))) {
+                    ok = false;
+                    why = "a work whose vertical size or scale the run does not hold";
+                } else {
+                    float top_px = (float)(uint8_t)top.u.i * scy.u.f * 2.142857f;
+                    float bot_px = (float)(uint8_t)bottom.u.i * scy.u.f * 2.142857f;
+                    float size0 = top_px + bot_px + 32.0f * 2.142857f;
+                    float size1 = 16.0f * 2.142857f + bot_px;
+                    uint16_t py = (uint16_t)(int)(sy + size1);
+                    uint16_t ly = (uint16_t)(int)(size0 + 480.0f);
+                    if (py > ly) {
+                        *out = calc_int(0);
+                        return RS_OK;
+                    }
+                }
+            }
+            if (ok) {
                 *out = calc_int(1);
                 return RS_OK;
             }
         }
-        bool servant = m->data->char_id == 0x3a && !strcmp(ew->fx->stem,"shl3a_01");
-        bool escape = m->data->char_id == 0x11 && !strcmp(ew->fx->stem,"shl11_00");
-        bool birdie = m->data->char_id == 0x2b && !strcmp(ew->fx->stem,"shl2b_00");
-        bool fang = m->data->char_id == 0x0e && !strcmp(ew->fx->stem,"shl0e_00");
-        /* shl0e_02.c:56-66: Death Bite's chain links (size 32 by 32). */
-        bool bite_line = m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
-            !strcmp(ew->fx->stem,"pls0e_02");
-        bool bite = bite_line || (m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
-            !strcmp(ew->fx->stem,"shl0e_02"));
-        bool cage = !both_axes && m->data->char_id == 0x0f && m->entry &&
-            !strcmp(m->entry,"sp_cage") && !strcmp(ew->fx->stem,"shl0f_00");
-        bool explosion = !both_axes && m->data->char_id == 0x26 && m->entry &&
-            !strcmp(m->entry,"sp_explosion") && !strcmp(ew->fx->stem,"shl26_00");
-        bool okite = !both_axes && m->data->char_id == 0x15 && m->entry &&
-            !strcmp(m->entry,"sp_okite") && !strcmp(ew->fx->stem,"shl15_02");
-        bool help = !both_axes && m->data->char_id == 0x20 && m->entry &&
-            !strcmp(m->entry,"help_main") && !strcmp(ew->fx->stem,"shl20_01");
-        /* shl14_02.c:73-110: SonSon's Pow shot (size 80 by 80, side 0) grows from scale 0.04. */
-        bool pow = !both_axes && m->data->char_id == 0x14 && m->entry &&
-            !strcmp(m->entry,"sp_pow") && !strcmp(ew->fx->stem,"shl14_02");
-        if (m->preview_corner_whiff && (fang || bite || servant || escape || birdie || cage || explosion || okite || help || pow)) {
-            /* o_sub1.c:121-135, scr.c:318-325,387: the normal camera's
-             * horizontal focal length equals its depth at Z=0. */
-            CalcVal x = rrf_fget(m,ew,"pos.x"), z = rrf_fget(m,ew,"pos.z");
-            CalcVal s = rrf_fget(m,ew,"scale.x");
-            CalcVal front = routine_run_work_get(ew,calc_sym("size_front"));
-            CalcVal back = routine_run_work_get(ew,calc_sym("size_back"));
-            CalcVal dir = routine_run_work_get(ew,calc_sym("disp_dir"));
-            int front_size = cage ? 93 : explosion ? 56 : pow ? 80 : escape || birdie ? 64 : bite_line ? 16 : 32;
-            int back_size = birdie ? 48 : front_size;
-            bool owner = !(cage || explosion || okite || help || pow || bite) ||
-                (!calc_set_has(ew->poisoned,calc_sym("master_w")) &&
-                 routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
-                                    routine_run_val_work(m->fighter)));
-            if (owner && x.kind == CV_F32 && z.kind == CV_F32 && z.u.f == 0.0f &&
-                s.kind == CV_F32 && (pow ? s.u.f > 0.0f && s.u.f <= 1.0f : s.u.f == (explosion ? 1.25f : 1.0f)) &&
-                routine_run_val_eq(front,calc_int(front_size)) &&
-                routine_run_val_eq(back,calc_int(back_size)) &&
-                dir.kind == CV_INT && (dir.u.i == 0 || dir.u.i == 1) &&
-                !calc_set_has(ew->poisoned,calc_sym("size_front")) &&
-                !calc_set_has(ew->poisoned,calc_sym("size_back")) &&
-                !calc_set_has(ew->poisoned,calc_sym("disp_dir")) &&
-                x.u.f > -30000.0f && x.u.f < 30000.0f) {
-                float f = front.u.i * s.u.f * 1.6666666f;
-                float b = back.u.i * s.u.f * 1.6666666f;
-                float sx = x.u.f - m->preview_corner_eye_x + 320.0f;
-                uint16_t at = (uint16_t)(int)(sx + 64.0f * 1.6666666f + (dir.u.i ? f : b));
-                uint16_t limit = (uint16_t)(int)(f + b + 128.0f * 1.6666666f + 640.0f);
-                bool visible = at <= limit;
-                if (both_axes && visible) {
-                    /* o_sub1.c:98-114 and scr.c:1455. Both point
-                     * fighters stay on the floor in this camera setup. */
-                    CalcVal y=rrf_fget(m,ew,"pos.y"), sy=rrf_fget(m,ew,"scale.y");
-                    CalcVal my=rrf_fget(m,m->fighter,"pos.y"), gy=rrf_fget(m,m->fighter,"ground_y");
-                    CalcVal top=routine_run_work_get(ew,calc_sym("size_top"));
-                    CalcVal bottom=routine_run_work_get(ew,calc_sym("size_bottom"));
-                    if (y.kind!=CV_F32 || sy.kind!=CV_F32 || sy.u.f!=1.0f ||
-                        my.kind!=CV_F32 || gy.kind!=CV_F32 || my.u.f!=0.0f || gy.u.f!=0.0f ||
-                        calc_set_has(ew->poisoned,calc_sym("master_w")) ||
-                        !routine_run_val_eq(routine_run_work_get(ew,calc_sym("master_w")),
-                                            routine_run_val_work(m->fighter)) ||
-                        !routine_run_val_eq(top,calc_int(birdie ? 112 : 128)) ||
-                        !routine_run_val_eq(bottom,calc_int(birdie ? 0 : 8)) ||
-                        calc_set_has(ew->poisoned,calc_sym("size_top")) || calc_set_has(ew->poisoned,calc_sym("size_bottom")) ||
-                        !(y.u.f >= -30000.0f && y.u.f <= 30000.0f))
-                        return rr_unknown("effect visibility requires an ordinary grounded camera");
-                    float screen_y=95.0f+98.4f+240.0f-y.u.f;
-                    uint16_t py=(uint16_t)(int)(screen_y+(16.0f+bottom.u.i)*2.142857f);
-                    uint16_t ly=(uint16_t)(int)((top.u.i+bottom.u.i+32.0f)*2.142857f+480.0f);
-                    visible=py<=ly;
-                }
-                *out = calc_int(visible);
+        if (check_x && !check_y) {
+            const RrxFile *f = routine_run_effects_file(ew->fx->stem);
+            if (f && f->anchored) {
+                RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("scr_in_x_ck")};
+                VEC_PUSH(&m->trace, tr);
+                *out = calc_int(1);
                 return RS_OK;
             }
-            if (servant || bite || escape || birdie || cage || explosion || okite || help || pow) return rr_unknown("effect visibility requires known ordinary corner geometry");
         }
+        return rr_unknown("%s of %s", cname, why ? why : "a work whose position the run does not hold");
+    }
+    if (ew && check_x && !check_y) {
         const RrxFile *f = routine_run_effects_file(ew->fx->stem);
-        if (!both_axes && f && f->anchored) {
+        if (f && f->anchored) {
             RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("scr_in_x_ck")};
             VEC_PUSH(&m->trace, tr);
             *out = calc_int(1);
             return RS_OK;
         }
     }
-    return rr_unknown("%s of a work whose position the run does not hold",
-                      both_axes ? "scr_in_ck" : "scr_in_x_ck");
+    return rr_unknown("%s of a work whose position the run does not hold", cname);
 }
 
 /* A screen check that answered 0 for an effect work: a free in this pass is the shot leaving the screen. */
@@ -326,7 +358,7 @@ static RrStatus note_off_screen(RrMachine *m, RrWork *ew, RrStatus st, const Cal
 
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out)
 {
-    return note_off_screen(m, work, rrx_screen_visibility(m,work,true,out), out);
+    return note_off_screen(m, work, rrx_screen_check(m, work, true, true, out), out);
 }
 
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -337,43 +369,19 @@ RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const Ca
     (void)rrx_fx(m);
     if (n < 1) return rr_internal("IndexError", "list index out of range");
     ew = is_effect_work(args[0]) ? args[0].u.work : NULL;
-    return note_off_screen(m, ew, rrx_screen_visibility(m,ew,false,out), out);
+    return note_off_screen(m, ew, rrx_screen_check(m, ew, true, false, out), out);
 }
 
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
 {
+    RrWork *ew;
     (void)self;
-    /* shl34_00 (Rocket Punch, size 32 by 32) and shl14_01.c:60-100 (Tenchi Tsuukan's parts, size 48 by 48). */
-    bool tenchi = n == 1 && m->preview_corner_whiff && m->data->char_id == 0x14 && m->entry &&
-        !strcmp(m->entry,"sp_tenchi") && m->fx && m->fx->cur_file &&
-        !strcmp(m->fx->cur_file->stem,"shl14_01") && is_effect_work(args[0]) && !strcmp(args[0].u.work->fx->stem,"shl14_01");
-    int expect = tenchi ? 48 : 32;
-    if (!tenchi && (n != 1 || !is_effect_work(args[0]) || !m->preview_corner_whiff ||
-        m->data->char_id != 0x34 || !m->fx || !m->fx->cur_file ||
-        strcmp(m->fx->cur_file->stem,"shl34_00") || strcmp(w->fx->stem,"shl34_00")))
-        return rr_unknown("a call the run does not model: scr_in_y_ck");
-    if (tenchi) w = args[0].u.work;
-    CalcVal y = rrf_fget(m,w,"pos.y"), z = rrf_fget(m,w,"pos.z");
-    CalcVal scale = rrf_fget(m,w,"scale.y");
-    CalcVal master_y = rrf_fget(m,m->fighter,"pos.y");
-    CalcVal top = routine_run_work_get(w,calc_sym("size_top"));
-    CalcVal bottom = routine_run_work_get(w,calc_sym("size_bottom"));
-    if (y.kind != CV_F32 || !(y.u.f >= -30000.0f && y.u.f <= 30000.0f) ||
-        !routine_run_val_eq(z,calc_f32(0.0f)) || !routine_run_val_eq(scale,calc_f32(1.0f)) ||
-        !routine_run_val_eq(master_y,calc_f32(0.0f)) ||
-        !routine_run_val_eq(top,calc_int(expect)) || !routine_run_val_eq(bottom,calc_int(expect)) ||
-        calc_set_has(w->poisoned,calc_sym("size_top")) || calc_set_has(w->poisoned,calc_sym("size_bottom")) ||
-        calc_set_has(w->poisoned,calc_sym("master_w")) ||
-        !routine_run_val_eq(routine_run_work_get(w,calc_sym("master_w")),routine_run_val_work(m->fighter)))
-        return rr_unknown("Rocket Punch visibility requires an ordinary grounded camera");
-    /* o_sub1.c:141-150 and scr.c:1455: unit scale, zero depth and grounded eye. */
-    float screen_y = 95.0f + 98.4f + 240.0f - y.u.f;
-    float padding = 16.0f * 2.142857f + bottom.u.i * 2.142857f;
-    float height = top.u.i * 2.142857f + bottom.u.i * 2.142857f + 32.0f * 2.142857f;
-    uint16_t at = (uint16_t)(int)(screen_y + padding);
-    uint16_t limit = (uint16_t)(int)(height + 480.0f);
-    *out = calc_int(at <= limit);
-    return note_off_screen(m, w, RS_OK, out);
+    (void)w;
+    (void)rrx_fx(m);
+    if (n < 1) return rr_internal("IndexError", "list index out of range");
+    ew = is_effect_work(args[0]) ? args[0].u.work : NULL;
+    if (!m->preview) return rr_unknown("a call the run does not model: scr_in_y_ck");
+    return note_off_screen(m, ew, rrx_screen_check(m, ew, false, true, out), out);
 }
 
 RrStatus rrx_wrap_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -622,6 +630,57 @@ static RrStatus rrx_camera_frame(RrMachine *m, unsigned mode)
     return RS_OK;
 }
 
+/* Ordinary preview fight camera step (src/all_move.c:34, src/scr.c:461-474,842-890,1069-1085,1377-1421). */
+static void rrx_preview_cam_step(RrMachine *m, bool stopped)
+{
+    if (m->scr && m->scr->written) {
+        if (calc_set_has(m->scr->written, calc_sym("scr_type")) ||
+            calc_set_has(m->scr->written, calc_sym("eye"))) {
+            m->preview_cam_x_ok = false;
+            m->preview_cam_y_ok = false;
+            return;
+        }
+        if (calc_set_has(m->scr->written, calc_sym("quake_level")))
+            m->preview_cam_y_ok = false; /* src/scr.c:1136-1179: quake shifts eye.y only */
+    }
+    if (m->preview_cam_fixed) return; /* assist: point fighters stay at round-start (src/scr.c:637-638) */
+    if (m->preview_cam_x_ok) {
+        if (stopped) {
+            /* src/pl_sub.c:1575, src/scr.c:1069-1075,1379-1382: x_mode 1 stays; stop_x_mode 10 holds goal_x. */
+            if (m->preview_cam_x_mode != 1)
+                rrv_cam_x_step(m->preview_cam_goal_x, 8.0f, &m->preview_cam_goal_x, &m->preview_cam_eye_x);
+        } else if (m->preview_cam_x_mode == 0) {
+            CalcVal fx = rrf_fget(m, m->fighter, "pos.x");
+            if (fx.kind == CV_F32 && isfinite(fx.u.f))
+                rrv_cam_x_normal(fx.u.f, m->preview_cam_rival_x, &m->preview_cam_goal_x, &m->preview_cam_eye_x);
+            else
+                m->preview_cam_x_ok = false;
+        } else if (m->preview_cam_x_mode == 1 || m->preview_cam_x_mode == 2) {
+            /* scr_x_stop (src/scr.c:895-903): eye.x stays */
+        } else {
+            m->preview_cam_x_ok = false;
+        }
+    }
+    if (m->preview_cam_y_ok) {
+        if (stopped || m->preview_cam_y_mode == 0) {
+            /* scr_y_normal (src/scr.c:873-890) and scr_y_stop_pl (src/scr.c:970-988,1081-1085): a stationary
+             * grounded non-Abyss opponent has size_top * DOT_Y(1) <= 342.86 <= 350, so rise_y depends only on
+             * this fighter's height. */
+            CalcVal fy = rrf_fget(m, m->fighter, "pos.y");
+            if (fy.kind == CV_F32 && isfinite(fy.u.f))
+                rrv_cam_y_follow(fy.u.f + m->preview_cam_self_top, true, NULL, &m->preview_cam_eye_y);
+            else
+                m->preview_cam_y_ok = false;
+        } else if (m->preview_cam_y_mode == 7) {
+            rrv_cam_y_follow(0.0f, false, NULL, &m->preview_cam_eye_y); /* scr_y_base (src/scr.c:1029-1036) */
+        } else if (m->preview_cam_y_mode == 1 || m->preview_cam_y_mode == 2) {
+            /* scr_y_stop (src/scr.c:908-914): eye.y stays */
+        } else {
+            m->preview_cam_y_ok = false;
+        }
+    }
+}
+
 static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
 {
     int32_t saved_lo = m->stop_lo, saved_hi = m->stop_hi;
@@ -645,6 +704,10 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
         if (st==RS_OK) st=m->maximum ? rr_maximum_camera(m, stopped) :
             rrx_camera_frame(m, stopped ? m->preview_camera_stop_y_mode : m->preview_camera_y_mode);
         if (st==RS_OK && !stopped) st=rrx_walk(m,fx,WALK_FREE+4,1);
+    } else if (m->preview_cam_x_ok || m->preview_cam_y_ok) {
+        st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, 4);
+        if (st == RS_OK) rrx_preview_cam_step(m, stopped);
+        if (st == RS_OK && !stopped) st = rrx_walk(m, fx, WALK_FREE + 4, 1);
     } else st = stopped ? rrx_walk(m, fx, WALK_STOP, 2) : rrx_walk(m, fx, WALK_FREE, sizeof WALK_FREE / sizeof *WALK_FREE);
 
     /* finally */
