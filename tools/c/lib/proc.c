@@ -22,15 +22,20 @@ static char *fmt_msg(const char *fmt, ...)
     return sb.s; /* the buffer itself: sb_take would allocate a new empty one */
 }
 
-/* UTF-8 to a malloc'ed wide string (ill-formed bytes become U+FFFD, as MultiByteToWideChar does without the flag). */
-static wchar_t *wide(const char *s)
+/* A NUL-terminated multibyte string to a malloc'ed wide string. */
+static wchar_t *wide_code_page(const char *s, UINT code_page)
 {
-    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    int n = MultiByteToWideChar(code_page, 0, s, -1, NULL, 0);
     wchar_t *w;
     if (n <= 0) return util_xcalloc(1, sizeof(wchar_t));
     w = util_xmalloc((size_t)n * sizeof *w);
-    MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
+    MultiByteToWideChar(code_page, 0, s, -1, w, n);
     return w;
+}
+
+static wchar_t *wide(const char *s)
+{
+    return wide_code_page(s, CP_UTF8);
 }
 
 static char *narrow(const wchar_t *w, size_t len)
@@ -40,6 +45,14 @@ static char *narrow(const wchar_t *w, size_t len)
     if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w, (int)len, s, n, NULL, NULL);
     s[n > 0 ? n : 0] = '\0';
     return s;
+}
+
+char *proc_utf8_from_ansi(const char *s)
+{
+    wchar_t *w = wide_code_page(s, CP_ACP);
+    char *utf8 = narrow(w, wcslen(w));
+    free(w);
+    return utf8;
 }
 
 char *proc_cmdline(const char *const *argv, size_t argc)

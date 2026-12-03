@@ -96,15 +96,21 @@ static bool select_characters(const Options *opt, const char *jobs, MeasureGroup
 /* gen_movelists.main(["--repo-root", root, "--out-root", root] + extra), extra from measure_regen_args */
 static int regenerate(const char *root, const StrList *extra)
 {
-    const char *args[16] = {"gen_movelists.exe", "--repo-root", root, "--out-root", root};
-    size_t argc = 5;
-    for (size_t i = 0; i < extra->n && argc < sizeof args / sizeof *args; i++) args[argc++] = extra->v[i];
+    char *root_utf8 = proc_utf8_from_ansi(root);
+    const char *base[] = {"gen_movelists.exe", "--repo-root", root_utf8, "--out-root", root_utf8};
+    size_t base_count = sizeof base / sizeof *base;
+    size_t argc = base_count + extra->n;
+    const char **args = util_xcalloc(argc, sizeof *args);
+    memcpy(args, base, sizeof base);
+    for (size_t i = 0; i < extra->n; i++) args[base_count + i] = extra->v[i];
     ProcResult child;
     char *error = NULL;
     fflush(stdout);
     span_begin("measure.gen_after");
     bool ran = proc_run(args, argc, NULL, &child, &error, NULL);
     span_end();
+    free(args);
+    free(root_utf8);
     if (!ran) {
         fprintf(stderr, "FAIL %s\n", error);
         free(error);

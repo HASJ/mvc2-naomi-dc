@@ -84,6 +84,9 @@ void proc_close(ProcChild *ch);
  * doubled only before a quote. Malloc'ed. */
 char *proc_cmdline(const char *const *argv, size_t argc);
 
+/* Convert a path or argument from the Windows ANSI code page to UTF-8 before passing it to proc_run/proc_spawn. */
+char *proc_utf8_from_ansi(const char *s); /* malloc'ed */
+
 /* This process's environment as "NAME=value" entries in its order, UTF-8 (GetEnvironmentStringsW). */
 StrList proc_env_current(void);
 /* Remove every entry whose name is name, compared without ASCII case as Windows compares names. True when one went. */

@@ -454,7 +454,8 @@ MeasureBatchResult measure_run_batch(const char *dist, const char *jobs_name, co
     (void)context;
     if (timeout > 4294967) util_die("measurement timeout is too large");
     unsigned long timeout_ms = timeout <= 0 ? 1 : (unsigned long)timeout * 1000;
-    char *exe = util_path_join(dist, MEASURE_EXE);
+    char *cwd = proc_utf8_from_ansi(dist);
+    char *exe = util_path_join(cwd, MEASURE_EXE);
     StrBuf jobs, out;
     sb_init(&jobs);
     sb_init(&out);
@@ -463,7 +464,7 @@ MeasureBatchResult measure_run_batch(const char *dist, const char *jobs_name, co
     const char *argv[] = {exe, jobs.s, out.s};
     StrList env = measure_game_env();
     ProcOptions options = {
-        .env = (const char *const *)env.v, .nenv = env.n, .cwd = dist,
+        .env = (const char *const *)env.v, .nenv = env.n, .cwd = cwd,
         .timeout_ms = timeout_ms, .use_show_window = true, .show_window = SW_SHOWMINNOACTIVE,
         .kill_tree_on_close = true,
     };
@@ -473,6 +474,7 @@ MeasureBatchResult measure_run_batch(const char *dist, const char *jobs_name, co
     sb_free(&out);
     sb_free(&jobs);
     free(exe);
+    free(cwd);
     strlist_free(&env);
     if (!started) return (MeasureBatchResult){-1, error};
 

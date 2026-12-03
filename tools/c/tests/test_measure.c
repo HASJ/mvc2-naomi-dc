@@ -1,7 +1,10 @@
 #include "measure.h"
+#include "proc.h"
 #include "test.h"
 
+#include <stdio.h>
 #include <string.h>
+#include <windows.h>
 
 #include "measure_cases.inc"
 
@@ -217,6 +220,80 @@ static void batch_note(void)
     free(note);
 }
 
+static void measurement_cli(void)
+{
+    bool cp1252 = GetACP() == 1252;
+    char *root = util_path_join(test_tmp(), cp1252 ? "measure r\xe9gression" : "measure regression");
+    char *root_utf8 = proc_utf8_from_ansi(root);
+    char *bin = util_path_join(test_tmp(), "measure-cli-bin");
+    char *measure = util_path_join(bin, "measure_movelists.exe");
+    char *measure_utf8 = proc_utf8_from_ansi(measure);
+    char *regen = util_path_join(bin, "gen_movelists.exe");
+    char *built = util_path_join(test_build_dir(), "measure_movelists.exe");
+    char *fixture = util_path_join(test_build_dir(), "measure_cli_fixture.exe");
+    char *dist = util_path_join(root, "ports/build-dist");
+    char *game = util_path_join(dist, MEASURE_EXE);
+    GenOutputs outputs = gen_outputs_under(root);
+    char *job_file = gen_outputs_char_file(outputs.jobs, 0, ".txt");
+
+    bool prepared = util_mkdirs(bin) && util_mkdirs(dist) && util_mkdirs(outputs.jobs) &&
+                    CopyFileA(built, measure, FALSE) && CopyFileA(fixture, regen, FALSE) &&
+                    CopyFileA(fixture, game, FALSE) &&
+                    util_write_text(job_file, GEN_JOB_MAGIC "\nCHAR\t00\tRyu\nJOB\tnorm_5lp\tNORM\t5LP\tauto\tclose\n");
+    CHECK(prepared);
+    if (prepared) {
+        const struct { const char *option, *value, *regen_args; } cases[] = {
+            {"--chars", "00", " --changed --chars 00"},
+            {"--moves", "00:norm_5lp", " --chars 00"},
+            {"--all", NULL, ""},
+        };
+        StrList env = proc_env_current();
+        proc_env_set(&env, "SDL_WINDOW_ACTIVATE_WHEN_SHOWN", "1");
+        proc_env_set(&env, "MVC2_DEV_PATCHES", "0");
+        proc_env_set(&env, "MVC2_ARMFAST", "0");
+        proc_env_set(&env, "MVC2_SOUND", "1");
+        ProcOptions options = {.env = (const char *const *)env.v, .nenv = env.n, .timeout_ms = 20000,
+                               .kill_tree_on_close = true};
+        for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
+            const char *argv[] = {measure_utf8, "--repo-root", root_utf8, cases[i].option, cases[i].value};
+            ProcResult result;
+            char *error = NULL;
+            bool ran = proc_run(argv, cases[i].value ? 5 : 4, &options, &result, &error, NULL);
+            CHECK(ran);
+            if (ran) {
+                char *out = proc_text(result.out, result.out_len, NULL);
+                StrBuf expected;
+                sb_init(&expected);
+                sb_printf(&expected, "fixture verified regeneration:%s\n", cases[i].regen_args);
+                if (result.code != 0) fprintf(stderr, "%s%s", out, result.err);
+                CHECK_INT_EQ(result.code, 0);
+                CHECK(strstr(out, "fixture verified game environment and job paths") != NULL);
+                CHECK(strstr(out, expected.s) != NULL);
+                sb_free(&expected);
+                free(out);
+                proc_result_free(&result);
+            } else if (error) {
+                fprintf(stderr, "%s\n", error);
+            }
+            free(error);
+        }
+        strlist_free(&env);
+    }
+
+    free(job_file);
+    gen_outputs_free(&outputs);
+    free(game);
+    free(dist);
+    free(fixture);
+    free(built);
+    free(regen);
+    free(measure_utf8);
+    free(measure);
+    free(bin);
+    free(root_utf8);
+    free(root);
+}
+
 void suite_measure(void);
 void suite_measure(void)
 {
@@ -226,4 +303,5 @@ void suite_measure(void)
     orchestration();
     batch_note();
     regen_args();
+    measurement_cli();
 }

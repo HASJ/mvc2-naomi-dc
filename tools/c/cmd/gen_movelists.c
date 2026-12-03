@@ -581,19 +581,23 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
     span_begin("gen.jobs");
     for (size_t k = 0; k < n; k++) {
         const char *argv[14];
+    char *exe_utf8 = proc_utf8_from_ansi(exe);
+    char *root_utf8 = proc_utf8_from_ansi(repo_root);
+    char *disc_utf8 = disc ? proc_utf8_from_ansi(disc) : NULL;
         size_t argc = 0;
         ProcSpawnOptions opt = {0};
         char *err = NULL;
-        argv[argc++] = exe;
+        char *dir_utf8 = proc_utf8_from_ansi(job[k].dir);
+        argv[argc++] = exe_utf8;
         argv[argc++] = "--chars";
         argv[argc++] = job[k].list.s;
         argv[argc++] = "--dump-pages";
-        argv[argc++] = job[k].dir;
+        argv[argc++] = dir_utf8;
         argv[argc++] = "--repo-root";
-        argv[argc++] = repo_root;
-        if (disc) {
+        argv[argc++] = root_utf8;
+        if (disc_utf8) {
             argv[argc++] = "--disc";
-            argv[argc++] = disc;
+            argv[argc++] = disc_utf8;
         }
         if (want_inputs) argv[argc++] = "--dump-inputs";
         argv[argc++] = "--jobs";
@@ -606,11 +610,15 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
         if (!job[k].started) {
             fprintf(stderr, "gen_movelists: cannot start a job for %s: %s\n", job[k].list.s, err ? err : "");
             free(err);
+        free(dir_utf8);
         }
     }
     for (size_t k = 0; k < n; k++) {
         if (!job[k].started) continue;
         proc_wait(&job[k].child, PROC_INFINITE);
+    free(disc_utf8);
+    free(root_utf8);
+    free(exe_utf8);
         job[k].ok = job[k].child.exited && job[k].child.code == 0;
         if (!job[k].ok) {
             char *path = util_path_join(job[k].dir, "error.txt");

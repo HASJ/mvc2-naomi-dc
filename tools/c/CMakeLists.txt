@@ -88,6 +88,8 @@ target_compile_definitions(tools_c_tests PRIVATE MVC2_REPO_ROOT="${MVC2_REPO_ROO
 target_link_libraries(tools_c_tests PRIVATE mvc2tools)
 # the pages store runs the built gen_movelists (tests/test_pages_generated.c), so a build of the tests builds it too
 add_dependencies(tools_c_tests gen_movelists)
+add_executable(measure_cli_fixture tests/measure_cli_fixture.c)
+add_dependencies(tools_c_tests measure_movelists measure_cli_fixture)
 
 enable_testing()
 add_test(NAME tools_c_tests COMMAND tools_c_tests)
