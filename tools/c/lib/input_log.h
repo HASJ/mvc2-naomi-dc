@@ -79,8 +79,6 @@ void input_log_forget_state(const char *path);
 void input_log_forget_prefix(const char *dir);
 /* The number of paths whose first state the thread keeps (for the tests). */
 size_t input_log_state_count(void);
-/* The running program's own executable: a build made by another version of it is not the same build. */
-void input_log_note_exe(void);
 /* The path of the running program (as GetModuleFileName gives it) into out; false when it is not known or does not fit in cap. */
 bool input_log_exe_path(char *out, size_t cap);
 /* A file this build has just written: noted with the state after the write, replacing the state an earlier note of the same file

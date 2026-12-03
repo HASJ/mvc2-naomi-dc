@@ -515,16 +515,6 @@ bool input_log_exe_path(char *out, size_t cap)
 #endif
 }
 
-void input_log_note_exe(void)
-{
-#ifdef _WIN32
-    char exe[32768]; /* the longest path Windows gives */
-    if (!input_log_active()) return;
-    if (!input_log_exe_path(exe, sizeof exe)) util_die("input_log_note_exe: cannot get the path of this program");
-    input_log_note_file(exe);
-#endif
-}
-
 void input_log_note_join(const char *root, const char *rel)
 {
     char *path;

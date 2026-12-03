@@ -255,8 +255,11 @@ static GenPages collect_pages(const GenCharIds *chars, const char *page_dir, con
     GenBuildOptions options = {root, disc, &ref_damage, &bounce};
     if (!page_dir) {
         if (shared) {
+            char *exe = util_xmalloc(32768); /* the longest path Windows gives */
+            if (!gen_outputs_exe_path(exe, 32768)) util_die("cannot get the path of this program");
             input_log_push(shared);
-            input_log_note_exe();
+            input_log_note_file(exe); /* by its canonical path: another spelling of the same program is the same program */
+            free(exe);
         }
         calc_root_set(root);
         FdPlDatCharData ref;
@@ -549,7 +552,7 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
     uint32_t *ms = util_xcalloc(chars->n, sizeof *ms);
     size_t kept = 0;
 
-    if (!input_log_exe_path(exe, sizeof exe)) util_die("cannot get the path of this program");
+    if (!gen_outputs_exe_path(exe, sizeof exe)) util_die("cannot get the path of this program");
     DWORD len = GetTempPathA(sizeof temp, temp);
     if (!len || len >= sizeof temp) util_die("cannot find the temporary folder");
     snprintf(name, sizeof name, "gen_movelists_%lu_%llu", (unsigned long)GetCurrentProcessId(),
@@ -578,12 +581,12 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
         sb_printf(list, "%s%s", list->len ? "," : "", hex);
     }
 
-    span_begin("gen.jobs");
-    for (size_t k = 0; k < n; k++) {
-        const char *argv[14];
     char *exe_utf8 = proc_utf8_from_ansi(exe);
     char *root_utf8 = proc_utf8_from_ansi(repo_root);
     char *disc_utf8 = disc ? proc_utf8_from_ansi(disc) : NULL;
+    span_begin("gen.jobs");
+    for (size_t k = 0; k < n; k++) {
+        const char *argv[14];
         size_t argc = 0;
         ProcSpawnOptions opt = {0};
         char *err = NULL;
@@ -607,18 +610,18 @@ static GenPages collect_parallel(const GenCharIds *chars, size_t jobs, const cha
         opt.std_nul = true;
         opt.kill_tree_on_close = true;
         job[k].started = proc_spawn(argv, argc, &opt, &job[k].child, &err, NULL);
+        free(dir_utf8);
         if (!job[k].started) {
             fprintf(stderr, "gen_movelists: cannot start a job for %s: %s\n", job[k].list.s, err ? err : "");
             free(err);
-        free(dir_utf8);
         }
     }
-    for (size_t k = 0; k < n; k++) {
-        if (!job[k].started) continue;
-        proc_wait(&job[k].child, PROC_INFINITE);
     free(disc_utf8);
     free(root_utf8);
     free(exe_utf8);
+    for (size_t k = 0; k < n; k++) {
+        if (!job[k].started) continue;
+        proc_wait(&job[k].child, PROC_INFINITE);
         job[k].ok = job[k].child.exited && job[k].child.code == 0;
         if (!job[k].ok) {
             char *path = util_path_join(job[k].dir, "error.txt");
@@ -701,6 +704,15 @@ static void remove_stamp(const char *out_root, int64_t id)
     char *path = gen_outputs_stamp_path(out_root, id);
     remove(path);
     free(path);
+}
+
+/* Are ids exactly the 59 characters, in order (what --changed selects when every character is stale)? */
+static bool all_characters(const GenCharIds *ids)
+{
+    if (ids->n != GEN_ALL_CHARS) return false;
+    for (size_t i = 0; i < ids->n; i++)
+        if (ids->v[i] != (int64_t)i) return false;
+    return true;
 }
 
 /* The files of the mismatch report that belong to one character, noted in its log (written by this run or left there). */
@@ -842,12 +854,14 @@ int main(int argc, char **argv)
             if (spec && *spec) extra = chars;
             span_begin("gen.changed");
             char exe[32768]; /* the longest path Windows gives */
-            if (!input_log_exe_path(exe, sizeof exe)) util_die("cannot get the path of this program");
+            if (!gen_outputs_exe_path(exe, sizeof exe)) util_die("cannot get the path of this program");
             todo = gen_outputs_changed_chars(out_root, repo_root, disc, exe, &extra);
             span_end();
             VEC_FREE(&chars); /* the ids of extra, when --chars was given, are in todo */
             chars = todo;
-            subset = true;
+            /* a selection of exactly the 59 is a full run: INDEX.md written from the pages alone (not merged into one that may be
+             * damaged) and the files of ids no page has removed, as a run without --changed does */
+            subset = !all_characters(&chars);
             fputs("changed: ", stdout);
             for (size_t i = 0; i < chars.n; i++) printf("%s%02llx", i ? "," : "", (unsigned long long)chars.v[i]);
             puts(chars.n ? "" : "none");
@@ -892,16 +906,8 @@ int main(int argc, char **argv)
         }
         size_t rows = 0;
         for (size_t i = 0; i < pages.n; i++) rows += pages.v[i].rows.n;
-        if (!measured_path && !no_measured && util_file_exists(outs.measured)) measured_path = outs.measured;
-        PyJson *mismatches = NULL;
-        if (measured_path) {
-            /* the measured files are noted per character below, not as a listing every character would depend on */
-            bool was = input_log_suspend(true);
-            GenMeasurements measured = gen_merge_parse_measured(measured_path);
-            mismatches = gen_merge_measured(&pages, &measured);
-            gen_merge_measurements_free(&measured);
-            input_log_suspend(was);
-        }
+        /* each built character's measured file is noted before the measured results are looked for and parsed: a file created or
+         * changed after its note makes the stamp stale, so a page merged without it is never stamped with its new state */
         for (size_t i = 0; logs && i < pages.n; i++) {
             if (!logs[i]) continue;
             char *file = gen_outputs_char_file(outs.measured, pages.v[i].char_id, ".txt");
@@ -910,15 +916,33 @@ int main(int argc, char **argv)
             input_log_pop();
             free(file);
         }
+        if (!measured_path && !no_measured && util_file_exists(outs.measured)) measured_path = outs.measured;
+        PyJson *mismatches = NULL;
+        if (measured_path) {
+            /* the measured files are noted per character above, not as a listing every character would depend on */
+            bool was = input_log_suspend(true);
+            GenMeasurements measured = gen_merge_parse_measured(measured_path);
+            mismatches = gen_merge_measured(&pages, &measured);
+            gen_merge_measurements_free(&measured);
+            input_log_suspend(was);
+        }
+        char *reports = util_path_join(outs.docs_dir, "mismatches");
+        if (!mismatches && stamps && util_file_exists(reports))
+            mismatches = pyjson_new_array(); /* clear the built characters' old reports when measured results are gone */
+        /* the shared stamp vouches for the shared outputs this run writes when it writes them whole, or merges into ones it vouched
+         * for (checked before they are written) */
+        bool shared_trusted = !subset || gen_outputs_shared_current(out_root);
         span_begin("gen.outputs");
         gen_outputs_write_all_logged(&pages, &outs, subset, logs);
-        if (mismatches) {
-            char *folder = util_path_join(outs.docs_dir, "mismatches");
-            gen_outputs_write_mismatches(folder, mismatches, subset ? &chars : NULL);
-            free(folder);
-        }
+        if (mismatches) gen_outputs_write_mismatches(reports, mismatches, subset ? &chars : NULL);
+        free(reports);
         for (size_t i = 0; logs && i < pages.n; i++)
             if (logs[i]) note_report_files(logs[i], outs.docs_dir, pages.v[i].char_id);
+        if (!gen_outputs_shared_stamp_put(out_root, shared_trusted)) {
+            char *shared_stamp = gen_outputs_shared_stamp_path(out_root);
+            fprintf(stderr, "gen_movelists: cannot write %s\n", shared_stamp);
+            free(shared_stamp);
+        }
         span_end();
         for (size_t i = 0; i < pages.n; i++) {
             if (!logs || !logs[i]) {

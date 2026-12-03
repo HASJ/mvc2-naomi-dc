@@ -243,22 +243,108 @@ static bool stamp_ok(const char *stamp, const char *bounce, const char *dat, con
     return ok;
 }
 
+char *gen_outputs_canonical_path(const char *path)
+{
+    /* no access asked: the handle is only for its name; backup semantics would let a folder open too */
+    HANDLE h = CreateFileA(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    /* a buffer of the longest path Windows gives: the ANSI call's size query answers the length without the terminating NUL,
+     * the same number a buffer one byte too small gets, so the size is not asked first */
+    const DWORD cap = 32768;
+    char *out = util_xmalloc(cap);
+    DWORD got = GetFinalPathNameByHandleA(h, out, cap, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    if (got == 0 || got >= cap) {
+        free(out);
+        out = NULL;
+    }
+    CloseHandle(h);
+    if (!out) return NULL;
+    if (!strncmp(out, "\\\\?\\UNC\\", 8)) memmove(out + 2, out + 8, strlen(out + 8) + 1); /* \\?\UNC\server\share -> \\server\share */
+    else if (!strncmp(out, "\\\\?\\", 4)) memmove(out, out + 4, strlen(out + 4) + 1);
+    return out;
+}
+
+bool gen_outputs_exe_path(char *out, size_t cap)
+{
+    if (!input_log_exe_path(out, cap)) return false;
+    char *canon = gen_outputs_canonical_path(out);
+    bool ok = true;
+    if (canon) {
+        ok = strlen(canon) < cap;
+        if (ok) strcpy(out, canon);
+        free(canon);
+    }
+    return ok;
+}
+
+char *gen_outputs_shared_stamp_path(const char *out_root)
+{
+    return util_path_join(out_root, "tools/movelist_stamps/shared.txt");
+}
+
+static void shared_outputs(const char *out_root, char **index, char **reports)
+{
+    *index = util_path_join(out_root, "docs/movelists/INDEX.md");
+    *reports = util_path_join(out_root, "docs/movelists/mismatches/INDEX.md");
+}
+
+bool gen_outputs_shared_current(const char *out_root)
+{
+    char *stamp = gen_outputs_shared_stamp_path(out_root), *index, *reports, *text;
+    bool was = input_log_suspend(true), ok = false;
+    shared_outputs(out_root, &index, &reports);
+    text = util_read_text(stamp);
+    /* the stamp must name this out-root's files: one copied from another out-root vouches for those */
+    if (text) ok = stamp_lists(text, index) && stamp_lists(text, reports) && gen_stamp_text_current(text);
+    free(text);
+    free(reports);
+    free(index);
+    free(stamp);
+    input_log_suspend(was);
+    return ok;
+}
+
+bool gen_outputs_shared_stamp_put(const char *out_root, bool trusted)
+{
+    char *stamp = gen_outputs_shared_stamp_path(out_root), *index, *reports;
+    bool ok = true;
+    shared_outputs(out_root, &index, &reports);
+    if (trusted) {
+        InputLog *log = input_log_new();
+        input_log_add_file(log, index); /* the state now: what this run wrote, or a report index it left (missing included) */
+        input_log_add_file(log, reports);
+        ok = gen_stamp_write(stamp, log);
+        input_log_free(log);
+    } else {
+        remove(stamp);
+    }
+    free(reports);
+    free(index);
+    free(stamp);
+    return ok;
+}
+
 GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root, const char *disc, const char *exe,
                                      const GenCharIds *extra)
 {
-    char own[32768]; /* the longest path Windows gives */
+    char *own = util_xmalloc(32768); /* the longest path Windows gives */
     GenCharIds out = {0};
     char *index = util_path_join(out_root, "docs/movelists/INDEX.md"), *bounce = util_path_join(repo_root, "src/pl_bounce.c");
     char *disc_dir = disc && *disc ? util_xstrdup(disc) : frame_data_default_disc_dir(repo_root);
     char *dat = frame_data_pl_dat_path(0, disc_dir); /* the first read of every build: the reference damage */
     char *ml_dir = util_path_join(out_root, "ports/port/dist/movelists");
-    bool all = !util_file_exists(index);
+    char *canon = NULL;
+    bool all;
     if (!exe) {
-        if (!input_log_exe_path(own, sizeof own)) util_die("gen_outputs_changed_chars: cannot get the path of this program");
+        if (!gen_outputs_exe_path(own, 32768)) util_die("gen_outputs_changed_chars: cannot get the path of this program");
         exe = own;
+    } else if ((canon = gen_outputs_canonical_path(exe)) != NULL) {
+        exe = canon; /* the stamps list the canonical path; a program that does not exist keeps its spelling and matches none */
     }
     /* nothing is written while the stamps are checked: a file, a folder listing or a value that several stamps hold is looked at once */
     input_log_check_run_begin();
+    all = !util_file_exists(index) || !gen_outputs_shared_current(out_root);
     for (int64_t id = 0; id < GEN_ALL_CHARS; id++) {
         bool take = all;
         for (size_t i = 0; i < (extra ? extra->n : 0) && !take; i++) take = extra->v[i] == id;
@@ -278,6 +364,8 @@ GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root
         if (!seen) VEC_PUSH(&out, extra->v[i]);
     }
     gen_stamp_check_spans_note();
+    free(canon);
+    free(own);
     free(ml_dir);
     free(dat);
     free(disc_dir);

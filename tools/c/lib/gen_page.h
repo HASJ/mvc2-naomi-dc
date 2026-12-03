@@ -114,12 +114,30 @@ char *gen_outputs_stamp_path(const char *out_root, int64_t id);
 /* The characters --changed builds: every id of extra, and every one of the 59 whose stamp is not current (missing,
  * unreadable, damaged, made for another repository root, disc folder or generator program, or with an entry that no longer matches
  * the disk).
- * All of them when <out_root>/docs/movelists/INDEX.md is missing, since a subset run merges into it. Sorted by id (an id of extra beyond the 59
+ * All of them when <out_root>/docs/movelists/INDEX.md is missing or the shared stamp is not current (gen_outputs_shared_current),
+ * since a subset run merges into INDEX.md. Sorted by id (an id of extra beyond the 59
  * follows them), no duplicates. repo_root is the repository the pages are built from, disc the folder given with --disc (NULL: the default),
  * exe the path of the generator program that would build them (NULL: the running program): a stamp that does not list that
- * path was made by another program, which may differ in code. */
+ * program was made by another program, which may differ in code. The program is compared by its canonical path
+ * (gen_outputs_canonical_path), so another spelling of the same file (case, 8.3 short names, a link) is the same program. */
 GenCharIds gen_outputs_changed_chars(const char *out_root, const char *repo_root, const char *disc, const char *exe,
                                      const GenCharIds *extra);
+/* The canonical path of an existing file (malloc'ed): long names, the case the filesystem keeps, links resolved, no \\?\
+ * prefix. NULL when the file cannot be opened. */
+char *gen_outputs_canonical_path(const char *path);
+/* The canonical path of the running program (gen_outputs_canonical_path; the path Windows gives when it cannot be opened), as
+ * the stamps list it. False when the path does not fit in cap. */
+bool gen_outputs_exe_path(char *out, size_t cap);
+
+/* The shared outputs, docs/movelists/INDEX.md and docs/movelists/mismatches/INDEX.md, belong to no character's stamp (a subset
+ * run rewrites them). <out_root>/tools/movelist_stamps/shared.txt is their own stamp: the state of both after the last run that
+ * wrote them whole or merged into ones it vouched for. */
+char *gen_outputs_shared_stamp_path(const char *out_root);
+/* True when the shared stamp lists both shared outputs of out_root and they are as it recorded them. */
+bool gen_outputs_shared_current(const char *out_root);
+/* After a run wrote the shared outputs: with trusted (a full run, or a subset run that merged into shared outputs the stamp
+ * vouched for) the stamp records their state now, otherwise it is removed. False when the stamp could not be written. */
+bool gen_outputs_shared_stamp_put(const char *out_root, bool trusted);
 
 typedef struct {
     int64_t char_id;

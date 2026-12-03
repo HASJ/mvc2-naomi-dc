@@ -5,9 +5,11 @@
  * replaces the file instead of writing through to the original) and, for the --changed cases, on two out-roots holding a copy of
  * tools/movelist_measured. The built gen_movelists.exe (next to the runner) builds the whole set in three runs (the starting
  * run, the reference tree, and the full run with failing children at the end; all with the default --jobs, so in child
- * processes) and, for single characters, a few times more; the selections that name all 59 characters (pl_bounce.c touched, the
- * executable changed or moved, another repository root or disc folder, INDEX.md missing) call gen_outputs_changed_chars, the
- * function --changed calls, and build nothing. Three more cases are about --jobs: --chars 00,05,22 with --jobs 1 and --jobs 2
+ * processes), once more on out2 (--changed after INDEX.md damaged there: all 59, written as a full run writes them) and, for
+ * single characters, a few times more; the selections that name all 59 characters (pl_bounce.c touched, the
+ * executable changed or moved, another repository root or disc folder, INDEX.md missing, INDEX.md or the mismatch index changed)
+ * call gen_outputs_changed_chars, the function --changed calls, and build nothing; the program run through another spelling of
+ * its path (upper case, its 8.3 name) builds nothing either. Three more cases are about --jobs: --chars 00,05,22 with --jobs 1 and --jobs 2
  * (equal files and stamps, children shown by the gen.jobs span,
  * the parallel --dump-pages equal to the serial one), a run whose children all fail (a repository folder with no data/char_00.c)
  * and, last, one full run on out1 in which the children of some characters fail on purpose (MVC2_GEN_TEST_FAIL_CHAR, read only by a
@@ -269,9 +271,10 @@ static bool trees_equal(const char *a, const char *b)
 
 /* Runs the built gen_movelists with the arguments after --repo-root and --out-root; the standard output goes to *out, the
  * standard error to *err (either may be NULL). */
-static int run_gen_err(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out, char **errout)
+static int run_gen_exe(const char *program, const char *repo, const char *out_root, const char *const *extra, size_t n_extra,
+                       char **out, char **errout)
 {
-    char *exe = program_path("gen_movelists.exe");
+    char *exe = program ? util_xstrdup(program) : program_path("gen_movelists.exe");
     const char *argv[12];
     size_t argc = 0;
     ProcResult res;
@@ -305,6 +308,11 @@ static int run_gen_err(const char *repo, const char *out_root, const char *const
     }
     free(exe);
     return code;
+}
+
+static int run_gen_err(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out, char **errout)
+{
+    return run_gen_exe(NULL, repo, out_root, extra, n_extra, out, errout);
 }
 
 static int run_gen(const char *repo, const char *out_root, const char *const *extra, size_t n_extra, char **out)
@@ -421,14 +429,20 @@ static GenCharIds changed_set(const Trees *t, const GenCharIds *extra)
     return gen_outputs_changed_chars(t->out1, t->repo, NULL, t->exe, extra);
 }
 
-static void check_set(const Trees *t, const GenCharIds *extra, const char *want, const char *what)
+/* The selection of --changed on out_root (built from t's repository copy) is want. */
+static void check_set_in(const Trees *t, const char *out_root, const GenCharIds *extra, const char *want, const char *what)
 {
-    GenCharIds got = changed_set(t, extra);
+    GenCharIds got = gen_outputs_changed_chars(out_root, t->repo, NULL, t->exe, extra);
     char *text = id_list(&got);
     if (strcmp(text, want)) printf("pages_changed: %s: the selection is [%s], expected [%s]\n", what, text, want);
     CHECK_STR_EQ(text, want);
     free(text);
     VEC_FREE(&got);
+}
+
+static void check_set(const Trees *t, const GenCharIds *extra, const char *want, const char *what)
+{
+    check_set_in(t, t->out1, extra, want, what);
 }
 
 static char *all_ids(void)
@@ -582,6 +596,20 @@ static void case_selection_other(const Trees *t)
     CHECK(MoveFileA(hidden, index) != 0);
     check_set(t, NULL, "", "INDEX.md back");
     {
+        /* the shared outputs changed outside the generator: a subset run would merge into a damaged INDEX.md (and leave a damaged
+         * report index as it is), so every character is built, as a full run builds them */
+        static const char *const shared[] = {"docs/movelists/INDEX.md", "docs/movelists/mismatches/INDEX.md"};
+        for (size_t i = 0; i < sizeof shared / sizeof *shared; i++) {
+            char what[96];
+            Edit e = edit_start(t->out1, shared[i], NULL, "\ndamaged outside the generator\n");
+            snprintf(what, sizeof what, "%s damaged: all 59", shared[i]);
+            check_set(t, NULL, all, what);
+            edit_undo(&e);
+            snprintf(what, sizeof what, "%s put back", shared[i]);
+            check_set(t, NULL, "", what);
+        }
+    }
+    {
         /* the stamps and INDEX.md copied to another out-root: they list the first root's outputs, so none counts there */
         char *other = fresh_dir("copied"), *stamps = util_path_join(other, "tools/movelist_stamps");
         char *docs = util_path_join(other, "docs/movelists"), *index2 = util_path_join(docs, "INDEX.md"), *text;
@@ -647,6 +675,38 @@ static void case_exe_none(const Trees *t)
     CHECK(same_lines(&stamps_before, &stamps_after)); /* no stamp was written either */
     strlist_free(&stamps_before);
     strlist_free(&stamps_after);
+}
+
+/* The same program spelled otherwise (another case, its 8.3 short name when the volume keeps them) is the same program: the stamps
+ * stay current, both for the selection given that spelling and for a --changed run started through it, which builds nothing. */
+static void case_exe_spelling(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    char *upper = util_xstrdup(t->exe), short_path[MAX_PATH * 4];
+    const char *spellings[2];
+    size_t n = 0;
+    DWORD len = GetShortPathNameA(t->exe, short_path, sizeof short_path);
+    for (char *p = upper; *p; p++)
+        if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32);
+    spellings[n++] = upper;
+    if (len > 0 && len < sizeof short_path && _stricmp(short_path, t->exe)) spellings[n++] = short_path;
+    else printf("pages_changed: no 8.3 name for %s, only the case is changed\n", t->exe);
+    for (size_t i = 0; i < n; i++) {
+        GenCharIds got = gen_outputs_changed_chars(t->out1, t->repo, NULL, spellings[i], NULL);
+        char *text = id_list(&got), *out = NULL, *line;
+        if (*text) printf("pages_changed: the program as %s: the selection is [%s]\n", spellings[i], text);
+        CHECK_STR_EQ(text, "");
+        free(text);
+        VEC_FREE(&got);
+        CHECK_INT_EQ(run_gen_exe(spellings[i], t->repo, t->out1, changed, 1, &out, NULL), 0);
+        line = line_after(out, "changed: ");
+        if (strcmp(line, "none")) printf("pages_changed: the program run as %s: changed: %s\n", spellings[i], line);
+        CHECK_STR_EQ(line, "none");
+        free(line);
+        free(out);
+    }
+    check_set(t, NULL, "", "after the runs through other spellings");
+    free(upper);
 }
 
 /* The exe: a touched file of one character -> that character only. */
@@ -735,6 +795,60 @@ static void case_exe_output(const Trees *t)
     free(page);
 }
 
+/* A --changed run that selects all 59 is a full run: on out2 (a full run's tree, every stamp current) INDEX.md damaged outside
+ * the generator and a jobs file of an id no page has (a full run deletes it, a subset run keeps it) give a run of the 59 whose
+ * tree equals out1 (the tree of the same inputs), INDEX.md written whole again and the stray jobs file gone. */
+static void case_shared_outputs(const Trees *t)
+{
+    static const char *changed[] = {"--changed"};
+    char *all = all_ids(), *out = NULL, *line;
+    char *index = util_path_join(t->out2, "docs/movelists/INDEX.md");
+    char *stray = util_path_join(t->out2, "tools/movelist_measure_jobs/char_3b.txt");
+    check_set_in(t, t->out2, NULL, "", "out2 after its full run");
+    replace_file(index, "damaged outside the generator\n", NULL);
+    replace_file(stray, "MVC2MJOB 1\n", NULL);
+    CHECK_INT_EQ(run_gen(t->repo, t->out2, changed, 1, &out), 0);
+    line = line_after(out, "changed: ");
+    if (strcmp(line, all)) printf("pages_changed: INDEX.md damaged: --changed selected [%s]\n", line);
+    CHECK_STR_EQ(line, all);
+    CHECK(strstr(out, "59 characters, ") != NULL);
+    free(line);
+    free(out);
+    CHECK(!util_file_exists(stray)); /* a full run deletes the jobs files of ids it did not build */
+    CHECK(trees_equal(t->out1, t->out2));
+    check_set_in(t, t->out2, NULL, "", "out2 after the --changed run of the 59");
+    free(stray);
+    free(index);
+    free(all);
+}
+
+/* A normal subset run replaces old reports for the built character after the measured folder is removed. */
+static void case_missing_measured_reports(const Trees *t)
+{
+    static const char *args[] = {"--chars", "05"};
+    char *out_root = fresh_dir("missing-measured");
+    char *folder = util_path_join(out_root, "docs/movelists/mismatches");
+    char *index = util_path_join(folder, "INDEX.md");
+    char *json = gen_outputs_char_file(folder, 5, ".json");
+    char *markdown = gen_outputs_char_file(folder, 5, ".md");
+    const char *stale = "stale mismatch index\n";
+    CHECK(util_mkdirs(folder));
+    replace_file(index, stale, NULL);
+    replace_file(json, "[]\n", NULL);
+    replace_file(markdown, "stale character report\n", NULL);
+    CHECK_INT_EQ(run_gen(t->repo, out_root, args, sizeof args / sizeof *args, NULL), 0);
+    char *text = util_read_text(index);
+    CHECK(text && !strstr(text, stale));
+    CHECK(!util_file_exists(json));
+    CHECK(!util_file_exists(markdown));
+    free(text);
+    free(markdown);
+    free(json);
+    free(index);
+    free(folder);
+    free(out_root);
+}
+
 /* The tree after a --changed run equals the tree of a full run on the same inputs. */
 static void case_equal_to_full(const Trees *t)
 {
@@ -762,6 +876,7 @@ static void case_equal_to_full(const Trees *t)
     put_measured(t->out2);
     CHECK_INT_EQ(run_gen(t->repo, t->out2, NULL, 0, NULL), 0); /* the second full run: the reference */
     CHECK(trees_equal(t->out1, t->out2));
+    case_shared_outputs(t); /* with the edit still in place, so that out1 stays the tree of these inputs */
     edit_undo(&e);
     free(page_before);
     free(page_after);
@@ -1007,6 +1122,8 @@ void suite_pages_changed(void)
     case_exe_none(&t);
     case_exe_one(&t);
     case_exe_output(&t);
+    case_exe_spelling(&t);
+    case_missing_measured_reports(&t);
     case_equal_to_full(&t);
     case_jobs_partial(&t);
     free(t.repo);
