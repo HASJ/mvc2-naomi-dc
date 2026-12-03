@@ -633,6 +633,44 @@ static RrStatus rrx_camera_frame(RrMachine *m, unsigned mode)
     return RS_OK;
 }
 
+/* scr_quake( scr_work.quake_level ) after the camera's mode move (src/scr.c:461-473,1136-1179): quake_type_tbl sends
+ * every level to scr_quake_0 (src/scr.c:286-289), which shakes eye[0].y up and down for 20 frames, shrinking by a
+ * twentieth each frame, then clears quake_level. */
+static void rrx_preview_quake(RrMachine *m)
+{
+    static const float size_tbl[3] = {5.0f, 12.5f, 20.0f}; /* src/scr.c:286 */
+    static const int32_t time_tbl[3] = {20, 20, 20};        /* src/scr.c:287 */
+    unsigned lv = (uint8_t)m->preview_quake_level;
+    if (!lv) return;
+    if (lv > 3) { m->preview_cam_y_ok = false; return; } /* past quake_type_tbl[3] */
+    if (m->preview_quake_flag) {
+        m->preview_quake_flag = 0;
+        m->preview_quake_on = false;
+        m->preview_quake_known = true;
+    }
+    if (!m->preview_quake_known) { m->preview_cam_y_ok = false; return; } /* quake_on and timer from before the run */
+    if (!m->preview_quake_on) {
+        m->preview_quake_timer = time_tbl[lv - 1];
+        m->preview_quake_dir = 1;
+        m->preview_quake_on = true;
+        m->preview_quake_size = size_tbl[lv - 1];
+        volatile float step = m->preview_quake_size / (float)m->preview_quake_timer;
+        m->preview_quake_step = step;
+    }
+    if (m->preview_quake_timer) {
+        m->preview_quake_timer--;
+        volatile float d = m->preview_quake_size * (float)m->preview_quake_dir;
+        volatile float y = m->preview_cam_eye_y + d;
+        m->preview_cam_eye_y = y;
+        m->preview_quake_dir = -m->preview_quake_dir;
+        volatile float s = m->preview_quake_size - m->preview_quake_step;
+        m->preview_quake_size = s;
+        return;
+    }
+    m->preview_quake_on = false;
+    m->preview_quake_level = 0;
+}
+
 /* Ordinary preview fight camera step (src/all_move.c:34, src/scr.c:461-474,842-890,1069-1085,1377-1421). */
 static void rrx_preview_cam_step(RrMachine *m, bool stopped)
 {
@@ -646,7 +684,16 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
         if (calc_set_has(m->scr->written, calc_sym("quake_level")))
             m->preview_cam_y_ok = false; /* src/scr.c:1136-1179: quake shifts eye.y only */
     }
-    if (m->preview_cam_fixed) return; /* assist: point fighters stay at round-start (src/scr.c:637-638) */
+    if (m->preview_cam_fixed) {
+        /* assist: point fighters stay at round-start (src/scr.c:637-638), so scr_y_normal's goal stays 95
+         * (src/scr.c:873-890); only a quake moves eye.y off it, and the follow brings it back */
+        if (m->preview_cam_y_ok && (m->preview_quake_level || m->preview_cam_eye_y != 95.0f)) {
+            if (m->preview_cam_y_mode != 0) m->preview_cam_y_ok = false;
+            else rrv_cam_y_follow(0.0f, false, NULL, &m->preview_cam_eye_y);
+        }
+        if (m->preview_cam_y_ok) rrx_preview_quake(m);
+        return;
+    }
     if (m->preview_cam_x_ok) {
         if (stopped) {
             /* src/pl_sub.c:1575, src/scr.c:1069-1075,1379-1382: x_mode 1 stays; stop_x_mode 10 holds goal_x. */
@@ -683,6 +730,7 @@ static void rrx_preview_cam_step(RrMachine *m, bool stopped)
             m->preview_cam_y_ok = false;
         }
     }
+    if (m->preview_cam_y_ok) rrx_preview_quake(m); /* after scr_mode_move (src/scr.c:470-471) */
 }
 
 static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)

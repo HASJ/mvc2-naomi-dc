@@ -680,6 +680,19 @@ static void test_land_dust_09(const StRows *g)
     test_followed(g, "Specials", "Ice Avalanche (LK)", "shl09_02", d);
 }
 
+/* A coffin's landing shakes the screen (src/shl04_00.c:131-132, src/scr.c:1136-1179); the ordinary camera plays the
+ * quake, so the next coffin's start at scr_top and every coffin's leave are held. */
+static void test_quake_04(void)
+{
+    StRows r;
+    if (rows_open(&r, 0x04)) {
+        static const char *const q[] = {"scr_top", "ground_y", NULL};
+        test_followed(&r, "Specials", "Coffin Dance (L)", "shl04_00", q);
+        test_followed(&r, "Hypers", "Coffin Fall", "shl04_00", q);
+    }
+    rows_close(&r);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -700,6 +713,7 @@ void suite_shot_tracks(void)
     rows_close(&p2);
     if (rows_open(&p2, 0x2c)) test_clock_attack_2c(&p2);
     rows_close(&p2);
+    test_quake_04();
     if (rows_open(&p2, 0x36)) test_still_rival_36(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_stop_over_35(&p2);

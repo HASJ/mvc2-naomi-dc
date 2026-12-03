@@ -807,6 +807,15 @@ RrStatus routine_run_obj_set(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
         return RS_OK;
     case CV_VSSYS:
     case CV_SCRWORK:
+        if (obj.kind == CV_SCRWORK && m->preview && m->preview_cam_y_ok && !m->preview_dynamic_camera && !m->bee &&
+            !m->preview_coil && v.kind == CV_INT &&
+            (!strcmp(name, "quake_level") || !strcmp(name, "quake_flag"))) {
+            /* a screen quake, which the ordinary camera plays (src/scr.c:461-473,1136-1179; rrx_preview_cam_step) */
+            int64_t s8 = (int64_t)(int8_t)(uint8_t)(v.u.i & 0xff); /* Sint8, include/scr.h:35-36 */
+            if (!strcmp(name, "quake_level")) m->preview_quake_level = s8;
+            else m->preview_quake_flag = s8;
+            return RS_OK;
+        }
         calc_set_add(obj.u.vs->written, base_name(name));
         return RS_OK;
     default:

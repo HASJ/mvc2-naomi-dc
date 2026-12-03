@@ -507,6 +507,14 @@ struct RrMachine {
     RrWork *preview_still_rival;
     float preview_cam_eye_y, preview_cam_self_top;
     unsigned preview_cam_x_mode, preview_cam_y_mode;
+    /* The screen quake under the ordinary camera (src/scr.c:286-302,1136-1179): scr_work.quake_level and quake_flag
+     * as the run wrote them (0 at the start, src/hit_work.c:20), and scr_quake_0's quake_on, timer, dir, quake_size
+     * and step. A quake starts only on a write of quake_flag, which resets quake_on (src/scr.c:1141-1144).
+     * quake_on is a file static no round start resets (src/scr.c:302), so it is known only after that reset. */
+    int64_t preview_quake_level, preview_quake_flag;
+    bool preview_quake_on, preview_quake_known;
+    int32_t preview_quake_timer, preview_quake_dir;
+    float preview_quake_size, preview_quake_step;
     FdPlDatCharData *preview_camera_rival_data;
     size_t preview_camera_rival_last;
     RrWork *preview_wall_target; /* non-boss target identity only; no geometry */
