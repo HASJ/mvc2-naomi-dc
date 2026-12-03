@@ -953,6 +953,7 @@ static RrStatus fe_pointer_element(RrMachine *m, const RrfRef *p, CalcVal *out)
 
 static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
 {
+    if (rr_lw_ptr(base)) return rr_lw_ptr_load(e->m, base, iv, out); /* src/pls00_01.c:62-64 ofs_p[k] */
     int64_t i = 0;
     RrStatus st = fe_int(iv, &i);
     if (st != RS_OK) return st;
@@ -1792,8 +1793,17 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
                 *out=v;
                 return RS_OK;
             }
+            if (obj.u.scratch->addressed) {
+                /* ofs->x = ... through a pointer to an automatic VEC2 (src/pls10_07.c:77-79): in place */
+                if (axis >= 2) return rr_unknown("a member a VEC2 does not have");
+                if (v.kind != CV_NONE && (st=to_f32_val(v,&v)) != RS_OK) return st;
+                obj.u.scratch->xyz[axis]=v;
+                *out=v;
+                return RS_OK;
+            }
             RrScratch *copy=routine_run_scratch_new(m->arena);
             copy->vector=true;
+            copy->cell=obj.u.scratch->cell;
             memcpy(copy->xyz,obj.u.scratch->xyz,sizeof copy->xyz);
             if (v.kind != CV_NONE && (st=to_f32_val(v,&v)) != RS_OK) return st;
             copy->xyz[axis]=v;
@@ -1888,6 +1898,15 @@ static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out)
             copy->vec_array[i]=v.u.scratch;
             calc_map_set(e->vars,lhs->a->s,routine_run_val_scratch(copy));
             *out=v;
+            return RS_OK;
+        }
+        /* p[k] = v of a pointer to a member of a live effect's own area (src/pls00_01.c:51,87-88) */
+        if (m->preview && lhs->a->kind == RX_ID &&
+            (calc_map_get(e->vars, lhs->a->s, &vec) || (m->statics && calc_map_get(m->statics, lhs->a->s, &vec))) && rr_lw_ptr(vec)) {
+            CalcVal idx;
+            if ((st = fe_ev(e, lhs->b, &idx)) != RS_OK) return st;
+            if ((st = rr_lw_ptr_store(m, vec, idx, v)) != RS_OK) return st;
+            *out = v;
             return RS_OK;
         }
         /* view->member[k] = float: the element is an integer of the view (shl33_02.c trail->x[i] = ew->pos.x) */
@@ -2180,6 +2199,13 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         RrfLocalArr *arr = NULL;
         int64_t idx = 0;
         CalcVal base, iv;
+        /* p[k] of a Float pointer to a member of a live effect's own area, which a static may hold (src/pls00_01.c:13,
+         * 51,62-64): not a float array of the function's own */
+        if (m->preview && n->a->kind == RX_ID &&
+            (calc_map_get(e->vars, n->a->s, &base) || (m->statics && calc_map_get(m->statics, n->a->s, &base))) && rr_lw_ptr(base)) {
+            if ((st = fe_ev(e, n->b, &iv)) != RS_OK) return st;
+            return rr_lw_ptr_load(m, base, iv, out);
+        }
         if ((st = fe_local_array(e, n, &is, &arr, &idx)) != RS_OK) return st;
         if (is) {
             if (!calc_intmap_get(arr->items, idx, out)) *out = calc_none();
@@ -2237,7 +2263,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
         if (preview_vector_copy(m,e->fn) && inner->kind == RX_ID &&
             calc_map_get(e->vars,inner->s,&v) && v.kind == CV_SCRATCH &&
             v.u.scratch->vector) {
-            *out=v;
+            *out=rr_vec_cell_addr(m,e->vars,inner->s,v);
             return RS_OK;
         }
         if (inner->kind == RX_IDX) {

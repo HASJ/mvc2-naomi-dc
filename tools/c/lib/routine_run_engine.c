@@ -39,6 +39,20 @@ static RrStatus rr_int(CalcVal v, const char *what, int64_t *out)
     return RS_OK;
 }
 
+/* A Uint8 parameter of pl_char_set (include/pl_char.h:6; int in include/pl_char_old.h:6) given a Float, as
+ * src/shl20_00.c:377-379 and src/shl35_04.c:1026,1052 pass one: C converts the argument by truncation toward zero,
+ * the same value under either prototype while it is 0 to 255; past that the conversion is not defined. */
+static RrStatus rr_byte_arg(CalcVal v, const char *what, int64_t *out)
+{
+    if (routine_run_is_float(v)) {
+        double d = v.kind == CV_F32 ? (double)v.u.f : v.u.d;
+        if (!(d > -1.0 && d < 256.0)) return rr_unknown("a float argument outside a byte: %s", what);
+        *out = (int64_t)d;
+        return RS_OK;
+    }
+    return rr_int(v, what, out);
+}
+
 /* In a preview the fighter's animation is the fighter's code's: a shot that sets or steps it (pls2d_00.c:389
  * pl_char_move( pl_w ), Chaos Dimension's flash) is lost with this reason, as a shot's write of cg_ctr is
  * (routine_run_work_set). */
@@ -56,8 +70,8 @@ RrStatus rr_c_char_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVa
     (void)self;
     if (n < 3) return rr_internal("IndexError", "list index out of range");
     if ((st = rr_shot_on_fighter(m, w, "pl_char_set")) != RS_OK) return st;
-    if ((st = rr_int(args[1], "group", &grp)) != RS_OK) return st;
-    if ((st = rr_int(args[2], "animation", &anim)) != RS_OK) return st;
+    if ((st = rr_byte_arg(args[1], "group", &grp)) != RS_OK) return st;
+    if ((st = rr_byte_arg(args[2], "animation", &anim)) != RS_OK) return st;
     if ((st = rr_char_set(m, w, grp, anim, 0)) != RS_OK) return st;
     *out = calc_none();
     return RS_OK;

@@ -460,6 +460,99 @@ static const RrLayout *rrx_own_layout(const RrxFile *f, const char *field)
     return lay;
 }
 
+bool rr_lw_ptr(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->owner && v.u.opaque->member &&
+           !strcmp(v.u.opaque->label, "lw_member");
+}
+
+/* p[k] of a pointer to a member of a live effect's own area (src/pls00_01.c:13,51,62-64,87-88: Float *ofs_p =
+ * &PLS00_01_LW( ew )->x, then ofs_p[1] is y): the own member k elements past it, laid out as the file's struct over
+ * its work (rrx_layout), which must be of the same kind and size; *key names it ("name" or "name[i]"). */
+static RrStatus rr_lw_ptr_key(RrMachine *m, CalcVal p, int64_t k, CalcSym *key)
+{
+    const RrOpaque *o = p.u.opaque;
+    const RrxFile *f = NULL;
+    if (!m->fx) return rr_unknown("a pointer into a work's own area the run does not hold");
+    for (int l = 0; l <= RRX_W_DM && !f; l++)
+        for (RrWork *w = m->fx->top[l]; w && !f; w = w->fx->behind)
+            if (w->fx->linked && w->fx->own == o->owner) f = routine_run_effects_file(w->fx->stem);
+    if (!f || !f->stripped) return rr_unknown("a pointer into a work's own area the run does not hold");
+    PyReIter *it = pyre_finditer(pyre_cached("^[ \\t]*#[ \\t]*define[ \\t]+\\w+[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*\\([ \\t]*"
+                                             "\\([ \\t]*(\\w+)[ \\t]*\\*[ \\t]*\\)[ \\t]*&[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*->"
+                                             "[ \\t]*\\w+[ \\t]*\\)[ \\t]*$", PYRE_M),
+                                 f->stripped, 0, PYRE_END);
+    PyReMatch *mm;
+    CalcSym found = NULL;
+    bool clash = false;
+    while ((mm = pyre_iter_next(it)) != NULL) {
+        char *param = pyre_m_group(mm, 1), *ty = pyre_m_group(mm, 2), *use = pyre_m_group(mm, 3);
+        const RrLayout *lay = strcmp(param, use) ? NULL : rrx_layout(f->stripped, ty);
+        const RrLayMember *vm = NULL;
+        for (size_t i = 0; lay && i < lay->n && !vm; i++)
+            if (!strcmp(lay->m[i].name, o->member) && lay->m[i].count == 1) vm = &lay->m[i];
+        if (vm) {
+            int64_t off = vm->off + k * vm->size;
+            CalcSym got = NULL;
+            for (size_t i = 0; i < lay->n && !got; i++) {
+                const RrLayMember *c = &lay->m[i];
+                if (off < c->off || off >= c->off + c->size * c->count) continue;
+                if (c->kind != vm->kind || c->size != vm->size || (off - c->off) % c->size) break;
+                StrBuf kb;
+                sb_init(&kb);
+                if (c->count > 1) sb_printf(&kb, "%s[%d]", c->name, (int)((off - c->off) / c->size));
+                else sb_printf(&kb, "%s", c->name);
+                got = calc_sym(kb.s);
+                sb_free(&kb);
+            }
+            if (!got || (found && found != got)) clash = true;
+            else found = got;
+        }
+        free(param);
+        free(ty);
+        free(use);
+        pyre_match_free(mm);
+    }
+    pyre_iter_free(it);
+    if (!found || clash)
+        return rr_unknown("an index from a member of a work's own area the run does not read: %s[%lld]", o->member,
+                          (long long)k);
+    *key = found;
+    return RS_OK;
+}
+
+RrStatus rr_lw_ptr_load(RrMachine *m, CalcVal p, CalcVal idx, CalcVal *out)
+{
+    CalcSym key;
+    if (idx.kind != CV_INT) return rr_unknown("an index from a member of a work's own area the run does not hold");
+    RrStatus st = rr_lw_ptr_key(m, p, idx.u.i, &key);
+    if (st != RS_OK) return st;
+    RrLocal l = {p.u.opaque->owner};
+    *out = routine_run_local_get(&l, key);
+    return RS_OK;
+}
+
+/* p[k] = v: an integer member keeps its width (routine_run_local_set); a Float member keeps the number, which
+ * routine_run_local_get reads back as a float (src/pls00_01.c:87-88). */
+RrStatus rr_lw_ptr_store(RrMachine *m, CalcVal p, CalcVal idx, CalcVal v)
+{
+    CalcSym key;
+    if (idx.kind != CV_INT) return rr_unknown("an index from a member of a work's own area the run does not hold");
+    RrStatus st = rr_lw_ptr_key(m, p, idx.u.i, &key);
+    if (st != RS_OK) return st;
+    RrWork *own = p.u.opaque->owner;
+    const char *br = strchr(key, '[');
+    CalcSym base = br ? calc_sym_n(key, (size_t)(br - key)) : key;
+    if (own->ftypes && smap_get(own->ftypes, base, NULL)) {
+        if (v.kind == CV_INT) v = calc_f32((float)v.u.i);
+        calc_map_set(own->local, key, v.kind == CV_F32 ? v : calc_none());
+        return RS_OK;
+    }
+    RrLocal l = {own};
+    routine_run_local_set(&l, key, v);
+    return RS_OK;
+}
+
 bool rr_own_view(CalcVal v)
 {
     return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->lay && v.u.opaque->own_lay && v.u.opaque->owner &&
@@ -668,6 +761,17 @@ RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t i
  * inner braces (shl06_01.c: shl06_01_pos_tbl[16][2]) is nested into A rows of B; a table of pointers whose
  * entries are each a table of the file or a row of one (shl06_01_ofs_b_tbl[16] = { shl06_01_ofs_b[0], ... }) holds
  * copies of those rows. Any other shape stays as int_tables has it, or absent. */
+/* An array bound as the game's files write it: a number or a constant expression of numbers
+ * (src/pls0e_00.c:14 `[5][4 * 2]`); 0 when it is not one. */
+static size_t rrx_dim(const char *s)
+{
+    CEnv env = {NULL, NULL};
+    CEvalResult r = csrc_c_eval(s, &env);
+    size_t n = r.status == CEVAL_OK && r.value > 0 && r.value < 0x10000 ? (size_t)r.value : 0;
+    csrc_eval_free(&r);
+    return n;
+}
+
 static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *text)
 {
     static const char *types = "(Uint8|Uint16|Uint32|Sint8|Sint16|Sint32)";
@@ -684,11 +788,11 @@ static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *te
         smap_set(out, tk, smap_val_p(c));
     }
     sb_init(&pat);
-    sb_printf(&pat, "(?:static\\s+)?(?:const\\s+)?%s\\s+(\\w+)\\s*\\[\\s*(\\d+)\\s*\\]\\s*\\[\\s*(\\d+)\\s*\\]\\s*=\\s*\\{", types);
+    sb_printf(&pat, "(?:static\\s+)?(?:const\\s+)?%s\\s+(\\w+)\\s*\\[([^\\]\\[]+)\\]\\s*\\[([^\\]\\[]+)\\]\\s*=\\s*\\{", types);
     it = pyre_finditer(pyre_cached(pat.s, 0), text, 0, PYRE_END);
     while ((m = pyre_iter_next(it)) != NULL) {
         char *name = pyre_m_group(m, 2), *sa = pyre_m_group(m, 3), *sb = pyre_m_group(m, 4);
-        size_t a = strtoul(sa, NULL, 10), b = strtoul(sb, NULL, 10);
+        size_t a = rrx_dim(sa), b = rrx_dim(sb);
         SmapVal cv;
         if (a && b && smap_get(out, name, &cv)) {
             CItem *c = cv.p;
@@ -706,6 +810,33 @@ static void rrx_preview_tables(StrMap *out, const StrMap *tables, const char *te
                 free(c->items);
                 c->items = rows;
                 c->n = a;
+            }
+            /* A table declared [A][B] whose A rows each list B values lies in memory as A * B values in a row; a
+             * pointer made from one of its rows walks on into the next rows (src/pls0e_00.c:14-20,117-120:
+             * ofs = pls0e_00_ofs_tbl[0], ofs += ( ( ew->dir & 15 ) - 1 ) * 8 + ...). Kept under NAME"[]" (no C name
+             * has brackets) as the A * B values, for that pointer only. */
+            bool whole = c->n == a && c->pointer_bits;
+            for (size_t r = 0; whole && r < a; r++) {
+                whole = !c->items[r].text && c->items[r].n == b;
+                for (size_t k = 0; whole && k < b; k++) whole = c->items[r].items[k].text != NULL;
+            }
+            if (whole) {
+                CItem *fl = util_xcalloc(1, sizeof *fl);
+                StrBuf key;
+                fl->items = util_xcalloc(a * b, sizeof *fl->items);
+                fl->n = a * b;
+                fl->pointer_bits = c->pointer_bits;
+                fl->pointer_unsigned = c->pointer_unsigned;
+                for (size_t r = 0; r < a; r++)
+                    for (size_t k = 0; k < b; k++) fl->items[r * b + k] = citem_copy(&c->items[r].items[k]);
+                sb_init(&key);
+                sb_printf(&key, "%s[]", name);
+                if (smap_get(out, key.s, &cv)) {
+                    csrc_item_free(cv.p);
+                    free(cv.p);
+                }
+                smap_set(out, key.s, smap_val_p(fl));
+                sb_free(&key);
             }
         }
         free(name);
@@ -862,11 +993,23 @@ const RrxFile *routine_run_effects_file(const char *stem)
     }
     pyre_iter_free(it);
     smap_init(&f->ftypes);
-    it = pyre_finditer(pyre_cached("^\\s*Float\\s+(\\w+)\\s*(?:\\[[^\\]]*\\])?\\s*;", PYRE_M), text, 0, PYRE_END);
+    /* `Float x ;`, `Float t[4] ;` and a list of them, `Float x, y ;` (src/pls00_01.c:8-10) */
+    it = pyre_finditer(pyre_cached("^\\s*Float\\s+(\\w+\\s*(?:\\[[^\\]]*\\])?(?:\\s*,\\s*\\w+\\s*(?:\\[[^\\]]*\\])?)*)\\s*;",
+                                   PYRE_M), text, 0, PYRE_END);
     while ((m = pyre_iter_next(it)) != NULL) {
-        char *name = pyre_m_group(m, 1);
-        if (!smap_get(&f->ltypes, name, NULL)) smap_set(&f->ftypes, name, smap_val_i(1));
-        free(name);
+        char *list = pyre_m_group(m, 1);
+        for (char *s = list; *s;) {
+            while (*s && !isalnum((unsigned char)*s) && *s != '_') s++;
+            char *e = s;
+            while (isalnum((unsigned char)*e) || *e == '_') e++;
+            if (e == s) break;
+            char *name = util_xstrndup(s, (size_t)(e - s));
+            if (!smap_get(&f->ltypes, name, NULL)) smap_set(&f->ftypes, name, smap_val_i(1));
+            free(name);
+            s = strchr(e, ',');
+            if (!s) break;
+        }
+        free(list);
         pyre_match_free(m);
     }
     pyre_iter_free(it);
@@ -888,6 +1031,37 @@ const RrxFile *routine_run_effects_file(const char *stem)
 
     hw = routine_run_effects_hit_work_defines();
     smap_copy(&f->defines, hw);
+    /* the character headers the file includes, which may be another character's than the fighter's: Roll runs Mega
+     * Man's pls1c_04, which includes pl1c_def.h for pl1c_sp_hyper_rock (src/pls1c_04.c:6,83, include/pl1c_def.h:12) */
+    {
+        PyReIter *inc = pyre_finditer(pyre_cached("^[ \\t]*#[ \\t]*include[ \\t]+\"(pl[0-9a-f]{2}_def\\.h)\"", PYRE_M), text, 0,
+                                      PYRE_END);
+        PyReMatch *im;
+        while ((im = pyre_iter_next(inc)) != NULL) {
+            char *hname = pyre_m_group(im, 1);
+            StrBuf hrel;
+            sb_init(&hrel);
+            sb_printf(&hrel, "include/%s", hname);
+            char *hpath = util_path_join(calc_root(), hrel.s);
+            sb_free(&hrel);
+            char *hraw = util_file_exists(hpath) ? util_read_text(hpath) : NULL;
+            if (hraw) {
+                char *htext = csrc_strip_comments(hraw);
+                StrMap hdefs = code_timing_parse_defines(htext);
+                size_t hi = 0;
+                const char *hk;
+                SmapVal hv;
+                while (smap_next(&hdefs, &hi, &hk, &hv)) smap_set(&f->defines, hk, hv);
+                smap_free(&hdefs);
+                free(htext);
+                free(hraw);
+            }
+            free(hpath);
+            free(hname);
+            pyre_match_free(im);
+        }
+        pyre_iter_free(inc);
+    }
     fdefs = code_timing_parse_defines(text);
     di = 0;
     while (smap_next(&fdefs, &di, &dk, &dv)) smap_set(&f->defines, dk, dv);
@@ -1392,8 +1566,50 @@ static bool rrx_ops_in_effect(const RrMachine *m)
     return m->fx != NULL && m->fx->cur_file != NULL;
 }
 
+/* NAME of a file macro `#define NAME( w ) ( *( T ** )&( w )->field )` with T an integer type (src/shl1c_06.c:16
+ * SHL1C_06_SEQ, src/pls38_00.c:7 PLS38_00_SCRIPT): a T pointer kept in that work field. *field and *type (bits,
+ * negative when unsigned) say where and what. */
+bool rr_slot_macro(const RrMachine *m, CalcSym name, CalcSym *field, int *type)
+{
+    if (!m->preview || !m->fx || !m->fx->cur_file || !m->fx->cur_file->stripped) return false;
+    StrBuf pat;
+    PyReMatch *dm;
+    sb_init(&pat);
+    sb_printf(&pat, "^[ \\t]*#[ \\t]*define[ \\t]+%s[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*\\([ \\t]*\\*[ \\t]*\\([ \\t]*(\\w+)"
+                    "[ \\t]*\\*[ \\t]*\\*[ \\t]*\\)[ \\t]*&[ \\t]*\\([ \\t]*(\\w+)[ \\t]*\\)[ \\t]*->[ \\t]*(\\w+)[ \\t]*\\)[ \\t]*$", name);
+    dm = pyre_search(pyre_cached(pat.s, PYRE_M), m->fx->cur_file->stripped, 0, PYRE_END);
+    sb_free(&pat);
+    if (!dm) return false;
+    char *param = pyre_m_group(dm, 1), *ty = pyre_m_group(dm, 2), *use = pyre_m_group(dm, 3), *fld = pyre_m_group(dm, 4);
+    unsigned bits = 0;
+    bool uns = false;
+    bool ok = !strcmp(param, use) && int_type_width(ty, &bits, &uns);
+    if (ok) {
+        *field = calc_sym(fld);
+        *type = uns ? -(int)bits : (int)bits;
+    }
+    free(param);
+    free(ty);
+    free(use);
+    free(fld);
+    pyre_match_free(dm);
+    return ok;
+}
+
 static RrStatus rrx_ops_lw_local(RrMachine *m, CalcSym name, const CalcVal *args, size_t n, bool *taken, CalcVal *out)
 {
+    /* NAME( w ) of a pointer kept in a work field (src/shl1c_06.c:16,424): the integer pointer the code stored there
+     * (rr_store), of the macro's own pointee type; any other value is a pointer the run does not hold. */
+    CalcSym slot_field;
+    int slot_type;
+    if (n == 1 && args[0].kind == CV_WORK && rr_slot_macro(m, name, &slot_field, &slot_type)) {
+        CalcVal v = routine_run_work_get(args[0].u.work, slot_field);
+        *taken = true;
+        if (v.kind != CV_TBL || v.u.tbl->kind != 'p' || v.u.tbl->bits != slot_type)
+            return rr_unknown("a pointer kept in a work field the run does not hold: %s( w )->%s", name, slot_field);
+        *out = v;
+        return RS_OK;
+    }
     *taken = false;
     if (m->preview && m->data->char_id == 0x0b && !strcmp(name,"PL0B_LW") &&
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {

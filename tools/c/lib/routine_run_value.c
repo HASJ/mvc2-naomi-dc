@@ -800,7 +800,11 @@ RrStatus routine_run_obj_set(RrMachine *m, CalcVal obj, CalcSym name, CalcVal v)
     switch (obj.kind) {
     case CV_WORK: return routine_run_work_set(m, obj.u.work, name, v);
     case CV_LOCAL: routine_run_local_set(obj.u.local, name, v); return RS_OK;
-    case CV_SCRATCH: return RS_OK;
+    case CV_SCRATCH:
+        /* a member of an automatic VEC2 (include/player.h:10-13) written outside the float reader: the vector
+         * would keep its old value, so the write is refused */
+        if (obj.u.scratch->cell) return rr_unknown("a write to an automatic VEC2 the run does not read: %s", name);
+        return RS_OK;
     case CV_OPAQUE: return rr_unknown("a write through an opaque pointer (%s->%s)", obj.u.opaque->label, name);
     case CV_EFWK:
         if (obj.u.efwk->ops && obj.u.efwk->ops->set) return obj.u.efwk->ops->set(m, obj.u.efwk, name, v);

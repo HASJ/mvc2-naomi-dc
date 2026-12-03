@@ -673,11 +673,16 @@ RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t f
         return rr_unknown("no animation %lld:%lld", (long long)grp, (long long)no);
     }
     if (frame != 0) {
-        if (frame < 0 || start_idx + frame >= (int64_t)m->data->rows.n) {
-            return rr_unknown("pl_char_set2 names a row outside the animation");
-        }
+        /* the frame counts rows from the animation's first (src/pl_char.c:55 cg_adrs + frame * sizeof( EF_CHAR_DATA ));
+         * one past its END_OF_DATA row is past the C array of its frames (data/char_17.c:2509-2514), whose memory after
+         * it the repository does not lay out */
+        if (frame < 0 || start_idx + frame >= (int64_t)m->data->rows.n)
+            return rr_unknown("a frame past the end of animation %lld:%lld: %lld", (long long)g, (long long)a,
+                              (long long)frame);
         for (int64_t k = start_idx; k < start_idx + frame; k++) {
-            if (m->data->rows.v[k].end & 0x80) return rr_unknown("pl_char_set2 names a row outside the animation");
+            if (m->data->rows.v[k].end & 0x80)
+                return rr_unknown("a frame past the end of animation %lld:%lld: %lld", (long long)g, (long long)a,
+                                  (long long)frame);
         }
     }
     rs.tick = m->tick;
@@ -994,6 +999,54 @@ static bool rr_lw_member(CalcVal v)
 {
     return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->owner && v.u.opaque->member &&
            !strcmp(v.u.opaque->label, "lw_member");
+}
+
+/* A pointer to an integer static of an effect file (src/shl12_00.c:7,177 tp = &shl12_00_time): *p reads and writes
+ * the static, at its declared width. */
+static bool rr_static_ref(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && v.u.opaque && v.u.opaque->statics && v.u.opaque->member &&
+           !strcmp(v.u.opaque->label, "static_ref");
+}
+
+/* &name of a file static declared `static Sint16 name = 20 ;` (or another integer type) in the effect file run now */
+static bool rr_static_ref_make(RrMachine *m, CalcMap *vars, const char *name, CalcVal *out)
+{
+    if (!m->preview || !m->fx || !m->fx->cur_file || !m->fx->cur_file->stripped || !m->statics ||
+        calc_map_get(vars, name, NULL) || !calc_map_get(m->statics, name, NULL))
+        return false;
+    StrBuf pat;
+    sb_init(&pat);
+    sb_printf(&pat, "^[ \\t]*static[ \\t]+([SU]int(?:8|16|32))[ \\t]+%s[ \\t]*(?:=[^;,]*)?;", name);
+    PyReMatch *dm = pyre_search(pyre_cached(pat.s, PYRE_M), m->fx->cur_file->stripped, 0, PYRE_END);
+    sb_free(&pat);
+    if (!dm) return false;
+    char *ty = pyre_m_group(dm, 1);
+    int bits = atoi(ty + 4);
+    bool uns = ty[0] == 'U';
+    free(ty);
+    pyre_match_free(dm);
+    RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("static_ref"));
+    o->member = calc_sym(name);
+    o->statics = m->statics;
+    o->width = ROUTINE_RUN_WIDTH(bits, !uns);
+    *out = routine_run_val_opaque(o);
+    return true;
+}
+
+static RrStatus rr_static_ref_get(const RrOpaque *o, CalcVal *out)
+{
+    if (!calc_map_get(o->statics, o->member, out) || out->kind != CV_INT)
+        return rr_unknown("a static the run does not hold: %s", o->member);
+    return RS_OK;
+}
+
+static RrStatus rr_static_ref_set(const RrOpaque *o, CalcVal v)
+{
+    if (v.kind == CV_INT)
+        v = calc_int(routine_run_wrap(v.u.i, routine_run_width_bits(o->width), routine_run_width_signed(o->width)));
+    calc_map_set(o->statics, o->member, v.kind == CV_INT ? v : calc_none());
+    return RS_OK;
 }
 
 static bool rr_field_view(CalcVal v)
@@ -1542,6 +1595,14 @@ static RrStatus rr_int_pointer(RrMachine *m, CalcVal base, int64_t delta, int bi
 {
     if (base.kind != CV_TBL) return rr_unknown("an integer pointer without a modeled array");
     const RrTbl *t = base.u.tbl;
+    RrTbl whole;
+    if (t->kind == 'i' && t->flat) {
+        /* a row of a table declared [A][B]: the pointer walks the A * B values (src/pls0e_00.c:117-120) */
+        unsigned w = t->flat->pointer_bits;
+        whole = (RrTbl){.kind = 'p', .int_rows = t->flat, .offset = t->flat_off,
+                        .bits = t->flat->pointer_unsigned ? -(int)w : (int)w};
+        t = &whole;
+    }
     if ((t->kind != 'i' && t->kind != 'p') || !t->int_rows || !t->int_rows->n)
         return rr_unknown("an integer pointer without a modeled array");
 #if SIZE_MAX > INT64_MAX
@@ -1634,6 +1695,23 @@ static RrStatus rr_iptr_assignment(RrMachine *m, CalcMap *vars, CalcSym name, Ca
             return rr_unknown("Lunch Rush piece pointer assigned outside its source binding");
         }
         if (v->kind == CV_TBL) return rr_int_pointer(m, *v, 0, (int)width.u.i, v);
+        /* &name of an integer static kept in a pointer of its own type (src/shl12_00.c:7,165,177) */
+        if (rr_static_ref(*v)) {
+            int64_t vw = v->u.opaque->width;
+            int bits = routine_run_width_bits(vw);
+            if ((routine_run_width_signed(vw) ? bits : -bits) != (int)width.u.i)
+                return rr_unknown("an integer pointer with an incompatible pointee type");
+            return RS_OK;
+        }
+        /* A field view kept in a pointer of its own element type: Uint16 *anim = PLS0D_00_ANIM( ew ), the macro
+         * ( ( Uint16 * )&( ew )->obj_flag ) (src/pls0d_00.c:8,38-39,96-98). *anim reads and writes the view. */
+        if (rr_field_view(*v)) {
+            int64_t vw = v->u.opaque->width;
+            int bits = routine_run_width_bits(vw);
+            if ((routine_run_width_signed(vw) ? bits : -bits) != (int)width.u.i)
+                return rr_unknown("an integer pointer with an incompatible pointee type");
+            return RS_OK;
+        }
         if (v->kind != CV_NONE && (v->kind != CV_INT || v->u.i != 0))
             return rr_unknown("an integer pointer assignment without a modeled array");
     }
@@ -1643,6 +1721,11 @@ static RrStatus rr_iptr_assignment(RrMachine *m, CalcMap *vars, CalcSym name, Ca
 static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
 {
     const RrTbl *tbl;
+    if (rr_static_ref(base)) {
+        if (idx.kind != CV_INT || idx.u.i != 0) return rr_unknown("an index past a static: %s", base.u.opaque->member);
+        return rr_static_ref_get(base.u.opaque, out);
+    }
+    if (rr_lw_ptr(base)) return rr_lw_ptr_load(m, base, idx, out); /* src/pls00_01.c:62-64 ofs_p[k] */
     if (routine_run_is_scratch(base)) {
         if (base.kind == CV_SCRATCH && base.u.scratch->vec_array[0]) {
             if (idx.kind != CV_INT || idx.u.i < 0 || idx.u.i >= 2)
@@ -1672,7 +1755,7 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
         return RS_OK;
     }
     if (tbl->kind == 'f') {
-        if (!tbl->fn_rows || idx.u.i < 0 || (uint64_t)idx.u.i >= tbl->fn_rows->n) return rr_unknown("a table index out of range");
+        if (!tbl->fn_rows || idx.u.i < 0 || (uint64_t)idx.u.i >= tbl->fn_rows->n) return rr_unknown("a table index out of range: %lld of a table of %zu", (long long)idx.u.i, tbl->fn_rows ? tbl->fn_rows->n : (size_t)0);
         *out = routine_run_val_fn(calc_sym(tbl->fn_rows->v[idx.u.i]));
         return RS_OK;
     } else if (tbl->kind == 'F') {
@@ -1684,7 +1767,7 @@ static RrStatus rr_index(RrMachine *m, CalcVal base, CalcVal idx, CalcVal *out)
         const CItem *item;
         CalcMap *empty;
         RrStatus st;
-        if (!tbl->int_rows || idx.u.i < 0 || (uint64_t)idx.u.i >= tbl->int_rows->n) return rr_unknown("a table index out of range");
+        if (!tbl->int_rows || idx.u.i < 0 || (uint64_t)idx.u.i >= tbl->int_rows->n) return rr_unknown("a table index out of range: %lld of a table of %zu", (long long)idx.u.i, tbl->int_rows ? tbl->int_rows->n : (size_t)0);
         item = &tbl->int_rows->items[idx.u.i];
         if (!item->text) {
             *out = make_int_tbl(m, item);
@@ -1810,6 +1893,16 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
             return routine_run_write(m, routine_run_val_local(routine_run_local_new(m->arena, obj.u.opaque->owner)),
                                      obj.u.opaque->member, v);
         if (rr_field_view(obj)) return rr_field_view_set(m, obj.u.opaque, 0, v);
+        if (rr_static_ref(obj)) return rr_static_ref_set(obj.u.opaque, v);
+    }
+    /* p[k] = v of a pointer to a member of a live effect's own area (src/pls00_01.c:51,87-88) */
+    if (m->preview && target->kind == RX_IDX && target->a->kind == RX_ID) {
+        if ((calc_map_get(vars, target->a->s, &obj) || (m->statics && calc_map_get(m->statics, target->a->s, &obj))) &&
+            rr_lw_ptr(obj)) {
+            CalcVal idx;
+            if ((st = routine_run_ev(m, target->b, vars, fn, &idx)) != RS_OK) return st;
+            return rr_lw_ptr_store(m, obj, idx, v);
+        }
     }
     if (m->preview && target->kind == RX_IDX && rr_view_base(target->a, vars)) {
         CalcVal idx;
@@ -1839,6 +1932,19 @@ static RrStatus rr_store(RrMachine *m, const RrExpr *target, CalcVal v, CalcMap 
         if ((st = routine_run_ev(m, target->b, vars, fn, &idx)) != RS_OK) return st;
         if (idx.kind != CV_INT) return rr_unknown("an index over a work's own area the run does not hold");
         return rr_own_view_set(m, obj, target->a->s, idx.u.i, v);
+    }
+    /* NAME( w ) = p of a pointer kept in a work field, `( *( T ** )&( w )->field )` (src/shl1c_06.c:16,342,429): the
+     * field holds an integer pointer of T, which the macro reads back (rrx_ops_lw_local). */
+    CalcSym slot_field;
+    int slot_type;
+    if (m->preview && target->kind == RX_CALL && target->a->kind == RX_ID && target->n == 1 &&
+        rr_slot_macro(m, target->a->s, &slot_field, &slot_type)) {
+        if ((st = routine_run_ev(m, target->items[0], vars, fn, &obj)) != RS_OK) return st;
+        if (obj.kind != CV_WORK) return rr_unknown("a pointer kept in a work the run does not hold: %s", target->a->s);
+        if (v.kind != CV_TBL) return rr_unknown("an integer pointer assignment without a modeled array");
+        if ((st = rr_int_pointer(m, v, 0, slot_type, &v)) != RS_OK) return st;
+        calc_map_set(obj.u.work->fields, slot_field, v);
+        return RS_OK;
     }
     if ((st = routine_run_key(m, target, vars, fn, &obj, &name)) != RS_OK) return st;
     return routine_run_write(m, obj, name, v);
@@ -2217,6 +2323,29 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             *out = make_int_tbl(m, flat);
             return RS_OK;
         }
+        if (m->preview && n->a->kind == RX_ID && iv.kind == CV_INT && base.kind == CV_TBL &&
+            base.u.tbl->kind == 'i' && m->int_tables) {
+            /* NAME[r] of a file table declared [A][B] with full rows: the row, which a pointer made from it may
+             * walk past (routine_run_effects.c rrx_preview_tables, src/pls0e_00.c:117-120) */
+            char key[160];
+            SmapVal fv, tv;
+            snprintf(key, sizeof key, "%s[]", n->a->s);
+            if (smap_get(m->int_tables, key, &fv) && smap_get(m->int_tables, n->a->s, &tv) &&
+                tv.p == base.u.tbl->int_rows && base.u.tbl->int_rows->n &&
+                iv.u.i >= 0 && (uint64_t)iv.u.i < base.u.tbl->int_rows->n) {
+                const CItem *fl = fv.p;
+                size_t rows = base.u.tbl->int_rows->n;
+                if ((st = rr_index(m, base, iv, out)) != RS_OK) return st;
+                if (out->kind == CV_TBL && out->u.tbl->kind == 'i' && fl->n % rows == 0) {
+                    RrTbl *row = calc_arena_alloc(m->arena, sizeof *row);
+                    *row = *out->u.tbl;
+                    row->flat = fl;
+                    row->flat_off = iv.u.i * (int64_t)(fl->n / rows);
+                    *out = routine_run_val_tbl(row);
+                }
+                return RS_OK;
+            }
+        }
         return rr_index(m, base, iv, out);
     }
     case RX_UN: {
@@ -2308,8 +2437,9 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             *out = v;
             return RS_OK;
         }
+        if (inner->kind == RX_ID && rr_static_ref_make(m, vars, inner->s, out)) return RS_OK; /* src/shl12_00.c:177 */
         if (inner->kind == RX_ID && calc_map_get(vars, inner->s, &v) && routine_run_is_scratch(v)) {
-            *out = v;
+            *out = rr_vec_cell_addr(m, vars, inner->s, v);
             return RS_OK;
         }
         if (m->preview_coil && inner->kind == RX_MEM && !strcmp(inner->s, "timer")) {
@@ -2389,6 +2519,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         if (m->preview && v.kind == CV_TBL && v.u.tbl->kind == 'p')
             return rr_index(m, v, calc_int(0), out);
         if (m->preview_coil && rr_coil_timer_deref(m, v, out)) return RS_OK; /* routine_run_coil.c */
+        if (rr_static_ref(v)) return rr_static_ref_get(v.u.opaque, out); /* src/shl12_00.c:178 *tp */
         if (rr_lw_member(v)) {
             RrLocal l = {v.u.opaque->owner};
             *out = routine_run_local_get(&l, v.u.opaque->member);
@@ -4492,13 +4623,15 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
             }
             calc_set_add(fset, nsym);
         }
-        if ((!strcmp(ty, "VEC3") || (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(ty,"SHL30_01_VEC2"))) && !has_star) {
+        if ((!strcmp(ty, "VEC3") || !strcmp(ty, "VEC2") || (m->preview && m->data->char_id == 0x30 && m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem,"shl30_01") && !strcmp(ty,"SHL30_01_VEC2"))) && !has_star) {
             RrScratch *scratch=routine_run_scratch_new(m->arena);
             /* A VEC3 local of a shot file is held by value, axis by axis (src/shl36_00.c:268,279-281 pos =
              * pl_w->target_w->pos, src/shl35_02.c:355-361): a plain one or a VEC3[2]. */
             bool shot_vec = m->preview && m->fx && m->fx->cur_file && !strcmp(ty,"VEC3") &&
                 (!strchr(part,'[') || strstr(part,"[2]"));
-            if (shot_vec || !strcmp(ty,"SHL30_01_VEC2") || (m->preview_throw_air && m->data->char_id==0x11 &&
+            /* an automatic VEC2 of effect code (include/player.h:10-13: Float x, y) is a vector whose members it
+             * writes before it reads them (src/shl1c_02.c:129-150, src/pls10_07.c:56-84) */
+            if (shot_vec || !strcmp(ty,"SHL30_01_VEC2") || (!strcmp(ty,"VEC2") && m->preview && m->fx && m->fx->cur_file && !strchr(part,'[')) || (m->preview_throw_air && m->data->char_id==0x11 &&
                 (!strcmp(m->cur_func,"jump_p_set") || !strcmp(m->cur_func,"nml_catch_init"))) ||
                 (m->preview && m->data->char_id==0x0c && !strcmp(m->cur_func,"pls0c_04_aim")) ||
                 (m->grav && (!strcmp(m->cur_func,"shl2c_03_start") || !strcmp(m->cur_func,"shl2c_03_hold"))) ||
@@ -4517,6 +4650,7 @@ static RrStatus rr_declare(RrMachine *m, const char *text, const PyReMatch *dm_o
                     }
                 } else {
                     scratch->vector=true;
+                    scratch->cell=!strcmp(ty,"VEC2");
                     for(int k=0;k<3;k++) scratch->xyz[k]=calc_none();
                 }
             }
@@ -5196,4 +5330,17 @@ static RrStatus rr_exec_node(RrMachine *m, const CtNode *n, CalcMap *vars, const
         routine_run_err.where_line = (int)n->line;
     }
     return st;
+}
+
+/* &name of an automatic VEC2 (src/pls10_07.c:56-58,77-84 ofs = &ofs_buf): the pointer holds one object that every
+ * write through it changes in place (routine_run_float_eval.c fe_store). Reads of the local's own name are unknown
+ * from then on: the run does not follow two names of one place. Any other value is its own address, as before. */
+CalcVal rr_vec_cell_addr(RrMachine *m, CalcMap *vars, CalcSym name, CalcVal v)
+{
+    if (v.kind != CV_SCRATCH || !v.u.scratch->cell || !v.u.scratch->vector || v.u.scratch->addressed) return v;
+    RrScratch *cell = routine_run_scratch_new(m->arena);
+    cell->vector = cell->cell = cell->addressed = true;
+    memcpy(cell->xyz, v.u.scratch->xyz, sizeof cell->xyz);
+    calc_map_set(vars, name, routine_run_val_scratch(routine_run_scratch_new(m->arena)));
+    return routine_run_val_scratch(cell);
 }

@@ -300,6 +300,8 @@ typedef struct RrScratch {
     bool vector; /* immutable preview VEC3 value, copied on assignment */
     CalcVal xyz[3];
     struct RrScratch *vec_array[2]; /* immutable bounded automatic VEC3[2] */
+    bool cell;      /* an automatic VEC2 of effect code (include/player.h:10-13) */
+    bool addressed; /* a cell whose address was taken: written in place, the one object every pointer to it holds */
 } RrScratch;
 /* The members of a struct a file casts a work's fields to (shl33_02.c SHL33_02_TRAIL: Sint16 x[4], y[4]): each at a byte
  * offset in the struct, of integer elements of that width. */
@@ -324,6 +326,7 @@ typedef struct RrOpaque {
     const struct RrLayout *lay, *own_lay; /* label "own_view": a struct of the file (lay) laid over the own area of a live
                                            * effect (owner is its own work, own_lay that area's struct, member the work field
                                            * both start at); a member is read through the own member at its byte offset */
+    CalcMap *statics; /* label "static_ref": the statics of the file whose integer static member it points at (width) */
 } RrOpaque; /* one per construction */
 typedef struct RrVsSys {
     RrMachine *m;
@@ -338,6 +341,8 @@ typedef struct RrTbl {
     int64_t offset;         /* 'p': element offset, including one past end */
     int bits;               /* 'p': positive signed / negative unsigned pointee width */
     RrWork *byte_owner;     /* 'b': exact fighter owning PL3A_LOCAL_W.piece_cnt */
+    const CItem *flat;      /* 'i': a row of a table declared [A][B] with full rows: the A * B values, and */
+    int64_t flat_off;       /* the row's first value among them (a pointer made from the row walks on) */
 } RrTbl;
 struct RrfTable; /* FL's FTable, opaque outside FL */
 typedef struct RrfRef {

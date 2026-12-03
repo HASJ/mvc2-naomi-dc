@@ -35,6 +35,8 @@ bool rr_pure_expr(const RrExpr *n);
 /* The text a branch reason names for an operand of && or ||: its own source text, or "left of &&" and the like
  * when the tree was built by the run. */
 const char *rr_logic_what(const RrExpr *n, bool left);
+/* &name of a local: an automatic VEC2 becomes a cell written in place through its pointers (routine_run_machine.c). */
+CalcVal rr_vec_cell_addr(RrMachine *m, CalcMap *vars, CalcSym name, CalcVal v);
 
 /* ---- routine_run_machine.c ---- */
 
@@ -80,6 +82,14 @@ RrStatus rr_own_view_member(RrMachine *m, CalcVal view, const char *name, CalcVa
 /* view->name[idx] (idx -1: view->name) read, and stored through the own members at its bytes. */
 RrStatus rr_own_view_elem(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal *out);
 RrStatus rr_own_view_set(RrMachine *m, CalcVal view, const char *name, int64_t idx, CalcVal v);
+/* v is a pointer to a member of a live effect's own area (RX_ADDR of &lw->member makes it). */
+bool rr_lw_ptr(CalcVal v);
+/* p[k] of such a pointer, read and stored: the own member k elements past p's member in the file's struct layout. */
+RrStatus rr_lw_ptr_load(RrMachine *m, CalcVal p, CalcVal idx, CalcVal *out);
+RrStatus rr_lw_ptr_store(RrMachine *m, CalcVal p, CalcVal idx, CalcVal v);
+/* NAME is a macro `( *( T ** )&( w )->field )` of the effect file run now, T an integer type: its field and T's bits
+ * (negative when unsigned). */
+bool rr_slot_macro(const RrMachine *m, CalcSym name, CalcSym *field, int *type);
 /* routine_run_machine.c: e is a variable holding an own_view, or an upper-case macro call that makes one; *view is it. */
 bool rr_own_view_base(RrMachine *m, const RrExpr *e, CalcMap *vars, const CFunc *fn, CalcVal *view);
 

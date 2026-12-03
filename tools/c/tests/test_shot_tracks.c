@@ -746,12 +746,88 @@ static void test_floats_g4(void)
     rows_close(&r);
 }
 
+/* Rowan, group 2: integer pointers and arrays. A field view kept in a pointer of its type (src/pls0d_00.c:8,38-39); a
+ * pointer walking the rows of an [A][B] table (src/pls0e_00.c:14-20,117-120); an automatic VEC2 whose address a
+ * routine takes (src/pls10_07.c:56-58,77-84); a pointer kept in a work field (src/shl1c_06.c:16,342,424-429); a Float
+ * pointer to a member of an effect's own area (src/pls00_01.c:13,51,62-64,87-88); a Float argument of pl_char_set
+ * (src/shl20_00.c:377-379, src/shl35_04.c:1026,1052); a character header a file of another character includes
+ * (src/pls1c_04.c:6,83). */
+static void test_int_pointers_0d(const StRows *g)
+{
+    static const char *const ip[] = {"integer pointer", NULL};
+    test_followed(g, "Specials", "Gamma Charge (LK)", "pls0d_00", ip);
+}
+static void test_int_pointers_0e(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Venom Fang (LP)", "pls0e_00", "moved outside its array");
+}
+static void test_int_pointers_10(const StRows *g)
+{
+    /* the shot draws nothing (no animation row), so it is checked by its end reasons */
+    test_not_lost_on(g, "Normals", "Stand HK", "pls10_07", "VEC2");
+    test_not_lost_on(g, "Normals", "Stand HK", "pls10_07", "trailing tokens");
+}
+static void test_int_pointers_1c(const StRows *g)
+{
+    static const char *const seq[] = {"assignment target", "SHL1C_06_SEQ", NULL};
+    test_followed(g, "Hypers", "Hyper Mega Man", "shl1c_06", seq);
+}
+static void test_int_pointers_00(const StRows *g)
+{
+    static const char *const ofs[] = {"assignment target", "not a number", NULL};
+    test_followed(g, "Hypers", "Shinkuu Hadouken", "pls00_01", ofs);
+}
+static void test_float_anim_20(const StRows *g)
+{
+    static const char *const an[] = {"animation", NULL};
+    test_followed(g, "Specials", "Sand Splash (LK)", "shl20_00", an);
+    test_followed_end(g, "Hypers", "Super Sand Splash", "shl20_00", RR_SHOT_LEFT_SCREEN, an);
+}
+static void test_float_anim_35(const StRows *g)
+{
+    test_not_lost_on(g, "Normals", "Jump HK", "shl35_04", "an argument the run does not hold: animation");
+}
+static void test_other_header_1d(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "a name the run does not know");
+}
+/* What stays lost names the exact thing: the frame past pl17_grp27_17's three (data/char_17.c:2510-2514), and a file
+ * static whose value earlier play may have changed (src/shl12_00.c:7,177). */
+static void test_stays_lost_17(const StRows *g)
+{
+    test_lost_names(g, "Specials", "Viper Beam (LP)", "pls17_00", "a frame past the end of animation 27:17: 3");
+}
+static void test_stays_lost_12(const StRows *g)
+{
+    test_lost_names(g, "Hypers", "Plasma Field", "shl12_00", "a static the run does not hold: shl12_00_time");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
     if (rows_open(&p2, 0x16)) test_vec3_16(&p2);
     rows_close(&p2);
     test_vec3_35_36_38();
+    if (rows_open(&p2, 0x0d)) test_int_pointers_0d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0e)) test_int_pointers_0e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x10)) test_int_pointers_10(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_int_pointers_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x00)) test_int_pointers_00(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x20)) test_float_anim_20(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x35)) test_float_anim_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_other_header_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_stays_lost_17(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x12)) test_stays_lost_12(&p2);
+    rows_close(&p2);
     if (rows_open(&p2, 0x04)) test_logic_operand_04(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1c)) test_clock_look_1c(&p2);
