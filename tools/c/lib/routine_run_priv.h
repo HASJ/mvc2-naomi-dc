@@ -15,6 +15,10 @@ const StrMap *rr_header_types(const char *name);
 /* routine_run_round.c: called with the round-start fight camera, before the first tick: the fighter's fields and tlocal
  * members of the round-start table that the run does not hold yet are given their round-start values. */
 void rr_round_start_setup(RrMachine *m);
+/* routine_run_round.c: whether an entry of the round-start table for name (a tlocal member when local, else a field)
+ * is used for the run's character, with its round-start value in *value. Such a value changes after the move's end only
+ * on the player's next input (each entry's comment). */
+bool rr_round_kept(const RrMachine *m, bool local, const char *name, int64_t *value);
 PyRe *rr_member_re(void);
 PyRe *rr_ident_call_re(void); /* _IDENT_CALL_RE */
 /* _reach(funcs, name, memo): memo is name -> CalcSet * (owned by the memo; free them with rr_reach_memo_free). */

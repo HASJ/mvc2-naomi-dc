@@ -145,6 +145,29 @@ static const RrRoundEntry rr_round_table[] = {
     {false, 0x0a, "tlocal[17]", 0, {NULL, NULL}, true, false},
     {false, 0x0a, "tlocal[18]", 0, {NULL, NULL}, true, false},
     {false, 0x0a, "tlocal[19]", 0, {NULL, NULL}, true, false},
+    /* pl_w->jump_dir (include/pl_work.h) is -1 when the fighter first stands: appear_wait's pl_act_set( N_STAND )
+     * (src/pl_main.c:211) runs act_stand, which writes -1 (src/pl_act.c:1328). Of the common code only actions write it
+     * otherwise, each on the player's input or a hit: the walk (src/pl_act.c:1360, src/pl_main.c:472-475, by the stick
+     * held back or forward; a walk that ends with the stick released stands again, :506-507, and act_stand writes -1),
+     * the jumps (src/pl_act.c:351,1381-1383,1554-1560), the dashes (:1464,1500,1510), the escape (:1734), jump_ret_set
+     * (:134), the throw, get-up, fall and change actions (src/pl_main.c:443,826,1194,1448), the damage actions
+     * (src/pl_dm.c) and the computer's scripts (src/em_script.c, cpu_flag only). The scan checks the character's own
+     * code. So it is false when the move's command is finished from a walk (a charge's held back walks back:
+     * act_walk's pl_cmd_atck_ck starts the special with jump_dir 1, src/pl_main.c:489) or from any other of those
+     * actions; the preview gives the command's directions no frames (in line with the stand at the move's start,
+     * routine_run_tail.c start_stance), so this is one version of the game's. An air special's preview starts from a
+     * neutral normal jump (the user's ruling), whose act_jump writes -1 as well (src/pl_act.c:1381); a run that gives
+     * the jump's own value keeps it. Read by pl_land_set's pose (src/pl_act.c:1116-1119) after Smile & Missile's hop
+     * (shl1f_01_move, src/shl1f_01.c:122) and by jump_ret_set's (src/pl_act.c:131-133) after Moonsault Slash
+     * (shl21_00_follow_move, src/shl21_00.c:192). After the move's end only the player's next action changes it. */
+    {false, -1, "jump_dir", -1, {NULL, NULL}, false, false},
+    /* PL11_LOCAL_W.charge_flag (include/pl11_def.h:58) is 0 by tlocal_clear (src/pl_sub.c:408,433-436), and a tag-in's
+     * pl11_tlocal_init clears it too (src/s_pl11.c:3428-3434). Only stars_ck sets it, on the player's Stars command
+     * with the button held (src/s_pl11.c:200-226, from pl11_com_ck, :127); every other write is 0 (src/s_pl11.c:211,
+     * 255,272,288,373), and no other file writes Jill's (pls11_00.c:882 only reads it). Read by pl11_main, which
+     * returns at once while it is 0 (src/s_pl11.c:365), and by pls11_00 (src/pls11_00.c:882). After the move's end only
+     * the player's Stars command changes it. */
+    {true, 0x11, "charge_flag", 0, {NULL, NULL}, false, false},
     /* An assist's partner. Round start sets the work of every member of the team, not the point's only (pl_init's loop
      * over j, src/pl_sub.c:168-181 -> pl_work_set -> pl_work_init's tlocal_clear, :408). The call-in writes none of the
      * partner's tlocal (change_delay, src/pl_team.c:952-989; act_change_assist, src/pl_main.c:1652-1696, and its
@@ -367,6 +390,20 @@ static bool rr_round_applies(const RrRoundEntry *e, const RrMachine *m, const Ca
     return e->by_hand || !(rr_round_changes(written, consts, e->name, e->value) ||
                            rr_round_changes(written, consts, e->also[0], e->value) ||
                            rr_round_changes(written, consts, e->also[1], e->value));
+}
+
+bool rr_round_kept(const RrMachine *m, bool local, const char *name, int64_t *value)
+{
+    const CalcSet *consts = NULL;
+    const CalcSet *written = rr_round_written(m->funcs, m->main, m->data->char_id, &consts);
+    if (!written) return false;
+    for (size_t i = 0; i < sizeof rr_round_table / sizeof rr_round_table[0]; i++) {
+        const RrRoundEntry *e = &rr_round_table[i];
+        if (e->local != local || strcmp(e->name, name) || !rr_round_applies(e, m, written, consts)) continue;
+        *value = e->value;
+        return true;
+    }
+    return false;
 }
 
 void rr_round_start_setup(RrMachine *m)

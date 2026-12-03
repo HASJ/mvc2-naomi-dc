@@ -955,11 +955,12 @@ static void test_tail_stand_up_35(const StRows *g)
     test_followed(g, "Normals", "Stand HP", "shl35_04", tail_gone);
     test_all_freed(g, "Normals", "Crouch HP", "shl35_04", 6);
 }
-/* A move started on the ground in a stance the run does not tell (stand or crouch: the player's input before it)
- * ends in N_STAND or N_STAND_UP (src/pl_act.c:65-68,84): a shot that reads act_st is lost, and the reason says so. */
+/* A move started on the ground whose own code never writes the stance ends in N_STAND, since the preview's fighter
+ * stands when the move begins (start_stance, routine_run_tail.c; src/pl_act.c:84): Special Weapon Change's picture,
+ * which reads act_st (src/pls1c_04.c:82), is followed. */
 static void test_tail_either_1c(const StRows *g)
 {
-    test_lost_names(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "N_STAND or N_STAND_UP");
+    test_all_freed(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", 1);
 }
 /* The fighter after an air end call (routine_run_tail.c): pl_jump_ret2's N_JUMP_AIR with jump_ret_set's pose Char_Jump
  * 9, 10 or 11 (src/pl_act.c:99-137), then the fall of pl_jump_move until pl_land_ck lands it (src/pl_sub.c:896-897,
@@ -982,12 +983,13 @@ static void test_tail_air_35(const StRows *g)
 {
     test_all_freed(g, "Normals", "Jump MP", "shl35_04", 1);
 }
-/* What the air tail does not hold is lost with its cause: Moonsault Slash ends in pl_jump_ret2, whose jump_ret_set
- * picks the pose by jump_dir, the direction of the jump before the move, which the player's stick picks
- * (src/pl_act.c:131-133,1380-1383). (Beat Plane and Guile's air Somersault Kick are followed now: test_briar_*.) */
+/* Moonsault Slash ends in pl_jump_ret2, whose jump_ret_set picks the pose by jump_dir (src/pl_act.c:131-133): the
+ * round-start -1 (routine_run_round.c), which the preview's neutral jump writes too (src/pl_act.c:1381), gives
+ * Char_Jump 9, and the shot that compares the pose (src/shl21_00.c:192) is followed. (Beat Plane and Guile's air
+ * Somersault Kick: test_briar_*.) */
 static void test_tail_air_lost_21(const StRows *g)
 {
-    test_lost_names(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "jump_ret_set's pose depends on jump_dir");
+    test_not_lost_on(g, "Specials", "Moonsault Slash (HK)", "shl21_00", "jump_dir");
 }
 
 /* Briar: the fighter after an air end call. At least min_n tracks of the stem end with want_end, and none is lost on
@@ -1328,6 +1330,42 @@ static void test_ivy_still_rival_hit_stop_35(const StRows *g)
     test_not_lost_on(g, "Hypers", "Armageddon", "shl35_02", "em_w->hit_stop");
     test_all_freed(g, "Hypers", "Armageddon", "shl35_02", 17);
 }
+/* Moss. The preview's fighter stands when the move begins (start_stance, routine_run_tail.c: round start's act_stand,
+ * src/pl_main.c:211, src/pl_act.c:1327): pl_stand_ret goes to N_STAND (src/pl_act.c:84) and pl_turn_ck to N_TURN
+ * (:562). Charging Star's shots compare the pose (src/pls0b_00.c:499,598), Hyper Roll's read act_st
+ * (src/pls1c_07.c:135,279,427). */
+static void test_moss_stance_0b(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Charging Star (LK)", "pls0b_00", RR_SHOT_FREED, 4, "");
+    test_briar_ends(g, "Specials", "Charging Star (HK)", "pls0b_00", RR_SHOT_FREED, 4, "");
+}
+static void test_moss_stance_1d(const StRows *g)
+{
+    test_briar_ends(g, "Hypers", "Hyper Roll", "pls1c_07", RR_SHOT_FREED, 3, "");
+}
+/* Captain Commando's act_stand pose is char_rnd_tbl_3[cg_type != 0][Rnd() & 3] (src/s_pl38.c:2180-2190): with the
+ * preview's fixed Rnd() it is Char_Stand 16 or 19, and Captain Corridor's mark, which frees itself when the pose
+ * changes (src/shl38_00.c:332), is freed. */
+static void test_moss_rnd_pose_38(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Captain Corridor (LP)", "shl38_00", RR_SHOT_FREED, 1, "Rnd()");
+    test_briar_ends(g, "Assists", "Captain Corridor (H)", "shl38_00", RR_SHOT_FREED, 1, "Rnd()");
+}
+/* jump_dir is -1 from round start's act_stand (src/pl_act.c:1328; routine_run_round.c): Smile & Missile's landing
+ * pose (pl_land_set, src/pl_act.c:1116-1119) is Char_Jump 3, its shl1f_01 (src/shl1f_01.c:122) and the pls1f_00 that
+ * waits on it (src/pls1f_00.c:368) are followed. */
+static void test_moss_jump_dir_1f(const StRows *g)
+{
+    test_briar_ends(g, "Specials", "Smile & Missile (HP)", "shl1f_01", RR_SHOT_FREED, 1, "");
+    test_not_lost_on(g, "Specials", "Smile & Missile (HP)", "pls1f_00", "routine_0 < 2");
+}
+/* Jill's charge_flag is 0 from round start and only her Stars command sets it (src/s_pl11.c:221-222;
+ * routine_run_round.c), so pl11_main returns at once (src/s_pl11.c:365) and writes no routine_1: both of Zombie
+ * Escape (LK)'s tracks (src/shl11_01.c:164,604) are freed. */
+static void test_moss_charge_flag_11(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Zombie Escape (LK)", "shl11_01", 2);
+}
 
 void suite_shot_tracks(void)
 {
@@ -1606,5 +1644,15 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x28)) test_ivy_local_rows_28(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_ivy_still_rival_hit_stop_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0b)) test_moss_stance_0b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_moss_stance_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_moss_rnd_pose_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1f)) test_moss_jump_dir_1f(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x11)) test_moss_charge_flag_11(&p2);
     rows_close(&p2);
 }
