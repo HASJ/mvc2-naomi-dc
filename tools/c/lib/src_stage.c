@@ -179,9 +179,8 @@ StrList src_stage_stage_files(int64_t char_id)
 /* ---- the mirror folders ---- */
 
 /* The name of the mirrors and the trash of this code. The guard (below) is what tells a live one; a folder of a build that has no
- * guard keeps the old prefix, "mvc2_src_pl", which the sweep treats with care. */
+ * guard keeps the old prefix, "mvc2_src_pl", which the sweep never touches. */
 #define MIRROR_PREFIX "mvc2_src_g_"
-#define LEGACY_FLOOR_MS (7ULL * 24 * 3600 * 1000) /* the least age of a folder of the older prefix that the sweep takes */
 
 static char *temp_dir;
 
@@ -410,19 +409,11 @@ static size_t sweep_pattern(const char *dir, const char *pattern, ULONGLONG min_
 
 size_t src_stage_sweep(const char *dir, unsigned min_age_ms)
 {
-    ULONGLONG uptime = GetTickCount64();
-    /* the folders of this code: mirrors and trash, which a live process guards */
-    size_t n = sweep_pattern(dir, MIRROR_PREFIX "*", min_age_ms);
-    /* the folders of builds that did not guard theirs (and of the retired Python editor) cannot be told from a live one by a
-     * handle: only those at least as old as the time since the last restart (GetTickCount64 also counts hibernation, which a
-     * Shut down with Fast Startup is) and at least LEGACY_FLOOR_MS old are taken. The floor covers a wall clock that jumped
-     * forward after the boot (that makes a live folder look older than the uptime); no editor of those builds runs for a week
-     * on one mirror that nothing touches. */
-    {
-        ULONGLONG age = uptime > min_age_ms ? uptime : min_age_ms;
-        n += sweep_pattern(dir, "mvc2_src_pl*", age > LEGACY_FLOOR_MS ? age : LEGACY_FLOOR_MS);
-    }
-    return n;
+    /* Only the folders of this code (mirrors and trash, named MIRROR_PREFIX, which a live process guards with a handle) are
+     * swept. The unguarded mvc2_src_pl* folders of older builds and of the retired Python editor are never touched: their
+     * owner holds no handle and writes no lock, so nothing proves it is gone, and an age by the wall clock cannot, because a
+     * clock that jumps forward makes a live editor's unsaved mirror look as old as any limit. */
+    return sweep_pattern(dir, MIRROR_PREFIX "*", min_age_ms);
 }
 
 static DWORD WINAPI sweep_thread(LPVOID arg)

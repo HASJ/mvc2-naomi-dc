@@ -713,7 +713,7 @@ static void test_a_parked_stage_is_used_again_only_while_current(void)
 
 /* The sweep removes the mirrors and trash no live stage owns, never a stage's own mirror, and leaves other folders and young
  * ones alone; a closed stage's folder is renamed away at once and removed by the worker. A folder of the older prefix
- * (mvc2_src_pl*, no guard) is taken only when it is older than the uptime and than 7 days. */
+ * (mvc2_src_pl*, no guard) is never taken, new or dated 1981. */
 static void test_the_sweep_removes_orphans_and_spares_live_mirrors(void)
 {
     char *dir = fresh_dir("sweep"), *orphan = backup_git_path_join(dir, "mvc2_src_g_pl05_orphan01");
@@ -737,32 +737,13 @@ static void test_the_sweep_removes_orphans_and_spares_live_mirrors(void)
     CHECK(util_file_exists(live.mirror) && src_stage_reuse(&live));
     CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
     {
-        /* the older prefix: a young folder stays, a mid-age folder (older than uptime when uptime < 6 days, younger than 7 days)
-         * stays, and one dated 1981 (older than the uptime and the 7 days) goes */
+        /* the older prefix, which no handle guards: a fresh folder stays, and so does one dated 1981 (a wall clock that jumps
+         * forward can make a live editor's mirror look that old) */
         char *old = backup_git_path_join(dir, "mvc2_src_pl07_abcdefgh"), *oldfile = backup_git_path_join(old, "x.txt");
-        FILETIME now_ft, mid_ft;
-        ULARGE_INTEGER u_now;
-        ULONGLONG up = GetTickCount64();
-        ULONGLONG mid_age_ms = up < 6ULL * 24 * 3600 * 1000 ? up + 60000ULL : 2ULL * 24 * 3600 * 1000;
         FILETIME ancient = {0, 0x01A00000}; /* the year 1981: well before any boot */
         HANDLE h;
         CHECK(util_mkdirs(old));
         put_bytes(oldfile, "y", 1);
-        CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
-        CHECK(util_file_exists(old));
-        GetSystemTimeAsFileTime(&now_ft);
-        u_now.LowPart = now_ft.dwLowDateTime;
-        u_now.HighPart = now_ft.dwHighDateTime;
-        u_now.QuadPart -= mid_age_ms * 10000ULL;
-        mid_ft.dwLowDateTime = u_now.LowPart;
-        mid_ft.dwHighDateTime = u_now.HighPart;
-        h = CreateFileA(old, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
-                        FILE_FLAG_BACKUP_SEMANTICS, NULL);
-        CHECK(h != INVALID_HANDLE_VALUE);
-        if (h != INVALID_HANDLE_VALUE) {
-            CHECK(SetFileTime(h, &mid_ft, NULL, NULL));
-            CloseHandle(h);
-        }
         CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
         CHECK(util_file_exists(old));
         h = CreateFileA(old, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
@@ -772,8 +753,9 @@ static void test_the_sweep_removes_orphans_and_spares_live_mirrors(void)
             CHECK(SetFileTime(h, &ancient, NULL, NULL));
             CloseHandle(h);
         }
-        CHECK_INT_EQ(src_stage_sweep(dir, 0), 1);
-        CHECK(!util_file_exists(old));
+        CHECK_INT_EQ(src_stage_sweep(dir, 0), 0);
+        CHECK(util_file_exists(old) && util_file_exists(oldfile));
+        rm_tree(old);
         free(old);
         free(oldfile);
     }
