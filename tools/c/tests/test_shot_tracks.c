@@ -1043,6 +1043,30 @@ static void test_briar_hit_stop_1c(const StRows *g)
     test_briar_ends(g, "Hypers", "Beat Plane", "pls1c_07", RR_SHOT_FREED, 1, "pos.x");
     test_briar_ends(g, "Normals", "Jump HP", "shl1c_00", RR_SHOT_FREED, 1, "pos.x");
 }
+/* Elm 1: ef_char_set over an animation of full CHAR_DATA rows reads the first eight bytes of its first row and clears
+ * the three words after them (src/pl_char.c:17-40): Cable's after-images set pl17_effect_03 and _08 (src/pls17_00.c:71,
+ * src/pls17_01.c:74, data/char_17.c:1772-1782) and step them with pl_char_move, and are followed to their free. */
+static void test_elm_full_rows_17(const StRows *g)
+{
+    static const char *const ef[] = {"no short effect row", NULL};
+    test_followed(g, "Specials", "Viper Beam (LP)", "pls17_00", ef);
+    test_followed(g, "Specials", "Viper Beam (HP)", "pls17_00", ef);
+    test_followed(g, "Hypers", "Hyper Viper Beam", "pls17_01", ef);
+}
+/* Elm 2: p->part[0] of a Sint8 part[2][4] member is the member's address, not a read (src/shl0b_01.c:213,
+ * include/pl0b_def.h:69); the shield's parts now stop where the skipped shl0b_00_frame_set leaves the shield's
+ * disp_flag unknown (src/shl0b_00.c:1062-1077, src/shl0b_01.c:122). */
+static void test_elm_member_array_0b(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_01", "a field of a pointer the run does not hold: part");
+    test_lost_names(g, "Specials", "Shield Slash (LP)", "shl0b_01", "!sw->disp_flag");
+}
+/* Elm 3: CHAR_ANIM_COPY copies cg_prm to cg_rival (include/pl_work.h:646-650): Zombie Escape's stand-in for the
+ * zombie's hit boxes (src/shl11_01.c:609) shows the zombie's frame until the zombie is lost. */
+static void test_elm_anim_copy_11(const StRows *g)
+{
+    test_not_lost_on(g, "Specials", "Zombie Escape (LK)", "shl11_01", "CHAR_ANIM_COPY");
+}
 
 void suite_shot_tracks(void)
 {
@@ -1236,5 +1260,11 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2a)) test_briar_hail_2a(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1c)) test_briar_hit_stop_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_elm_full_rows_17(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0b)) test_elm_member_array_0b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x11)) test_elm_anim_copy_11(&p2);
     rows_close(&p2);
 }

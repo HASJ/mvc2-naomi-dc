@@ -17,6 +17,7 @@
 #include "routine_run_grav.h"
 #include "char_props.h"
 #include "routine_run_coil.h"
+#include "input_log.h"
 
 /* ---- small helpers ---- */
 
@@ -2006,6 +2007,95 @@ static bool rr_own_area_cast(const RrxFile *f, const CalcSym *words, size_t nwor
     return ok;
 }
 
+/* The `typedef struct ... { BODY } NAME ;` body of NAME in the comment-stripped text, malloc'ed; NULL when it is not there. */
+static char *rr_struct_body(const char *text, const char *name)
+{
+    StrBuf pat;
+    char *esc = pyre_escape(name), *body = NULL;
+    sb_init(&pat);
+    sb_printf(&pat, "typedef\\s+struct\\s*\\w*\\s*\\{([^}]*)\\}\\s*%s\\s*;", esc);
+    PyReMatch *dm = text ? pyre_search(pyre_cached(pat.s, 0), text, 0, PYRE_END) : NULL;
+    if (dm) body = pyre_m_group(dm, 1);
+    pyre_match_free(dm);
+    sb_free(&pat);
+    free(esc);
+    return body;
+}
+
+/* How many dimensions the array member MEMBER has in the struct that the pointer VAR of FN points to: VAR is declared
+ * `T *VAR` in FN (a single star), T is a `typedef struct` of the file or of a header the file includes by name, and
+ * MEMBER is declared there as `MEMBER[A][B]...` (not an array of pointers). 0 otherwise. src/shl0b_01.c:205,213
+ * `SHL0B_00_FRAME *fr` and `fr->part[0]`, with include/pl0b_def.h:64-70 `Sint8 part[2][4]`. Cached for the process. */
+static int rr_member_array_dims(const RrxFile *f, const CFunc *fn, const char *var, const char *member)
+{
+    static StrMap cache;
+    static bool init;
+    SmapVal sv;
+    StrBuf key, pat, text;
+    int dims = 0;
+    if (!f || !f->stripped || !fn || !var || !member) return 0;
+    if (!init) {
+        smap_init(&cache);
+        init = true;
+    }
+    sb_init(&key);
+    sb_printf(&key, "%s:%s:%s:%s", f->stem, fn->name, var, member);
+    if (smap_get(&cache, key.s, &sv)) {
+        sb_free(&key);
+        return (int)sv.i;
+    }
+    sb_init(&text);
+    if (fn->head) sb_printf(&text, "%s\n", fn->head);
+    for (size_t i = 0; i < fn->lines.n; i++) sb_printf(&text, "%s\n", fn->lines.v[i].text);
+    char *evar = pyre_escape(var), *emem = pyre_escape(member);
+    sb_init(&pat);
+    sb_printf(&pat, "\\b([A-Za-z_]\\w*)\\s*\\*\\s*%s\\b", evar);
+    PyReFindall decl = pyre_findall(pyre_cached(pat.s, 0), text.s, 0, PYRE_END);
+    sb_free(&pat);
+    /* one declaration of VAR as a pointer, of a type that is not a keyword of the code around it */
+    if (decl.n == 1 && strcmp(decl.v[0], "return") && strcmp(decl.v[0], "sizeof")) {
+        char *body = rr_struct_body(f->stripped, decl.v[0]);
+        if (!body) {
+            PyReFindall inc = pyre_findall(pyre_cached("#\\s*include\\s*\"([\\w.]+)\"", 0), f->stripped, 0, PYRE_END);
+            for (size_t i = 0; !body && i < inc.n; i++) {
+                char rel[128];
+                snprintf(rel, sizeof rel, "include/%s", inc.v[i]);
+                char *path = util_path_join(calc_root(), rel);
+                char *raw = util_read_text(path);
+                free(path);
+                if (!raw) continue;
+                input_log_note_join(calc_root(), rel);
+                char *hs = csrc_strip_comments(raw);
+                free(raw);
+                body = rr_struct_body(hs, decl.v[0]);
+                free(hs);
+            }
+            pyre_findall_free(&inc);
+        }
+        if (body) {
+            StrBuf b;
+            sb_init(&b);
+            sb_printf(&b, ";%s", body);
+            sb_init(&pat);
+            sb_printf(&pat, "(\\S)\\s*\\b%s\\s*((?:\\[[^\\]]*\\]\\s*)+)[;,]", emem);
+            PyReFindall mm = pyre_findall(pyre_cached(pat.s, 0), b.s, 0, PYRE_END);
+            sb_free(&pat);
+            if (mm.n == 1 && strcmp(mm.v[0], "*"))
+                for (const char *c = mm.v[1]; *c; c++) dims += *c == '[';
+            pyre_findall_free(&mm);
+            sb_free(&b);
+            free(body);
+        }
+    }
+    pyre_findall_free(&decl);
+    free(evar);
+    free(emem);
+    sb_free(&text);
+    smap_set(&cache, key.s, smap_val_i(dims));
+    sb_free(&key);
+    return dims;
+}
+
 bool rr_own_view_base(RrMachine *m, const RrExpr *e, CalcMap *vars, const CFunc *fn, CalcVal *view)
 {
     if (!m->preview || !e) return false;
@@ -2306,7 +2396,25 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
                 (st = routine_run_ev(m, n->b, vars, fn, &iv)) != RS_OK) return st;
             return rr_index(m, base, iv, out);
         }
-        while (inner->kind == RX_IDX) inner = inner->a;
+        int subs = 0;
+        while (inner->kind == RX_IDX) {
+            inner = inner->a;
+            subs++;
+        }
+        /* p->member[i] with member an array of more dimensions than the subscripts is an array, which C turns into its
+         * address: nothing is read (src/shl0b_01.c:213 `part = fr->part[0]`, Sint8 part[2][4] at include/pl0b_def.h:69).
+         * Over a pointer the run does not hold, that address is a pointer the run does not hold either; a read through
+         * it stays lost where it happens. */
+        if (m->preview && inner->kind == RX_MEM && inner->a && inner->a->kind == RX_ID && m->fx && m->fx->cur_file &&
+            subs < rr_member_array_dims(m->fx->cur_file, fn, inner->a->s, inner->s)) {
+            CalcVal p;
+            if ((st = routine_run_ev(m, inner->a, vars, fn, &p)) != RS_OK) return st;
+            if (!(routine_run_is_work(p) || p.kind == CV_LOCAL || routine_run_is_vssys(p) || routine_run_is_scratch(p) ||
+                  rr_struct_view(p) || rr_own_view(p) || rr_field_view(p))) {
+                *out = calc_none();
+                return RS_OK;
+            }
+        }
         if (inner->kind == RX_MEM) {
             CalcVal obj;
             CalcSym name;
@@ -3565,11 +3673,25 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             int64_t grp = args[1].u.i & 255, no = args[2].u.i & 255;
             if (!frame_data_map_get(&m->data->start,frame_data_ga_key(grp,no),&idx) ||
                 idx < 0 || (uint64_t)idx >= m->data->rows.n ||
-                (uint64_t)frame >= m->data->rows.n-(uint64_t)idx || !m->data->rows.v[idx+frame].is_ef)
+                (uint64_t)frame >= m->data->rows.n-(uint64_t)idx)
+                return rr_unknown("%s of %lld:%lld, which has no short effect row", name, (long long)grp, (long long)no);
+            /* An animation of full CHAR_DATA rows (data/char_17.c:1772-1782 pl17_effect_03, set by src/pls17_00.c:71
+             * ef_char_set( ew, 23, 3 ) and stepped by pl_char_move at src/pls17_00.c:86): the short record is the first
+             * eight bytes of the row (include/char_tbl.h:31-38), and ef_char_set clears the three words after it
+             * (src/pl_char.c:26-29: cg_prio to cg_flag1, cg_se to cg_flag2, cg_rival and the frame box). It stays on
+             * that row when its counter is not 0; otherwise it would step eight bytes into the row, and a frame of
+             * ef_char_set2 would land inside a row too. */
+            bool full = !m->data->rows.v[idx+frame].is_ef;
+            if (full && (frame != 0 || (m->data->rows.v[idx].ctr & 255) == 0))
                 return rr_unknown("%s of %lld:%lld, which has no short effect row", name, (long long)grp, (long long)no);
             size_t saved = m->states.n;
             RrStatus st = rr_char_set(m,ew,grp,no,frame);
             m->states.n = saved;
+            if (st == RS_OK && full) {
+                calc_map_set(ew->fields, calc_sym("cg_flag1"), calc_int(0));
+                calc_map_set(ew->fields, calc_sym("cg_atck_flag"), calc_int(0));
+                calc_map_set(ew->fields, calc_sym("cg_rival"), calc_int(0));
+            }
             *out = calc_none();
             return st;
         }
@@ -3795,6 +3917,22 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         (!strcmp(m->entry,"sp_slash") || (m->preview_assist && !strcmp(m->entry,"pl0b_sp_atck")))) {
         /* Held shield positioning is display-only in Slash. The actual
          * throw_init resets position, direction, animation and attack data. */
+        /* The shield's parts read what the skipped call writes: its disp_flag and its animation group (read at
+         * src/shl0b_01.c:122,126). With the fighter's cg_rival 0 the call only hides the shield and forgets its frame
+         * (src/shl0b_00.c:1062-1066); otherwise it shows it, turns its animation to group 26 and checks the screen
+         * (src/shl0b_00.c:1067-1077,1088), which the run does not follow: those stay values the run does not hold
+         * until the shield sets them again. */
+        CalcVal rival = calc_none(), master = routine_run_work_get(args[0].u.work, calc_sym("master_w"));
+        RrStatus st;
+        if (routine_run_is_work(master) &&
+            (st = routine_run_read(m, master, calc_sym("cg_rival"), &rival)) != RS_OK) return st;
+        if (rival.kind == CV_INT && rival.u.i == 0) {
+            if ((st = routine_run_work_set(m, args[0].u.work, calc_sym("disp_flag"), calc_int(0))) != RS_OK) return st;
+        } else {
+            static const char *const wrote[] = {"disp_flag", "char_no.b.grp", "char_no.b.no", "char_no.w"};
+            for (size_t i = 0; i < sizeof wrote / sizeof *wrote; i++)
+                if ((st = routine_run_work_set(m, args[0].u.work, calc_sym(wrote[i]), calc_none())) != RS_OK) return st;
+        }
         *out = calc_none();
         return RS_OK;
     }
@@ -3962,6 +4100,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         if (st != RS_OK) return st;
         if ((st = routine_run_work_set(m, m->fighter, calc_sym("hyper_bg"), calc_int(1))) != RS_OK) return st;
         return routine_run_work_set(m, m->fighter, calc_sym("hyper_bg_tm"), calc_int(16));
+    }
+    /* dbg_flag_ck( col, row ) is 0 while Sys->develop_flag is 0 (src/sys_debug.c:56-60). System_Init sets it to 0
+     * (src/sys_task.c:67,124), and its only other write is in dbg_menu_ck (src/sys_debug.c:118), which nothing in the
+     * game calls (no call in src, no entry in pointers.tsv). It reads nothing the run follows and writes nothing
+     * (src/shl0b_01.c:185,218). */
+    if (m->preview && !strcmp(name, "dbg_flag_ck") && n == 2) {
+        *out = calc_int(0);
+        return RS_OK;
     }
     /* Representative fixed RNG state 0x0001: Rnd() leaves that state unchanged
      * and returns 1 (src/o_sub1.c:41-51). No global RNG state is modified. */

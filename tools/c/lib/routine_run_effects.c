@@ -2461,6 +2461,7 @@ void routine_run_effects_install(RrHooks *h)
     routine_run_hooks_set_call(h, "work_free", rrx_c_work_free, NULL);
     routine_run_hooks_set_call(h, "EF_WK", rrx_c_ef_wk, NULL);
     routine_run_hooks_set_call(h, "CHAR_PART_COPY", rrx_c_char_part_copy, NULL);
+    routine_run_hooks_set_call(h, "CHAR_ANIM_COPY", rrx_c_char_anim_copy, NULL);
     routine_run_hooks_set_call(h, "hit_work_set", rrx_c_hit_work_set, NULL);
     routine_run_hooks_set_call(h, "HIT_RESET", rrx_c_hit_reset, NULL);
     routine_run_hooks_set_call(h, "scr_in_x_ck", rrx_c_scr_in_x_ck, NULL);

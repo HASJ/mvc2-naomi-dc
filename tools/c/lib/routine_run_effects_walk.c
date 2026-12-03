@@ -1,4 +1,4 @@
-/* routine_run_effects_walk: engine calls of the effects (`work_get`, `work_free`, `EF_WK`, `CHAR_PART_COPY`,
+/* routine_run_effects_walk: engine calls of the effects (`work_get`, `work_free`, `EF_WK`, `CHAR_PART_COPY`, `CHAR_ANIM_COPY`,
  * `hit_work_set`, `HIT_RESET`, `scr_in_x_ck`, `_wrap_set`) and the hooks (`_on_start`, `_on_spawn`, `_walk`,
  * `_frame`, `_after_fighter`, `_result`). */
 #include <ctype.h>
@@ -106,21 +106,14 @@ RrStatus rrx_c_ef_wk(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal 
     return rr_unknown("EF_WK of a work the run does not hold");
 }
 
-RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+/* The copy of a block of PLAYER_WORK, lo to hi, as one record: each field of it the source holds goes to the
+ * destination, and one the source does not hold becomes unknown there. The animation row goes with it. */
+static RrStatus rrx_block_copy(RrMachine *m, RrWork *d, RrWork *s, int64_t lo, int64_t hi)
 {
-    RrWork *d, *s;
     const StrMap *offs;
     VEC(CalcSym) keys = {0};
     size_t it = 0;
     CalcSym k;
-    (void)self;
-    (void)w;
-    if (n < 2) return rr_internal("IndexError", "list index out of range");
-    if (!routine_run_is_work(args[0]) || !routine_run_is_work(args[1])) {
-        return rr_unknown("CHAR_PART_COPY of a work the run does not hold");
-    }
-    d = args[0].u.work;
-    s = args[1].u.work;
     if (s == m->fighter) rrx_sync_master(m);
     offs = routine_run_effects_offsets();
     while (calc_map_next(s->fields, &it, &k, NULL)) VEC_PUSH(&keys, k);
@@ -139,7 +132,7 @@ RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const
             base_owned = util_xstrndup(key, (size_t)(cut - key));
             base = base_owned;
         }
-        if (smap_get(offs, base, &ov) && RRX_CHAR_PART_LO <= ov.i && ov.i < RRX_CHAR_PART_HI) {
+        if (smap_get(offs, base, &ov) && lo <= ov.i && ov.i < hi) {
             if (calc_set_has(s->poisoned, key)) {
                 calc_map_set(d->fields, key, calc_none());
             } else {
@@ -165,7 +158,7 @@ RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const
             const char *dot = strchr(fk.v[i], '.');
             char *base = dot ? util_xstrndup(fk.v[i], (size_t)(dot - fk.v[i])) : NULL;
             SmapVal ov;
-            if (smap_get(offs, base ? base : fk.v[i], &ov) && RRX_CHAR_PART_LO <= ov.i && ov.i < RRX_CHAR_PART_HI) {
+            if (smap_get(offs, base ? base : fk.v[i], &ov) && lo <= ov.i && ov.i < hi) {
                 RrStatus st = rrf_fset(m, d, fk.v[i], rrf_fget(m, s, fk.v[i]));
                 if (st != RS_OK) { free(base); VEC_FREE(&fk); return st; }
             }
@@ -174,8 +167,35 @@ RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const
         VEC_FREE(&fk);
     }
     d->cur = s->cur;
-    *out = calc_none();
     return RS_OK;
+}
+
+RrStatus rrx_c_char_part_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 2) return rr_internal("IndexError", "list index out of range");
+    if (!routine_run_is_work(args[0]) || !routine_run_is_work(args[1])) {
+        return rr_unknown("CHAR_PART_COPY of a work the run does not hold");
+    }
+    *out = calc_none();
+    return rrx_block_copy(m, args[0].u.work, args[1].u.work, RRX_CHAR_PART_LO, RRX_CHAR_PART_HI);
+}
+
+/* CHAR_ANIM_COPY( d, s ): cg_prm to cg_rival, 0x140 to 0x154 (include/pl_work.h:112-126,646-650), the frame the
+ * source shows with its sprite, priority, attack phase and codes; cg_adrs at 0x154 is not in it. Its two users
+ * (src/shl11_01.c:609, src/shl15_00.c:219) copy it every frame onto a work that only stands in for the source's
+ * hit boxes, with frame_box after it, and never step their own animation; the run's row is the frame shown. */
+RrStatus rrx_c_char_anim_copy(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
+{
+    (void)self;
+    (void)w;
+    if (n < 2) return rr_internal("IndexError", "list index out of range");
+    if (!routine_run_is_work(args[0]) || !routine_run_is_work(args[1])) {
+        return rr_unknown("CHAR_ANIM_COPY of a work the run does not hold");
+    }
+    *out = calc_none();
+    return rrx_block_copy(m, args[0].u.work, args[1].u.work, 0x140, 0x154);
 }
 
 RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
