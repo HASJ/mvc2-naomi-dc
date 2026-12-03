@@ -1420,13 +1420,14 @@ static void test_check_run_index(void)
     src = util_path_join(root, "src");
     util_mkdirs(src);
     a = util_path_join(src, "a.c");
-    write_file(a, "void foo(void) { }\n");
+    write_file(a, "void foo(void)\n{\n}\n"); /* the index takes a function whose brace opens the next line */
     norm = input_log_normalize(root);
     sb_init(&sb);
     sb_printf(&sb, "%s|foo", norm);
     key = sb_take(&sb);
     repo_values_register();
     CHECK(input_log_value_compute("repo_reach", key, value, sizeof value));
+    CHECK(strcmp(value, "-") != 0); /* foo is in the index: the value that goes when a.c loses it */
     input_log_add_value(log, "repo_reach", key, value);
     text = gen_stamp_to_text(log);
     CHECK(text != NULL);
@@ -1439,7 +1440,7 @@ static void test_check_run_index(void)
     input_log_check_run_begin();
     CHECK(!gen_stamp_text_current(text)); /* a new run looks at the scanned files again */
     input_log_check_run_end();
-    write_file(a, "void foo(void) { }\n");
+    write_file(a, "void foo(void)\n{\n}\n");
     bump_time(a, 10);
     input_log_check_run_begin();
     CHECK(gen_stamp_text_current(text));
