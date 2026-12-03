@@ -682,11 +682,8 @@ static inline char *app_test_dump(App *app)
 
 /* The fields that depend on the selected attack row, hitbox slot and the Live readout: the Attack choice and Hit row,
  * the HIT_DATA, bounce, cancel and whiff panels, the hitbox inspector, the Live [C] vs [M] cells and the strip's
- * states. They are NOT in app_test_dump: app_load_char resets neither the row nor the slot, so right after a load they
- * show what the previously shown character left selected (05 loaded after 0e shows 0e's row 0x37, loaded after 00 it
- * shows row 0x00), and the Live readout keeps what its last refresh left (a Save leaves "No move selected", a fresh
- * editor an empty text) and fills after a debounce timer. They are data once a move is picked (which sets the row and
- * the slot) and app_flush_live_readout ran: dump them then, after both. */
+ * states. The switch tests use this dump alongside app_test_dump. A load selects the new character's attack row and
+ * hitbox slot and clears the Live readout. After a move pick, call app_flush_live_readout before taking this dump. */
 static inline char *app_test_dump_picked(App *app)
 {
     Tkc *tk = app->tk;
