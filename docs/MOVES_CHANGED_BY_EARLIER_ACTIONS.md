@@ -127,6 +127,8 @@ The preview shows one of them (user ruling, 2026-12-03). In a shot's code the fr
 | Cable (17) | Electrap | the trap's sparks, `src/shl17_01.c:421-426` | random number | each spark's angle and which of two animations it shows |
 | Captain Commando (38) | Captain Corridor (LP), (HP) and as an assist | `shl38_00_mark_main`, `src/shl38_00.c:332` | random number (the fighter's own `Rnd()`, in `pl38_char_rnd_set_3`, `src/s_pl38.c:2180-2190`) | which stand pose he takes after the move; the mark frees itself when his pose changes |
 | Shuma-Gorath (2d) | Hyper Mystic Smash | `shl2d_01_init`, `src/shl2d_01.c:63` | random number (`Rnd() & 3`) | which of four kinds each of the ten eyes is; the preview shows all ten as kind 1, and the other kinds light up on other frames |
+| Storm (2a) | Double Typhoon (63214+K, the gamma assist) | `shl2a_01_init`, `src/shl2a_01.c:114` | random number (`(Rnd() & 3) + 1`), written to her own animation counter | how long she holds the pose, 1 to 4 frames; the preview shows 2, a move of 86 frames, the length the game measured |
+| Gambit (28) | Royal Flush | `shl28_00_t9_stay`, `src/shl28_00.c:926-928` | where he stands on the stage, through the camera the cards are checked against | when the shower of cards cuts his last hold from 127 frames to 8; the preview shows the move from his round-start place, 215 frames, the length the game measured |
 
 A shot that reads the counter only to pick its look (a blink, a palette, one of two sprites with the same boxes) follows the same counter and is not listed.
 
@@ -138,6 +140,8 @@ An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) f
 
 ### Reads past the game's own data
 
+A shot's code may also set its fighter's own animation, and the preview runs it as the game does, after the fighter's code of the same frame (`src/all_move.c:18-25`; user ruling, 2026-12-04): Storm's Double Typhoon, Gambit's Royal Flush, Shuma-Gorath's Chaos Dimension (`src/pls2d_00.c:389`) and Captain Commando's Captain Sword (`src/shl38_02.c:258`). Such a write after the move's end call is not followed.
+
 In a few shots the game's code reads past the end of one of its own tables or animations. What it gets is whatever the build or the disc's file has after it, so the result belongs to the build, not to the move. The preview shows what the PC port's build reads (user ruling, 2026-12-04); another layout of the port's data would change it, and the comment on each rule in `tools/c/lib` names the object that follows and how it was checked.
 
 | Character | Move | Routine | Reads past | The preview reads |
@@ -146,6 +150,7 @@ In a few shots the game's code reads past the end of one of its own tables or an
 | Ruby Heart (13) | Flammeile | `ef_flammeile_move`, `src/shl13_00.c:2546` | `ef_flammeile_jmp`, a table of one, with `routine_1` 1 after the flame's animation ends (`:2565`) | the functions of `ef_mille_jmp`, which follows it; both flames last until she leaves the super |
 | Hayato (12) | Rasetsu Zan | `ef06_init`, `src/shl12_00.c:289` | `shl12_00_pos`: 8 parts index a table of 7 (`:273`) | the first word of `shl12_00_jmp`, an address inside the game's DLL, which as a number is close to 0: the eighth part is at the first part's height |
 | Cable (17) | Viper Beam (LP, HP, the alpha assist) | `pls17_00_move2`, `src/pls17_00.c:176-181` | animation 27:17 of the muzzle flash: frames 3 to 7 are asked of an animation of 3 rows (`data/char_17.c:2510-2514`) | the next rows of `PL17_DAT.BIN`, which the game holds whole: the rows of 27:18 and 27:19, which follow 27:17 in the file |
+| Captain Commando (38) | Captain Sword | `shl38_02_chain_main`, `src/shl38_02.c:350,363` | `shl38_02_head_tbl`, `shl38_02_tail_tbl` and `shl38_02_ofs_tbl`, tables of 36: the chain works index them at 510 and 511 until the head's `dir` is set (`:45,103,259`) | what the port links after them (`sp_flash_tbl`, `sp_fade_tbl`, `sp_obj_tbl2`, `src/sp_ef.c:6-18`); the chain works are hidden on those frames, so only their place before they appear depends on it |
 
 ## Not shown yet
 
