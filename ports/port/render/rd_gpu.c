@@ -508,7 +508,7 @@ static SDL_GPUGraphicsPipeline* pipeline(int kind, int a, int b) {
     ci.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
     ci.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
     ci.depth_stencil_state.enable_depth_test = true;
-    if (stencil_on && kind >= P_KEY) {
+    if (stencil_on && kind >= P_KEY && kind != P_INVERT) {    /* the invert pass covers the whole frame: no stencil test */
         /* the count adds each fragment; the layers pass where the count is over the layer (the reference) */
         SDL_GPUStencilOpState* f = &ci.depth_stencil_state.front_stencil_state;
         f->fail_op = f->depth_fail_op = SDL_GPU_STENCILOP_KEEP;
