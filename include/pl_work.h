@@ -491,7 +491,8 @@ typedef struct PLAYER_WORK {
 	Uint8	unk_572[0x574 - 0x572];
 	Float	dash_slide_spd;	/* 574: the slide carried through a new dash's start-up (spd.x stays the dash's own); 0 none */
 	Float	dash_slide_acc;	/* 578: and its brake */
-	Uint8	unk_57c[0x5a4 - 0x57c];
+	Uint8	rb_pen;	/* 57c: reverse beat (pl_rbeat_pct): set on the fighter taking a combo once the attacker cancels into a lighter normal on hit, the percent of damage every later hit of the combo does (dm_calc); 0 none; cleared by combo_reset with dm_hit_cnt */
+	Uint8	unk_57d[0x5a4 - 0x57d];
 } PLAYER_WORK;
 
 /* pl_tbl: a character's routines */

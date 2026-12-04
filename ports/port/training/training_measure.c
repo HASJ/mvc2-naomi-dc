@@ -776,6 +776,21 @@ static int tm_run_token(const char* tok, int hyper, int charge_in_setup) {
         tm_hold(p[2] - '0', colon ? tm_buttons(colon + 1, hyper, &held_chain) : 0u, atoi(p + 4));
         return 1;
     }
+    if (strncmp(p, "m:", 2) == 0 && p[2] >= '1' && p[2] <= '9' && p[3] == ':') {
+        /* "m:D:BTN:N" mashes: BTN with the direction D down for one tick and up for two, N times; a cancel whose window
+           is not known to the tick (a reverse-beat string: each press is refused until the normal before it has hit) */
+        const char* colon = strchr(p + 4, ':');
+        char bs[16];
+        int held_chain = 0, n = colon ? atoi(colon + 1) : 1;
+        uint32_t mb;
+        snprintf(bs, sizeof bs, "%.*s", colon ? (int)(colon - (p + 4)) : (int)strlen(p + 4), p + 4);
+        mb = tm_buttons(bs, hyper, &held_chain);
+        for (; n > 0; n--) {
+            tm_hold(p[2] - '0', mb, 1);
+            tm_hold(p[2] - '0', 0u, 2);
+        }
+        return 1;
+    }
     if (strncmp(p, "air ", 4) == 0) {
         p += 4;
     }

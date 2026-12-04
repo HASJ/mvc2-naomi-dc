@@ -27,6 +27,11 @@ extern Uint8 handicap_tbl[];	/* the damage rate by the attacker's handicap */
 extern int tr_dummy_bypass_host;
 #endif
 #endif
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+#endif
 extern Uint8 cpu_def_rate_tbl[];	/* the computer's defence rate by its level */
 extern Uint8 dm_hit_rate_tbl[][20];	/* the damage rate by the hits in a combo */
 extern Sint16 vital_rate_tbl[][2];	/* the damage rate by the vital left */
@@ -523,7 +528,7 @@ static Sint16 dm_calc( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Sint1
 {
 	Uint8 *tbl ;
 	Uint8 lv ;
-	Float d, rate, def, f ;
+	Float d, rate, def, f, rb_f ;
 	int i ;
 
 	d = dmg ;
@@ -558,6 +563,19 @@ static Sint16 dm_calc( PLAYER_WORK *dm_w, PLAYER_WORK *at_w, HIT_DATA *hd, Sint1
 	if( dm_w->def_pow ) f *= dm_w->def_pow / 32.0f ;
 	else if( dm_w->def_plus ) f *= dm_w->def_plus / 32.0f ;
 	if( f < 1.0f ) f = 1.0f ;
+	rb_f = f ;
+	/* reverse beat (pl_act.c rbeat_mark): after a cancel into a lighter normal, the rest of the combo does rb_pen percent */
+	if( dm_w->rb_pen && dm_w->dm_hit_cnt ){
+		if( ( f = f * dm_w->rb_pen / 100.0f ) < 1.0f ) f = 1.0f ;
+	}
+#ifdef HOST_PORT
+	{
+		static int on = -1 ;
+		if( on < 0 ) on = host_env_on( "MVC2_RBEAT_TRACE" ) ;
+		if( on ) host_log( "RBEAT f=%u hit p%u atck=%02x row=%d hitcnt=%d pen=%u before=%d after=%d",
+			host_frame(), at_w->pl_no, dm_w->dm_atck_no & ATCK_NO_MASK, dmg, dm_w->dm_hit_cnt, dm_w->rb_pen, ( Sint16 )rb_f, ( Sint16 )f ) ;
+	}
+#endif
 	return f ;
 }
 

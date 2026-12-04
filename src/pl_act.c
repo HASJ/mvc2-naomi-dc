@@ -16,6 +16,13 @@ static Uint8 nml_dir_cls( const PLAYER_WORK *pl_w );
 static Uint8 nml_id( Uint8 stance, Uint8 pk, Sint8 lv, Uint8 dircls );
 static Uint8 nml_used_ck( const PLAYER_WORK *pl_w, Uint8 id );
 static void nml_used_set( PLAYER_WORK *pl_w, Uint8 id );
+static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit );
+static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat );
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+#endif
 static Uint8 pl_air_guard_req_ck( PLAYER_WORK *pl_w );
 static Uint8 em_atck_out_ck( Uint8 pl_no );
 Uint8 pl_guard_req_ck( PLAYER_WORK *pl_w );
@@ -170,7 +177,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no ;
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
-	Uint8 rule_src, id ;
+	Uint8 rule_src, id, rb_pct = 0, rb_beat = 0, rb_from = 0 ;
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -180,7 +187,9 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( !( sw &= KEY_ATCK ) ) return 0 ;
 	if( pl_w->act_st == N_NML_ATCK ){
 		rule_src = pl_nml_rule_src_ck( pl_w ) ;
-		if( !rule_src && !pl_w->chain_tbl ) return 0 ;
+		rb_from = pl_w->nml_no ;	/* the strength of the normal being cancelled */
+		if( !rule_src && pl_w->pl_stance != STANCE_AIR ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
+		if( !rule_src && !rb_pct && !pl_w->chain_tbl ) return 0 ;
 		if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ) return 0 ;
 		if( pl_w->pl_type == PL_AKUMA && pl_w->atck_no == pl1e_at_fwd_hk && pl_w->fwd_hk_cancel_used && pl_w->combo_cnt ) return 0 ;
 		if( sw & KEY_LP ) bit = KEY_LP ;
@@ -191,6 +200,9 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 			no = pl_nml_rule_level( pl_w, nml_stance_pred( pl_w ), ( bit & KEY_PUNCH ) ? 0 : 1, ( bit & KEY_LIGHT ) ? 0 : 1, nml_dir_cls( pl_w ) ) ;
 			if( no < 0 ) return 0 ;
 			if( nml_used_ck( pl_w, nml_id( nml_stance_pred( pl_w ), ( bit & KEY_PUNCH ) ? 0 : 1, no, nml_dir_cls( pl_w ) ) ) ) return 0 ;
+		} else if( rb_pct ){	/* reverse beat: any normal not yet in the string */
+			if( ( no = rbeat_level( pl_w, bit ) ) < 0 ) return 0 ;
+			rb_beat = ( Uint8 )( no < rb_from && !( pl_w->hit_flag & HR_GUARD ) ) ;
 		} else {
 			tbl = pl_w->chain_tbl ;
 			if( bit == KEY_LP ) no = tbl[0] ;
@@ -226,7 +238,59 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	pl_w->nml_chained = pl_w->act_st == N_NML_ATCK ; nml_atck_set( pl_w ) ;	/* nml_chained: the act before this normal is a normal, so it is a chain (or a rule's cancel) */
 	nml_used_set( pl_w, id ) ;
+	if( pl_w->pl_stance != STANCE_AIR && pl_rbeat_pct( pl_w ) ) rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;
+#ifdef HOST_PORT
+	{	/* MVC2_RBEAT_TRACE=1: every normal started, and from what strength when it cancelled one */
+		static int on = -1 ;
+		if( on < 0 ) on = host_env_on( "MVC2_RBEAT_TRACE" ) ;
+		if( on ) host_log( "RBEAT f=%u p%u start char=%02x atck=%02x stance=%u pk=%u lv=%d from=%d chained=%u beat=%u pen=%u combo=%d used=%08x%08x%08x",
+			host_frame(), pl_w->pl_no, pl_w->pl_type, pl_w->atck_no & ATCK_NO_MASK, pl_w->pl_stance, pl_w->atck_pk, no, pl_w->nml_chained ? rb_from : -1,
+			pl_w->nml_chained, rb_beat, pl_w->target_w ? pl_w->target_w->rb_pen : 0, pl_w->combo_cnt, pl_w->nml_used[2], pl_w->nml_used[1], pl_w->nml_used[0] ) ;
+	}
+#endif
 	return 1 ;
+}
+
+/*==============================================================*/
+/*			Reverse beat (pl_rbeat_pct, pl_com.c)				*/
+/*==============================================================*/
+/* The strength a press gives in a reverse-beat string, -1 if that normal is used. A heavy button gives
+   the heavy. A light button gives what the chain table gives when it gives something, so every chain
+   of the game stays as it was; otherwise the medium once a light of that kind (punch or kick, any
+   stance) is in the string, else the light, as the game makes a medium from a repeated light. If that
+   one is used, the other of the two. */
+static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
+{
+	Uint8 st = nml_stance_pred( pl_w ), pk = ( bit & KEY_PUNCH ) ? 0 : 1, dc = nml_dir_cls( pl_w ), s, d ;
+	Sint8 lv = 2 ;
+
+	if( bit & KEY_LIGHT ){
+		lv = pl_w->chain_tbl ? pl_w->chain_tbl[( bit == KEY_LP ) ? 0 : 2] : -1 ;
+		if( lv < 0 || lv > 1 ){
+			lv = 0 ;
+			for( s = STANCE_STAND ; s <= STANCE_CROUCH ; s ++ ){
+				for( d = 0 ; d < 3 ; d ++ ) if( nml_used_ck( pl_w, nml_id( s, pk, 0, d ) ) ) lv = 1 ;
+			}
+		}
+		if( nml_used_ck( pl_w, nml_id( st, pk, lv, dc ) ) ) lv = 1 - lv ;
+	}
+	if( nml_used_ck( pl_w, nml_id( st, pk, lv, dc ) ) ) return -1 ;
+	return lv ;
+}
+
+/* After a ground normal of a reverse-beat character has started: a plain normal is the same move
+   whether the stick is forward, back or neither, so all three are marked used (a command normal such
+   as Strider's 3HK keeps its own mark). A cancel into a lighter normal on hit (rb_beat) gives the
+   fighter in the combo the penalty, which dm_calc (pl_dmg.c) applies to every later hit of the combo. */
+static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat )
+{
+	PLAYER_WORK *em = pl_w->target_w ;
+	Uint8 d ;
+
+	if( ( pl_w->atck_no & ATCK_NO_MASK ) == ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ){
+		for( d = 0 ; d < 3 ; d ++ ) nml_used_set( pl_w, nml_id( pl_w->pl_stance, pl_w->atck_pk, no, d ) ) ;
+	}
+	if( beat && em && em->dm_hit_cnt ) em->rb_pen = pct ;
 }
 
 /*==============================================================*/
@@ -238,9 +302,8 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
    chain or came from a rule. act_st_set clears the mask whenever the fighter is not staying in
    N_NML_ATCK, which is the one place a string ends, so nml_used is only ever read inside a string.
    The normal-cancel rules ask nml_used_ck before they cancel (a rule never enters a normal twice).
-   Reverse beat (v0.7) plugs in here: a per-character flag would let nml_used_ck be skipped for a
-   heavier-into-lighter rule cancel, and the damage penalty for a repeated-string normal would be
-   scaled where it is used, from the same nml_used bit, in the damage pipeline. */
+   A reverse-beat character (pl_rbeat_pct, pl_com.c) checks its ground chains here too: rbeat_level
+   refuses a normal already in the mask, and rbeat_mark marks a plain normal in every stick class. */
 static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w )
 {
 	if( pl_w->pl_stance == STANCE_AIR ) return STANCE_AIR ;

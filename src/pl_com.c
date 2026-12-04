@@ -495,6 +495,33 @@ static const NML_CANCEL_RULE nml_cancel_rules[] = {
 	{ 0xff, 0, 0, 0 },
 } ;
 
+/* Reverse beat, per character (after Melty Blood's): a character with a row may cancel any of its
+   ground normals into any other not yet used in the string, heavier into lighter too (pl_nml_atck_ck,
+   pl_act.c). A cancel into a lighter normal on hit is a reverse beat: every later hit of that combo
+   does pct percent of its damage (dm_calc, pl_dmg.c), 100 for no penalty. No row: the game's chains. */
+typedef struct RBEAT_RULE {
+	Uint8 pl_type;
+	Uint8 pct;	/* the damage percent of the hits after a reverse beat */
+} RBEAT_RULE;
+
+static const RBEAT_RULE rbeat_rules[] = {
+	/* REVERSE_BEAT_BEGIN */
+	{ PL_STRIDER        , 80 },	/* Strider Hiryu: prototype, placeholder penalty */
+	/* REVERSE_BEAT_END */
+	{ 0xff, 0 },
+} ;
+
+/* The character's reverse-beat damage percent, 0 if it has no reverse beat */
+Uint8 pl_rbeat_pct( const PLAYER_WORK *pl_w )
+{
+	const RBEAT_RULE *r ;
+
+	for( r = rbeat_rules ; r->pl_type != 0xff ; r ++ ){
+		if( r->pl_type == pl_w->pl_type ) return r->pct ? r->pct : 1 ;
+	}
+	return 0 ;
+}
+
 Uint8 pl_nml_rule_src_ck( const PLAYER_WORK *pl_w )
 {
 	Uint8 src = ( Uint8 )( pl_w->atck_no & ATCK_NO_MASK ) ;

@@ -76,7 +76,7 @@ from trying the characters in training mode):
 
 - P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws (done 2026-12-04), remove
   unblockable incoming setups and guard breaks
-- P1: pushblock investigation (done 2026-12-04), reverse beat prototype (on Strider), dash momentum (done 2026-12-04), free movement before the round starts (done 2026-12-04)
+- P1: pushblock investigation (done 2026-12-04), reverse beat prototype (on Strider, done 2026-12-04), dash momentum (done 2026-12-04), free movement before the round starts (done 2026-12-04)
 - P2: the counter-tag costing 100% gauge units during the first 10 seconds (done 2026-12-04)
 - P3: the wall bounce infinites fix (done 2026-12-04)
 
@@ -177,13 +177,21 @@ from trying the characters in training mode):
   - [x] The thrower can call an assist during a ground or air throw for 25% of a gauge level.
   - [x] Up or Down + Assist adds the usual 25% extra-assist cost.
   - [x] Once the thrower can active tag again, a second press tags in the on-screen assist for the usual 50%.
-- [] (P1) Reverse beat prototype (moved from v0.7 on 2026-12-04): cancel a heavier normal into a lighter one, after
-  Melty Blood's Reverse Beat (not in the original game)
+- [x] (P1) Reverse beat prototype (moved from v0.7 on 2026-12-04; prototype on Strider done 2026-12-04): cancel a
+  heavier normal into a lighter one, after Melty Blood's Reverse Beat (not in the original game)
   - Example string: 2LK > 2HK > 2MK > 5LP > 5HP > 2MP, which gives Medium normals more use
-  - Each normal (button and direction) can be used only once per string, in any order
-  - Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes
-  - Per character, set through the move editor: not every character gets it, and each needs fine balance (which normals,
-    and the penalty)
+  - [x] Each normal can be used only once per string, in any order. In the prototype a ground string of Strider's may
+    cancel any of his ground normals into any other he has not used in it, heavier into lighter too, on hit or block,
+    at the game's usual chain timing. A light button gives what his chain table gives when it gives anything, so every
+    chain of the original game is unchanged; otherwise it gives the medium if a light of that kind (punch or kick) is
+    already in the string, else the light. Forward or back does not make a plain normal a new one (5LP then 6LP is
+    refused); a command normal such as his 3HK is its own. Air chains, specials, hypers and jump cancels are unchanged.
+  - [x] Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes. A
+    cancel into a lighter normal on hit makes every later hit of that combo do 80% of its damage (after the game's own
+    scaling), until the combo ends. 80 is a placeholder.
+  - [ ] Per character, set through the move editor: not every character gets it, and each needs fine balance (which
+    normals, and the penalty). The switch and the percent are a row of `rbeat_rules[]` in `src/pl_com.c`, next to the
+    cancel rules (Strider 80, no one else); the editor does not show or edit them yet.
   - Builds on v0.6's per-move normal cancel rules (the Cancels section of the editor's Gauge, Cancels & Other tab), which track the normals already used in a string
 - [x] Super Hop
   - The Move Editor's Character tab edits each character's minimum stop height, frames to stop the rise, steering,
