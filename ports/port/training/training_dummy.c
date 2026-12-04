@@ -10,8 +10,6 @@
 #include "training_dummy_rec.h"
 #include "training.h"
 #include "training_keys.h"
-#include "training_play.h"
-#include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
 #include "naomi_host.h"
@@ -51,9 +49,6 @@ typedef struct TDummyCounterTag {
 typedef struct TDummyRuntime {
     int bypass_synced;
     int bypass_on;
-    int last_logged_bypass;
-    uint32_t last_log_serial;
-    int bypass_log_dirty;
 
     int frame_live;
     MVC2_TRAINING_SNAPSHOT snap;
@@ -338,7 +333,7 @@ static void persist_opt(TDummyOpt opt, int val) {
 }
 
 static int isolated_session(void) {
-    return trplay_active() || replay_session_is_active() || netplay_session_active();
+    return replay_session_is_active() || netplay_session_active();
 }
 
 static int cfg_wants_bypass(void) {
@@ -354,7 +349,6 @@ static int cfg_wants_bypass(void) {
 
 static void sync_bypass(int want_bypass) {
     const MVC2_TRAINING_API* api = training_api();
-    uint32_t serial = trsess_rec_serial();
     int on = want_bypass ? 1 : 0;
 
     if (isolated_session()) {
@@ -366,24 +360,6 @@ static void sync_bypass(int want_bypass) {
         }
         td_rt.bypass_on = on;
         td_rt.bypass_synced = 1;
-    }
-    if (trsess_rec_active()) {
-        if (serial != td_rt.last_log_serial) {
-            td_rt.last_log_serial = serial;
-            td_rt.last_logged_bypass = 0;
-        }
-        if (td_rt.bypass_log_dirty) {
-            if (on != 0 || on != td_rt.last_logged_bypass) {
-                trsess_rec_event3(TRSESS_EV_DUMMY_BYPASS, (uint8_t)on, 0, 0);
-                td_rt.last_logged_bypass = on;
-            }
-            td_rt.bypass_log_dirty = 0;
-        } else if (on != td_rt.last_logged_bypass) {
-            trsess_rec_event3(TRSESS_EV_DUMMY_BYPASS, (uint8_t)on, 0, 0);
-            td_rt.last_logged_bypass = on;
-        }
-    } else {
-        td_rt.bypass_log_dirty = 0;
     }
 }
 
@@ -425,19 +401,14 @@ static void store_fight_gauge(int mode) {
 }
 
 void training_fight_set_gauge(int mode) {
-    int rules;
     if (mode < 0 || mode >= TR_GAUGE_COUNT || isolated_session()) {
         return;
     }
     store_fight_gauge(mode);
-    rules = fight_rules(mode, -1);
-    if (rules >= 0) {
-        trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(rules & 3), (uint8_t)((rules & 4) != 0));
-    }
+    fight_rules(mode, -1);
 }
 
 void training_fight_set_limitless(int on) {
-    int rules;
     if (isolated_session()) {
         return;
     }
@@ -445,19 +416,12 @@ void training_fight_set_limitless(int on) {
     if (training_dummy_persist_enabled()) {
         config_set("training_limitless_ctags", on ? "on" : "off");
     }
-    rules = fight_rules(-1, on != 0);
-    if (rules >= 0) {
-        trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(rules & 3), (uint8_t)((rules & 4) != 0));
-    }
+    fight_rules(-1, on != 0);
 }
 
 void training_fight_sync(int entering) {
     if (entering) {
-        int before = fight_rules(-1, -1);
-        int after = fight_rules(td_fight_gauge, td_fight_limitless);
-        if (after >= 0 && before != after) {
-            trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(after & 3), (uint8_t)((after & 4) != 0));
-        }
+        fight_rules(td_fight_gauge, td_fight_limitless);
     } else if (training_dummy_persist_enabled()) {
         int rules = fight_rules(-1, -1);
         if (rules >= 0 && (rules & 3) != td_fight_gauge) {
@@ -513,8 +477,6 @@ int training_dummy_persist_enabled(void) {
 void training_dummy_reset_runtime(int leaving_fight) {
     int synced = td_rt.bypass_synced;
     int was_on = td_rt.bypass_on;
-    int last_logged = td_rt.last_logged_bypass;
-    uint32_t last_serial = td_rt.last_log_serial;
     uint32_t rng = td_rt.rng;
 
     if (td_hook != NULL && td_hook->reset != NULL) {
@@ -527,10 +489,6 @@ void training_dummy_reset_runtime(int leaving_fight) {
             if (api != NULL && api->set_dummy_bypass != NULL) {
                 api->set_dummy_bypass(0);
             }
-            if (trsess_rec_active() && last_logged != 0 && last_serial == trsess_rec_serial()) {
-                trsess_rec_event3(TRSESS_EV_DUMMY_BYPASS, 0, 0, 0);
-                last_logged = 0;
-            }
         }
         was_on = 0;
         synced = 0;
@@ -542,9 +500,6 @@ void training_dummy_reset_runtime(int leaving_fight) {
     memset(&td_rt, 0, sizeof td_rt);
     td_rt.bypass_synced = synced;
     td_rt.bypass_on = was_on;
-    td_rt.last_logged_bypass = last_logged;
-    td_rt.last_log_serial = last_serial;
-    td_rt.bypass_log_dirty = !leaving_fight;
     td_rt.rng = rng;
 }
 
@@ -1184,12 +1139,6 @@ int training_dummy_apply_char_state(int side, int kind, int a, int b) {
         return 0;
     }
     ok = api->set_char_state(side, kind, a, b);
-    if (ok && trsess_rec_active()) {
-        trsess_rec_event3(TRSESS_EV_CHAR_STATE,
-                          (uint8_t)(((side & 1) << 7) | (kind & 0x7F)),
-                          (uint8_t)a,
-                          (uint8_t)b);
-    }
     return ok ? 1 : 0;
 }
 

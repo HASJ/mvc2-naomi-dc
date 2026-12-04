@@ -2,10 +2,11 @@
  * training_persist.c  The native training menu's settings saved in mvc2.cfg (tr_stance ... tr_delay_hyper_free).
  *
  * The game's pause pages change training_work inside the game, where there is no mvc2.cfg, so the host watches it
- * (get_settings, the bytes the session recording carries) and writes each change as it happens. The other way, the
+ * (get_settings, the bytes a canonical boot carries) and writes each change as it happens. The other way, the
  * host hands the saved values to the game (set_saved), which starts a training session from them: training_init only
  * reads them for the training mode, so versus and netplay never see them, and a canonical boot clears them, so a
- * replay or a session recording starts from the game's defaults and its own carried settings, never from mvc2.cfg.
+ * replay starts from the game's defaults and its own carried settings, never from mvc2.cfg; a --training launch puts
+ * them into the settings it carries through its boot (training_boot_direct).
  * The auto gauge and the limitless counter-tags are the fight rules (training_gauge, training_limitless_ctags in
  * training_dummy.c); the displays, the scripted dummy and the recordings' options have their own keys.
  */
@@ -17,8 +18,6 @@
 #include "training_persist.h"
 #include "training_dummy.h"
 #include "training.h"
-#include "training_play.h"
-#include "training_rec.h"
 #include "ggpo_glue.h"
 #include "naomi_host.h"
 #include "replay.h"
@@ -47,7 +46,7 @@ static int tp_on(void) {
 }
 
 static int tp_isolated(void) {
-    return trplay_active() || replay_session_is_active() || netplay_session_active();
+    return replay_session_is_active() || netplay_session_active();
 }
 
 void training_persist_init(void) {
@@ -68,7 +67,7 @@ static void tp_save(int i) {
 
 void training_persist_tick(int state) {
     const MVC2_TRAINING_API* api = training_api();
-    uint8_t blob[TRSESS_CARRY_MAX + 64];
+    uint8_t blob[MVC2R_CARRY_MAX + 64];
     signed char saved[MVC2_TR_SAVED_COUNT];
     int gauge, limitless;
     int n, i;

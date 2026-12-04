@@ -14,7 +14,6 @@
 #include "menu_sdl.h"
 #include "training.h"
 #include "training_keys.h"
-#include "training_play.h"
 #include "playback.h"
 #include "replay.h"
 #include "ggpo_glue.h"
@@ -150,7 +149,7 @@ static int displays_mode_allowed(void) {
     if (netplay_session_active()) {
         return 0;
     }
-    if (trplay_active() || replay_session_is_active()) {
+    if (replay_session_is_active()) {
         return 1;
     }
     api = training_api();

@@ -24,7 +24,6 @@
 #include "replay_store.h"
 #include "playback.h"
 #include "ggpo_glue.h"
-#include "training_rec.h"
 #include "mvc2_match_api.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -34,7 +33,6 @@
 #include "vs_names.h"
 
 #define HOME_VERSUS_MODE MATCH_HOME_VERSUS
-#define HOME_TRAINING_MODE MATCH_HOME_TRAINING
 #define TASK_GAME MATCH_TASK_GAME
 
 static struct {
@@ -46,7 +44,7 @@ static struct {
     uint16_t p1, p2;        /* this frame's input, as the game reads it */
     char path[600];
     MATCH_KIT kit;          /* the canonical boot's state before the match starts, kept for the session's later matches */
-    int menu_boot;          /* a recorded session has ended: a normal start to the mode menu before the next frame */
+    int menu_boot;          /* a versus session has ended: a normal start to the mode menu before the next frame */
     int menu_boots;         /* done, for the check */
 } V;
 
@@ -59,26 +57,6 @@ static void end_session(int to_menu) {
     }
 }
 
-/* training entered from the menu records a session as --training does: a canonical boot into training, then the
-   session (training_rec.c); it ends, and the game starts again normally, when the game leaves training */
-static int training_allowed(void) {
-    if (V.disabled || ggpo_glue_is_active() || pb_active() || trsess_rec_active()) {
-        return 0;
-    }
-    return V.forced || !host_is_headless() || getenv("MVC2_RECORD_LOCAL") != NULL;
-}
-
-static void training_frame(const MVC2_MATCH_INFO* mi) {
-    if (!mi->has_home_mode || mi->home_mode != HOME_TRAINING_MODE || !mi->in_select || !training_allowed()) {
-        return;
-    }
-    host_log("training: at the select; recording a session");
-    if (!trsess_live_begin()) {
-        host_log("training: the canonical boot failed; this training is not recorded");
-        V.disabled = 1;
-    }
-}
-
 int versus_rec_active(void) {
     return V.on;
 }
@@ -88,7 +66,7 @@ static int get_info(MVC2_MATCH_INFO* mi) {
 }
 
 static int allowed(void) {
-    if (V.disabled || ggpo_glue_is_active() || pb_active() || trsess_rec_active()) {
+    if (V.disabled || ggpo_glue_is_active() || pb_active()) {
         return 0;
     }
     return V.forced || !host_is_headless() || getenv("MVC2_RECORD_LOCAL") != NULL;
@@ -161,7 +139,6 @@ void versus_rec_before_frame(void) {
         if (!get_info(&mi)) {
             return;
         }
-        training_frame(&mi);
         if (!allowed() || !mi.has_home_mode || mi.home_mode != HOME_VERSUS_MODE || !mi.in_select) {
             return;
         }
@@ -181,19 +158,6 @@ void versus_rec_after_frame(void) {
     MVC2_MATCH_INFO mi;
 
     if (!V.on) {
-        /* a training session (from the menu or --training) ends when the game leaves training */
-        if (trsess_rec_active() && !pb_active() && get_info(&mi) && mi.has_carry &&
-            (mi.r_no_0 != TASK_GAME || mi.home_mode != HOME_TRAINING_MODE)) {
-            host_log("training: left training; the session is saved and the game starts again");
-            trsess_live_end();
-            V.menu_boot = 1;
-        } else if (trsess_rec_active() && !pb_active() && trsess_rec_fight_seen() && get_info(&mi) && mi.in_select &&
-                   mi.home_mode == HOME_TRAINING_MODE) {
-            /* back at the select to change the team: this session is saved, and the select starts the next one (a
-               canonical boot there, with the settings carried; training_frame) */
-            host_log("training: back at the select; the session is saved and the next fight starts a new one");
-            trsess_live_end();
-        }
         return;
     }
     replay_rec_push_frame(V.p1, V.p2, 0);
@@ -234,9 +198,7 @@ static void run_frame(uint16_t p1, uint16_t p2) {
     in.player[1] = net_unpack_input(p2);
     host_set_input(&in);
     versus_rec_before_frame();      /* the main loop's order (main_sdl.c) */
-    trsess_rec_frame();
     naomi_run_frame();
-    trsess_rec_frame_done();
     versus_rec_after_frame();
 }
 
@@ -273,65 +235,12 @@ static int play_match(int choice1, int choice2, int vary_p2, char* out_path, siz
     return 0;
 }
 
-/* training from the mode menu records a session through its fight, and leaving it (the game's own reset: START and
-   the four attack buttons) saves the session and starts the game normally to the menu again */
-static int check_training(void) {
-    const HOST_PROGRAM* prog = board_program();
-    MVC2_MATCH_INFO mi;
-    char dir[256], file[300];
-    int f, boots = V.menu_boots;
-
-    prog->match->start_training();     /* as the menu's TRAINING does: the game in training, at its select */
-    for (f = 0; f < 3 && !trsess_rec_active(); f++) {
-        run_frame(0, 0);
-    }
-    if (!trsess_rec_active()) {
-        host_log("VERSUS_REC FAIL: training entered from the menu does not record");
-        return 0;
-    }
-    snprintf(dir, sizeof dir, "%s", trsess_live_dir());
-    /* through the select to the fight (a session that never reaches it is not kept), then a while in it */
-    for (f = 0; f < 3000 && !trsess_rec_fight_seen(); f++) {
-        run_frame(net_pack_input((f % 30) < 2 ? JVS_B1 : 0u), 0);
-    }
-    if (!trsess_rec_fight_seen()) {
-        host_log("VERSUS_REC FAIL: training from the menu did not reach the fight");
-        return 0;
-    }
-    for (f = 0; f < 300; f++) {
-        run_frame(0, 0);
-    }
-    run_frame(net_pack_input(JVS_START | JVS_B1 | JVS_B2 | JVS_B4 | JVS_B5), 0);  /* held longer, it resets the menu too */
-    for (f = 0; f < 10 && V.menu_boots == boots; f++) {
-        run_frame(0, 0);
-    }
-    for (f = 0; f < 5; f++) {
-        run_frame(0, 0);
-    }
-    get_info(&mi);
-    if (trsess_rec_active() || V.menu_boots != boots + 1 || mi.r_no_0 != 3) {
-        host_log("VERSUS_REC FAIL: leaving training did not save the session and start normally (recording %d, "
-                 "menu starts %d, task %u)", trsess_rec_active(), V.menu_boots - boots, mi.r_no_0);
-        return 0;
-    }
-    snprintf(file, sizeof file, "%s/session.mvc2t", dir);
-    if (dir[0] == 0 || remove(file) != 0) {
-        host_log("VERSUS_REC FAIL: no training session was saved in %s", dir);
-        return 0;
-    }
-    snprintf(file, sizeof file, "%s/notes.md", dir);
-    remove(file);
-    RMDIR(dir);
-    host_log("VERSUS_REC: training from the menu recorded and saved a session, then the game started normally");
-    return 1;
-}
-
 /* a versus select reached without the canonical boot (as from the menu), with options and a record already set. The
    recorder boots canonically once and records three matches: the first; then both players answer REMATCH (no
    select, the same teams and stage); then P1 answers CHARACTER SELECT and P2 REMATCH (a select where P2 keeps their
    characters and colours); then P1 answers QUIT, which ends the session and starts the game normally to the mode
    menu. The round time and the record carry into every file, KOs are captured, and each file re-simulates with no
-   mismatch. Then training from the menu records a session until the game leaves it */
+   mismatch */
 static int run_check(void);
 
 /* the check's replays are filed under a folder of its own, removed when it passes */
@@ -415,9 +324,6 @@ static int run_check(void) {
         host_log("VERSUS_REC FAIL: QUIT did not end the session with a normal start to the menu (recording %d, "
                  "snapshot %d, menu starts %d, task %u, card locked %d, canonical %d)", V.on, V.kit.ready != NULL,
                  V.menu_boots, mi.r_no_0, dc_vmu_is_netplay_locked(), host_is_netplay_canonical());
-        ok = 0;
-    }
-    if (ok && !check_training()) {
         ok = 0;
     }
     versus_rec_stop();

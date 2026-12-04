@@ -11,7 +11,6 @@
 #include "training_jukebox.h"
 #include "training.h"
 #include "training_dummy.h"
-#include "training_play.h"
 #include "ggpo_glue.h"
 #include "naomi_host.h"
 #include "replay.h"
@@ -44,7 +43,7 @@ const char* training_jukebox_label(int value) {
 }
 
 static int isolated_session(void) {
-    return trplay_active() || replay_session_is_active() || netplay_session_active();
+    return replay_session_is_active() || netplay_session_active();
 }
 
 static int persist(void) {

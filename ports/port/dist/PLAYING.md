@@ -42,7 +42,7 @@ Escape goes back; SAVE & EXIT keeps them for the next game.
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast, in a build with `-DMVC2_ARCADE=ON` that found both versions' data.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
-- F12: toggle hitbox/hurtbox display (in training mode, session playback, and replays).
+- F12: toggle hitbox/hurtbox display (in training mode and replays).
 - Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4: toggle hitboxes, frame meter, input display, and combat readouts (also under F1 -> `TRAINING DISPLAYS >`).
 - Ctrl+5 or Ctrl+M: open or close the movelist, the frame data and notes of your point character (also under F1 -> `TRAINING DISPLAYS >` -> `MOVELIST`). While it is open,
   Up/Down scroll, PageUp/PageDown turn a page, Left/Right change the tab (`ALL`, `NORMALS`, `SPECIALS`, `HYPERS`, `INFO`) and Escape closes it. It follows the character you tag in.
@@ -333,7 +333,7 @@ character states (`CHARACTERS`): the displays and the movelist (open or shut), t
 dummy's stance, guard, air recovery and partner change, and the settings page's damage display, difficulty, damage,
 speed and delayed hyper combos). Not the dummy mode (dummy, computer, second player). They are saved in `mvc2.cfg`
 as you change them, from F1 or from the game's menu alike, and every `SET TO DEFAULT` row puts its settings back.
-Replays and recorded sessions keep their own settings, so a change here never alters one that is already played.
+Replays keep their own settings, so a change here never alters one that is already played.
 
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
   authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`

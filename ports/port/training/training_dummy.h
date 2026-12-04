@@ -160,7 +160,7 @@ void training_dummy_reset_runtime(int leaving_fight);
 void training_dummy_tick(void);
 void training_dummy_apply_p2_input(HOST_INPUT* in);
 
-/* Character-specific state wrapper (ABI 5 set_char_state / get_char_state + TRSESS_EV_CHAR_STATE logging). */
+/* Character-specific state wrapper (ABI 5 set_char_state / get_char_state). */
 int  training_dummy_apply_char_state(int side, int kind, int a, int b);
 int  training_dummy_query_char_state(int side, int kind, int* out_a, int* out_b);
 const char* training_dummy_char_state_name(int kind);

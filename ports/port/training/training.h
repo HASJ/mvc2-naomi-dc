@@ -9,15 +9,12 @@
 #include <stdint.h>
 #include "mvc2_training_api.h"
 #include "naomi_input.h"
-#include "training_rec.h"
 
 #define TR_SLOTS 16
 #define TR_LOAD_OK 0
 #define TR_LOAD_EMPTY 1
 #define TR_LOAD_OTHER_BUILD 2
 #define TR_LOAD_FAILED 3
-#define TR_LOAD_UNRECORDED 4    /* saved while nothing was recorded: no session can reach it */
-#define TR_LOAD_DERIVED 5       /* from an earlier session: loaded, and a derived session began */
 
 #define TR_KEY_NONE  0
 #define TR_KEY_DONE  1
@@ -33,20 +30,9 @@ void training_note_held(int reset_held);
 void training_run_pending_reset(void);
 void training_request_reset(int place, int swap);
 void training_clear_slots(void);
-/* the recording `serial` was written to path (NULL: it was not): the slots saved in it now point into the file */
-void training_slots_session_saved(uint32_t serial, const char* path);
-/* the game's state now into a slot, as the state at `at` in a written session (copied from session playback) */
-int  training_slot_copy(int slot, const TRSESS_POINT* at);
+int  training_boot_direct(void);      /* --training: a canonical boot into training, the settings carried */
 void training_toast(const char* msg);
 int  training_state(void);
-int  training_note_active(void);
-int  training_note_begin(void);
-int  training_note_shot_request(char* path, size_t cap);
-void training_note_text(const char* utf8);
-void training_note_backspace(void);
-void training_note_commit(void);
-void training_note_cancel(void);
-void training_note_finish_headless(void);
 int  training_gate_frame(void);
 int  training_slow(void);
 void training_set_speed(int pct);

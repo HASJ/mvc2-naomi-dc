@@ -138,7 +138,7 @@ uint64_t   savestate_hash(void);   /* deterministic gameplay state checksum for 
   - Frame input payload: 16-bit packed input per player per frame (`JVS_UP..JVS_B6 | JVS_START` + `HOST_DASH` + `HOST_SJUMP` = 13 bits/player -> 4 bytes/frame), delta + RLE compressed (~1.5–3.5 KB per full match!).
   - Periodic state checksums every 60 frames embedded in footer so CI / Replay Server / client can detect any determinism regression immediately.
 - **Timeline Scrubbing & Replay Takeover State Machine**:
-  - Runs on the playback engine shared with training sessions (`ports/port/net/playback.c`; `replay.c` converts the `.mvc2r` into the engine's log and wraps it as `replay_session_*`).
+  - Runs on the playback engine (`ports/port/net/playback.c`; `replay.c` converts the `.mvc2r` into the engine's log and wraps it as `replay_session_*`).
   - Keeps in-memory keyframes, built as playback passes them: one `SAVESTATE` every 20 frames, or every `frames / 400` frames for a longer match, since a keyframe costs about 1.3 MB of address space.
   - **Scrubbing / Frame-Step**: Seeking to target frame `T` restores the keyframe before `T` and fast-forwards with `rd_discard = 1`, drawing only the last frame so a paused seek shows where it landed (19 frames: about 8 ms headless).
   - **Replay Takeover (`TAKEOVER_P1` / `TAKEOVER_P2`)**:

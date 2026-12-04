@@ -2,7 +2,7 @@
  * training_keys.h  The training mode's keys, in one place
  *
  * Each key the training tools take is named here, and the code that takes it (training.c, training_displays.c,
- * training_dummy.c, training_movelist.c, training_play.c) uses the name, so the KEYBINDS tab of the training menu
+ * training_dummy.c, training_movelist.c) uses the name, so the KEYBINDS tab of the training menu
  * (menu_sdl.c) lists what the keys really are. A key with ctrl in its note is taken with Ctrl held.
  */
 
@@ -24,13 +24,12 @@
    first player's pad it puts them at the left, the right or the middle */
 #define TRK_RESET          SDL_SCANCODE_DELETE
 
-/* time (training.c, training_key) and the note */
+/* time (training.c, training_key) */
 #define TRK_PAUSE          SDL_SCANCODE_P
 #define TRK_STEP           SDL_SCANCODE_PERIOD
 #define TRK_SLOWER         SDL_SCANCODE_MINUS
 #define TRK_FASTER         SDL_SCANCODE_EQUALS
 #define TRK_SPEED_NORMAL   SDL_SCANCODE_0
-#define TRK_NOTE           SDL_SCANCODE_F6
 
 /* the displays (training_displays.c, training_movelist.c) */
 #define TRK_DISP_BOXES_F   SDL_SCANCODE_F12     /* the hitboxes */
@@ -48,7 +47,7 @@
 #define TRK_DSLOT_NEXT     SDL_SCANCODE_RIGHTBRACKET
 #define TRK_DGUARD         SDL_SCANCODE_G
 
-/* the takeover in a replayed session (training_play.c) */
+/* the takeover in the replay viewer (main_sdl.c) */
 #define TRK_TAKE1          SDL_SCANCODE_F5
 #define TRK_TAKE2          SDL_SCANCODE_F6
 #define TRK_TAKE_RESET     SDL_SCANCODE_F7

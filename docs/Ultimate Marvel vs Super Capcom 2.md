@@ -195,11 +195,10 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 
 - Design: [2026-11-19-v0.6-training-mode-design.md](superpowers/specs/2026-11-19-v0.6-training-mode-design.md)
 - The tools live in the PC port's overlay, Dreamcast mode only. The dummy is a scripted controller that presses player 2's buttons
-- Order: save states and speed, session recording, displays, dummy, movelists
+- Order: save states and speed, displays, dummy, movelists (session recording was second, removed 2026-12-04)
 - Status (2026-11-26): the move editor work, the frame-data mismatch rounds and netplay's one replay file per match are
   done. The mismatch list is down to 594 rows, 316 of them real disagreements: 236 have their cause written down and 80
-  are open (see Frame data in the move list). One thing stays open: the author's own check of session recording with the
-  real renderer and audio. v0.7 items come after
+  are open (see Frame data in the move list). v0.7 items come after
 - Native options (Dreamcast training menu, `src/pl_sw.c`): dummy mode, stance, guard, air recovery, dummy change, damage display, delayed hyper free, mash level, damage level, game speed and auto gauge
 - [x] Game speed
   - 10% to 100% in 10% steps, alongside the native Normal, Turbo and Turbo 2
@@ -210,39 +209,29 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Position reset, instant: reset + `4`/`6` puts the dummy's back to that wall with the player close in front, `2` the center; holding the reset button swaps them; reset alone repeats the last one; the background music plays on through a reset
   - [x] Pad position reset: Start + `4`/`6`/`2`, no repeat; Start alone still pauses, on release
   - [x] 16 slots
-  - [x] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL): Insert in session playback copies the frame, Home trains from it; versus replays are not training, so they are not sources
-- [/] Session recording
-  - To be removed (the user, 2026-12-04: an unnecessary feature). `--session-verify` has desynced at frame 60 on every
-    training session since at least `974c4aab`; the fix is dropped with the feature
-  - [x] Stage 1: a `--training` session is recorded (inputs, save, load and reset events, checksums) and re-simulates exactly in headless runs; the real renderer and audio path still needs the author's check: [plan](superpowers/plans/2026-11-20-v0.6-session-recording.md)
-  - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
-  - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
-  - [x] Build archive: old sessions play back on the build that recorded them (the signed patch for its id, and its character data kept in `archive/`)
-  - [x] Playback: `--play-session FILE` opens a session with a list of its chapters and notes to jump to (Up/Down, Enter, PageUp/PageDown), pause and frame step; it opens at the fight without running the whole session first, and a session that does not re-simulate shows DESYNC on its bar where the first mismatch is reached
-  - [x] Playback speeds: Left/Right held rewinds/plays forward at 1x (LP 1.5x, HP 3x, LP+HP 5x), slow motion with
-    `-`/`=` (10%, 25%, 50%), a frame back with `,`; in session playback and the replay viewer
-  - [x] Takeover in a played session (F5/F6 take P1/P2, F7 back to where it began), like the replay session's
-    - [x] The playback's keys are off and hidden until F5/F6 leaves the takeover, so the keyboard plays the game
-  - [x] `--training` and training entered from the game's own menu are both recorded (changed 2026-11-21)
-  - [x] Derived sessions: a slot loaded from outside the session starts a new session that records its source; slots are kept across sessions, and a takeover in playback can be kept as live training (Home)
-  - [x] Sessions are shown from the fight: the select and loading only rebuild it; going back to the character select starts a new session; the options, button config and training menu settings carry over
+  - [-] Load a save state from any replay frame: removed with session recording on 2026-12-04 (it worked only in
+    session playback; versus replays are not training, so they are not sources)
+- [-] Session recording: removed on 2026-12-04 (the user: an unnecessary feature). Training is no longer recorded:
+  no `.mvc2t` files, notes hotkey, build archive, `--play-session`, `--session-verify` or `--session-check`
 - [x] Replays
+  - [x] Playback speeds: Left/Right held rewinds/plays forward at 1x (LP 1.5x, HP 3x, LP+HP 5x), slow motion with
+    `-`/`=` (10%, 25%, 50%), a frame back with `,`; in the replay viewer
   - [x] Dated, and grouped into sets in the replay list (the same two players, less than 30 minutes between matches)
     - [x] Kept in folders by set: `replays/<P1> vs <P2>/<date_time>_<id>/`, older files moved in when the list opens
     - [x] The list shows sets (date, players, matches, score); Enter opens a set's matches
   - [x] A chapter at each match's start and a subchapter at each KO, recorded in the file
   - [x] Local versus from the menu is recorded, one file per match (Dreamcast), with one boot per versus session
     - [x] The options and each side's WIN/LOSE/DRAW record carry into every match and its file
-    - [x] Leaving a recorded session starts the game normally to the mode menu: card, clock, unlocks and saving back
+    - [x] Leaving a versus session starts the game normally to the mode menu: card, clock, unlocks and saving back
   - [x] After a console versus fight, each player answers REMATCH, CHARACTER SELECT or QUIT above their gauge
     - Both REMATCH: same teams and stage, no select; one REMATCH: that side keeps its team and picks assists only
   - [x] SELECT at the local versus select enters a player's name or player ID, kept in the local replays
   - [-] Synced replays: a local replay's player ID that exists on the server is assigned to that account
     - Deferred 2026-11-21: uploads have no sign-in, so anyone could attach replays to anyone's ID, and waiting for
       the owner to confirm could leave a replay never saved. To be decided later
-  - [x] Replays and sessions check the game's own state, the same on any build of the exe
+  - [x] Replays check the game's own state, the same on any build of the exe
   - [x] Replays open at the first match's fight, not at the select
-  - [-] Older replays and sessions play on newer builds of the mod
+  - [-] Older replays play on newer builds of the mod
     - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date
       daily until then. A recording already re-simulates on the build that made it, since the game is deterministic
   - [x] Netplay: one file per match, each its own rollback session over the one connection (both peers reload the kept
@@ -273,7 +262,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] Input display with facing-relative directional arrows instead of numbers, a frame count per input, and direction + button inputs within 3 frames merged only with the latest direction onto a single line
   - [x] Readouts: combo damage, damage scaling, red health, assist cooldowns and gauge costs
     - [x] Mod rules: bounces used (`GB`/`WB`), active-tag and counter-tag lockouts, counter-tags left (`CT`); anti-TOD floor readout `[-]` deferred until anti-TOD is implemented
-- [x] Character-specific settings (`F1 -> TRAINING DUMMY >` sub-page `CHARACTERS (3/3)`, logged as `TRSESS_EV_CHAR_STATE` for deterministic `.mvc2t` playback)
+- [x] Character-specific settings (`F1 -> TRAINING DUMMY >` sub-page `CHARACTERS (3/3)`)
   - [x] Ruby Heart's γ buff: type (`ATK UP`, `DEF UP`, `SPD UP`, `ARMOR`), level and timer
   - [x] Sentinel's unfly mode on or off
   - [x] Rogue's stolen buff (`ATK`, `DEF`, `SPD`, `ARMOR`, `HEAL`, `METER`, `H.ARMOR`, `S.ARMOR`, `ALL UP`)

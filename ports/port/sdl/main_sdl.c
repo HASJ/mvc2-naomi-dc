@@ -43,8 +43,6 @@
 #include "training_persist.h"
 #include "training_dummy_rec.h"
 #include "training_measure.h"
-#include "training_rec.h"
-#include "training_play.h"
 #include "versus_rec.h"
 #include "vs_names.h"
 #include "playback.h"
@@ -315,7 +313,6 @@ static void screenshot_buf(const uint32_t* custom_buf) {
 static void draw_hud_layers(uint32_t* buf) {
     training_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     training_dummy_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
-    trplay_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     vs_names_draw(buf, RD_WIDTH, RD_HEIGHT);
     training_displays_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
     training_movelist_draw_hud(buf, RD_WIDTH, RD_HEIGHT);
@@ -324,7 +321,7 @@ static void draw_hud_layers(uint32_t* buf) {
 /* the HUDs are their own layer over the picture: a shot taken under one gets them drawn in */
 static void screenshot(void) {
     static uint32_t with_hud[RD_WIDTH * RD_HEIGHT];
-    int want_hud = training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
+    int want_hud = training_has_hud() || training_dummy_has_hud() ||
                    vs_names_has_hud() || training_displays_has_hud() || training_movelist_has_hud();
     if (shot_due() && want_hud) {
 #ifdef MVC2_SDL3
@@ -977,7 +974,7 @@ static void show(SDL_Texture* t) {
 #endif
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
-        int tr_hud = (training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
+        int tr_hud = (training_has_hud() || training_dummy_has_hud() ||
                       vs_names_has_hud() || training_displays_has_hud() || training_movelist_has_hud()) &&
                      !menu_active() && !net_ui_is_open();
         if (!menu_active() && !net_ui_is_open()) {
@@ -1704,8 +1701,7 @@ static void present_still(void) {
     show(screen);
 }
 
-/* shown while a derived session runs its source to open, and in a long seek of a session or a replay (a jump past what
-   has been played): the window stays alive and says how far along it is */
+/* shown in a long seek of a replay (a jump past what has been played): the window stays alive and says how far along it is */
 static void play_progress(uint32_t done, uint32_t total) {
     static uint32_t shown[RD_WIDTH * RD_HEIGHT];
     char line[48];
@@ -1910,7 +1906,6 @@ int main(int argc, char** argv) {
                has_arg_prefix(argc, argv, "--measure-movelist") ||
                has_arg(argc, argv, "--movelist-check") || has_arg(argc, argv, "--display-check") ||
                has_arg(argc, argv, "--input-check") ||
-               has_arg(argc, argv, "--session-check") || has_arg(argc, argv, "--session-verify") ||
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
@@ -2016,12 +2011,8 @@ int main(int argc, char** argv) {
         const HOST_PROGRAM* prog = board_program();
         if (prog == NULL || prog->training == NULL) {
             host_log("training: direct launch failed");
-        } else if (!trsess_live_begin()) {
-            /* no patch to boot through: train without recording */
-            host_log("training: session recording is off (canonical boot through the patch failed)");
-            if (!replay_boot_canonical_match(NULL, 1u, 0, MVC2R_START_FIGHT)) {
-                host_log("training: direct launch failed");
-            }
+        } else if (!training_boot_direct()) {
+            host_log("training: direct launch failed");
         }
     }
     if (cli_has_flag("savestate-check") || getenv("MVC2_SAVESTATE_TEST") != NULL) {
@@ -2052,18 +2043,6 @@ int main(int argc, char** argv) {
         /* both --measure-movelist <jobs> <out> and --measure-movelist=<jobs> --measure-out=<out> */
         const char* out_path = cli_get_opt("measure-out") != NULL ? cli_get_opt("measure-out") : cli_get_opt_n("measure-movelist", 1);
         int test_rc = training_measure_run_cli(cli_get_opt("measure-movelist"), out_path);
-        uri_ipc_listen_stop();
-        shutdown_front();
-        return test_rc;
-    }
-    if (cli_get_opt("session-verify") != NULL) {
-        int test_rc = trsess_verify_cli(cli_get_opt("session-verify"));
-        uri_ipc_listen_stop();
-        shutdown_front();
-        return test_rc;
-    }
-    if (cli_has_flag("session-check")) {
-        int test_rc = trsess_run_check_cli();
         uri_ipc_listen_stop();
         shutdown_front();
         return test_rc;
@@ -2183,13 +2162,6 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    if (!ggpo_glue_is_active() && cli_get_opt("play-session") != NULL) {
-        if (!trplay_open(cli_get_opt("play-session"), play_progress)) {
-            uri_ipc_listen_stop();
-            shutdown_front();
-            return 1;
-        }
-    }
 #ifdef MVC2_NETPLAY
     if (net_link()[0] != 0 && !test_run) {
         menu_open_join(net_link());     /* a mvc2://join/CODE link: the player chooses to join */
@@ -2230,24 +2202,6 @@ int main(int argc, char** argv) {
                 continue;
             }
 #endif
-            if (training_note_active()) {
-                /* the notes field takes every key and the text typed */
-                if (e.type == SDL_EVENT_TEXT_INPUT) {
-                    training_note_text(e.text.text);
-                } else if (e.type == SDL_EVENT_KEY_DOWN) {
-                    if (key_sym(&e) == SDLK_RETURN || key_sym(&e) == SDLK_KP_ENTER) {
-                        training_note_commit();
-                    } else if (key_sym(&e) == SDLK_ESCAPE) {
-                        training_note_cancel();
-                    } else if (key_sym(&e) == SDLK_BACKSPACE) {
-                        training_note_backspace();
-                    }
-                }
-                if (e.type == SDL_EVENT_QUIT) {
-                    quit = 1;
-                }
-                continue;
-            }
             if (vs_names_wants_text() && !menu_active() && !net_ui_is_open()) {
                 /* a name box: the text typed, ENTER keeps, ESC closes unchanged, BACKSPACE deletes */
                 SDL_Keycode k = e.type == SDL_EVENT_KEY_DOWN ? key_sym(&e) : 0;
@@ -2276,18 +2230,12 @@ int main(int argc, char** argv) {
                 training_displays_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
                 continue;
             }
-            if (!trplay_active() && !replay_session_is_active() && !netplay_session_active() &&
+            if (!replay_session_is_active() && !netplay_session_active() &&
                 !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 training_dummy_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
                 continue;
             }
-            if (trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
-                (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD || key_scancode(&e) == SDL_SCANCODE_COMMA ||
-                 key_scancode(&e) == SDL_SCANCODE_UP || key_scancode(&e) == SDL_SCANCODE_DOWN) &&
-                trplay_key(key_scancode(&e))) {
-                continue;
-            }
-            if (!trplay_active() && !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
+            if (!menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 !key_ctrl(&e) && (!e.key.repeat || key_scancode(&e) == SDL_SCANCODE_PERIOD)) {
                 int tk = training_key(key_scancode(&e), input.player[0]);
                 if (tk == TR_KEY_SAVED) {
@@ -2323,16 +2271,14 @@ int main(int argc, char** argv) {
 #endif
                 quit = 1;
             }
-            if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat &&
-                !trplay_active()) {
+            if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat) {
                 switch_req = 1;
             }
         }
         {
             /* the text fields take typed text (and the IME's) while one is open */
             static int text_on;
-            int want = training_note_active() ||
-                       (!menu_active() && (net_ui_wants_text() || (!net_ui_is_open() && vs_names_wants_text())));
+            int want = !menu_active() && (net_ui_wants_text() || (!net_ui_is_open() && vs_names_wants_text()));
             if (want != text_on) {
                 text_on = want;
                 if (want) {
@@ -2364,30 +2310,15 @@ int main(int argc, char** argv) {
             }
             continue;
         }
-        if (!trplay_active()) {     /* a playing session is the log's, not the training module's */
-            training_tick();
-        }
+        training_tick();
         if (test_run) {
             training_inject_keys(presented);
-            trplay_inject_keys(presented);
-        }
-        {
-            /* the notes hotkey's screenshot */
-            char note_shot[300];
-            if (training_note_shot_request(note_shot, sizeof note_shot)) {
-                read_frame();
-                save_bmp(note_shot, frame, RD_WIDTH, RD_HEIGHT);
-            }
-            training_note_finish_headless();
         }
         read_input();
-        if (!trplay_active()) {
-            training_filter_input(&input);
-        }
+        training_filter_input(&input);
         if (switch_req || restart_req) {
             int other = switch_req;
             switch_req = restart_req = 0;
-            trsess_live_end();
             versus_rec_stop();
             sdl_save_flush();       /* the GPU stops and starts again in sdl_restart_hook, through host_restart */
             if (other ? !switch_game() : (host_restart(), !start_game())) {
@@ -2477,27 +2408,16 @@ int main(int argc, char** argv) {
                         sdl_audio_frame();
                     }
                 }
-            } else if (trplay_active()) {
-                pb_hold_pad(input.player[0] | input.player[1]);     /* Left or Right held: rewind or forward */
-                if (!pb_step(input.player[0], input.player[1])) {
-                    present_still();
-                } else {
-                    if (!host_is_headless() && !pb_sound_done()) {
-                        sdl_audio_frame();      /* at another rate or in a rewind the step ran the sound silently */
-                    }
-                }
             } else {
                 training_run_pending_reset();
                 if (training_gate_frame()) {
                     training_dummy_tick();
                     training_dummy_apply_p2_input(&input);
                     versus_rec_before_frame();      /* a local versus match from the menu: one replay per match */
-                    trsess_rec_frame();
                     state_test_before(&input, hunt_poked);
                     hunt_poked = 0;
                     naomi_run_frame();
                     state_test_after(&input);
-                    trsess_rec_frame_done();
                     versus_rec_after_frame();
                     if (host_is_headless() || training_slow()) {
                         sdl_audio_step_silent();
@@ -2564,9 +2484,7 @@ int main(int argc, char** argv) {
         ggpo_glue_finish_and_log();
         exit_rc = ggpo_glue_exit_code();
     }
-    trsess_live_end();
     versus_rec_stop();
-    trplay_close();
     replay_session_close();
     uri_ipc_listen_stop();
     shutdown_front();

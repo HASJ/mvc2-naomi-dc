@@ -204,9 +204,9 @@ typedef struct MVC2_TRAINING_API {
     /* ABI 11: the training settings saved in mvc2.cfg. The game starts a training session from them instead of its
        defaults: the MVC2_TR_SAVED_COUNT values in the order of MVC2_TR_SAVED_* (not the dummy mode, which also sets
        who plays the other side and restarts the fight). NULL, and a canonical boot (dc_match_reset_common), clear
-       them: a replay or a session recording starts from the game's defaults and its own carried settings, never from
-       mvc2.cfg. Only a training start reads them (not versus, not netplay). The host sends them again each frame,
-       while no replay or netplay session is on. */
+       them: a replay starts from the game's defaults and its own carried settings, never from mvc2.cfg (a --training
+       launch carries them through its boot). Only a training start reads them (not versus, not netplay). The host
+       sends them again each frame, while no replay or netplay session is on. */
     void (*set_saved)(const signed char* values);
 } MVC2_TRAINING_API;
 

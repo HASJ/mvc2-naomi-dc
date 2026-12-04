@@ -1,9 +1,8 @@
 /*
- * playback.c  The playback engine shared by match replays and training sessions
+ * playback.c  The playback engine of the match replay viewer
  *
- * The log is a TRSESS: per-frame input words, events, and hash checks. A step runs a frame, takes the recorder's
- * periodic check if one falls on the new frame, then applies the events tagged with it, in that order (the order the
- * recorder saw). A keyframe is taken after those events and remembers the next event and the next check, so a seek
+ * The log is a PB_LOG: per-frame input words and hash checks. A step runs a frame and takes the recorder's periodic
+ * check if one falls on the new frame. A keyframe remembers the next check, so a seek
  * loads the keyframe before the target and runs the frames in between with drawing off. The keyframes are taken as the
  * frames first run, whether played, held forward or sought past, so a seek ahead of the furthest one runs from it.
  *
@@ -33,18 +32,17 @@ extern void sdl_audio_step_silent(void);
 
 typedef struct KEY {
     SAVESTATE* st;
-    uint32_t ev_next;       /* the events applied when it was taken */
     uint32_t chk_next;      /* the checks compared */
 } KEY;
 
 static struct {
     int active;
     const PB_SOURCE* src;
-    TRSESS log;
+    PB_LOG log;
     KEY* keys;
     uint32_t key_count;
     uint32_t interval;
-    uint32_t cur, ev_next, chk_next;
+    uint32_t cur, chk_next;
     uint32_t mismatches;
     int paused, step_once;
     int take_on, take_slot;
@@ -59,7 +57,7 @@ static struct {
 /* the dense snapshots of one keyframe interval, in frame order */
 static struct {
     SAVESTATE* st[PB_DENSE_MAX];
-    KEY at[PB_DENSE_MAX];       /* the events and checks when each was taken (.st unused) */
+    KEY at[PB_DENSE_MAX];       /* the checks when each was taken (.st unused) */
     uint32_t frame[PB_DENSE_MAX];
     uint32_t n;
     int32_t block;              /* the keyframe they start from, or -1 */
@@ -92,6 +90,16 @@ static double used_mb(void) {
     return 0.0;
 }
 
+void pb_log_free(PB_LOG* log) {
+    if (log == NULL) {
+        return;
+    }
+    free(log->p1);
+    free(log->p2);
+    free(log->checks);
+    memset(log, 0, sizeof *log);
+}
+
 void pb_set_max_keyframes(uint32_t n) {
     max_keys = n != 0 ? n : PB_MAX_KEYFRAMES;
 }
@@ -105,7 +113,7 @@ uint32_t pb_interval_for(uint32_t frames, uint32_t min_interval) {
 }
 
 static void verify(uint32_t frame) {
-    const TRSESS_CHECK* c;
+    const PB_CHECK* c;
     uint64_t h;
 
     if (E.chk_next >= E.log.check_count) {
@@ -127,15 +135,6 @@ static void verify(uint32_t frame) {
     }
 }
 
-static void apply_events(void) {
-    while (E.ev_next < E.log.event_count && E.log.events[E.ev_next].frame <= E.cur) {
-        if (E.src->apply_event != NULL && E.src->apply_event(&E.log, E.ev_next)) {
-            verify(E.log.events[E.ev_next].frame);
-        }
-        E.ev_next++;
-    }
-}
-
 static void ensure_key(uint32_t idx) {
     if (idx >= E.key_count || E.keys[idx].st != NULL) {
         return;
@@ -146,12 +145,15 @@ static void ensure_key(uint32_t idx) {
         E.keys[idx].st = NULL;
         return;
     }
-    E.keys[idx].ev_next = E.ev_next;
     E.keys[idx].chk_next = E.chk_next;
 }
 
 static void step_frame(int silent_audio) {
-    trsess_set_input(&E.log, E.cur);
+    HOST_INPUT in;
+    memset(&in, 0, sizeof in);
+    in.player[0] = E.log.p1[E.cur];
+    in.player[1] = E.log.p2[E.cur];
+    host_set_input(&in);
     naomi_run_frame();
     if (silent_audio) {
         sdl_audio_step_silent();
@@ -160,13 +162,12 @@ static void step_frame(int silent_audio) {
     if (E.src->check_interval > 0 && (E.cur % E.src->check_interval) == 0) {
         verify(E.cur);
     }
-    apply_events();
     if ((E.cur % E.interval) == 0) {
         ensure_key(E.cur / E.interval);
     }
 }
 
-/* a frame with one side on the pad: no events, no checks, no keyframes */
+/* a frame with one side on the pad: no checks, no keyframes */
 static void step_taken(uint32_t live_p1, uint32_t live_p2) {
     HOST_INPUT in;
     int logged = E.cur < E.log.frame_count;
@@ -175,13 +176,7 @@ static void step_taken(uint32_t live_p1, uint32_t live_p2) {
     in.player[0] = E.take_slot == 0 ? live_p1 : (logged ? E.log.p1[E.cur] : 0u);
     in.player[1] = E.take_slot == 1 ? live_p2 : (logged ? E.log.p2[E.cur] : 0u);
     host_set_input(&in);
-    if (E.src->take_records) {
-        trsess_rec_frame();     /* a takeover that may be kept records itself (training_play.c) */
-    }
     naomi_run_frame();
-    if (E.src->take_records) {
-        trsess_rec_frame_done();
-    }
     if (host_is_headless()) {
         sdl_audio_step_silent();
     }
@@ -206,7 +201,7 @@ void pb_close(void) {
     }
     free(E.keys);
     savestate_free(E.take_cp);
-    trsess_free(&E.log);
+    pb_log_free(&E.log);
     memset(&E, 0, sizeof E);
     E.take_mark = -1;
     if (was && src != NULL && src->on_close != NULL) {
@@ -214,7 +209,7 @@ void pb_close(void) {
     }
 }
 
-int pb_open(TRSESS* log, const PB_SOURCE* src) {
+int pb_open(PB_LOG* log, const PB_SOURCE* src) {
     int saved_discard = rd_discard;
     double t0 = now_ms(), used0 = used_mb();
     size_t pool0 = savestate_pool_bytes();
@@ -237,7 +232,6 @@ int pb_open(TRSESS* log, const PB_SOURCE* src) {
         return 0;
     }
     rd_discard = 1;
-    apply_events();         /* the ones tagged 0 */
     ensure_key(0);
     rd_discard = saved_discard;
     if (pb_start() > 0 && !pb_seek(pb_start())) {     /* opens at the fight */
@@ -245,8 +239,8 @@ int pb_open(TRSESS* log, const PB_SOURCE* src) {
         return 0;
     }
     E.last_seek_ms = 0.0;
-    host_log("%s opened (frames=%u events=%u keyframes=%u every %u frames, %.0f ms, %.1f MB in the snapshot pool, %.1f "
-             "MB of address space more than before)", src->tag, E.log.frame_count, E.log.event_count, pb_keyframes(),
+    host_log("%s opened (frames=%u keyframes=%u every %u frames, %.0f ms, %.1f MB in the snapshot pool, %.1f "
+             "MB of address space more than before)", src->tag, E.log.frame_count, pb_keyframes(),
              E.interval, now_ms() - t0, (double)(savestate_pool_bytes() - pool0) / 1048576.0, used_mb() - used0);
     return 1;
 }
@@ -257,10 +251,6 @@ int pb_active(void) {
 
 const PB_SOURCE* pb_source(void) {
     return E.active ? E.src : NULL;
-}
-
-const TRSESS* pb_log(void) {
-    return E.active ? &E.log : NULL;
 }
 
 /* frames between dense snapshots: about PB_DENSE_MAX of them over an interval */
@@ -280,7 +270,6 @@ static void dense_save(uint32_t base) {
         return;
     }
     D.frame[D.n] = E.cur;
-    D.at[D.n].ev_next = E.ev_next;
     D.at[D.n].chk_next = E.chk_next;
     D.n++;
 }
@@ -316,7 +305,6 @@ static int seek_to(uint32_t target, int dense) {
                     return 0;
                 }
                 E.cur = D.frame[j];
-                E.ev_next = D.at[j].ev_next;
                 E.chk_next = D.at[j].chk_next;
                 from_dense = 1;
                 break;
@@ -331,7 +319,6 @@ static int seek_to(uint32_t target, int dense) {
             return 0;
         }
         E.cur = base;
-        E.ev_next = E.keys[k].ev_next;
         E.chk_next = E.keys[k].chk_next;
     }
     from = E.cur;
@@ -592,10 +579,6 @@ int pb_takeover(void) {
 
 int32_t pb_takeover_mark(void) {
     return E.active ? E.take_mark : -1;
-}
-
-uint32_t pb_events_applied(void) {
-    return E.ev_next;
 }
 
 uint32_t pb_start(void) {

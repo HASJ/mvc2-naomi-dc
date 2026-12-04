@@ -1,6 +1,6 @@
 /*
- * playback_marks.h  The list of chapters (and notes, and subchapters) of whatever the playback engine has open,
- * shared by match replays and training sessions: selection, jumps, and its drawing
+ * playback_marks.h  The list of chapters (and notes, and subchapters) of the match replay the playback engine has
+ * open: selection, jumps, and its drawing
  */
 
 #ifndef PLAYBACK_MARKS_H

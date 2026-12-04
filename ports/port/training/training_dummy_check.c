@@ -25,8 +25,6 @@
 #include "training.h"
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
-#include "training_play.h"
-#include "training_rec.h"
 #include "menu_sdl.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -40,7 +38,6 @@ extern void sdl_audio_step_silent(void);
 
 #define DC_TMP_DIR "dummy_check_tmp"
 #define DC_TMP_REP "dummy_check_tmp.mvc2r"
-#define DC_TMP_SESS "dummy_check_tmp.mvc2t"
 
 /* Dreamcast home character select grid (src/ef05_card.c: ef05_home_grid_tbl) */
 static const int dc_home_grid[8][8] = {
@@ -1167,10 +1164,7 @@ static int check_hud_pixels(void) {
 }
 
 static int check_hotkeys_hud_isolation(void) {
-    const MVC2_TRAINING_API* api = training_api();
     HOST_INPUT in;
-    TRSESS* got;
-    uint32_t f;
     int saved_discard = rd_discard;
 
     training_dummy_set_defaults();
@@ -1240,53 +1234,6 @@ static int check_hotkeys_hud_isolation(void) {
     if (training_dummy_has_hud() || training_dummy_key(SDL_SCANCODE_G, 1, 0)) {
         return dc_fail("isolation_off", "dummy HUD/hotkey active in MVC2_TRAINING_OFF");
     }
-
-    /* .mvc2t session playback isolation */
-    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
-        return dc_fail("isolation_mvc2t", "canonical boot failed");
-    }
-    api = training_api();
-    rd_discard = 1;
-    trsess_rec_begin(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT);
-    for (f = 0; f < 3000 && api->state() != MVC2_TRAINING_FIGHT; f++) {
-        step_raw((f % 30) < 2 ? JVS_B1 : 0u, 0u);
-        trsess_rec_frame();
-        trsess_rec_frame_done();
-    }
-    for (f = 0; f < 20; f++) {
-        HOST_INPUT rec_in;
-        memset(&rec_in, 0, sizeof rec_in);
-        host_set_input(&rec_in);
-        trsess_rec_frame();
-        naomi_run_frame();
-        sdl_audio_step_silent();
-        trsess_rec_frame_done();
-    }
-    got = trsess_rec_take();
-    if (got == NULL || !trsess_save(got, DC_TMP_SESS)) {
-        trsess_free(got);
-        free(got);
-        return dc_fail("isolation_mvc2t", "save session failed");
-    }
-    trsess_free(got);
-    free(got);
-
-    if (!trplay_open(DC_TMP_SESS, NULL)) {
-        remove(DC_TMP_SESS);
-        return dc_fail("isolation_mvc2t", "trplay_open failed");
-    }
-    training_dummy_set_opt(TDUMMY_OPT_GUARD, TDUMMY_GUARD_STAND);
-    memset(&in, 0, sizeof in);
-    in.player[1] = JVS_B3;
-    training_dummy_tick();
-    training_dummy_apply_p2_input(&in);
-    if (training_dummy_has_hud() || training_dummy_key(SDL_SCANCODE_G, 1, 0) || in.player[1] != JVS_B3) {
-        trplay_close();
-        remove(DC_TMP_SESS);
-        return dc_fail("isolation_mvc2t", "dummy active during .mvc2t playback");
-    }
-    trplay_close();
-    remove(DC_TMP_SESS);
 
     /* .mvc2r replay playback isolation */
     if (replay_run_record_cli(DC_TMP_REP, 1400, 0x12345678u) != 0 || !replay_session_open(DC_TMP_REP)) {

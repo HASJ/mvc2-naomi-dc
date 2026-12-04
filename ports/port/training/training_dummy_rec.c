@@ -4,8 +4,8 @@
  *
  * Frame timing (verified against main_sdl.c, pl_main.c and pl_com.c):
  *  - main_sdl runs read_input, training_filter_input, then training_dummy_tick (the snapshot and dummy info of the end
- *    of the previous frame) and training_dummy_apply_p2_input, which calls this hook, and only then logs the inputs
- *    (trsess_rec_frame) and runs the frame. A bit this hook writes is read by pl_sw_set in that same frame: zero lag.
+ *    of the previous frame) and training_dummy_apply_p2_input, which calls this hook, and only then runs
+ *    the frame. A bit this hook writes is read by pl_sw_set in that same frame: zero lag.
  *  - A snapshot with stun_remain == 0 is the frame whose input can start a move: pl_move_fight reads the pad
  *    (pl_sw_set), runs the command checks (pl_wait_com_ck: the motion and charge readers of com_nml_ck advance on
  *    every frame, in hit stop and in stun too), then the act. A special starts when its button edge arrives on a
@@ -30,7 +30,6 @@
 #include "training_dummy_rec.h"
 #include "training_dummy.h"
 #include "training.h"
-#include "training_play.h"
 #include "ggpo_glue.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
@@ -99,7 +98,7 @@ static const char* const tdr_trig_cfg[TDREC_TRIG_COUNT] = { "manual", "on_block"
 #define TDR_KEY_WEIGHTS "td_rec_weights"
 
 static int isolated_session(void) {
-    return trplay_active() || replay_session_is_active() || netplay_session_active();
+    return replay_session_is_active() || netplay_session_active();
 }
 
 static int valid_slot(int slot) {

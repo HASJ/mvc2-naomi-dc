@@ -692,7 +692,7 @@ static int check_slot_other_build(void) {
     return 0;
 }
 
-/* slots are kept from one stay in training to the next (one from an earlier session loads as a derived session) */
+/* slots are kept from one stay in training to the next */
 static int check_slots_kept(void) {
     if (training_slot_save(2) != 1 || training_slot_used(2) != 1) {
         host_log("TRAINING_CHECK FAIL slots_kept: save(2) failed");

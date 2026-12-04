@@ -1269,7 +1269,7 @@ the score attack go into the arcade's own game with their rules set, and come ba
   The PC port keeps these settings between sessions: the host writes each change of the pause pages to `mvc2.cfg`
   (`tr_*`, read through the training API's `get_settings`) and hands them to the game through `set_saved` (ABI 11);
   `training_init` starts a training session from them, never a versus or network game, and a canonical boot clears
-  them so a replay or session recording runs on the carried settings of its file only. The dummy mode is not saved,
+  them so a replay runs on the carried settings of its file only. The dummy mode is not saved,
   as it sets who plays the other side. `port/training/training_persist.c` has the rest.
 - **The SECRET FACTOR** (`secret.c` to `secret_3.c`, drawn by `dm0f_`) is a shop. Playing earns points, and the
   shop offers three goods at a time: a hidden character, a second colour for one already opened, or the next of

@@ -926,24 +926,19 @@ static void set_marks(const MVC2R_FILE* r) {
 }
 
 /* the check interval comes from the file, so the source is filled in when one opens */
-static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_game_hash, NULL,
+static PB_SOURCE replay_src = { "REPLAY", REPLAY_KEYFRAME_INTERVAL, REPLAY_CHECKSUM_INTERVAL, savestate_game_hash,
                                 replay_on_desync, replay_on_close };
 
 /* a .mvc2r as the engine's log: the packed words unpacked as the game reads them, a check per interval */
-static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
+static int mvc2r_to_log(const MVC2R_FILE* r, PB_LOG* log) {
     uint32_t i, n = r->hdr.duration_frames;
 
-    trsess_init(log);
-    snprintf(log->build_id, sizeof log->build_id, "%s", r->hdr.patch_id);
-    log->seed = r->hdr.match_seed;
-    log->timestamp_utc = r->hdr.timestamp_utc;
-    log->start_mode = r->hdr.start_mode;
+    memset(log, 0, sizeof *log);
     log->p1 = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
     log->p2 = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
-    log->misc = (uint32_t*)calloc(n + 1u, sizeof(uint32_t));
-    log->checks = (TRSESS_CHECK*)calloc(r->hdr.checksum_count + 1u, sizeof(TRSESS_CHECK));
-    if (log->p1 == NULL || log->p2 == NULL || log->misc == NULL || log->checks == NULL) {
-        trsess_free(log);
+    log->checks = (PB_CHECK*)calloc(r->hdr.checksum_count + 1u, sizeof(PB_CHECK));
+    if (log->p1 == NULL || log->p2 == NULL || log->checks == NULL) {
+        pb_log_free(log);
         return 0;
     }
     for (i = 0; i < n; i++) {
@@ -951,13 +946,11 @@ static int mvc2r_to_log(const MVC2R_FILE* r, TRSESS* log) {
         log->p2[i] = net_unpack_input((uint16_t)(r->frames[i] >> 16));
     }
     log->frame_count = n;
-    log->frame_cap = n + 1u;
     for (i = 0; i < r->hdr.checksum_count; i++) {
         log->checks[i].frame = (i + 1u) * r->hdr.checksum_interval;
         log->checks[i].hash = r->checksums[i];
     }
     log->check_count = r->hdr.checksum_count;
-    log->check_cap = r->hdr.checksum_count + 1u;
     log->lead_in = mvc2r_fight_start(r);       /* playback opens at the fight */
     return 1;
 }
@@ -970,9 +963,9 @@ void replay_session_close(void) {
 
 int replay_session_open(const char* path) {
     MVC2R_FILE file;
-    TRSESS log;
+    PB_LOG log;
 
-    pb_close();         /* whatever is open, a training session too, goes before the boot */
+    pb_close();         /* whatever is open goes before the boot */
     mvc2r_init(&file);
     if (!mvc2r_load(&file, path)) {
         host_log("replay: failed to open %s", path ? path : "(null)");
@@ -994,7 +987,7 @@ int replay_session_open(const char* path) {
     }
     replay_src.check_interval = file.hdr.checksum_interval;
     if (!pb_open(&log, &replay_src)) {
-        trsess_free(&log);
+        pb_log_free(&log);
         mvc2r_free(&file);
         return 0;
     }

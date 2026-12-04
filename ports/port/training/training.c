@@ -13,34 +13,24 @@
 #include "training_dummy.h"
 #include "training_jukebox.h"
 #include "training_persist.h"
-#include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "patch_dll.h"
 #include "rd.h"
 #include "replay.h"
 #include "savestate.h"
 #include "sdl_front.h"
-#include "utf8.h"
 
 extern void sdl_audio_notify_rollback(void);
 extern void sdl_audio_step_silent(void);
-
-/* where a slot's state is in a session's log, so that loading it can be re-simulated. Slots are kept from one session
-   to the next; one saved in an earlier session starts a derived session when it is loaded */
-#define TR_ORIGIN_NONE 0    /* saved while nothing was recorded */
-#define TR_ORIGIN_LIVE 1    /* saved in the recording `serial` */
-#define TR_ORIGIN_FILE 2    /* in a written session: at.path */
 
 typedef struct TR_SLOT {
     SAVESTATE* st;
     const HOST_PROGRAM* prog;
     uint32_t* shot;
     int used;
-    int origin;
-    uint32_t serial;
-    TRSESS_POINT at;
 } TR_SLOT;
 
 static TR_SLOT tr_slots[TR_SLOTS];
@@ -61,13 +51,6 @@ static int tr_hold_place = MVC2_TRAINING_PLACE_CENTER;
 static int tr_hold_source = TR_HOLD_NONE;
 static int tr_hold_ticks = 0;
 static int tr_hold_player = 0;
-
-/* the notes hotkey: pauses, wants a screenshot, takes one line of text */
-static int tr_note_active;
-static int tr_note_prev_paused;
-static int tr_note_shot_req;
-static char tr_note_buf[TRSESS_NOTE_LEN];
-static int tr_note_commit_pending;     /* a headless note, committed after its screenshot */
 
 /* Start + direction on a pad: Start is held back from the game until it is
    released; a direction while it is held resets, and a bare press reaches the
@@ -109,28 +92,40 @@ void training_clear_slots(void) {
         tr_slots[i].shot = NULL;
         tr_slots[i].prog = NULL;
         tr_slots[i].used = 0;
-        tr_slots[i].origin = TR_ORIGIN_NONE;
-    }
-}
-
-void training_slots_session_saved(uint32_t serial, const char* path) {
-    int i;
-    for (i = 0; i < TR_SLOTS; i++) {
-        TR_SLOT* s = &tr_slots[i];
-        if (s->used && s->origin == TR_ORIGIN_LIVE && s->serial == serial) {
-            if (path != NULL) {
-                s->origin = TR_ORIGIN_FILE;
-                snprintf(s->at.path, sizeof s->at.path, "%s", path);
-            } else {
-                s->origin = TR_ORIGIN_NONE;
-            }
-        }
     }
 }
 
 const MVC2_TRAINING_API* training_api(void) {
     const HOST_PROGRAM* prog = board_program();
     return prog != NULL ? prog->training : NULL;
+}
+
+/* --training: a canonical boot through the active patch into training (its character select). The player's settings (the options,
+   the button config and the training menu's, with the saved tr_* ones over them) are read before the boot, which
+   forgets them, and given back after it */
+int training_boot_direct(void) {
+    const MVC2_TRAINING_API* api = training_api();
+    uint8_t carry[MVC2R_CARRY_MAX];
+    int carry_len = 0;
+
+    if (api != NULL && api->get_settings != NULL) {
+        carry_len = api->get_settings(carry, (int)sizeof carry);
+    }
+    if (!replay_boot_canonical_match(patch_dll_active_id(), 1u, 946684800LL, MVC2R_START_FIGHT)) {
+        host_log("training: no canonical boot through the patch; the built-in program's instead");
+        return replay_boot_canonical_match(NULL, 1u, 0, MVC2R_START_FIGHT);
+    }
+    api = training_api();       /* the booted program's */
+    if (api != NULL && api->get_settings != NULL && training_persist_wanted()) {
+        if (carry_len <= 0) {
+            carry_len = api->get_settings(carry, (int)sizeof carry);
+        }
+        training_persist_carry(carry, carry_len);
+    }
+    if (carry_len > 0 && api != NULL && api->set_settings != NULL) {
+        api->set_settings(carry, carry_len);
+    }
+    return 1;
 }
 
 static int reset_dir_from_bits(uint32_t p1_bits, int* out_place) {
@@ -159,14 +154,13 @@ static const char* reset_toast_name(int place, int swap) {
     return swap ? "RESET CENTER SWAP" : "RESET CENTER";
 }
 
-/* every request_reset call goes through here so a session log sees it */
+/* every request_reset call of the port goes through here */
 void training_request_reset(int place, int swap) {
     const MVC2_TRAINING_API* api = training_api();
     if (api == NULL || api->request_reset == NULL) {
         return;
     }
     api->request_reset(place, swap);
-    trsess_rec_event(TRSESS_EV_RESET, (uint8_t)place, (uint8_t)swap);
 }
 
 /* request a reset at place; holding the reset source arms the hold-to-swap */
@@ -197,14 +191,8 @@ void training_note_state(int state) {
         tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
     }
-    if (state != tr_state && trsess_rec_active()) {
-        host_log("training: state %d -> %d", tr_state, state);
-    }
     if (state != MVC2_TRAINING_FIGHT && tr_state == MVC2_TRAINING_FIGHT) {
         training_dummy_reset_runtime(1);
-    }
-    if (state == MVC2_TRAINING_OFF && tr_state != MVC2_TRAINING_OFF) {
-        trsess_live_end();      /* leaving training ends the session */
     }
     if (state == MVC2_TRAINING_OFF) {
         tr_paused = 0;
@@ -271,15 +259,7 @@ void training_run_pending_reset(void) {
     sdl_audio_step_silent();
     host_set_input(&saved_in);
     sdl_audio_notify_rollback();
-    trsess_rec_event(TRSESS_EV_RUN, 0, 0);
     training_dummy_reset_runtime(0);
-}
-
-void training_note_finish_headless(void) {
-    if (tr_note_commit_pending) {
-        tr_note_commit_pending = 0;
-        training_note_commit();
-    }
 }
 
 void training_tick(void) {
@@ -339,79 +319,6 @@ void training_filter_input(HOST_INPUT* in) {
             in->player[p] |= JVS_START;
         }
     }
-}
-
-int training_note_active(void) {
-    return tr_note_active;
-}
-
-int training_note_begin(void) {
-    if (tr_note_active || tr_state == MVC2_TRAINING_OFF || !trsess_rec_active()) {
-        return 0;
-    }
-    tr_note_active = 1;
-    tr_note_prev_paused = tr_paused;
-    tr_paused = 1;
-    tr_step = 0;
-    tr_note_buf[0] = 0;
-    tr_note_shot_req = 1;
-    return 1;
-}
-
-/* the screenshot path to save, once, after the hotkey */
-int training_note_shot_request(char* path, size_t cap) {
-    if (!tr_note_shot_req) {
-        return 0;
-    }
-    tr_note_shot_req = 0;
-    return trsess_live_next_shot(path, cap);
-}
-
-/* the text typed, in any language: whole characters while they fit, not control characters */
-void training_note_text(const char* utf8) {
-    if (tr_note_active && utf8 != NULL) {
-        utf8_append_typed(tr_note_buf, sizeof tr_note_buf, utf8, 0);
-    }
-}
-
-void training_note_backspace(void) {
-    if (tr_note_active) {
-        utf8_pop(tr_note_buf);
-    }
-}
-
-static void note_end(void) {
-    tr_note_active = 0;
-    tr_paused = tr_note_prev_paused;
-    tr_step = 0;
-    tr_still = NULL;
-}
-
-void training_note_commit(void) {
-    char msg[64];
-    if (!tr_note_active) {
-        return;
-    }
-    if (trsess_live_bookmark(tr_note_buf)) {
-        snprintf(msg, sizeof msg, "NOTE %u SAVED", trsess_note_count());
-    } else {
-        snprintf(msg, sizeof msg, "NOTE FAILED");
-    }
-    set_toast(msg);
-    note_end();
-}
-
-void training_note_cancel(void) {
-    char path[300];
-    if (!tr_note_active) {
-        return;
-    }
-    if (tr_note_shot_req == 0 && trsess_live_next_shot(path, sizeof path)) {
-        remove(path);
-    }
-    tr_note_shot_req = 0;
-    set_toast("NOTE CANCELED");
-    note_end();
 }
 
 int training_state(void) {
@@ -499,7 +406,7 @@ void training_select_slot(int delta) {
     tr_selected_slot = next;
 }
 
-static int slot_save(int slot, int keep_shot) {
+static int slot_save(int slot) {
     const HOST_PROGRAM* prog = board_program();
     TR_SLOT* s;
     if (slot < 0 || slot >= TR_SLOTS || prog == NULL) {
@@ -517,61 +424,16 @@ static int slot_save(int slot, int keep_shot) {
     }
     s->prog = prog;
     s->used = 1;
-    trsess_rec_event(TRSESS_EV_SAVE, (uint8_t)slot, 0);
-    if (trsess_rec_point(&s->at)) {
-        s->origin = TR_ORIGIN_LIVE;
-        s->serial = trsess_rec_serial();
-    } else {
-        s->origin = TR_ORIGIN_NONE;
+    if (tr_still == s->shot) {
+        tr_still = NULL;
     }
-    if (!keep_shot) {
-        if (tr_still == s->shot) {
-            tr_still = NULL;
-        }
-        free(s->shot);
-        s->shot = NULL;
-    }
+    free(s->shot);
+    s->shot = NULL;
     return 1;
 }
 
 int training_slot_save(int slot) {
-    return slot_save(slot, 0);
-}
-
-int training_slot_copy(int slot, const TRSESS_POINT* at) {
-    if (at == NULL || at->path[0] == 0 || !slot_save(slot, 0)) {
-        return 0;
-    }
-    tr_slots[slot].origin = TR_ORIGIN_FILE;
-    tr_slots[slot].at = *at;
-    return 1;
-}
-
-/* a slot from an earlier session: the session being recorded ends where it is, and a session derived from the
-   slot's point begins, its first event a save of that slot, so that loading it again is an ordinary load */
-static int slot_load_derived(int slot) {
-    TR_SLOT* s = &tr_slots[slot];
-    TRSESS_POINT at = s->at;
-
-    trsess_live_end();
-    if (!savestate_load(s->st)) {
-        return TR_LOAD_FAILED;
-    }
-    sdl_audio_notify_rollback();
-    tr_still = tr_paused ? s->shot : NULL;
-    if (trsess_hash() != at.hash) {
-        host_log("training: slot %d does not hold the state %s had at frame %u; this is not recorded", slot + 1,
-                 at.path, at.frame);
-        training_dummy_reset_runtime(0);
-        return TR_LOAD_OK;
-    }
-    if (!trsess_live_begin_derived(&at)) {
-        training_dummy_reset_runtime(0);
-        return TR_LOAD_OK;
-    }
-    slot_save(slot, 1);
-    training_dummy_reset_runtime(0);
-    return TR_LOAD_DERIVED;
+    return slot_save(slot);
 }
 
 int training_slot_load(int slot) {
@@ -586,18 +448,11 @@ int training_slot_load(int slot) {
     if (s->prog != board_program()) {
         return TR_LOAD_OTHER_BUILD;
     }
-    if (s->origin == TR_ORIGIN_FILE) {
-        return slot_load_derived(slot);
-    }
-    if (trsess_rec_active() && (s->origin != TR_ORIGIN_LIVE || s->serial != trsess_rec_serial())) {
-        return TR_LOAD_UNRECORDED;
-    }
     if (!savestate_load(s->st)) {
         return TR_LOAD_FAILED;
     }
     sdl_audio_notify_rollback();
     tr_still = tr_paused ? s->shot : NULL;
-    trsess_rec_event(TRSESS_EV_LOAD, (uint8_t)slot, 0);
     training_dummy_reset_runtime(0);
     return TR_LOAD_OK;
 }
@@ -669,10 +524,6 @@ int training_key(int scancode, uint32_t p1_bits) {
         rc = training_slot_load(tr_selected_slot);
         if (rc == TR_LOAD_OK) {
             snprintf(msg, sizeof msg, "LOADED %d", tr_selected_slot + 1);
-        } else if (rc == TR_LOAD_DERIVED) {
-            snprintf(msg, sizeof msg, "LOADED %d: NEW SESSION", tr_selected_slot + 1);
-        } else if (rc == TR_LOAD_UNRECORDED) {
-            snprintf(msg, sizeof msg, "SLOT %d NOT RECORDED", tr_selected_slot + 1);
         } else if (rc == TR_LOAD_EMPTY) {
             snprintf(msg, sizeof msg, "SLOT %d EMPTY", tr_selected_slot + 1);
         } else if (rc == TR_LOAD_OTHER_BUILD) {
@@ -704,8 +555,6 @@ int training_key(int scancode, uint32_t p1_bits) {
         begin_reset(place, TR_HOLD_KEY, 0);
         return TR_KEY_DONE;
     }
-    case TRK_NOTE:
-        return training_note_begin() ? TR_KEY_DONE : TR_KEY_NONE;
     case TRK_PAUSE:
         training_toggle_pause();
         return TR_KEY_DONE;
@@ -745,7 +594,6 @@ void training_inject_keys(unsigned display_tick) {
         { "slower", TRK_SLOWER, 0u },
         { "faster", TRK_FASTER, 0u },
         { "speed100", TRK_SPEED_NORMAL, 0u },
-        { "note", TRK_NOTE, 0u },
     };
     const char* p;
 
@@ -763,11 +611,6 @@ void training_inject_keys(unsigned display_tick) {
                 for (i = 0; i < sizeof map / sizeof map[0]; i++) {
                     if (strcmp(name, map[i].name) == 0) {
                         training_key(map[i].scancode, map[i].bits);
-                        if (map[i].scancode == TRK_NOTE && tr_note_active) {
-                            const char* text = getenv("MVC2_TRAINING_NOTE");
-                            training_note_text(text != NULL ? text : "");
-                            tr_note_commit_pending = 1;
-                        }
                         break;
                     }
                 }
@@ -782,7 +625,7 @@ int training_has_hud(void) {
     if (tr_state == MVC2_TRAINING_OFF) {
         return 0;
     }
-    return tr_note_active || tr_paused || tr_speed != 100 || toast_active();
+    return tr_paused || tr_speed != 100 || toast_active();
 }
 
 static void draw_centered_text(uint32_t* argb, int w, int h, int y, const char* s, uint32_t color, int scale) {
@@ -814,20 +657,5 @@ void training_draw_hud(uint32_t* argb, int w, int h) {
     }
     if (toast_active()) {
         draw_centered_text(argb, w, h, 28, tr_toast, 0xFFFFFFFFu, 2);
-    }
-    if (tr_note_active) {
-        /* the end of the text that fits the screen, from a character's start; a line low enough that a glyph
-           past ASCII (7 rows times the scale above it) clears the toast */
-        char line[sizeof tr_note_buf + 16];
-        const char* tail = tr_note_buf;
-        int room = w - 16 - menu_text_width("NOTE: _", 2);
-        while (*tail != 0 && menu_text_width(tail, 2) > room) {
-            int len;
-            utf8_decode(tail, strlen(tail), &len);
-            tail += len;
-        }
-        snprintf(line, sizeof line, "NOTE: %s_", tail);
-        draw_centered_text(argb, w, h, 56, line, 0xFF80FF80u, 2);
-        draw_centered_text(argb, w, h, 80, "ENTER KEEPS  ESC CANCELS", 0xFFC0C0C0u, 2);
     }
 }

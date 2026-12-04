@@ -5,8 +5,8 @@
  *
  * A set's folder is named after its first match. The stamp is when the match began, in local time; the id is the
  * server's R-xxxxxxxx for a downloaded replay, or else the first 8 hex digits of the file's SHA-256. Which set a
- * match goes on is replay_set_continues(), the rule the replay list groups by. Training sessions (replays/training)
- * are not replays and are never touched: only folders whose names hold " vs " are pair folders.
+ * match goes on is replay_set_continues(), the rule the replay list groups by. The replays/training folder (training
+ * sessions of builds before 2026-12-04) is not replays and is never touched: only folders whose names hold " vs " are pair folders.
  */
 
 #ifndef REPLAY_STORE_H

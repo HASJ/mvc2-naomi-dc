@@ -228,59 +228,31 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   Her six shot moves (Soul Fist, Diagonal Soul Fist and Soul Drain, on the ground and in the air) cancel into a dash from the tick the shot is out (`lw->shot_out`) to the end of the move (`shot_dash_ck`): a fresh `PP` with the stick (`8PP`, `4PP`, `1PP`...) or `dash_at:N` in a job. On the ground the stick picks the forward, back, up or up-back dash (the two up ones are air dashes that do not count as one of the jump's three), in the air any of the six air dashes, each counted. The cancel frees the next ground shot at once (`lw->shot_gen`, `shl03_00_flag_free`). A special's command is read again about 10 ticks after an air dash starts (`sp_ng_timer`), so a chain in one job is `236+LP,w:24,8PP,w:6,214+LP,w:24,7PP,...`. A `2PP` leaves the stick on the 2 of the next 236, which the game keeps for 12 to 17 ticks (random): start the next motion within 11 ticks of it (`2PP,w:4,h:3:3,6+LP`) or after 17, or the command can be lost. In a combo (her combo count above 0) she may make only `PL03_SHOT_DASH_COMBO_MAX` (3) of these cancels, ground and air together (`lw->shot_dash_cnt`); a fourth is refused and the move plays to its end. The count goes back to 0 when her combo count is 0 (`pl03_main`) and when she tags in (`pl03_tlocal_init`); out of a combo there is no limit. With `MVC2_MEASURE_TRACE` the `P1` line ends with `cc=` (the combo P1 is making: its side's combo total) and `sd=` (Morrigan's `shot_dash_cnt`, 0 for any other character; `MVC2_TR_FIGHTER.shot_dash_cnt` in the training API).
 - in training, the stage is the training room unless a pad holds LK at any moment from the end of the character select
   until the versus/loading screen (the start demo) begins: then the stage is one of the normal eight, drawn from the game's
-  own `nlRand()` plus the frames counted since the boot (`stage_lk_*` in `src/sel_decide.c`), so a session's recording and
+  own `nlRand()` plus the frames counted since the boot (`stage_lk_*` in `src/sel_decide.c`), so a match's recording and
   replay give the same stage. Versus, arcade and network games are unchanged.
 - `--training` (Dreamcast, Windows) boots into training mode's character select; `--training-check` runs the headless
   training self-test; `--dummy-check` runs the headless scripted-dummy, 10 character-specific state (`MVC2_CS_*`),
   menu layout, isolation, 8-slot dummy recording, facing, `.mvc2d` file validation, and frame-1 reversal
   self-test; `--input-check` runs the headless input and controls-screen self-test;
-- a `--training` session is recorded from its canonical boot (through the patch DLL) to `replays/training/<date_time>/session.mvc2t`:
-  the inputs the game read, the slot saves and loads, the resets, and a checksum every 60 frames and after each event;
-  `--session-verify FILE` re-simulates one and reports `SESSION_VERIFY PASS` or the first desync; `--session-check`
-  runs the headless self-test of the file format, the recorder and the re-simulation;
-- in a session's folder, next to `session.mvc2t`: `notes.md` and `note_<n>.bmp`. F6 in training pauses, saves a
-  screenshot and opens a one-line text field, typed in any language (Enter keeps the note, Esc cancels). Chapter marks go on every load,
-  every reset and the first idle frame a minute after the last mark, and `notes.md` lists them with the notes;
-  `MVC2_TRAINING_KEYS=tick:note` with `MVC2_TRAINING_NOTE=text` adds a note in a test run;
-- a session runs on a snapshot of the 59 `PLxx_DAT.BIN` files taken when it starts, kept by SHA-256 in `archive/`
-  (`blobs/`, `sets/<id>.txt`, `mount/<id>/`) and mounted in front of the disc for the session and for
-  `--session-verify`, so move editor edits show in the next training session and old sessions still play back on
-  the data they were recorded on; `MVC2_ARCHIVE=0` turns the archive off. The session also records a hash of the
-  patch's `dc_game.dll`, and `--session-verify` refuses a session whose patch id has a different DLL now;
-- `--play-session FILE` (Dreamcast) plays a `.mvc2t` session back on the build and character data it was recorded on:
-  it opens at the fight, having run only the select and loading before it. The keyframes are taken and the recorded
-  hashes checked as the frames first run (played, held forward or jumped past), so a session that does not
-  re-simulate still opens and its bar shows DESYNC in red from the first mismatch; a jump past what has been played
-  runs the frames up to it (about 0.6 ms each, with a progress screen when it is long). Up and Down move through a list of its chapters and notes, Enter jumps to the
-  selected one, PageUp and PageDown to the previous and next, Space pauses, `.` and `,` step a frame on or back. Left
-  held on either pad (or the keyboard's stick keys) rewinds and Right held plays forward, paused or not, at 1x; with LP
-  at 1.5x, with HP at 3x, with LP and HP at 5x; a rewind stops at the fight's start. `-` and `=` set the speed of
-  playing to 10%, 25%, 50% or 100% (slow motion), `0` back to 100%; a speed key also ends a pause. The sound plays
-  only at 1x forward. A rewind starts from snapshots taken every few frames in the keyframe interval it is in, so each
-  frame back costs a few frames run again; entering the next interval back runs that interval once (about 0.1 s,
-  every 2 seconds rewound at 1x). The match replay viewer has the same keys. A jump lands after the load or reset that opened the chapter. F5 or F6 takes over P1 or P2 from the position
-  shown (the pads, 32-bit as the game reads them, replace that side; the other side keeps playing the log, whose events
-  and checks stop applying). During a takeover the playback's keys, bar and list are off and hidden, so the keyboard's
-  keys, the arrows too, are the game's: F7 goes back to where the takeover began, Home keeps it (below), and F5 or F6
-  again leaves it and returns there. A `--training` launch records a session, and so does training entered from the game's own menu (a
-  canonical boot into training at its select, Dreamcast); leaving training saves the session and starts the game
-  normally to the mode menu. A session is shown from the fight: the select and loading before it are kept in the file
-  (`.mvc2t` version 3, as its lead-in) only to rebuild the fight, so playback opens at the fight, its seeks and jumps
-  stop there, and times count from it; a session that never reaches the fight is not kept. Going back to the
-  character select after the fight saves the session, and the next fight is recorded as a new one. The options with
-  the button config, and the training menu's settings, are carried through each session's canonical boot and kept in
-  its file. A session always runs on the settings in its own file: the saved training settings (below) go into
-  that file when the session starts, a canonical boot clears the ones the game holds (patch ABI 11 `set_saved`), and a
-  playback or re-simulation never reads `mvc2.cfg` for them.
-  The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `back`, `slower`, `faster`, `normal`,
-  `up`, `down`, `enter`, `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`, `boxes`, `meter`, `inputs`,
-  `readouts`);
-- save slots are kept from one training session to the next. Loading a slot saved in an earlier session writes the
-  current session and records a **derived session** from the slot's point: its file names the source session, the
-  frame, the events applied there and the state's hash, and `--session-verify` and `--play-session` run the source
-  to that point first (chains up to 16). In session playback, Insert copies the frame shown into the selected slot
-  and Home leaves for live training at that slot; Home during a takeover keeps the takeover as live training, from
-  where it began. A slot saved while nothing was recorded is refused in a recording ("NOT RECORDED");
+- `--training` boots canonically through the active patch into training's character select; the options, the button
+  config and the training menu's settings (the saved `tr_*` ones over them) are carried through the boot. Nothing
+  is recorded (training session recording was removed on 2026-12-04); save slots are kept from one stay in
+  training to the next;
+- the match replay viewer opens a replay at the fight, having run only the select and loading before it. The
+  keyframes are taken and the recorded hashes checked as the frames first run (played, held forward or jumped past),
+  so a replay that does not re-simulate still opens and its bar shows DESYNC in red from the first mismatch; a jump
+  past what has been played runs the frames up to it (about 0.6 ms each, with a progress screen when it is long). Up
+  and Down move through its chapter list, Enter jumps to the selected one, PageUp and PageDown to the previous and
+  next, B sets a bookmark, Space pauses, `.` and `,` step a frame on or back. Left held on either pad (or the
+  keyboard's stick keys) rewinds and Right held plays forward, paused or not, at 1x; with LP at 1.5x, with HP at 3x,
+  with LP and HP at 5x; a rewind stops at the fight's start. `-` and `=` set the speed of playing to 10%, 25%, 50%
+  or 100% (slow motion), `0` back to 100%; a speed key also ends a pause. The sound plays only at 1x forward. A
+  rewind starts from snapshots taken every few frames in the keyframe interval it is in, so each frame back costs a
+  few frames run again; entering the next interval back runs that interval once (about 0.1 s, every 2 seconds
+  rewound at 1x). F5 or F6 takes over P1 or P2 from the position shown (the pads, 32-bit as the game reads them,
+  replace that side; the other side keeps playing the log, whose checks stop applying). During a takeover the
+  playback's keys, bar and list are off and hidden, so the keyboard's keys, the arrows too, are the game's: F7 goes
+  back to where the takeover began, and F5 or F6 again leaves it and returns there;
 - replays are kept in a folder per pair of players and in it a folder per set:
   `replays/<P1> vs <P2>/<YYYY-MM-DD_HHMMSS>_<id>/<YYYY-MM-DD_HHMMSS>_<id>.mvc2r`. The stamp is when the match began,
   in local time; the id is a downloaded replay's server id (`R-` and 8 hex digits), or else the first 8 hex digits of
@@ -301,8 +273,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   make a file stops there for the player. Off in test
   runs unless `MVC2_RECORD_LOCAL=1`; `--versus-rec-check` is its self-test. The replay viewer opens a replay at its
   first match chapter (the match's intro): the select and loading before it run but are not shown, the seeks stop
-  there, and the bar, the frame count and the replay list count from it. Replays and
-  training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
+  there, and the bar, the frame count and the replay list count from it. Replays are
+  checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;
 - `mvc2.exe` (built with `-DMVC2_ARCADE=ON`) runs the arcade's unless `--dc`, `mvc2dc.exe` the Dreamcast's always; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, `MVC2_FREEPLAY` and `MVC2_REGION`, not `unlock =`, `freeplay =` or `region =`;
@@ -434,8 +406,8 @@ for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS R
 `.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 11
 character-specific states `MVC2_CS_*` — Ruby Heart buff, Sentinel unfly, Rogue buff, Strider Ouroboros, Wolverine
 charge, Juggernaut power-up, Silver Samurai install, Zangief mech, Colossus armor, Spiral install, Morrigan's Mirror
-Image (on at no gauge cost, the drain still running; `src/pls03_mirror.c`) — logged as
-`TRSESS_EV_CHAR_STATE` via ABI 5 `port/include/mvc2_training_api.h` / `src/dc/training_api.c`, with native dummy
+Image (on at no gauge cost, the drain still running; `src/pls03_mirror.c`) — set
+through ABI 5 `port/include/mvc2_training_api.h` / `src/dc/training_api.c`, with native dummy
 bypass `tr_dummy_bypass_host` in `src/pl_sw.c`, `src/pl_dmg.c`, and `src/pl_com.c`, tested by
 `port/training/training_dummy_check.c` and `port/training/training_dummy_rec_check.c`), and opens `EXTRA BUTTONS` (where Left/Right
 cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`, `lk`, `hp`, `hk`, `a1`, `a2`,
@@ -492,10 +464,10 @@ while the menu is open. The character states are read and set while the game is 
 
 The game starts a training session from them through ABI 11's `set_saved` (`training_init` in `src/pl_sw.c`, training
 mode only: versus and netplay never read them, and training is off in netplay). The `SET TO DEFAULT` rows (F1 and
-the game's pages) put the saved values back too. A canonical boot clears what the game holds, so a replay and a
-session recording start from the game's defaults plus the settings carried in the file: the carry is filled from the
-saved settings when a live session starts (`training_persist_carry`), and `set_settings` keeps the carried values for
-the training start that follows the boot. A test run keeps its own settings unless `MVC2_TRAINING_PERSIST=1`.
+the game's pages) put the saved values back too. A canonical boot clears what the game holds, so a replay starts
+from the game's defaults plus the settings carried in its file. A `--training` launch fills the settings it carries
+through its canonical boot from the saved ones (`training_persist_carry`), and `set_settings` keeps the carried
+values for the training start that follows the boot. A test run keeps its own settings unless `MVC2_TRAINING_PERSIST=1`.
 
 ## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)
 
@@ -504,7 +476,7 @@ In a training fight Ctrl+5 or Ctrl+M opens the frame data of the P1 point charac
 turn a page, Left/Right change the tab and Escape closes it. The page follows the character you tag in. Each row shows startup,
 active, recovery, hit and block advantage and its properties (`Projectile`, `Invuln:1-13F`, `Armor`, ...), and a `[M]` (measured in the game),
 `[C]` (computed from the character data) or `[-]` (no data) mark. Strider's wall follow-ups are listed under Kabe Hari Tsuki, indented with `>`.
-The overlay never changes `mvc2.cfg`, and it is off during netplay, session playback and replays.
+The overlay never changes `mvc2.cfg`, and it is off during netplay and replays.
 
 The pages are the 59 `movelists/char_XX.ml` files installed next to the executable (from `port/dist/movelists/`), generated by
 `tools/c/build/gen_movelists` from the move editor's data (read by `tools/c/lib/frame_data*.c`) and the hand-written

@@ -1929,7 +1929,7 @@ static int game_fight_act(int r, int left, int right, int enter) {
 /* the keybinds tab's rows (game_keys_row) */
 enum {
     GKB_SAVE, GKB_LOAD, GKB_SLOT, GKB_RESET, GKB_FREEZE, GKB_STEP, GKB_SPEED, GKB_REC, GKB_PLAY, GKB_DSLOT, GKB_DGUARD,
-    GKB_BOXES, GKB_METER, GKB_INPUTS, GKB_READOUTS, GKB_MOVELIST, GKB_NOTE, GKB_TAKE, GKB_PAUSE, GKB_OPTIONS, GKB_COUNT
+    GKB_BOXES, GKB_METER, GKB_INPUTS, GKB_READOUTS, GKB_MOVELIST, GKB_TAKE, GKB_PAUSE, GKB_OPTIONS, GKB_COUNT
 };
 
 static int menu_game_rows(int tab) {
@@ -2418,14 +2418,10 @@ static void game_keys_row(int k, GROW* g) {
         g_begin(g, GK_TEXT, "MOVELIST", "OPENS OR CLOSES THE POINT CHARACTER'S MOVES");
         key_add(g, slash, 1, TRK_MOVELIST);
         key_add(g, slash, 1, TRK_MOVELIST_ALT);
-        break;
-    case GKB_NOTE:
-        g_begin(g, GK_TEXT, "SESSION NOTE", "WHILE A SESSION IS BEING RECORDED: A NOTE AND A SCREENSHOT AT THIS MOMENT");
-        key_add(g, slash, 0, TRK_NOTE);
         g->flags |= GF_GAP;
         break;
     case GKB_TAKE:
-        g_begin(g, GK_TEXT, "TAKE OVER A REPLAY", "IN A REPLAYED SESSION: PLAY P1 OR P2 YOURSELF, OR START THE TAKEOVER AGAIN");
+        g_begin(g, GK_TEXT, "TAKE OVER A REPLAY", "IN THE REPLAY VIEWER: PLAY P1 OR P2 YOURSELF, OR START THE TAKEOVER AGAIN");
         key_add(g, slash, 0, TRK_TAKE1);
         key_add(g, slash, 0, TRK_TAKE2);
         key_add(g, slash, 0, TRK_TAKE_RESET);
