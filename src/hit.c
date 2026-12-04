@@ -38,7 +38,7 @@ static void push_ck( PLAYER_WORK *pl_w, PLAYER_WORK *em );
 void hit_ck0( void )
 {
 	push_ck_all() ;
-	if( !vs_sys_w->game_stop ){
+	if( !vs_sys_w->game_stop && !( vs_sys_w->ctrl_flag & CTRL_READY ) ){
 		hit_ck_all() ;
 		pl_hit_ck() ;
 	}

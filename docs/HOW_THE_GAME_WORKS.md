@@ -996,6 +996,13 @@ after each reset.
 `vs_sys_move` (`src/vs_sys.c`) is the fight's own state machine, on `vs_st`: a wait, the entrances, the start message,
 the fight, the wait for everyone to finish, the win pose, and the way out.
 
+When `VS_READY` issues the READY cue, each human-controlled point fighter can move as soon as their entrance ends.
+They can walk, crouch, jump, hold a guard direction, and use their usual ground and air dash inputs. During READY,
+only the dash checks read the dash shortcut. Combat commands and combat hit detection stay locked, including attacks,
+specials, hypers, throws, assists, tags and taunts; the fighters still push each other (`hit_ck0` runs `push_ck_all`). Super jumps and flight also wait for `VS_FIGHT`. Combat controls
+resume at that transition, including the existing opening throw lock. `fight_frame` increments after the first full
+`VS_FIGHT` frame, so the announcement uses none of the counter-tag opening window.
+
 - **The clock** starts at 99 (`round_time`). How many frames one count lasts comes from the TIMER SPEED setting
   (`time_speed`): 180, 120, 90 or 70.
 - **A KO.** `ko_ck` adds up each team's three vitals every frame. A team with none left has lost.

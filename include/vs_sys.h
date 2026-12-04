@@ -88,7 +88,7 @@ typedef struct VS_SYS_WORK {
 /* ctrl_flag: what the fight lets the players do */
 #define CTRL_PLAY	0x01	/* the fight is on (never tested) */
 #define CTRL_NO_INPUT	0x02	/* the players' input is ignored (all but START) */
-#define CTRL_WALK	0x04	/* only forward and back, at step speed; no computer moves, partner calls or delayed hypers */
+#define CTRL_READY	0x04	/* announcement: points can move while combat commands are locked */
 #define CTRL_NO_THROW	0x08	/* no throws */
 
 /* first_hit */

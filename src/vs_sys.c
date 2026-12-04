@@ -184,7 +184,7 @@ static void vs_move_appear( VS_SYS_WORK *vs_w )
 	vs_w->vs_timer = 90 ;	/* set over at once */
 	vs_w->vs_timer = 250 ;
 	vs_w->vs_st = VS_READY ;
-	vs_w->ctrl_flag = CTRL_WALK ;
+	vs_w->ctrl_flag = CTRL_READY | CTRL_NO_THROW ;
 	vs_msg_set( 0 ) ;
 }
 

@@ -27,6 +27,7 @@ extern Uint8 com_seq_ck( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw );
 extern Uint8 com_tame_ck( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw );
 extern void com_sw_set( PLAYER_WORK *pl_w, COM_WORK *cw );
 extern Uint8 pl_dash_ck( PLAYER_WORK *pl_w );
+extern void pl_ready_dash_ck( PLAYER_WORK *pl_w );
 extern Uint8 pl_sjump_ck( PLAYER_WORK *pl_w );
 extern Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw );
 extern void pl_se_req( PLAYER_WORK *pl_w, Uint8 no );

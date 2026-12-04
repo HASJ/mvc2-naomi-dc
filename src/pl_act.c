@@ -1790,10 +1790,13 @@ static Uint8 sjump_ck( PLAYER_WORK *pl_w )
 void pl_wait_com_ck( PLAYER_WORK *pl_w )
 {
 	pl_w->change_req = 0 ;
-	if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && !pl_w->team_no ){
-		if( pl_counter_tag_ck( pl_w ) ) return ;
-		pl_w->pl_tbl[TBL_COM_CK]( pl_w ) ;
+	if( pl_w->team_no || vs_sys_work.vs_st < VS_READY ) return ;
+	if( vs_sys_work.ctrl_flag & CTRL_READY ){
+		if( !pl_w->cpu_flag ) pl_ready_dash_ck( pl_w ) ;
+		return ;
 	}
+	if( pl_counter_tag_ck( pl_w ) ) return ;
+	pl_w->pl_tbl[TBL_COM_CK]( pl_w ) ;
 }
 
 /****************************************************************/
@@ -1806,7 +1809,7 @@ void pl_delay_hyper_ck( PLAYER_WORK *pl_w )
 
 	if( pl_w->act_st != N_SUPER ) return ;
 	if( pl_w->change_req ) return ;
-	if( vs_sys_work.ctrl_flag & CTRL_WALK ) return ;
+	if( vs_sys_work.ctrl_flag & CTRL_READY ) return ;
 	ew = vs_sys_work.team_w[pl_w->pl_no][1] ;
 	if( !( vs_sys_w->hyper_bit[ew->pl_no] & 1 << ew->work_no / 2 ) && !ew->be_flag && ew->vital_new > 0
 	 && !ew->vital_red_wait ){

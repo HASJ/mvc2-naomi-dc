@@ -90,7 +90,7 @@ static int em_ev_ck( PLAYER_WORK *pl_w )
 	Uint8 *ev ;
 	int ret ;
 
-	if( vs_sys_work.ctrl_flag & CTRL_WALK ) return 0 ;
+	if( vs_sys_work.ctrl_flag & CTRL_READY ) return 0 ;
 	if( pl_w->routine_1 > PL_CATCH ) return 2 ;
 	if( pl_w->cpu_lock_flag ) return 0 ;
 	if( pl_w->cpu_routine_1 == 13 ) return 0 ;
@@ -342,10 +342,10 @@ static int em_mode_norm( PLAYER_WORK *pl_w )
 	switch( pl_w->cpu_routine_2 ){
 	case 0 :
 		pl_w->cpu_routine_2 ++ ;
-		if( vs_sys_work.ctrl_flag & CTRL_WALK ) pl_w->cpu_lv = 8 ;
+		if( vs_sys_work.ctrl_flag & CTRL_READY ) pl_w->cpu_lv = 8 ;
 		em_cmd_sel( pl_w, 0, 0 ) ;
 	case 1 :
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && em_lv_ck( pl_w ) ) em_cmd_sel( pl_w, 0, 0 ) ;
+		if( !( vs_sys_work.ctrl_flag & CTRL_READY ) && em_lv_ck( pl_w ) ) em_cmd_sel( pl_w, 0, 0 ) ;
 		return em_cmd_run( pl_w, 0 ) ;
 	case 2 :
 		return em_cmd_end( pl_w, 0 ) ;
@@ -362,7 +362,7 @@ static int em_mode_next( PLAYER_WORK *pl_w )
 		pl_w->cpu_routine_2 ++ ;
 		em_cmd_sel( pl_w, 1, 1 ) ;
 	case 1 :
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && em_lv_ck( pl_w ) ) em_cmd_sel( pl_w, 0, 1 ) ;
+		if( !( vs_sys_work.ctrl_flag & CTRL_READY ) && em_lv_ck( pl_w ) ) em_cmd_sel( pl_w, 0, 1 ) ;
 		return em_cmd_run( pl_w, 1 ) ;
 	case 2 :
 		return em_cmd_end( pl_w, 1 ) ;

@@ -199,7 +199,7 @@ static void appear_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			Stand until the fight starts						*/
+/*			Stand until the announcement						*/
 /*==============================================================*/
 static void appear_wait( PLAYER_WORK *pl_w )
 {
@@ -252,13 +252,14 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 		pl_w->pl_sw_now = 0 ;
 		pl_w->pl_sw_new = 0 ;
 		pl_w->pl_now_lvbt = 0 ;
-	} else if( vs_sys_work.ctrl_flag & CTRL_WALK ){
-		pl_w->pl_new_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_now_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_last_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_new &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_now &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_old &= ( KEY_FORWARD | KEY_BACK ) ;
+	} else if( vs_sys_work.ctrl_flag & CTRL_READY ){
+		Uint16 mask = pl_w->cpu_flag ? KEY_FORWARD | KEY_BACK : KEY_LEVER ;
+		pl_w->pl_new_lvbt &= mask ;
+		pl_w->pl_now_lvbt &= mask ;
+		pl_w->pl_last_lvbt &= mask ;
+		pl_w->pl_sw_new &= mask ;
+		pl_w->pl_sw_now &= mask ;
+		pl_w->pl_sw_old &= mask ;
 	}
 	if( 1 ) pl_w->change_req = 0 ;
 	else if( pl_w->cpu_flag ) em_play( pl_w ) ;
@@ -483,13 +484,14 @@ static void stand_bob( PLAYER_WORK *pl_w )
 static void act_walk( PLAYER_WORK *pl_w )
 {
 	Sint8 dir ;
+	int step = pl_w->cpu_flag && ( vs_sys_work.ctrl_flag & CTRL_READY ) ;
 
 	dir = ( pl_w->pl_sw_new & BACK ) >> 10 ;
 	if( dir != pl_w->jump_dir ) pl_w->routine_2 = 0 ;
 	if( !pl_w->routine_2 ){
 		pl_w->routine_2 ++ ;
 		pl_w->jump_dir = ( pl_w->pl_sw_new & BACK ) >> 10 ;
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) ){
+		if( !step ){
 			pl_w->routine_3 = 0 ;
 			pl_w->char_no.b.no = 2 ;
 			if( pl_w->armor_flag & ARMOR_HEAVY ) pl_w->char_no.b.no += 6 ;
@@ -512,8 +514,8 @@ static void act_walk( PLAYER_WORK *pl_w )
 	if( pl_walk_ck( pl_w, 1 ) ) return ;
 	if( !( vs_sys_work.ctrl_flag & CTRL_NO_INPUT ) && pl_w->pl_new_lvbt & KEY_LEVER ){
 		if( pl_fall_ck( pl_w ) ) return ;
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && pl_w->routine_3 ) pl_w->routine_2 = 0 ;
-		else if( vs_sys_work.ctrl_flag & CTRL_WALK ) pl_step_spd_set( pl_w ) ;
+		if( !step && pl_w->routine_3 ) pl_w->routine_2 = 0 ;
+		else if( step ) pl_step_spd_set( pl_w ) ;
 		else pl_walk_spd_set( pl_w ) ;
 		if( pl_w->speed_up_flag ) pl_char_move( pl_w ) ;
 		pl_char_move( pl_w ) ;
@@ -522,7 +524,7 @@ static void act_walk( PLAYER_WORK *pl_w )
 	} else {
 		dir = pl_w->jump_dir ;
 		pl_act_set( pl_w, N_STAND ) ;
-		if( vs_sys_work.ctrl_flag & CTRL_WALK ) return ;
+		if( step ) return ;
 		switch( pl_w->pl_type ){
 		case PL_CAPTAIN_COMMANDO :
 			pl_w->pl_tbl[TBL_EX1]( pl_w ) ;

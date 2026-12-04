@@ -76,9 +76,9 @@ from trying the characters in training mode):
 
 - P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws (done 2026-12-04), remove
   unblockable incoming setups and guard breaks
-- P1: pushblock investigation, reverse beat prototype, dash momentum, free movement before the round starts
-- P2: the counter-tag costing 100% gauge units during the first 10 seconds
-- P3: the wall bounce infinites fix
+- P1: pushblock investigation, reverse beat prototype, dash momentum, free movement before the round starts (done 2026-12-04)
+- P2: the counter-tag costing 100% gauge units during the first 10 seconds (done 2026-12-04)
+- P3: the wall bounce infinites fix (done 2026-12-04)
 
 - [/] Add ground and wall bounces
   - [x] Bounces are triggered by specific moves or specific hits in certain conditions
@@ -97,7 +97,8 @@ from trying the characters in training mode):
     again) keeps moving forward. Today `2` after a dash stops the character where it stands
     - [] Dash momentum is cancelled with a `1` input instead
 - Opening gambit
-  - [] (P1) Allow complete movement freedom except super jumps and flight
+  - [x] (P1) After their entrances, point fighters can walk, dash on the ground or in the air, jump, crouch and hold
+    guard during the READY and FIGHT calls. Combat commands, super jumps and flight unlock when the fight begins.
   - [] Allow assist calls but assists will only attack after the fight start announcement
   - [] Calling an assist at the wrong time will cause the assist to stay on the screen for double the duration
   - [] The assist can be active tagged into even if they don't attack

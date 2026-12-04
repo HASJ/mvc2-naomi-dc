@@ -122,6 +122,10 @@ void pl27_tbl_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl27_com_ck( PLAYER_WORK *pl_w )
 {
+	if( vs_sys_work.ctrl_flag & CTRL_READY ){
+		if( !air_dash_ck( pl_w ) ) pl_dash_ck( pl_w ) ;
+		return ;
+	}
 	sp_contact_set( pl_w ) ;
 	if( pl_v_combi_ck( pl_w ) ) return ;
 	if( pl_assist_ck( pl_w ) ) return ;

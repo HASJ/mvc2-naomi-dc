@@ -87,6 +87,18 @@ static Uint8 sw_pair_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now )
 	return 1 ;
 }
 
+/* During READY only the dash reader can see the two-punch shortcut. The
+   normal switch words have already been filtered to directions. */
+static Uint8 dash_punch_ck( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	if( vs_sys_work.ctrl_flag & CTRL_READY ){
+		return ( pl_w->pad_sw.now & KEY_PUNCH ) == KEY_PUNCH && ( pl_w->pad_sw.old & KEY_PUNCH ) != KEY_PUNCH ;
+	}
+	return sw_pair_ck( pl_w, KEY_PUNCH, &sw ) || sw_now_ck( pl_w, KEY_PUNCH, &sw, 0 ) ;
+}
+
 /****************************************************************/
 Uint8 pl_dash_ck( PLAYER_WORK *pl_w )
 {
@@ -98,7 +110,7 @@ Uint8 pl_dash_ck( PLAYER_WORK *pl_w )
 		if( !dash_cancel_ck( pl_w ) ) return 0 ;
 	}
 	if( pl_w->target_w->fly_screen_flag ) return ;	/* no value, as in the arcade build */
-	if( host_dash_now( pl_w ) || sw_pair_ck( pl_w, 0x0300, &sw ) || sw_now_ck( pl_w, 0x0300, &sw, 0 ) ){
+	if( host_dash_now( pl_w ) || dash_punch_ck( pl_w ) ){
 		cw->sw = pl_w->pl_sw_new ;
 	} else {
 		if( !cw->step ){
@@ -170,7 +182,7 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 	if( pl_w->target_w->fly_screen_flag ) return 0 ;
 	y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
 	if( pl_w->pos.y < y ) return 0 ;
-	kara_dash = host_dash_now( pl_w ) || sw_pair_ck( pl_w, 0x0300, &sw ) ;
+	kara_dash = host_dash_now( pl_w ) || ( vs_sys_work.ctrl_flag & CTRL_READY ? dash_punch_ck( pl_w ) : sw_pair_ck( pl_w, KEY_PUNCH, &sw ) ) ;
 	if( kara_dash || sw_now_ck( pl_w, 0x0300, &sw, 0 ) ){
 		cw->sw = pl_w->pl_sw_new ;
 	} else {
@@ -225,15 +237,12 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 /****************************************************************/
 Uint8 pl_dash_sw_ck( PLAYER_WORK *pl_w )
 {
-	Uint16 sw ;
-
-	return ( Uint8 )( host_dash_now( pl_w ) || sw_pair_ck( pl_w, 0x0300, &sw ) || sw_now_ck( pl_w, 0x0300, &sw, 0 ) ) ;
+	return ( Uint8 )( host_dash_now( pl_w ) || dash_punch_ck( pl_w ) ) ;
 }
 
 /****************************************************************/
 Uint8 pl_air_dash_sw_ck( PLAYER_WORK *pl_w )
 {
-	Uint16 sw ;
 	Float y ;
 
 	int kara_ok ;
@@ -249,7 +258,7 @@ Uint8 pl_air_dash_sw_ck( PLAYER_WORK *pl_w )
 		y = pl_w->ground_y + air_dash_y_tbl[pl_w->pl_type] * 2.142857f / 256.0f ;
 		if( pl_w->pos.y < y ) return 0 ;
 	}
-	if( !( host_dash_now( pl_w ) || sw_pair_ck( pl_w, 0x0300, &sw ) || sw_now_ck( pl_w, 0x0300, &sw, 0 ) ) ) return 0 ;
+	if( !( host_dash_now( pl_w ) || dash_punch_ck( pl_w ) ) ) return 0 ;
 	kara_ok = pl_nml_atck_kara_ok( pl_w ) ;
 	if( !kara_ok ){
 		if( ( pl_w->cg_atck_flag & CG_ATCK_ALL ) && pl_w->fly_flag ) return 0 ;
@@ -269,14 +278,61 @@ Uint8 pl_air_dash_sw_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 dash_cancel_ck( PLAYER_WORK *pl_w )
 {
-	Uint16 sw ;
 
 	if( pl_w->guard_back_flag > 0 ){
-		if( !( host_dash_now( pl_w ) || sw_pair_ck( pl_w, 0x0300, &sw ) || sw_now_ck( pl_w, 0x0300, &sw, 0 ) ) ) return 1 ;
+		if( !( host_dash_now( pl_w ) || dash_punch_ck( pl_w ) ) ) return 1 ;
 		pl_w->guard_back_flag = -1 ;
 	}
 	memset( &pl_w->dash_w, 0, sizeof( COM_WORK ) ) ;
 	return 0 ;
+}
+
+/* READY uses the same dash readers and command work as each character's
+   fight controls, without running the character's combat command table. */
+void pl_ready_dash_ck( PLAYER_WORK *pl_w )
+{
+	COM_WORK *air = 0 ;
+
+	switch( pl_w->pl_type ){
+	case PL_KEN :
+		pl_w->pl_tbl[TBL_COM_CK]( pl_w ) ;	/* Ken's table has a movement-only branch */
+		return ;
+	case PL_MORRIGAN :
+		air = &pl_w->com_w9 ;
+		break ;
+	case PL_ANAKARIS :
+	case PL_BLACKHEART :
+		if( pl_air_dash_sw_ck( pl_w ) ) return ;
+		air = &pl_w->com_w12 ;
+		break ;
+	case PL_VENOM :
+	case PL_TRON :
+	case PL_CHUN_LI :
+		air = &pl_w->com_w12 ;
+		break ;
+	case PL_ROGUE :
+		air = &pl_w->com_w5 ;
+		break ;
+	case PL_SPIDERMAN :
+		air = &pl_w->com_w11 ;
+		break ;
+	case PL_SONSON :
+		air = &pl_w->com_w6 ;
+		break ;
+	case PL_OMEGA_RED :
+		air = &pl_w->com_w3 ;
+		break ;
+	case PL_DOOM :
+	case PL_DHALSIM :
+	case PL_STORM :
+	case PL_MAGNETO :
+	case PL_WAR_MACHINE :
+	case PL_IRON_MAN :
+		if( pl_air_dash_sw_ck( pl_w ) ) return ;
+		break ;
+	}
+	if( air && pl_air_dash_ck( pl_w, air ) ) return ;
+	pl_dash_ck( pl_w ) ;
 }
 
 /****************************************************************/
