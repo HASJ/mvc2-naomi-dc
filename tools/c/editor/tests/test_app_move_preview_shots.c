@@ -334,6 +334,41 @@ static void test_ryu_shinkuu_hadouken_has_the_stage_and_its_lanes(void)
     app_test_shared_end();
 }
 
+static void test_akuma_fireballs_spawn_as_projectiles(void)
+{
+    App *app = app_test_shared_get(0x1e);
+    CHECK(app != NULL);
+    if (!app) return;
+    const char *moves[] = {"Gou Hadouken (LP)", "Gou Hadouken (HP)",
+                           "Zankuu Hadouken (LP)", "Zankuu Hadouken (HP)", "Gou Hadouken (H)"};
+    for (size_t i = 0; i < sizeof moves / sizeof *moves; i++) {
+        const EdMove *em = pick(app, moves[i]);
+        if (!em) continue;
+        Win w;
+        if (open_preview(app, &w)) {
+            fprintf(stderr, "app_move_preview_shots: %s\n", moves[i]);
+            CHECK(w.shots[0] != 0);
+            CHECK_INT_EQ(count_tag(app, w.strip, "lane"), 1);
+            const MovePreview *m = app_move_preview_model_of(app, em);
+            CHECK(m && m->shots.n == 1);
+            if (m && m->shots.n == 1) {
+                const MovePreviewShot *s = &m->shots.v[0];
+                CHECK_INT_EQ(s->end, RR_SHOT_FREED);
+                CHECK(s->ticks.n > 1);
+                if (s->ticks.n > 1) {
+                    const MovePreviewShotTick *first = &s->ticks.v[0];
+                    const MovePreviewShotTick *next = &s->ticks.v[1];
+                    CHECK_INT_EQ(first->atck, 1);
+                    CHECK(first->x_known && first->y_known && next->x_known && next->y_known);
+                    CHECK(first->x != next->x);
+                }
+            }
+        }
+        app_close_move_preview(app);
+    }
+    app_test_shared_end();
+}
+
 /* A move that spawns no shot keeps the window it had: the stage canvas 760 x 310 with the one fighter image, the strip 760
  * x 36 with one block per span and one band per countdown and nothing under it, the status line as before. The items of
  * both canvases at ticks 0, the middle and the last, and the status lines, are written to
@@ -989,6 +1024,7 @@ void suite_app_move_preview_shots(void)
     test_a_move_without_shots_keeps_its_window();
     test_guile_sonic_boom_has_the_stage_and_its_lanes();
     test_ryu_shinkuu_hadouken_has_the_stage_and_its_lanes();
+    test_akuma_fireballs_spawn_as_projectiles();
     test_the_dummy_the_contacts_the_drag_and_the_reset();
     test_a_move_without_shots_has_no_dummy_and_the_same_model();
     test_a_move_with_only_sparks_keeps_its_window();

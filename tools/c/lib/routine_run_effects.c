@@ -1719,11 +1719,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     sb_init(&own_name);
     sb_printf(&own_name, "%s.work", name);
     const StrMap *types = &f->ltypes;
-    if (m->preview && m->entry && !strcmp(m->entry, "sp_kikoushou") &&
-        !strcmp(f->stem, "shl1b_00")) {
-        /* SHL1B_00_LOCAL_W.char_no (line 9) is Uint16. The unrelated
-         * shl1b_00_10_tbl element's Uint8 char_no (line 757) must not
-         * truncate the effect's saved master animation to its low byte. */
+    if (m->preview && (!strcmp(f->stem, "shl1e_00") ||
+        (m->entry && !strcmp(m->entry, "sp_kikoushou") && !strcmp(f->stem, "shl1b_00")))) {
+        /* The file-wide member scan picks up a table element's Uint8 char_no.
+         * SHL1E_00_LOCAL_W and SHL1B_00_LOCAL_W save the master's whole
+         * Uint16 animation number so the effect can compare it at init. */
         StrMap *own_types = calc_arena_alloc(m->arena, sizeof *own_types);
         smap_copy(own_types, types);
         smap_set(own_types, "char_no", smap_val_i(ROUTINE_RUN_WIDTH(16, false)));
