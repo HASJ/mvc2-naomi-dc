@@ -93,9 +93,11 @@ from trying the characters in training mode):
     - The v0.9.50 anti-infinite rule also takes the bounce off a flagged move that is repeated in a combo (see
       "Anti-infinite: same move proration")
 - Movement
-  - [] (P1) Dashes keep their forward momentum when cancelled with `2`, so a wave dash (dash, `2` to cancel it, dash
-    again) keeps moving forward. Today `2` after a dash stops the character where it stands
-    - [] Dash momentum is cancelled with a `1` input instead
+  - [x] (P1) Dashes keep their forward momentum when cancelled with `2` (or `3`), so a wave dash (dash, `2` to cancel
+    it, dash again) keeps moving forward. The dash's speed at the cancel carries on, slowed by the character's ground
+    brake, through the crouch, the stand-up and the start-up of the next dash. Blackheart's step dash has no speed to
+    carry and still stops
+    - [x] Dash momentum is cancelled with a `1` input instead: the fighter stops at once
 - Opening gambit
   - [x] (P1) After their entrances, point fighters can walk, dash on the ground or in the air, jump, crouch and hold
     guard during the READY and FIGHT calls. Combat commands, super jumps and flight unlock when the fight begins.

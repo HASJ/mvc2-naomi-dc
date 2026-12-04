@@ -470,6 +470,23 @@ walk. Two of the rules behind them:
   jump or wall jump, a hit taken, a tag-in) and on the fighter's first frame on the ground. A launcher doesn't lock it:
   it hits from the ground, before `sjump_flag` is set. `MVC2_HOP_TRACE` also logs `down`, `hit` (the fighter's
   `hit_flag`), `dx` and `ey` (the opponent's distance and height) for these tests.
+- **Dash momentum (mod).** A forward dash (`N_DASH`) cancelled by pulling down (`pl_crouch_now_ck` in `act_dash`,
+  `src/pl_main.c`) goes into the crouch as before, with the same frames and the same actions open. What changes is the
+  speed. The crouch's set-up, `act_crouch` in `src/pl_act.c`, calls `pl_dash_slide_set`, which reads the stick on the
+  frame of the cancel:
+  - `2` or `3`: the dash's horizontal speed at that moment (`spd.x`) carries on, slowed by the character's ground brake
+    `brake_acc_tbl` (`src/chrmove.c`; Ryu's -160 is about 1.04 units a frame). `PLAYER_WORK.dash_slide` marks the
+    slide. It goes on through the crouch, the crouching pose and the stand-up (`pl_dash_slide_move`). A dash started
+    out of it carries it on through that dash's start-up, in `dash_slide_spd` and `dash_slide_acc`, until the dash's
+    own speed is set. So dash, `2`, dash, `2`, ... keeps moving forward every frame.
+  - `1`: the fighter stops at once.
+  - The slide ends when the brake turns the speed round, or when the fighter goes into any act other than a crouch,
+    a stand-up or a dash (`pl_act_set`).
+
+  Each character has its own dash routine (`plXX_dash`, slot `TBL_DASH`). The carry reads only `spd.x`, so it works
+  for every dash that moves by speed. Blackheart's dash moves in steps the animation gives (`step_move`,
+  `src/s_pl35.c`) with `spd.x` at 0, so his `2` still stops him where he is. Back dashes (`N_BACK_DASH`) are unchanged:
+  their crouch keeps the ordinary brake, `pl_brake_set`.
 
 **Chains and the missing medium buttons.** A light button gives a light attack. Each normal attack sets a small table,
 `chain_tbl`, that says what each button gives *next* if it is pressed while this attack has connected. These are Ryu's:

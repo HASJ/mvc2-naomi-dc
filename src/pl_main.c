@@ -669,6 +669,7 @@ static void act_stand_up( PLAYER_WORK *pl_w )
 		pl_char_set( pl_w, Char_Crouch, 0 ) ;
 		return ;
 	}
+	pl_dash_slide_move( pl_w ) ;	/* the slide of a cancelled dash goes on while standing up */
 	if( pl_char_move( pl_w ) < 0 ) pl_act_set( pl_w, N_STAND ) ;
 }
 
@@ -720,6 +721,7 @@ static void act_dash( PLAYER_WORK *pl_w )
 		}
 	}
 dash:
+	pl_dash_slide_move( pl_w ) ;	/* the slide of a cancelled dash, through this dash's start-up */
 	pl_w->pl_tbl[TBL_DASH]( pl_w ) ;
 }
 

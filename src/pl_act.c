@@ -1023,6 +1023,73 @@ void pl_brake_stop( PLAYER_WORK *pl_w )
 	if( pl_w->acc.x * pl_w->spd.x > 0.0f ) pl_w->spd.x = pl_w->acc.x = 0.0f ;
 }
 
+/****************************************************************/
+/*			Dash momentum: a forward dash cancelled into a		*/
+/*			crouch. With 2 or 3 the dash's speed at that		*/
+/*			moment carries on, slowed by the ground brake		*/
+/*			(brake_acc_tbl), through the crouch, the stand-up	*/
+/*			and the start-up of a dash started from it, so		*/
+/*			dash, 2, dash keeps moving forward. With 1 the		*/
+/*			fighter stops at once. Returns 1 when it set		*/
+/*			spd.x and acc.x itself, 0 for the ordinary brake	*/
+/****************************************************************/
+static Uint8 pl_dash_slide_set( PLAYER_WORK *pl_w )
+{
+	Float acc ;
+
+	pl_w->dash_slide = 0 ;
+	if( pl_w->old_act_st != N_DASH ) return 0 ;
+	if( pl_w->pl_sw_new & KEY_BACK ){
+		pl_w->dash_slide_spd = 0.0f ;
+		pl_w->spd.x = pl_w->acc.x = 0.0f ;
+		return 1 ;
+	}
+	/* in the new dash's start-up its own speed is still 0: the slide it carries is the speed */
+	if( !pl_w->spd.x && pl_w->dash_slide_spd ){
+		pl_w->spd.x = pl_w->dash_slide_spd ;
+		pl_w->acc.x = pl_w->dash_slide_acc ;
+	}
+	pl_w->dash_slide_spd = 0.0f ;
+	if( !( pl_w->pl_dir ? pl_w->spd.x > 0.0f : pl_w->spd.x < 0.0f ) ) return 0 ;
+	acc = brake_acc_tbl[pl_w->pl_type] * 1.6666666f / 256.0f ;
+	pl_w->acc.x = pl_w->spd.x < 0.0f ? -acc : acc ;
+	pl_w->dash_slide = 1 ;
+	return 1 ;
+}
+
+/****************************************************************/
+/*			The slide of a cancelled dash, a frame: while		*/
+/*			standing up from its crouch (spd.x and acc.x), or	*/
+/*			in the start-up of a dash started from it			*/
+/*			(dash_slide_spd, until the dash's own speed is		*/
+/*			set). It ends when the brake turns it round			*/
+/****************************************************************/
+void pl_dash_slide_move( PLAYER_WORK *pl_w )
+{
+	Float spd ;
+
+	if( !pl_w->dash_slide ) return ;
+	if( pl_w->act_st != N_DASH ){
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->spd.x += pl_w->acc.x ;
+		pl_brake_stop( pl_w ) ;
+		if( !pl_w->spd.x ) pl_w->dash_slide = 0 ;
+		return ;
+	}
+	if( pl_w->spd.x || !pl_w->dash_slide_spd ){
+		pl_w->dash_slide = 0 ;
+		pl_w->dash_slide_spd = 0.0f ;
+		return ;
+	}
+	spd = pl_w->dash_slide_spd ;
+	pl_w->pos.x += spd ;
+	pl_w->dash_slide_spd += pl_w->dash_slide_acc ;
+	if( spd * pl_w->dash_slide_spd <= 0.0f ){
+		pl_w->dash_slide = 0 ;
+		pl_w->dash_slide_spd = 0.0f ;
+	}
+}
+
 /*==============================================================*/
 /*			A normal attack starts								*/
 /*==============================================================*/
@@ -1305,6 +1372,10 @@ int pl_act_set( PLAYER_WORK *pl_w, Uint8 act )
 	pl_w->scale = pl_w->pl_scale ;
 	if( act != 23 ) pl_w->down_hit_flag = pl_w->down_lift_flag = 0 ;
 	vs_sys_work.move_again_flag = 1 ;
+	if( act != N_CROUCH && act != N_CROUCHING && act != N_STAND_UP && act != N_DASH ){
+		pl_w->dash_slide = 0 ;	/* any other act ends a cancelled dash's slide (pl_dash_slide_set) */
+		pl_w->dash_slide_spd = 0.0f ;
+	}
 	act_jmp[act]( pl_w ) ;
 	if( pl_w->act_st != N_DOWN ) combo_reset( pl_w ) ;
 	return 1 ;
@@ -1403,7 +1474,7 @@ static void act_crouch( PLAYER_WORK *pl_w )
 	pl_w->pl_stance = STANCE_CROUCH ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_brake_set( pl_w ) ;
+	if( !pl_dash_slide_set( pl_w ) ) pl_brake_set( pl_w ) ;
 	if( sjump_ck( pl_w ) ) return ;
 	if( !ABYSS_CK( pl_w ) ) pl_char_set( pl_w, Char_Crouch, 0 ) ;
 }
@@ -1414,7 +1485,7 @@ static void act_crouching( PLAYER_WORK *pl_w )
 	pl_w->pl_stance = STANCE_CROUCH ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_brake_set( pl_w ) ;
+	if( !pl_w->dash_slide ) pl_brake_set( pl_w ) ;	/* a cancelled dash's slide keeps its speed and brake */
 	if( sjump_ck( pl_w ) ) return ;
 	switch( pl_w->pl_type ){
 	}
@@ -1425,9 +1496,11 @@ static void act_crouching( PLAYER_WORK *pl_w )
 static void act_stand_up( PLAYER_WORK *pl_w )
 {
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_w->spd.x = 0.0f ;
+	if( !pl_w->dash_slide ){	/* a cancelled dash's slide goes on while standing up (pl_dash_slide_move) */
+		pl_w->spd.x = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+	}
 	pl_w->spd.y = 0.0f ;
-	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_char_set( pl_w, Char_Crouch, 2 ) ;
 }
@@ -1464,6 +1537,14 @@ static void act_dash( PLAYER_WORK *pl_w )
 	pl_w->jump_dir = 0 ;
 	if( sjump_ck( pl_w ) ) return ;
 	dash_ef_set( pl_w ) ;
+	/* a dash out of a cancelled dash's slide carries the slide through its start-up (pl_dash_slide_move) */
+	if( pl_w->dash_slide && pl_w->spd.x ){
+		pl_w->dash_slide_spd = pl_w->spd.x ;
+		pl_w->dash_slide_acc = pl_w->acc.x ;
+	} else {
+		pl_w->dash_slide = 0 ;
+		pl_w->dash_slide_spd = 0.0f ;
+	}
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;

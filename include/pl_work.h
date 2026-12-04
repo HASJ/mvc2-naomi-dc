@@ -487,7 +487,11 @@ typedef struct PLAYER_WORK {
 	Uint8	hop_down_cnt;	/* 55f: Super Hop: frames KEY_DOWN has been held in a row (pl_hop_cool_ck), up to 255; a stop needs HOP_HOLD_FRAMES of them */
 	Uint32	nml_used[4];	/* 560: the normals used in the current string, a bit per nml_id (pl_act.c): cleared by act_st_set whenever the fighter is not staying in N_NML_ATCK */
 	Uint8	hop_active;	/* 570: Super Hop (pl_hop_steer_ck): set by pl_hop_ck when the stop starts, cleared by hits, throws and new rises */
-	Uint8	unk_571[0x5a4 - 0x571];
+	Uint8	dash_slide;	/* 571: dash momentum (pl_dash_slide_set): a forward dash cancelled with 2 or 3 is sliding on through the crouch, the stand-up and the start-up of a dash started from it */
+	Uint8	unk_572[0x574 - 0x572];
+	Float	dash_slide_spd;	/* 574: the slide carried through a new dash's start-up (spd.x stays the dash's own); 0 none */
+	Float	dash_slide_acc;	/* 578: and its brake */
+	Uint8	unk_57c[0x5a4 - 0x57c];
 } PLAYER_WORK;
 
 /* pl_tbl: a character's routines */
