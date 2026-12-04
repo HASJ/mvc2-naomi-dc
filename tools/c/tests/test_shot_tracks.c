@@ -765,12 +765,13 @@ static void test_other_header_1d(const StRows *g)
     /* Special Weapon Change is a row per command since the override `command_versions` (test_sedge_rows_1d) */
     test_not_lost_on(g, "Specials", "Special Weapon Change: Rock Ball (LK)", "pls1c_04", "a name the run does not know");
 }
-/* What stays lost names the exact thing: the frame past pl17_grp27_17's three (data/char_17.c:2510-2514). The file
+/* The frame past pl17_grp27_17's three (data/char_17.c:2510-2514) no longer stops the track: it is the file's next
+ * rows (test_heath_viper_beam_17). The file
  * static shl12_00_time is no longer one of them: its only write is its initializer, and its address is kept only in a
  * pointer the file reads through (src/shl12_00.c:7,165,177-178), so earlier play cannot change it (test_alder_12). */
 static void test_stays_lost_17(const StRows *g)
 {
-    test_lost_names(g, "Specials", "Viper Beam (LP)", "pls17_00", "a frame past the end of animation 27:17: 3");
+    test_not_lost_on(g, "Specials", "Viper Beam (LP)", "pls17_00", "a frame past the end of animation");
 }
 static void test_stays_lost_12(const StRows *g)
 {
@@ -778,12 +779,12 @@ static void test_stays_lost_12(const StRows *g)
 }
 
 /* Rowan, group 3: records over a work's own area. Shuma-Gorath's after-images keep four SHL2D_02_REC in obj_mtx and
- * walk them with rec ++ (src/shl2d_02.c:8-14,126-137); the first is then lost where pl_char_set2 asks for frame
- * cg_flag1 = 1 of animation 21:6, whose one row is followed by its CG_NEXT word (data/char_2d.c:1773-1776). */
+ * walk them with rec ++ (src/shl2d_02.c:8-14,126-137); the record's whole char_no.w now sets the animation
+ * pl_char_set2 reads (test_heath_mystic_smash_2d), so no frame past 21:6's one row is asked for. */
 static void test_records_2d(const StRows *g)
 {
     test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a write through a pointer the run does not hold");
-    test_lost_names(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a frame past the end of animation 21:6: 1");
+    test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a frame past the end of animation");
 }
 /* Captain Commando's Captain Sword: the first chain work reads shl38_02_head_tbl at dir 0xff, both its and the head's
  * dir from their init (src/shl38_02.c:45,103,350,363), past the table's 36 values. */
@@ -1945,6 +1946,54 @@ static void test_birch_rasetsu_past_end_12(const StRows *g)
     move_preview_free(&p);
 }
 
+/* Heath: Shuma-Gorath's Mystic Smash after-images. shl2d_02_follow copies a record's whole halfword into the work,
+ * ew->char_no.w = rec->char_no, then calls pl_char_set2( ew, ew->char_no.b.grp, ew->char_no.b.no, rec->cg_flag1 )
+ * (src/shl2d_02.c:152-153); char_no is a union whose bytes are .b.no and .b.grp (include/pl_work.h:18-22), so the frame
+ * is asked of the recorded animation, not of the work's last one (21:6, one row). The landing reads the fighter's type
+ * (timer0 = 4 - type, src/shl2d_02.c:106), 0 at round start (routine_run_round.c). In (HK) the four after-images follow
+ * to their free; in (LK) and the assist none stops at a frame past an animation's end or at the fighter's pos.x. */
+static void test_heath_mystic_smash_2d(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Mystic Smash (HK)", "shl2d_02", 4);
+    test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a frame past the end of animation");
+    test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02",
+                     "a float member of a pointer the run does not hold: pos.x");
+    test_not_lost_on(g, "Assists", "Mystic Smash", "shl2d_02", "a frame past the end of animation");
+    test_not_lost_on(g, "Assists", "Mystic Smash", "shl2d_02",
+                     "a float member of a pointer the run does not hold: pos.x");
+}
+
+/* Heath: Cable's Viper Beam muzzle. pls17_00_move2 calls ef_char_set2( ew, 27, ew->char_no.b.no, HI_BYTE( cg_rival ) - 1 )
+ * with the fighter's cg_rival (src/pls17_00.c:176-181), whose high byte is 4 to 8 on Viper Beam's rows
+ * (data/char_17.c:1336-1366): frames 3 to 7 of 27:17, which has three rows. The game reads the bytes after 27:17's last
+ * row in PL17_DAT.BIN Part 5, held whole (src/dc/am_load.c:896, src/tex_load.c:134): 27:18 at offset 23972, whose
+ * first row is 00 00 01 00 a3 01 00 00 (sprite 0x1a3), then 27:19 at 23988. The track shows that row and is freed. */
+static void test_heath_viper_beam_17(const StRows *g)
+{
+    static const char *const past[] = {"a frame past the end of animation", NULL};
+    test_followed(g, "Specials", "Viper Beam (LP)", "pls17_00", past);
+    test_followed(g, "Specials", "Viper Beam (HP)", "pls17_00", past);
+    test_followed(g, "Assists", "Viper Beam (L)", "pls17_00", past);
+    const EdMove *m = rows_find(g, "Specials", "Viper Beam (LP)");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    bool seen = false;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "pls17_00")) continue;
+        for (size_t k = 0; k < s->ticks.n; k++) {
+            int32_t r = s->ticks.v[k].row;
+            if (r >= 0 && (size_t)r < g->data.rows.n && g->data.rows.v[r].is_ef && g->data.rows.v[r].spr == 0x1a3)
+                seen = true;
+        }
+    }
+    if (!seen) fprintf(stderr, "shot_tracks: Viper Beam (LP): no pls17_00 tick shows 27:18's first row\n");
+    CHECK(seen);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2289,5 +2338,9 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x13)) test_birch_flammeile_past_end_13(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x12)) test_birch_rasetsu_past_end_12(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2d)) test_heath_mystic_smash_2d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x17)) test_heath_viper_beam_17(&p2);
     rows_close(&p2);
 }

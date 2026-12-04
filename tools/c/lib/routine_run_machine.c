@@ -693,6 +693,60 @@ static RrStatus rr_check_hold(const RrMachine *m, const RrWork *w)
     return RS_OK;
 }
 
+/* A frame of pl_char_set2 or ef_char_set2 past the animation's END_OF_DATA row (src/pl_char.c:150 cg_adrs +=
+ * frame * sizeof( CHAR_DATA ), :55 cg_adrs + frame * sizeof( EF_CHAR_DATA )) reads the bytes that follow that row in
+ * the character's file. The game holds the file in one buffer: the port is built with TARGET_DC
+ * (ports/CMakeLists.txt:540), which reads PLxx_DAT.BIN whole to pl_data_adrs_tbl (src/dc/am_load.c:896, pl_data_req)
+ * and takes char_adrs = FILE_PART( adrs, 5 ) (src/tex_load.c:134); an effect's char_adrs is the fighter's
+ * (CHAR_PART_COPY, include/pl_work.h:644). So the layout is the disc's file (ports/build-dist/disc, read once per
+ * character; the run's own data when it was read from there): the run's flat row k + 1 is those bytes when an
+ * animation of the file starts at the file offset (k + 1 - start_idx) rows after this animation's own, with rows of the
+ * same size, the run's rows put that animation's first row at flat row k + 1, and that row is the file's. Cable's 27:17,
+ * 27:18 and 27:19 lie back to back in PL17_DAT.BIN Part 5 (offsets 23948, 23972 and 23988, rows of eight bytes, no loop
+ * word after 27:17's or 27:18's last row; data/char_17.c:2509-2526 has no CG_NEXT for them, and the compiler lays the
+ * declarations end to end, c_data_compile_char_bin), so pls17_00_move2's frames 3 to 7 (src/pls17_00.c:181, cg_rival's
+ * high byte 4 to 8 on Viper Beam's rows, data/char_17.c:1336-1366) are 27:18's and 27:19's rows. Another layout of the
+ * file (other bytes between the two animations) makes the check fail, and the frame stays unknown. */
+static const FdPlDatCharData *rr_disc_data(int64_t char_id)
+{
+    static FdPlDatCharData cache[256];
+    static signed char state[256]; /* 0 not read, 1 read, -1 not readable */
+    char *err = NULL;
+    if (char_id < 0 || char_id > 255) return NULL;
+    if (!state[char_id]) {
+        state[char_id] = frame_data_load_char_binary(calc_root(), char_id, NULL, &cache[char_id], &err) == FD_OK ? 1 : -1;
+        free(err);
+    }
+    return state[char_id] > 0 ? &cache[char_id] : NULL;
+}
+
+static bool rr_row_after_end_in_file(const FdPlDatCharData *d, int64_t g, int64_t a, int64_t start_idx, int64_t k)
+{
+    const FdPlDatCharData *f = d->has_image && d->source && !strcmp(d->source, "binary") ? d : rr_disc_data(d->char_id);
+    const IntVec *t = f ? frame_data_group_table(&f->group_tables, g) : NULL;
+    int64_t size, want, at;
+    if (!t || a < 0 || (size_t)a >= t->n || k + 1 >= (int64_t)d->rows.n ||
+        d->rows.v[k + 1].is_ef != d->rows.v[start_idx].is_ef)
+        return false;
+    size = d->rows.v[start_idx].is_ef ? FRAME_DATA_EF_FRAME_SIZE : FRAME_DATA_CG_FRAME_SIZE;
+    want = t->v[a] + (k + 1 - start_idx) * size;
+    for (size_t i = 0; i < f->start.n; i++) {
+        int64_t g2 = frame_data_ga_group(f->start.ent[i].key), a2 = frame_data_ga_anim(f->start.ent[i].key), fi;
+        const IntVec *t2 = frame_data_group_table(&f->group_tables, g2);
+        const CGFrame *r, *q;
+        if (!t2 || a2 < 0 || (size_t)a2 >= t2->n || t2->v[a2] != want) continue;
+        if (!frame_data_map_get(&d->start, f->start.ent[i].key, &at) || at != k + 1) continue;
+        fi = f->start.ent[i].val;
+        if (fi < 0 || fi >= (int64_t)f->rows.n) continue;
+        r = &f->rows.v[fi];
+        q = &d->rows.v[k + 1];
+        if (r->is_ef == q->is_ef && r->prm == q->prm && r->ftype == q->ftype && r->ctr == q->ctr && r->end == q->end &&
+            r->spr == q->spr)
+            return true;
+    }
+    return false;
+}
+
 RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t frame)
 {
     if (w == m->preview_throw_target)
@@ -708,13 +762,13 @@ RrStatus rr_char_set(RrMachine *m, RrWork *w, int64_t grp, int64_t no, int64_t f
     }
     if (frame != 0) {
         /* the frame counts rows from the animation's first (src/pl_char.c:55 cg_adrs + frame * sizeof( EF_CHAR_DATA ));
-         * one past its END_OF_DATA row is past the C array of its frames (data/char_17.c:2509-2514), whose memory after
-         * it the repository does not lay out */
+         * one past its END_OF_DATA row is the file's next bytes, held only where rr_row_after_end_in_file shows them to
+         * be the rows of the animation that follows */
         if (frame < 0 || start_idx + frame >= (int64_t)m->data->rows.n)
             return rr_unknown("a frame past the end of animation %lld:%lld: %lld", (long long)g, (long long)a,
                               (long long)frame);
         for (int64_t k = start_idx; k < start_idx + frame; k++) {
-            if (m->data->rows.v[k].end & 0x80)
+            if ((m->data->rows.v[k].end & 0x80) && !rr_row_after_end_in_file(m->data, g, a, start_idx, k))
                 return rr_unknown("a frame past the end of animation %lld:%lld: %lld", (long long)g, (long long)a,
                                   (long long)frame);
         }

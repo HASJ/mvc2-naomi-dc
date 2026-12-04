@@ -604,6 +604,18 @@ void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v)
     if (v.kind == CV_INT && width_of(rr_header_types("pl_work.h"), name, &t))
         v = calc_int(routine_run_wrap(v.u.i, routine_run_width_bits(t), routine_run_width_signed(t)));
     calc_map_set(w->fields, name, v.kind == CV_INT ? v : calc_none());
+    /* include/pl_work.h:18-22: char_no is a union, so a write of its whole halfword (.w or .s) is also a write of
+     * its bytes .b.no and .b.grp, which pl_char_set2 then reads (src/shl2d_02.c:152-153 ew->char_no.w = rec->char_no,
+     * then ew->char_no.b.grp, ew->char_no.b.no). Without this the bytes kept the animation of the work's last
+     * pl_char_set. A layout of CHAR_NO other than .b.no in the low byte would make this false. */
+    if (!strcmp(name, "char_no.w") || !strcmp(name, "char_no.s")) {
+        bool known = v.kind == CV_INT;
+        int64_t hw = known ? routine_run_wrap(v.u.i, 16, false) : 0;
+        calc_map_set(w->fields, calc_sym("char_no.w"), known ? calc_int(hw) : calc_none());
+        calc_map_set(w->fields, calc_sym("char_no.s"), known ? calc_int(routine_run_wrap(hw, 16, true)) : calc_none());
+        calc_map_set(w->fields, calc_sym("char_no.b.no"), known ? calc_int(hw & 0xff) : calc_none());
+        calc_map_set(w->fields, calc_sym("char_no.b.grp"), known ? calc_int((hw >> 8) & 0xff) : calc_none());
+    }
 }
 
 static void rr_note_countdown(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)

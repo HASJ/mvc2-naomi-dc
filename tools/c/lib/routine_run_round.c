@@ -233,6 +233,14 @@ static const RrRoundEntry rr_round_table[] = {
      * a hit or a teleport of the fighter's within the last frames before the move. */
     {false, -1, "wall_ng_timer", 0, {NULL, NULL}, false, false},
     {false, -1, "wall_wide_timer", 0, {NULL, NULL}, false, false},
+    /* Shuma-Gorath's pl_w->type, 0 at round start as in the first entry. by_hand: the scan takes pls2d_00's writes of
+     * its own works (src/pls2d_00.c:61 ew->type = no, :277 sw->type = 4; started by the entrance, src/s_pl2d.c:1026)
+     * for the fighter's. His own file writes the fighter's type only in Chaos Dimension's catch (chaos_catch_drop and
+     * chaos_catch_appear, src/s_pl2d.c:1787,1801) and in the throw catch k_catch_init (src/s_pl2d.c:2478,2482), all
+     * actions; the common code as in the first entry. Read by shl2d_02_move (src/shl2d_02.c:106 timer0 = 4 - type) when
+     * a Mystic Smash lands from smash_fall. What would make it false: a Chaos Dimension catch or a throw before the
+     * move, which leaves it 1 (or the stance's bit). */
+    {false, 0x2d, "type", 0, {NULL, NULL}, true, false},
 };
 
 /* `->name = K ;` with K an integer constant, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the
