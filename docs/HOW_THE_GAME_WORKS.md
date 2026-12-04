@@ -474,13 +474,13 @@ walk. Two of the rules behind them:
   `src/pl_main.c`) goes into the crouch as before, with the same frames and the same actions open. What changes is the
   speed. The crouch's set-up, `act_crouch` in `src/pl_act.c`, calls `pl_dash_slide_set`, which reads the stick on the
   frame of the cancel:
-  - `2` or `3`: the dash's horizontal speed at that moment (`spd.x`) carries on, slowed by the character's ground brake
-    `brake_acc_tbl` (`src/chrmove.c`; Ryu's -160 is about 1.04 units a frame). `PLAYER_WORK.dash_slide` marks the
+  - `2` or `3`: the dash's horizontal speed at that moment (`spd.x`) carries on and slows evenly to a stop in 20
+    frames, whatever the character (`DASH_SLIDE_FRAMES` in `src/pl_act.c`; the user chose 20 frames on 2026-12-04). `PLAYER_WORK.dash_slide` marks the
     slide. It goes on through the crouch, the crouching pose and the stand-up (`pl_dash_slide_move`). A dash started
     out of it carries it on through that dash's start-up, in `dash_slide_spd` and `dash_slide_acc`, until the dash's
     own speed is set. So dash, `2`, dash, `2`, ... keeps moving forward every frame.
   - `1`: the fighter stops at once.
-  - The slide ends when the brake turns the speed round, or when the fighter goes into any act other than a crouch,
+  - The slide ends when its speed reaches 0, or when the fighter goes into any act other than a crouch,
     a stand-up or a dash (`pl_act_set`).
 
   Each character has its own dash routine (`plXX_dash`, slot `TBL_DASH`). The carry reads only `spd.x`, so it works

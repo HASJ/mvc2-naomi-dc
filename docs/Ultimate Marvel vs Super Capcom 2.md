@@ -94,8 +94,8 @@ from trying the characters in training mode):
       "Anti-infinite: same move proration")
 - Movement
   - [x] (P1) Dashes keep their forward momentum when cancelled with `2` (or `3`), so a wave dash (dash, `2` to cancel
-    it, dash again) keeps moving forward. The dash's speed at the cancel carries on, slowed by the character's ground
-    brake, through the crouch, the stand-up and the start-up of the next dash. Blackheart's step dash has no speed to
+    it, dash again) keeps moving forward. The dash's speed at the cancel carries on, slowing evenly to a stop in 20
+    frames, through the crouch, the stand-up and the start-up of the next dash. Blackheart's step dash has no speed to
     carry and still stops
     - [x] Dash momentum is cancelled with a `1` input instead: the fighter stops at once
 - Opening gambit

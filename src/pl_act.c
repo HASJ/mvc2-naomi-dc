@@ -1026,13 +1026,15 @@ void pl_brake_stop( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			Dash momentum: a forward dash cancelled into a		*/
 /*			crouch. With 2 or 3 the dash's speed at that		*/
-/*			moment carries on, slowed by the ground brake		*/
-/*			(brake_acc_tbl), through the crouch, the stand-up	*/
+/*			moment carries on, slowing to a stop in 20 frames	*/
+/*			(DASH_SLIDE_FRAMES), through the crouch, the stand-up	*/
 /*			and the start-up of a dash started from it, so		*/
 /*			dash, 2, dash keeps moving forward. With 1 the		*/
 /*			fighter stops at once. Returns 1 when it set		*/
 /*			spd.x and acc.x itself, 0 for the ordinary brake	*/
 /****************************************************************/
+#define DASH_SLIDE_FRAMES	20.0f	/* a cancelled dash slides to a stop in 20 frames */
+
 static Uint8 pl_dash_slide_set( PLAYER_WORK *pl_w )
 {
 	Float acc ;
@@ -1051,8 +1053,9 @@ static Uint8 pl_dash_slide_set( PLAYER_WORK *pl_w )
 	}
 	pl_w->dash_slide_spd = 0.0f ;
 	if( !( pl_w->pl_dir ? pl_w->spd.x > 0.0f : pl_w->spd.x < 0.0f ) ) return 0 ;
-	acc = brake_acc_tbl[pl_w->pl_type] * 1.6666666f / 256.0f ;
-	pl_w->acc.x = pl_w->spd.x < 0.0f ? -acc : acc ;
+	/* the slide lasts DASH_SLIDE_FRAMES frames whatever the speed (the user, 2026-12-04) */
+	acc = -pl_w->spd.x / DASH_SLIDE_FRAMES ;
+	pl_w->acc.x = acc ;
 	pl_w->dash_slide = 1 ;
 	return 1 ;
 }
