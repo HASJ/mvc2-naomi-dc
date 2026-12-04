@@ -947,6 +947,23 @@ static RrStatus fe_move_pointer(RrMachine *m, const RrfRef *p, int64_t k, bool s
 
 static RrStatus fe_pointer_element(RrMachine *m, const RrfRef *p, CalcVal *out)
 {
+    /* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with sub_no 0..7 (src/shl12_00.c:273), and
+     * ef06_init (:280,:289) reads shl12_00_pos[sub_no], a table of seven, so part 7 reads past its end (as
+     * part 7 of kind 4 does in ef04_init, :236,:252)
+     * (the user's ruling of 2026-12-04: the preview shows what the game shows). In the PC port's build the
+     * next object is shl12_00_main's static shl12_00_jmp (gen/dc/fmac/shl12_00.c.obj, `nm -n -S`:
+     * _shl12_00_pos at 0x44, _shl12_00_jmp.7 at 0x60 = 0x44 + 7 * 4), whose first word is the address of
+     * shl12_00_init: 0x201d2ef2 in ports/build/dc_game.dll (ImageBase 0x20000000, DllCharacteristics 0x100
+     * without DYNAMIC_BASE, so the loader keeps that base). As a Float it is about 1.33e-19; every address
+     * inside the DLL's image (0x20000000-0x2079efff) gives a Float under 2.2e-19, which leaves a pos.y of
+     * the scale of a screen as it was. Another layout of the port's .data, or the DLL loaded at another
+     * base, would make this false. */
+    if (m->preview && p->off == p->upper && p->off > p->lower && p->tab_name && !strcmp(p->tab_name, "shl12_00_pos") &&
+        m->fx && m->fx->cur_file && !strcmp(m->fx->cur_file->stem, "shl12_00")) {
+        union { uint32_t u; float f; } bits = {0x201d2ef2u};
+        *out = calc_f32(bits.f);
+        return RS_OK;
+    }
     if (m->preview && (p->off < p->lower || p->off >= p->upper))
         return rr_unknown("dereference outside float array bounds");
     return rrf_element(m, tab_of(p), p->off, out);

@@ -1856,6 +1856,95 @@ static void test_cove_flight_height_2e(const StRows *g)
     move_preview_free(&p);
 }
 
+/* Birch: reads past the end of a table that the game's code makes, with the object that follows it in the PC port's
+ * build (the user's ruling of 2026-12-04; rr_past_end_rows in routine_run_machine.c, fe_pointer_element in
+ * routine_run_float_eval.c). Iceman's Ice Avalanche: shl09_02_trail_set gives the trail pieces sub_type 0..16
+ * (src/shl09_02.c:32-36) and shl09_02_trail_init reads shl09_02_trail_ofs[sub_type * 2] and [+ 1] (:178,:184), a
+ * table of 32; piece 16 reads shl09_02_shard_ofs[0] and [1] (:72), -30 and -10, which follows it in the port's .data.
+ * Each piece starts at the block's place plus its offset and moves an offset / 32 back each frame (:180-188,
+ * :343-353), so at every tick piece 16's offset from piece 0 over piece 1's is (-30 + 64) / (-80 + 64) in x and
+ * (-10 + 48) / (-40 + 48) in y. */
+static void test_birch_trail_past_end_09(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Ice Avalanche (LK)", "shl09_02", 18);
+    test_all_freed(g, "Specials", "Ice Avalanche (HK)", "shl09_02", 18);
+    test_all_freed(g, "Assists", "Ice Avalanche (L)", "shl09_02", 18);
+    const EdMove *m = rows_find(g, "Specials", "Ice Avalanche (LK)");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    const MovePreviewShot *piece[17];
+    size_t n = 0;
+    for (size_t i = 0; i < p.shots.n && n < 17; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (s->stem && !strcmp(s->stem, "shl09_02") && !s->set_func && s->ticks.n == 16) piece[n++] = s;
+    }
+    CHECK_INT_EQ((long long)n, 17);
+    size_t checked = 0;
+    for (size_t k = 0; n == 17 && k < 16; k++) {
+        const MovePreviewShotTick *a = &piece[0]->ticks.v[k], *b = &piece[1]->ticks.v[k], *c = &piece[16]->ticks.v[k];
+        if (!a->x_known || !a->y_known || !b->x_known || !b->y_known || !c->x_known || !c->y_known) continue;
+        CHECK(fabsf((c->x - a->x) - (b->x - a->x) * (34.0f / -16.0f)) <= 0.01f);
+        CHECK(fabsf((c->y - a->y) - (b->y - a->y) * (38.0f / 8.0f)) <= 0.01f);
+        checked++;
+    }
+    CHECK(checked >= 15);
+    move_preview_free(&p);
+}
+/* Ruby Heart's Flammeile: ef_flammeile_fade sets kind 21's routine_1 to 1 when its animation ends (src/shl13_00.c:2563),
+ * and while she still flies ef_flammeile_move calls ef_flammeile_jmp[1] of a table of one (:2541-2546). The port's
+ * build has ef_mille_move's ef_mille_jmp next (:2582-2583), so the work runs ef_mille_start and then ef_mille_end
+ * (:2589-2641) until she leaves the super, when ef_flammeile_move ends it (:2547-2550): both kind 21 works outlive
+ * the move's end and are freed. */
+static void test_birch_flammeile_past_end_13(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Flammeile", "shl13_00", "table index out of range");
+    test_all_freed(g, "Hypers", "Flammeile", "shl13_00", 6);
+    const EdMove *m = rows_find(g, "Hypers", "Flammeile");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t past = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (s->stem && !strcmp(s->stem, "shl13_00") && s->end == RR_SHOT_FREED && s->last_tick > p.total) past++;
+    }
+    CHECK_INT_EQ((long long)past, 2);
+    move_preview_free(&p);
+}
+/* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with sub_no 0..7 (src/shl12_00.c:273), and ef06_init adds
+ * shl12_00_pos[sub_no] to pos.y (:280,:289), a table of seven. Part 7 reads the next object of the port's .data,
+ * shl12_00_jmp's first word (the address of shl12_00_init in dc_game.dll), about 1.33e-19 as a Float, so it sits at
+ * the height of part 0, whose entry is 0.0: of the eight parts exactly two share a height. */
+static void test_birch_rasetsu_past_end_12(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Rasetsu Zan", "shl12_00", 9);
+    const EdMove *m = rows_find(g, "Hypers", "Rasetsu Zan");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    float y[8];
+    size_t n = 0;
+    for (size_t i = 0; i < p.shots.n && n < 8; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "shl12_00") || s->set_func) continue;
+        for (size_t k = 0; k < s->ticks.n; k++)
+            if (s->ticks.v[k].y_known) {
+                y[n++] = s->ticks.v[k].y;
+                break;
+            }
+    }
+    CHECK_INT_EQ((long long)n, 8);
+    size_t same = 0;
+    for (size_t i = 0; i < n; i++)
+        for (size_t j = i + 1; j < n; j++) same += fabsf(y[i] - y[j]) <= 0.001f;
+    CHECK_INT_EQ((long long)same, 1);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2194,5 +2283,11 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2e)) test_brook_flight_2e(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2e)) test_cove_flight_height_2e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x09)) test_birch_trail_past_end_09(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x13)) test_birch_flammeile_past_end_13(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x12)) test_birch_rasetsu_past_end_12(&p2);
     rows_close(&p2);
 }
