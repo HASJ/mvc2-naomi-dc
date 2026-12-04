@@ -416,7 +416,7 @@ static bool main_may_write(RrMachine *m, const char *name)
 /* The character's main writes the float or its base: routine_run_main_routine_writes scans the field writes of every
  * routine the main reaches, the common code's included (routine_run_fields.c:331-345), as the move's own run does
  * (routine_run_float_eval.c:289-290). A call that sets an action is no write of the fall's floats by itself. */
-static bool main_writes_float(RrMachine *m, const char *name)
+static bool main_writes_float_any(RrMachine *m, const char *name)
 {
     char base[32];
     const char *dot = strchr(name, '.');
@@ -428,6 +428,49 @@ static bool main_writes_float(RrMachine *m, const char *name)
         if (calc_set_has(m->main_writes, calc_sym(base))) return true;
     }
     return false;
+}
+
+/* Whether the line scan finds a write of name (or its base) on a line of a routine the main reaches. */
+static bool main_line_writes(RrMachine *m, const char *name)
+{
+    char base[32] = "";
+    const char *dot = strchr(name, '.');
+    CalcSet *reach = routine_run_reach_of(m->funcs, m->main);
+    size_t it = 0;
+    CalcSym n;
+    bool placed = false;
+    if (dot && (size_t)(dot - name) < sizeof base) memcpy(base, name, (size_t)(dot - name)), base[dot - name] = 0;
+    while (!placed && calc_set_next(reach, &it, &n)) {
+        SmapVal fv;
+        const CFunc *fn;
+        if (!smap_get(m->funcs, n, &fv)) continue;
+        fn = fv.p;
+        for (size_t i = 0; i < fn->lines.n && !placed; i++) {
+            CalcSet *w = routine_run_field_writes(fn->lines.v[i].text);
+            placed = calc_set_has(w, calc_sym(name)) || (base[0] && calc_set_has(w, calc_sym(base)));
+            calc_set_free(w);
+        }
+    }
+    calc_set_free(reach);
+    return placed;
+}
+
+/* main_writes_float_any less the writes on lines that never run in the tail (main_scan: line_never and
+ * main_live_reach). Met on Magneto's pl2c_main (src/s_pl2c.c:287-300): its fly_end (:1027-1033), which writes spd.x,
+ * spd.y and acc.y, runs only under `pl_w->fly_flag && ...` (:296), and fly_flag held at 0 stays 0 with nothing pressed
+ * (part_never: only the flight's own command, fly_init at :993-1011, sets it); the rest of pl2c_main writes
+ * catch_ng_timer and dm_flag only. The rule is false if a line the scan calls never runs can run in the tail. A write
+ * the line scan does not find (a statement over several lines) keeps main_writes_float_any's answer. */
+static bool main_writes_float(RrMachine *m, const char *name)
+{
+    char base[32] = "";
+    const char *dot = strchr(name, '.');
+    if (!main_writes_float_any(m, name)) return false;
+    if (!m->main || m->main_failed || !main_line_writes(m, name)) return true;
+    if (dot && (size_t)(dot - name) < sizeof base) memcpy(base, name, (size_t)(dot - name)), base[dot - name] = 0;
+    main_scan(m);
+    return calc_set_has(main_scan_cache.writes, calc_sym(name)) ||
+           (base[0] && calc_set_has(main_scan_cache.writes, calc_sym(base)));
 }
 
 /* main_writes_float less the writes made only in hit stop: a line of a routine the main reaches that writes p->name

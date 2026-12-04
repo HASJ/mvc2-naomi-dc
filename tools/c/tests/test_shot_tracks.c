@@ -1606,6 +1606,19 @@ static void test_reed_shield_place_0b(const StRows *g)
         move_preview_free(&p);
     }
 }
+/* Magneto's main writes spd.x, spd.y and acc.y only in fly_end, under fly_flag (src/s_pl2c.c:296-298,1027-1033),
+ * which stays 0 after a jump's Magnetic Blast: the camera follows his fall and the blast is followed until it is
+ * freed. */
+static void test_vale_fly_flag_2c(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Magnetic Blast", "shl2c_00", 1);
+}
+/* The fighter's gauge pointers are set by pl_init (src/pl_sub.c:181,313-314): the LK drain goes through
+ * shl03_00_drain's no-hit way (src/shl03_00.c:38-47) and is followed until it is freed. */
+static void test_vale_gauge_ptr_03(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Aerial Soul Drain (LK)", "shl03_00", 1);
+}
 
 void suite_shot_tracks(void)
 {
@@ -1929,5 +1942,9 @@ void suite_shot_tracks(void)
         test_reed_shield_end_0b(&p2);
         test_reed_shield_place_0b(&p2);
     }
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2c)) test_vale_fly_flag_2c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x03)) test_vale_gauge_ptr_03(&p2);
     rows_close(&p2);
 }

@@ -1162,18 +1162,37 @@ static void test_entry_and_input_context(void)
     for (size_t k = 0; k < sizeof inventory_routes / sizeof *inventory_routes; k++) CHECK_INT_EQ(inventory_seen[k],1);
 }
 
+/* The scenario move_preview_build takes (move_preview.c: the plain run, the forward-held run, the neutral jump's first
+ * airborne tick, and the fresh-round entry only when every earlier one failed): SC_FRESH the fresh-round entry
+ * (fresh_entry), SC_PLAIN the plain run with nothing held, SC_FORWARD the forward-held run (forward), SC_JUMP and
+ * SC_JUMP_FORWARD the neutral jump (neutral_jump) without or with forward held. */
+enum { SC_FRESH, SC_PLAIN, SC_FORWARD, SC_JUMP, SC_JUMP_FORWARD };
+static const char *const scenario_names[] = {"fresh", "plain", "forward", "jump", "jump+forward"};
+static int scenario_of(const MovePreview *p)
+{
+    if (p->fresh_entry) return SC_FRESH;
+    if (p->neutral_jump) return p->forward ? SC_JUMP_FORWARD : SC_JUMP;
+    return p->forward ? SC_FORWARD : SC_PLAIN;
+}
+
 void suite_preview_fresh_main(void)
 {
-    static const struct { int id; const char *label; int total; } cases[] = {
-        {0x0a,"Stand HP",48}, {0x0a,"Jump LP",15}, {0x0a,"Jump MP",15},
-        {0x0a,"Jump HP",26}, {0x0a,"Jump LK",23}, {0x0a,"Jump MK",24},
-        {0x0a,"Jump HK",26},
-        {0x0b,"Stand HP",47}, {0x0b,"Crouch MP",29}, {0x0b,"Crouch HP",40},
-        {0x0b,"Jump HP",41},
-        {0x12,"Back + standing HP",21}, {0x12,"Shiden (LP)",64},
-        {0x12,"Shiden (HP)",67}, {0x12,"Plasma Field",72},
-        {0x37,"Stand MK",48}, {0x37,"Crouch MK",46}, {0x37,"Jump HK",47},
-        {0x37,"Saotome Dynamite (LP)",74}, {0x37,"Saotome Dynamite (HP)",74},
+    /* Rogue's jump normals take the neutral jump's scenario since the round-start table holds her stolen power's
+     * values at 0 (power_type, glow_timer, tlocal[11..19], routine_run_round.c): pl0a_main no longer fails at its goto
+     * (src/s_pl0a.c:357), which the fresh entry used to get past. Jin's Jump HK takes it since 541da58: either the
+     * round-start vital_new 144 (routine_run_round.c; pl37_main returns at src/s_pl37.c:272) or the failed main's
+     * constant writes kept (rr_main_failed_poison: routine_2 = routine_3 = 0 at src/s_pl37.c:282, which the fighter
+     * holds) lets the jump's run through. Both give the values the fresh entry gave, and the same totals. */
+    static const struct { int id; const char *label; int total, scenario; } cases[] = {
+        {0x0a,"Stand HP",48,SC_FRESH}, {0x0a,"Jump LP",15,SC_JUMP}, {0x0a,"Jump MP",15,SC_JUMP},
+        {0x0a,"Jump HP",26,SC_JUMP}, {0x0a,"Jump LK",23,SC_JUMP}, {0x0a,"Jump MK",24,SC_JUMP},
+        {0x0a,"Jump HK",26,SC_JUMP},
+        {0x0b,"Stand HP",47,SC_FRESH}, {0x0b,"Crouch MP",29,SC_FRESH}, {0x0b,"Crouch HP",40,SC_FRESH},
+        {0x0b,"Jump HP",41,SC_FRESH},
+        {0x12,"Back + standing HP",21,SC_FRESH}, {0x12,"Shiden (LP)",64,SC_FRESH},
+        {0x12,"Shiden (HP)",67,SC_FRESH}, {0x12,"Plasma Field",72,SC_FRESH},
+        {0x37,"Stand MK",48,SC_FRESH}, {0x37,"Crouch MK",46,SC_FRESH}, {0x37,"Jump HK",47,SC_JUMP},
+        {0x37,"Saotome Dynamite (LP)",74,SC_FRESH}, {0x37,"Saotome Dynamite (HP)",74,SC_FRESH},
     };
     bool seen[sizeof cases / sizeof *cases] = {0};
     const int ids[] = {0x0a,0x0b,0x12,0x37};
@@ -1211,7 +1230,11 @@ void suite_preview_fresh_main(void)
             bool ok = move_preview_build(test_root(), test_root(), &data, m->row, &p, &reason);
             if (reason) fprintf(stderr, "%02x %s: %s\n", id, m->label, reason);
             CHECK(ok && !reason);
-            CHECK(p.fresh_entry);
+            if (ok && scenario_of(&p) != cases[k].scenario)
+                fprintf(stderr, "%02x %s: scenario %s, expected %s (peak_jump %d corner_whiff %d high_jump %d)\n", id,
+                        m->label, scenario_names[scenario_of(&p)], scenario_names[cases[k].scenario], p.peak_jump,
+                        p.corner_whiff, p.high_jump);
+            CHECK_INT_EQ(scenario_of(&p), cases[k].scenario);
             CHECK_INT_EQ(p.total, cases[k].total);
             CHECK(p.spans.n && move_preview_at(&p, p.total - 1));
             CHECK(!move_preview_at(&p, p.total));

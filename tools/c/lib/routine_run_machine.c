@@ -2370,6 +2370,18 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
         if (rrv_is_pl_work(obj) && (st = rrv_pl_work_elem(m, obj, &obj)) != RS_OK) return st;
+        /* The fighter's gauge and gauge_level pointers read by a shot's code: pl_init's pl_work_set points them at the
+         * versus system's gauge[pl_no] and gauge_level[pl_no] for every fighter of both teams (src/pl_sub.c:181,
+         * :313-314), and no other code writes the pointers. The run holds them as set (an opaque pointer, true in a
+         * branch) and not the amounts behind them: the fighter's own moves fill the gauge, so a dereference reads
+         * unknown (vs_gauge, RX_DEREF). Met on Morrigan's shl03_00_drain (src/shl03_00.c:38-39), whose amounts feed only
+         * the HOST_PORT trace. False if a fighter's work could lack pl_init's set-up. */
+        if (m->preview && m->fx && m->fx->cur_file && (!strcmp(n->s, "gauge") || !strcmp(n->s, "gauge_level")) &&
+            routine_run_is_work(obj) && obj.u.work == m->fighter &&
+            routine_run_work_get(m->fighter, calc_sym(n->s)).kind == CV_NONE) {
+            *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, calc_sym("vs_gauge")));
+            return RS_OK;
+        }
         if (m->preview && rr_struct_view(obj)) return rr_struct_member(m, obj, n->s, out);
         if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
         return routine_run_read(m, obj, n->s, out);
@@ -2719,6 +2731,10 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             return RS_OK;
         }
         if (rr_field_view(v)) return rr_field_view_get(m, v.u.opaque, 0, out);
+        if (v.kind == CV_OPAQUE && v.u.opaque && !strcmp(v.u.opaque->label, "vs_gauge")) {
+            *out = calc_none(); /* the gauge's amount is not held (RX_MEM, vs_gauge) */
+            return RS_OK;
+        }
         return rr_unknown("a dereference the run does not read");
     }
     case RX_ASSIGN: return rr_assign(m, n, vars, fn, out);
@@ -4457,6 +4473,15 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
      * game calls (no call in src, no entry in pointers.tsv). It reads nothing the run follows and writes nothing
      * (src/shl0b_01.c:185,218). */
     if (m->preview && !strcmp(name, "dbg_flag_ck") && n == 2) {
+        *out = calc_int(0);
+        return RS_OK;
+    }
+    /* host_env_on( name ) in a shot's code: the port's test switches (environment variables, "for tests and leave the
+     * game as it is when unset", src/pls03_mirror.c:28-31) are 1 only when the variable is set to something other than
+     * "0" (ports/port/naomi/naomi_board.c:91-94). The preview shows the game, so they read unset: 0. Met on
+     * MVC2_DRAIN_TRACE (src/shl03_00.c:40-45), which gates only a host_log line. False for a run made with a switch
+     * set. */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "host_env_on") && n == 1) {
         *out = calc_int(0);
         return RS_OK;
     }
