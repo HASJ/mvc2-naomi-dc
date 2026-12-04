@@ -155,6 +155,18 @@ Four more shots read past the end of a table in the game's code: Iceman's Ice Av
 
 Nothing at the moment: every shot that was listed here is now shown in its round-start version, in the tables above.
 
+## Not modelled
+
+What the game does and the preview leaves out. No shot track is lost to any of these; each changes only where or how long something is drawn.
+
+| Situation | In the game | The preview shows | Why it is left |
+|---|---|---|---|
+| Two bodies pushing each other | `pl_push` moves a fighter whose body overlaps the opponent's (`src/pl_sub.c:589-641`, run after both wall checks by `pl_push_ck`, `src/pl_team.c:223`) | a move that travels through the opponent's place goes on through it: Rogue's Dive Punch (HK), Sabretooth's Berserker Claw X | the preview holds no contact between the fighter and the still opponent, the same as for hits |
+| The screen's edge while a wall timer is set | the timers count down each frame (`src/pl_main.c:295-296`); while `wall_ng_timer` is above 0 the fighter is not held at 285, and while `wall_wide_timer` is above 0 it is held at 293.33334 (`pl_wall_wide_ck`, `src/pl_sub.c:1132-1154`) | the fighter is not held at the edge on such a frame: Hulk's Gamma Charge, whose crush timer may set `wall_ng_timer` (`src/s_pl0d.c:320-323`), and the attacking assists of Sakura (22), Storm (2a) and Sabretooth (2b), whose arrival sets it (`src/pl_main.c:1652-1696`) | the other moves that set a timer (Yoga Teleport, Strider's Warp, the holds and throws) fire no shot, so no previewed move reaches this code and it could not be checked on real data |
+| The fighter's own motion after the move's end | the fighter recovers, falls, lands or hovers while its shots are still out | the fighter drawn at the last place of its move while the shots play out (`tools/c/editor/app_shots.c`); the values the shots read from it are followed (`tools/c/lib/routine_run_tail.c`) | the editor draws the fighter only from the move's own frames; drawing the rest would be a new display, offered to the user on 2026-12-04 and not asked for |
+| The end of a flight | Iron Man falls when Flight's timer runs out (`fly_end`, `src/s_pl2e.c:1858`); every other flier's flight ends the same way in its own file | Iron Man's Flight up to the frame its flames go, which is the frame the flight ends; another flier's flight up to the move's end call | the preview goes on after a move only while one of its shots is out, and no other flier's flight fires one |
+| A shot that sets the fighter's animation after the move's end call | the write runs like any other (`src/all_move.c:18-25`) | not followed: the shot's track would end lost there | no move does this, so there is nothing to check it against |
+
 ## Adding a move
 
 1. Add a row to the table that fits: the character with its id, the move or shot with the routine and line that reads the value, the value, what changes it, and what the preview shows.
