@@ -150,8 +150,8 @@ from trying the characters in training mode):
     - [x] Extra assists costs 25% gauge units
     - Any other input is just the selected assist that do not cost gauge units
 - [x] Counter-tag
-  - [x] Costs 250% gauge units
-    - [] (P2) Costs 100% gauge units during the first 10 seconds of the match
+  - [x] Costs 250% gauge units from frame 600 onward and in later rounds
+    - [x] (P2) Costs 100% gauge units on frames 0–599, starting when players get control in the opening round
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match

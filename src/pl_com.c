@@ -14,6 +14,7 @@ extern int pl_active_tag_pending_ck( Uint8 pl_no );
 extern int pl_assist_slot_ok_ck( PLAYER_WORK *nw, int is_assist );
 extern void pl_active_tag_req_set( Uint8 pl_no, Uint8 team_idx );
 extern int pl_counter_tag_ok_ck( PLAYER_WORK *nw );
+extern Sint16 pl_counter_tag_cost( void );
 extern int pl_counter_tag_pending_ck( Uint8 pl_no );
 extern int pl_counter_tag_wait_ck( Uint8 pl_no );
 extern void pl_counter_tag_req_set( Uint8 pl_no, Uint8 team_idx, Uint8 pos_kind );
@@ -780,7 +781,7 @@ static int pl_counter_tag_ready_ck( const PLAYER_WORK *pl_w )
 	if( pl_counter_tag_pending_ck( pl_w->pl_no ) ) return 0 ;
 	if( pl_counter_tag_wait_ck( pl_w->pl_no ) ) return 0 ;
 	total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-	return total >= 360 ;
+	return total >= pl_counter_tag_cost() ;
 }
 
 static Uint16 pl_counter_tag_back_bit( const PLAYER_WORK *pl_w )

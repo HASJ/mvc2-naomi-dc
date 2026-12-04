@@ -61,6 +61,11 @@ int pl_counter_tag_ok_ck( PLAYER_WORK *nw )
 	return !counter_tag_used[nw->work_no] ;
 }
 
+Sint16 pl_counter_tag_cost( void )
+{
+	return !vs_sys_work.round_cnt && vs_sys_work.fight_frame < 600 ? 144 : 360 ;
+}
+
 int pl_counter_tag_pending_ck( Uint8 pl_no )
 {
 	return pl_no < 2 && counter_tag_req[pl_no] != 0 ;
@@ -711,7 +716,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 
 	if( pl_w->team_no || pl_w->vital_new <= 0 || pl_w->ko_flag || pl_w->routine_1 != PL_DAMAGE ) return ;
 	if( nw->be_flag || nw->vital_new <= 0 || !pl_counter_tag_ok_ck( nw ) || pl_counter_tag_wait_ck( pl_no ) ) return ;
-	if( !pl_gauge_pay( pl_w, 360 ) ) return ;
+	if( !pl_gauge_pay( pl_w, pl_counter_tag_cost() ) ) return ;
 
 	counter_tag_used[nw->work_no] = 1 ;
 	counter_tag_freeze = COUNTER_TAG_FREEZE ;

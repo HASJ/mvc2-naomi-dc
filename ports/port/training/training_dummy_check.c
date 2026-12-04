@@ -844,7 +844,8 @@ static int check_gauge_points(const MVC2_TRAINING_SNAPSHOT* snap, int side) {
     return snap->sides[side].gauge_level * 144 + snap->sides[side].gauge;
 }
 
-static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, int gauge_mode, int mode) {
+static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, int gauge_mode, int mode,
+                                   int expected_cost) {
     MVC2_TRAINING_SNAPSHOT snap;
     MVC2_TR_DUMMY_INFO info;
     const uint32_t expected_buttons = JVS_B1 | JVS_B4;
@@ -922,7 +923,6 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
         return dc_fail("counter_tag", "expected a two-hit combo and configured swap outcome");
     }
     if (must_tag) {
-        int expected_cost = gauge_mode == TR_GAUGE_INFINITE ? 0 : 360;
         int fill_allowance = gauge_mode == TR_GAUGE_REFILL ? 8 : 0;
         int after_spend = check_gauge_points(&snap, 1);
         /* The partner is away, then walks in without full control (act N_CHANGE, 28): the entry height is read on the frame
@@ -946,6 +946,8 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
             return dc_fail("counter_tag", "partner appeared at the wrong height for this entry");
         }
         if (spent > expected_cost || spent < expected_cost - fill_allowance) {
+            host_log("DUMMY_CHECK counter_tag expected_spend=%d actual_spend=%d gauge_before=%d gauge_after=%d",
+                     expected_cost, spent, after_spend + spent, after_spend);
             return dc_fail("counter_tag", "team gauge changed by an unexpected amount");
         }
         for (f = 0; f < 100; f++) {
@@ -956,8 +958,9 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
             (gauge_mode != TR_GAUGE_NORMAL && check_gauge_points(&snap, 0) != 720)) {
             return dc_fail("counter_tag", "gauge did not behave as configured after payment");
         }
-        host_log("DUMMY_CHECK PASS counter_tag mode=%d delay=%u height=%.1f control_step=%d spent=%d gauge=%d,%d",
+        host_log("DUMMY_CHECK PASS counter_tag mode=%d delay=%u height=%.1f control_step=%d spent=%d gauge_before=%d gauge_after=%d final_gauge=%d,%d",
                  mode, (unsigned)(fired_frame - second_hit), height, control_step, spent,
+                 after_spend + spent, after_spend,
                  check_gauge_points(&snap, 0), check_gauge_points(&snap, 1));
     } else {
         for (f = 0; f < 90; f++) {
@@ -965,6 +968,13 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
         }
     }
     return 0;
+}
+
+static void counter_tag_wait_out_opening(void) {
+    int f;
+    for (f = 0; f < 600; f++) {
+        step_dummy(0u, 0u, NULL);
+    }
 }
 
 static int check_counter_tags(void) {
@@ -987,13 +997,26 @@ static int check_counter_tags(void) {
     training_dummy_set_opt(TDUMMY_OPT_CT_DELAY, 3);
     training_fight_set_gauge(TR_GAUGE_NORMAL);
     training_fight_set_limitless(0);
-    if (check_counter_tag_combo(api, 0, TR_GAUGE_NORMAL, TDUMMY_CT_GROUND) != 0) {
+    counter_tag_wait_out_opening();
+    if (check_counter_tag_combo(api, 0, TR_GAUGE_NORMAL, TDUMMY_CT_GROUND, 0) != 0) {
         return 1;
     }
     host_log("DUMMY_CHECK PASS counter_tag cost threshold");
 
+    if (!reset_place(api, MVC2_TRAINING_PLACE_RIGHT, 0)) {
+        return dc_fail("counter_tag", "could not reset placement for the early counter-tag");
+    }
+    training_fight_set_gauge(TR_GAUGE_INFINITE);
+    step_dummy(0u, 0u, NULL);
+    training_fight_set_gauge(TR_GAUGE_NORMAL);
+    if (check_counter_tag_combo(api, 1, TR_GAUGE_NORMAL, TDUMMY_CT_GROUND, 144) != 0) {
+        return 1;
+    }
+    host_log("DUMMY_CHECK PASS counter_tag opening-window cost");
+
     for (mode = TDUMMY_CT_GROUND; mode <= TDUMMY_CT_SUPERJUMP; mode++) {
         int gauge_mode = mode - TDUMMY_CT_GROUND;
+        int expected_cost = gauge_mode == TR_GAUGE_NORMAL ? 360 : gauge_mode == TR_GAUGE_REFILL ? 144 : 0;
         if (!reset_place(api, MVC2_TRAINING_PLACE_RIGHT, 0)) {
             return dc_fail("counter_tag", "could not reset placement and team");
         }
@@ -1001,8 +1024,14 @@ static int check_counter_tags(void) {
         training_fight_set_gauge(TR_GAUGE_INFINITE);
         step_dummy(0u, 0u, NULL);
         training_fight_set_gauge(gauge_mode);
-        if (check_counter_tag_combo(api, 1, gauge_mode, mode) != 0) {
+        if (gauge_mode == TR_GAUGE_NORMAL) {
+            counter_tag_wait_out_opening();
+        }
+        if (check_counter_tag_combo(api, 1, gauge_mode, mode, expected_cost) != 0) {
             return 1;
+        }
+        if (gauge_mode == TR_GAUGE_NORMAL) {
+            host_log("DUMMY_CHECK PASS counter_tag cost after 600 idle fight frames");
         }
     }
 
@@ -1011,11 +1040,11 @@ static int check_counter_tags(void) {
         return dc_fail("counter_tag", "could not tag back to the original dummy point");
     }
     training_dummy_reset_runtime(0); /* The manual tag changed the game's dummy bypass. */
-    if (check_counter_tag_combo(api, 0, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP) != 0) {
+    if (check_counter_tag_combo(api, 0, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP, 0) != 0) {
         return 1;
     }
     training_fight_set_limitless(1);
-    if (check_counter_tag_combo(api, 1, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP) != 0) {
+    if (check_counter_tag_combo(api, 1, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP, 0) != 0) {
         return 1;
     }
     host_log("DUMMY_CHECK PASS counter_tag used partner blocked with limit and accepted with limitless");

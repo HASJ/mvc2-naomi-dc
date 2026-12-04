@@ -316,6 +316,8 @@ static void play_start( void )
 /*==============================================================*/
 static void play_move( void )
 {
+	int fighting ;
+
 	if( Sys->join_side ){
 		Sound_Heart() ;
 		if( Sys->heart_step > 1 ) SysTransSet( disp_front_obj ) ;
@@ -341,6 +343,7 @@ static void play_move( void )
 			if( Sys->play_side & 1 ) pl_work[0].play_time ++ ;
 			if( Sys->play_side & 2 ) pl_work[1].play_time ++ ;
 		}
+		fighting = vs_sys_work.vs_st == VS_FIGHT ;
 		cpu_level_time() ;
 		vs_sys_w->speed_flag = 0 ;
 		if( vs_sys_w->speed_rate ) vs_sys_w->speed_cnt -- ;
@@ -365,7 +368,7 @@ again:
 			vs_sys_w->speed_flag = 0xff ;
 			goto again ;
 		}
-		if( vs_sys_work.vs_st == VS_FIGHT ) vs_sys_work.fight_frame ++ ;
+		if( fighting && vs_sys_work.vs_st == VS_FIGHT && vs_sys_work.fight_frame < 0xffff ) vs_sys_work.fight_frame ++ ;
 		disp_prio_clr() ;
 		pl_work_disp() ;
 		work_list_disp( CHAIN_PLS ) ;

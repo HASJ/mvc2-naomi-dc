@@ -25,7 +25,7 @@ typedef struct VS_SYS_WORK {
 	Uint8	ko_atck_no;	/* 007: the attack that ended the round (dm_atck_no) */
 	HIT_DATA	*ko_hit_data;	/* 008: the hit data of the attack that ended the round */
 	PLAYER_WORK	*ko_at_w;	/* 00c: the attacker that ended the round */
-	Sint16	fight_frame;	/* 010: the frames fought while vs_st is 4, shown by the time bonus */
+	Uint16	fight_frame;	/* 010: the frames fought while vs_st is 4, shown by the time bonus */
 	Sint16	vs_timer;		/* 012: the frames left in the fight's current step */
 	Sint16	pose_wait_timer;	/* 014: frames the winner's pose waits at least after the round's end (150) */
 	Uint8	unk_16[0x18 - 0x16];

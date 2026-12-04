@@ -419,7 +419,7 @@ Escape closes; it also switches the renderer and the picture quality, opens `TRA
 four displays — `HITBOXES`, `FRAME METER`, `INPUT DISPLAY`, `COMBAT READOUTS` — can be toggled by keyboard or gamepad
 and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`), opens
 `FIGHT >` (training rules for both teams: `GAUGE` `NORMAL`/`REFILL`/`INFINITE` and `LIMITLESS C-TAGS`, on by
-default, which lifts the one counter-tag per team member while the 250% cost stays; `training_gauge` and
+default, which lifts the one counter-tag per team member limit. A counter-tag costs 100% gauge in the first 600 fight frames and 250% afterward. `training_gauge` and
 `training_limitless_ctags` in `mvc2.cfg`, handed to the game through ABI 8 `fight_rules`; the native `AUTO GAUGE`
 row reads ON for `REFILL` or `INFINITE`; and `MUSIC`, the jukebox: `STAGE` for the stage's own song or any stage's
 song, `STAGE 1` to `STAGE 8`, `FINAL STAGE` and `TRAINING STAGE` (the stages have no names in the data), played at once
