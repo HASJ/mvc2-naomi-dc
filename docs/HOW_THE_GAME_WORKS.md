@@ -157,6 +157,8 @@ The scenes, by `Sys->scene_no`:
 
 1. **Select** (`SelectMainMove_yu`, `src/select.c`). Each side picks three characters, and for each one of three assist
    types (`pl_personal`), then the speed, normal or turbo. A clock runs, and when it runs out the game picks for you.
+   In this mod a side goes on to its next member the moment the assist is chosen (`sel_pl_pick_type` sets the side's
+   `work_step` 3); the cursor's banners finish their flight on their own (`ef05_cur.c`), where the game waited for it.
 2. **The fights** (`game_main`): the start demo, the fight, and the ranking screen if the game ended there.
 3. **Continue** (`cont_main`). The count runs from 9, two seconds a number, and an attack button hurries it along.
 4. **The staff roll** (`staff_main`), when `Sys->ending_flag` is set.

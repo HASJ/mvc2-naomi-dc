@@ -3,7 +3,7 @@
 #define SELECT_H
 
 typedef struct SEL_WORK {
-	Uint8	work_step[2];	/* 000: each side's step as its works report it: 1 faces in, 2 door ready, 3 member done, 4 speed door ready, 5 speed door gone */
+	Uint8	work_step[2];	/* 000: each side's step as its works report it: 1 faces in, 2 door ready, 3 member done (set by the side at its assist pick, select.c), 4 speed door ready, 5 speed door gone */
 	Uint8	pick_flag[2];	/* 002: each side's picks: bit n once member n's character is chosen, bit 4+n once its assist type is; 0x77 a whole team */
 	Sint8	cur_col[2];	/* 004: each side's cursor, its column in the grid (0 to 7, wraps) */
 	Sint8	cur_row[2];	/* 006: and its row (0 to 7, wraps) */
