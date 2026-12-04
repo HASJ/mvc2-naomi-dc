@@ -1156,6 +1156,7 @@ static void act_nml_atck( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->pl_no < 2 && nml_atck_frames[pl_w->pl_no] < 255 ) nml_atck_frames[pl_w->pl_no] ++ ;
 	if( pl_sjump_set( pl_w ) ) return ;
+	if( pl_cancel_jump_ck( pl_w ) ) return ;
 	if( pl_w->pl_stance != STANCE_AIR && pl_w->atck_level != 1 && pl_w->hit_flag && !( pl_w->hit_flag & ( HR_GUARD | HR_ONCE ) ) ){
 		pl_w->hit_flag |= HR_ONCE ;
 		if( ( !pl_w->pl_dir && pl_w->spd.x < 0.0f ) || ( pl_w->pl_dir && pl_w->spd.x > 0.0f ) ) pl_w->acc.x *= 4.0f ;

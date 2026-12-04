@@ -82,11 +82,11 @@ static void ef05_tag_shrink( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_tag_end( PLAYER_WORK *ew )
 {
+	/* the member's assist chosen: the tag goes (the game waited for the side's step 3 too, which now lasts a single
+	   frame, and the next member's tag takes this one's place at once) */
 	if( sel_w.pick_flag[ew->type] & ( 16 << ew->sub_type ) ){
-		if( sel_w.work_step[ew->type] == 3 ){
-			ew->routine_0 ++ ;
-			ew->disp_flag = 0 ;
-		}
+		ew->routine_0 ++ ;
+		ew->disp_flag = 0 ;
 	}
 }
 

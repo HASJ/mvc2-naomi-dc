@@ -31,7 +31,7 @@ Checklists marked with...
 | 0.8 | All assists rebalanced |
 | 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
 | 0.9.50 | An anti-infinite rule: same move proration |
-| 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated |
+| 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated; gated on the Linux port |
 | 1.1 | Versus CPU improvements and survival mode |
 | 1.2 | Netplay and leaderboards server online |
 | 1.5 | An adaptable AI that learns the game (at the earliest) |
@@ -418,6 +418,21 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
   - The option screen's button page is a 3D pad model; the pause menu's text button config is the easier place
   - If the game does the mapping, the netplay input and `.mvc2r` formats must grow (16-bit input has about 3 free bits)
 - [] Update the text textures
+
+## Release gate: the Linux port
+
+v1.0 does not ship until the mod runs natively on Linux (`mvc2-naomi-dc-dzr`). Today the Windows build is the only one: on any
+other target the build stops (`ports/CMakeLists.txt`), `port/sys` has coroutines and division by zero for Windows x86 and
+32-bit ARM only, and training, savestates, netplay, replays and the patch loader are compiled for Windows alone.
+
+- [] Try the Windows build under Wine and Proton first: the division-by-zero handler and the savestates (`GetWriteWatch`) are the parts at risk
+- [] The plain game on 32-bit x86 Linux: coroutines on an `mmap` stack (after `coro_arm.c`), a SIGFPE division-by-zero handler (after `divzero_win32.c`), the build's Windows-only check lifted
+- [] Training mode and savestates: the Windows branches of `port/training` get a POSIX side; the RAM's changed pages tracked through `mprotect` and a signal, or the RAM copied whole, in place of `GetWriteWatch`
+- [] Netplay, replays and patches: POSIX sockets, GGPO built for Linux, libcurl in place of WinHTTP (`http_client.c`), a Unix socket and a `.desktop` handler for the `mvc2://` links (`uri_ipc.c`), `dlopen` and a `.so` for the patch loader (`patch_dll.c`), the patch signer built for the host
+- [] Packaging: an AppImage or a tarball that carries its own 32-bit SDL3
+- [] Cross-play with Windows players
+  - The patch id hashes the compiled game, so a Linux build never matches a Windows one: the server's same-patch rule needs an id that does not depend on the platform
+  - The maths library's results (glibc against msvcrt) must not desync a match
 
 ## Graphics
 

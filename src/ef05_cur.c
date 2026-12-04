@@ -185,24 +185,24 @@ static void ef05_cur_wait( PLAYER_WORK *ew )
 /*==============================================================*/
 static void ef05_cur_pick0( PLAYER_WORK *ew )
 {
-	if( pl_work[ew->type].timer1 == 0 ){
-		if( sel_w.pick_flag[ew->type] & 16 ){
-			ew->routine_1 ++ ;
-			ew->dir = 0 ;
-			sel_w.cur_go_flag |= 1 << ew->type ;
-		}
+	/* the side may already be past this member: it no longer waits for the pieces (a mod change, sel_pl_pick_type);
+	   the game asked for timer1 == 0 here, and for 1 and 2 below */
+	if( sel_w.pick_flag[ew->type] & 16 ){
+		ew->routine_1 ++ ;
+		ew->dir = 0 ;
+		sel_w.cur_go_flag |= 1 << ew->type ;
 	}
 }
 
 /*==============================================================*/
-/*			When its pieces have all gone (dir 7) the side's	*/
-/*			step is 3											*/
+/*			When its pieces have all gone (dir 7) the cursor	*/
+/*			waits for the next member; the side's step 3 is		*/
+/*			now set by the side at its pick (a mod change)		*/
 /*==============================================================*/
 static void ef05_cur_done( PLAYER_WORK *ew )
 {
 	if( ew->dir == 7 ){
 		ew->routine_1 ++ ;
-		sel_w.work_step[ew->type] = 3 ;
 		if( ew->type ) sel_w.cur_go_flag &= 13 ;
 		else sel_w.cur_go_flag &= 14 ;
 	}
@@ -211,7 +211,7 @@ static void ef05_cur_done( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_cur_pick1( PLAYER_WORK *ew )
 {
-	if( pl_work[ew->type].timer1 == 1 ){
+	if( pl_work[ew->type].timer1 >= 1 ){
 		if( sel_w.pick_flag[ew->type] & 32 ){
 			ew->routine_1 ++ ;
 			ew->dir = 0 ;
@@ -223,7 +223,7 @@ static void ef05_cur_pick1( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_cur_pick2( PLAYER_WORK *ew )
 {
-	if( pl_work[ew->type].timer1 == 2 ){
+	if( pl_work[ew->type].timer1 >= 2 ){
 		if( sel_w.pick_flag[ew->type] & 64 ){
 			ew->routine_1 ++ ;
 			ew->dir = 0 ;
@@ -236,7 +236,6 @@ static void ef05_cur_pick2( PLAYER_WORK *ew )
 static void ef05_cur_last( PLAYER_WORK *ew )
 {
 	if( ew->dir == 7 ){
-		sel_w.work_step[ew->type] = 3 ;
 		ew->routine_0 = 4 ;
 		if( ew->type ) sel_w.cur_go_flag &= 13 ;
 		else sel_w.cur_go_flag &= 14 ;

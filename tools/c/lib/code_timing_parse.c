@@ -664,8 +664,14 @@ static void tables_free(StrMap *m)
     free(m);
 }
 
+static unsigned reader_generation = 1;
+
+unsigned code_timing_reader_generation(void) { return reader_generation; }
+
 void code_timing_reader_caches_clear(void)
 {
+    reader_generation++;
+    if (!reader_generation) reader_generation = 1;
     for (size_t i = 0; i < cache.nslots; i++) {
         CacheEntry *e = &cache.slots[i];
         if (!e->fn) continue;

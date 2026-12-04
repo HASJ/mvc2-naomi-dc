@@ -33,6 +33,7 @@ extern int tr_dummy_bypass_host;
 
 static Uint8 dash_cancel_ck( PLAYER_WORK *pl_w );
 static Uint8 sjump_ukemi_ck( PLAYER_WORK *pl_w );
+static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w );
 static Uint8 assist_ok_ck( PLAYER_WORK *pl_w );
 static Uint8 cpu_partner_sel( PLAYER_WORK *pl_w );
 static Uint8 cpu_snapback_sel( PLAYER_WORK *pl_w );
@@ -283,7 +284,12 @@ Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 	Uint16 sw ;
 
 	if( pl_w->routine_1 != PL_NORM ) return sjump_ukemi_ck( pl_w ) ;
-	if( !pl_w->hit_stop ) cw->ok_flag = 0 ;
+	if( !pl_w->hit_stop ){
+		/* a super jump input made in the hitstop of a move with a custom jump cancel is kept for the frame the hitstop
+		   ends, when the cancel can first come out (pl_sjump_set) */
+		if( !( cw->ok_flag == 2 && cw->dir ) ) cw->ok_flag = 0 ;
+	}
+	cw->dir = ( Uint8 )( pl_w->hit_stop && ( cancel_rule_flags( pl_w ) & 0x01 ) ) ;	/* sjump_w.dir: in such a hitstop */
 #ifdef TARGET_DC	/* the training's dummy, set to super jump */
 #ifdef HOST_PORT
 	if( !tr_dummy_bypass_host && Sys->home_mode == HOME_TRAINING && training_work.stance == 3 && training_work.side == 2 - ( pl_w->pl_index & 1 ) ){
@@ -386,7 +392,8 @@ static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w )
 		if( r->act_kind == 1 ){
 			if( pl_w->act_st == N_SPECIAL && r->move_id == pl_w->pl_sp_type ) out |= r->flags ;
 		} else {
-			if( r->move_id == atck_no ) out |= r->flags ;
+			/* only while the normal is out: atck_no keeps its value after the move ends, until the next attack */
+			if( ( pl_w->act_st == N_NML_ATCK || pl_w->act_st == N_CMD_ATCK ) && r->move_id == atck_no ) out |= r->flags ;
 		}
 	}
 	return out ;
@@ -469,7 +476,12 @@ Uint8 pl_cancel_jump_ck( PLAYER_WORK *pl_w )
 		return ( Uint8 )pl_air_jump_ck( pl_w ) ;
 	}
 	if( !( pl_w->pl_sw_new & KEY_UP ) ) return 0 ;
-	return pl_act_set( pl_w, N_SJUMP ) ;
+	/* a normal jump, or a super jump on a super jump input (pl_sjump_ck) */
+	if( pl_w->sjump_w.ok_flag == 2 ){
+		pl_w->sjump_w.ok_flag = 0 ;
+		return pl_act_set( pl_w, N_SJUMP ) ;
+	}
+	return pl_act_set( pl_w, N_JUMP ) ;
 }
 
 /****************************************************************/
@@ -478,16 +490,18 @@ Uint8 pl_sjump_set( PLAYER_WORK *pl_w )
 	COM_WORK *cw = &pl_w->sjump_w ;
 	HIT_DATA *hd ;
 	PLAYER_WORK *em ;
-	Uint8 custom_jump = ( Uint8 )( cancel_rule_flags( pl_w ) & 0x01 ) ;
+	/* a custom jump cancel (cancel_rules bit 0) lets a super jump input cancel the move once it has hit; up alone gives
+	   a normal jump (pl_cancel_jump_ck) */
+	Uint8 custom_jump = ( Uint8 )( ( cancel_rule_flags( pl_w ) & 0x01 ) && pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) ) ;
 
 	if( cw->ok_flag != 2 ){
-		if( !custom_jump && ( Sint8 )( pl_w->cg_atck_flag & CG_ATCK_ALL ) >= 0 ) return 0 ;
+		if( ( Sint8 )( pl_w->cg_atck_flag & CG_ATCK_ALL ) >= 0 ) return 0 ;
 		if( !pl_w->hit_flag ) return 0 ;
 		if( pl_w->hit_flag & HR_GUARD ) return 0 ;
 		if( !( pl_w->pl_sw_new & KEY_UP ) ) return 0 ;
 		if( 1 ) hd = &pl_w->hit_data_tbl[pl_w->atck_no & ATCK_NO_MASK] ;
 		else hd = &pl_w->hit_data_tbl[pl_w->atck_no & ATCK_NO_MASK] ;
-		if( !custom_jump && !( hd->hit_flag & BLACK_COMBO ) ){
+		if( !( hd->hit_flag & BLACK_COMBO ) ){
 			if( hd->power <= 10 ) return 0 ;
 			if( ( ( ( Uint8 )hd->vector + 3 ) & 31 ) > 5 ) return 0 ;
 			em = pl_w->em_w ;

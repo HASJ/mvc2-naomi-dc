@@ -423,8 +423,12 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     static bool init;
     /* O(1) direct-mapped fast path keyed on (cid, fn, effect, effect->stripped pointer) so repeated expression
      * evaluations do not copy/hash the full stripped effect file on every statement. Falls back to the full-text
-     * cache on any miss (e.g. a new stripped buffer for the same stem). */
+     * cache on any miss (e.g. a new stripped buffer for the same stem). An entry also holds the reader generation it was
+     * made in: a CFunc freed after code_timing_reader_caches_clear can come back at the same address with another text,
+     * and that function must not get the old one's tables (test_routine_run_float's preview cases each free their source
+     * and took case 3's automatic table as case 4's static one when malloc gave the address back). */
     static struct {
+        unsigned gen;
         int cid;
         const CFunc *fn;
         const RrxFile *effect;
@@ -435,8 +439,9 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
     const RrfFileTables *ft = rrf_file_tables(cid);
     const RrxFile *effect = (m->preview && m->fx && fn && m->fx->cur_file) ? m->fx->cur_file : NULL;
     const char *stripped_ptr = effect ? effect->stripped : NULL;
+    unsigned gen = code_timing_reader_generation();
     size_t slot = (((uintptr_t)fn >> 4) ^ ((uintptr_t)effect >> 4) ^ (uintptr_t)cid) & 255u;
-    if (fast[slot].view && fast[slot].cid == cid && fast[slot].fn == fn &&
+    if (fast[slot].view && fast[slot].gen == gen && fast[slot].cid == cid && fast[slot].fn == fn &&
         fast[slot].effect == effect && fast[slot].stripped == stripped_ptr)
         return fast[slot].view;
     StrBuf key;
@@ -459,7 +464,7 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         sb_free(&key);
         free(text);
         const StrMap *res = &((RrfCachedTables *)hv.p)->view;
-        fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
+        fast[slot].gen = gen; fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
         fast[slot].stripped = stripped_ptr; fast[slot].view = res;
         return res;
     }
@@ -534,7 +539,7 @@ const StrMap *rrf_float_tables(RrMachine *m, const CFunc *fn)
         free(stripped);
     }
     smap_set(&cache, key.s, smap_val_p(cached));
-    fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
+    fast[slot].gen = gen; fast[slot].cid = cid; fast[slot].fn = fn; fast[slot].effect = effect;
     fast[slot].stripped = stripped_ptr; fast[slot].view = hit;
     sb_free(&key);
     free(text);
@@ -927,8 +932,8 @@ static RrStatus fe_local_array(Fe *e, const RrExpr *n, bool *is, RrfLocalArr **a
 }
 
 /* Check before arithmetic: don't overflow on hostile edited offsets, and
- * don't allow a row pointer to wander into the next row. Strict timing
- * retains its legacy semantics. */
+ * don't let a pointer leave its bounds (for a row of a static table, the
+ * whole table: rrf_decay). Strict timing retains its legacy semantics. */
 static RrStatus fe_move_pointer(RrMachine *m, const RrfRef *p, int64_t k, bool subtract, CalcVal *out)
 {
     if (m->preview) {

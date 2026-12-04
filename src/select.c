@@ -1387,6 +1387,9 @@ static void sel_pl_pick_type( PLAYER_WORK *pl_w )
 		na_req( pl_w->pl_index + 53 ) ;
 		sel_w.pick_flag[pl_w->pl_index] |= 16 << pl_w->timer1 ;
 		sel_w.cur_go_flag |= 1 << pl_w->pl_index ;
+		/* the member is done at once: the side goes on to the next one while the cursor's pieces fly on their own
+		   (a mod change: the game waited the 48 frames of their flight, ef05_cur_done, and 58 after the third) */
+		sel_w.work_step[pl_w->pl_index] = 3 ;
 		pl_w->routine_1 = 3 ;
 		pl_w->routine_2 = 0 ;
 		if( pl_w->timer1 >= 2 ) sel_w.end_flag[pl_w->pl_index] |= 0x80 ;
@@ -1449,6 +1452,15 @@ static void sel_pl_pick_next( PLAYER_WORK *pl_w )
 		else{
 			pl_w->routine_0 = 3 ;
 			pl_w->timer0 ++ ;
+			/* the next member is set up in this frame, so the side chooses it from the next one (a mod change: the
+			   game took a frame for each of these steps) */
+			sel_pl_member_set( pl_w ) ;
+			if( pl_w->routine_0 == 4 ){
+				sel_pl_name_set( pl_w ) ;
+				sel_pl_tag_set( pl_w ) ;
+				pl_w->master_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
+				sel_pl_pick_init( pl_w ) ;
+			}
 		}
 	}
 }
