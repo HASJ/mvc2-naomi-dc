@@ -20,6 +20,7 @@ This file lists every such move found so far, so that the other versions can be 
 | Captain America (0b) | Shield Slash (LP), (HP) and (L) as an assist: where the shield in his hand is drawn (`shl0b_00_frame_set`, `src/shl0b_00.c:1052-1090`) | `rot[2]`, `rot_ofs_x`, `rot_ofs_y` | a hit or a catch on him (`src/pl_dm.c:25-31,68,105`, `src/pl_main.c:2576`) | all three 0: he has not been hit or caught |
 | Morrigan (03) | Aerial Soul Drain (LK): the drain when the shot touches the floor (`shl03_00_drain`, `src/shl03_00.c:38-39`) | both fighters' hyper gauges (`gauge_level`, `gauge`) | every attack and every hit fills them, a hyper combo spends them | the shot without a hit, where the amounts decide nothing (they feed only a trace line of the port); the preview does not hold the amounts, which would set the drain on a hit |
 | Magneto (2c) | Magnetic Blast from the top of the jump: his fall after the move's end, which the blast's screen check follows through the camera (`shl2c_00_jblast`, `src/shl2c_00.c:94`) | `fly_flag` (`pl2c_main`, `src/s_pl2c.c:296`) | his flight command sets it (`fly_init`, `src/s_pl2c.c:993-1011`) | `fly_flag` 0: no flight, so his main leaves the fall's speeds alone and the blast is followed to the floor or off the screen |
+| Iron Man (2e) | Flight: the two flames, which last as long as the flight (`pls2e_00_fly_move`, `src/pls2e_00.c:315`; `pls2e_00_fly_ground_move`, `:497`) | `fly_flag` and the flight's timer `fly_timer` (`fly_init`, `src/s_pl2e.c:1819-1842`) | a second Flight while flying ends the flight instead (`src/s_pl2e.c:1821-1824`); a jump attack ends it too (`:552-556`) | `fly_flag` 0 when the move begins: the take-off, then the hover with nothing pressed until the timer of 480 frames runs out and the flames go; his fall after that is not shown |
 | Tron (10) | Kobun Launch: the Servbot's landing (`shl10_01_land`, `src/shl10_01.c:210`; `shl10_01_safe_land`, `:344`); the move is refused while a Servbot is out (`kobun_ck`, `src/s_pl10.c:168`) | `throw_cnt` (`include/pl10_def.h:41`) | each Servbot launched counts it (`src/shl10_01.c:35`) and takes it back when it lands | no Servbot out before |
 | Jill (11) | Zombie Escape (LK) (`shl11_01_a_move`, `src/shl11_01.c:164`; `shl11_01_b_move`, `:604`): her main acts after the move's end only with the value set (`src/s_pl11.c:365`) | `charge_flag` (`include/pl11_def.h:58`) | a Stars charge held from before the move (`stars_ck`, `src/s_pl11.c:200-226`) | no charge held |
 | Ruby Heart (13) | the Fantome effects (`src/shl13_00.c:790,863,2837`) | `mille_shot_flag` (`include/pl13_def.h:52`) | Mille Fantomes sets it (`src/shl13_00.c:632-646`) and clears it at its end (`:2628-2658`) | Fantome without Mille Fantomes running |
@@ -135,11 +136,7 @@ An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) f
 
 ## Not shown yet
 
-The preview still loses these shots: the value has no round-start rule yet, or the preview does not follow it after the move's end.
-
-| Character | Move or shot | Value it reads | What changes the value |
-|---|---|---|---|
-| Iron Man (2e) | Flight (`pls2e_00_fly_move`, `src/pls2e_00.c:315`; `pls2e_00_fly_ground_move`, `:497`) | `fly_flag` after the move's end: the flight goes on until its timer runs out | the flight's timer, which the preview does not step after the move's end |
+Nothing at the moment: every shot that was listed here is now shown in its round-start version, in the tables above.
 
 ## Adding a move
 
