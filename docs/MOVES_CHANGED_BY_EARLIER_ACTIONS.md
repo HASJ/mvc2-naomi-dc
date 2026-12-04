@@ -33,6 +33,7 @@ This file lists every such move found so far, so that the other versions can be 
 | Gambit (28) | Cajun Explosion: the pose he falls in after the move, which its first shot compares with its own copy (`shl28_00_t2_main`, `src/shl28_00.c:135`; `jump_ret_set`, `src/pl_act.c:131-133`) | `jump_dir` | the action before the command: a walk sets it (`src/pl_act.c:1360`), the stand sets -1 (`:1328`) | -1, from the stand |
 | Dhalsim (25) | `shl25_04_init` (`src/shl25_04.c:75,106`) | `flame_no` (`include/pl25_def.h:12`) | Yoga Inferno (`src/s_pl25.c:1849-1850`) | `flame_no` 0 |
 | Spiral (31) | Dancing Sword and its assists (`shl31_00_out`, `src/shl31_00.c:144`; `shl31_00_follow`, `:176`); the move is refused with all six swords out (`src/s_pl31.c:144-145`) | `sword_flag[6]` (`include/pl31_def.h:44`) | the move sets a flag for each sword it makes (`src/s_pl31.c:1280,1999`); a sword clears its own when it is fired or she is hit (`src/shl31_00.c:150,184,207,214`) | no sword out before: six swords come out |
+| Shuma-Gorath (2d) | Mystic Smash (LK, HK, the beta assist): how long the four after-images stay once he lands (`shl2d_02_move`, `src/shl2d_02.c:106`, `timer0 = 4 - type`) | `type` | a Chaos Dimension catch leaves it 1 (`src/s_pl2d.c:1787,1801`); his throw catch sets it from the stance (`k_catch_init`, `src/s_pl2d.c:2478,2482`) | `type` 0: the after-images stay their longest |
 | Silver Samurai (2f) | every move the element changes: see "Silver Samurai's element" below | `elem` (`include/pl2f_def.h`) | a Toki hyper combo sets it (`src/s_pl2f.c:1680`); it returns to 0 when the element runs out (`src/s_pl2f.c:361,373-376`) | no element |
 | Blackheart (35) | `shl35_04` (`src/shl35_04.c:1628,1887`) | `shot_no` (`include/pl35_def.h:54`), compared with the shot's own copy | `shot_init` of the heavy normals counts it (`src/s_pl35.c:1963-1967`) | the first shot of the round |
 | every character | a shot that reads the fighter's action or pose after the end of a ground move whose own code never writes the stance: Charging Star (0b), Hyper Mega Man (1c), Hyper Roll (1d), Special Weapon Change (1c, 1d) | `pl_stance` when the move begins | a command whose directions pass through down (236, 623, 214) can be finished while the fighter still crouches from them: then `pl_stand_ret` goes to `N_STAND_UP` and `pl_turn_ck` to `N_CROUCH_TURN` (`src/pl_act.c:65-68,562-563`) | the fighter stood when the move began |
@@ -137,13 +138,14 @@ An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) f
 
 ### Reads past the game's own data
 
-In a few shots the game's code reads past the end of one of its own tables. What it gets is whatever the build placed after the table, so the result belongs to the build, not to the move. The preview shows what the PC port's build reads (user ruling, 2026-12-04); another layout of the port's data would change it, and the comment on each rule in `tools/c/lib` names the object that follows and how it was checked.
+In a few shots the game's code reads past the end of one of its own tables or animations. What it gets is whatever the build or the disc's file has after it, so the result belongs to the build, not to the move. The preview shows what the PC port's build reads (user ruling, 2026-12-04); another layout of the port's data would change it, and the comment on each rule in `tools/c/lib` names the object that follows and how it was checked.
 
 | Character | Move | Routine | Reads past | The preview reads |
 |---|---|---|---|---|
 | Iceman (09) | Ice Avalanche (LK, HK, the beta assist) | `shl09_02_trail_init`, `src/shl09_02.c:178,184` | `shl09_02_trail_ofs`: 17 trail pieces index a table for 16 (`:32`) | the first pair of `shl09_02_shard_ofs`, which follows it: the last piece is placed at -30, -10 |
 | Ruby Heart (13) | Flammeile | `ef_flammeile_move`, `src/shl13_00.c:2546` | `ef_flammeile_jmp`, a table of one, with `routine_1` 1 after the flame's animation ends (`:2565`) | the functions of `ef_mille_jmp`, which follows it; both flames last until she leaves the super |
 | Hayato (12) | Rasetsu Zan | `ef06_init`, `src/shl12_00.c:289` | `shl12_00_pos`: 8 parts index a table of 7 (`:273`) | the first word of `shl12_00_jmp`, an address inside the game's DLL, which as a number is close to 0: the eighth part is at the first part's height |
+| Cable (17) | Viper Beam (LP, HP, the alpha assist) | `pls17_00_move2`, `src/pls17_00.c:176-181` | animation 27:17 of the muzzle flash: frames 3 to 7 are asked of an animation of 3 rows (`data/char_17.c:2510-2514`) | the next rows of `PL17_DAT.BIN`, which the game holds whole: the rows of 27:18 and 27:19, which follow 27:17 in the file |
 
 ## Not shown yet
 
