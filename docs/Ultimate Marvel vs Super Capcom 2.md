@@ -141,12 +141,13 @@ Items that belong to no version yet are under Unscheduled.
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
-  - [x] On activation, the whole game freezes for 40 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
+  - [x] On activation, the whole game freezes for 20 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
     - Buttons pressed during the freeze are kept (the stick is not): they come out on the first frame after it, so the attacker's next chain link, special or jump cancel still happens and the combo is not broken. A button held through the freeze is not counted twice
     - The camera does not move during the freeze
-  - [x] The tagged partner runs in from outside the screen, from the edge behind the point character (about 80 dots past it, fully off screen), and is controllable 20 frames after the freeze ends. The camera does not chase the entering partner before then (it stays on the tagged-out point character)
+  - [x] The tagged partner is out of play for 30 frames after the freeze ends: off screen behind the point character, hidden, and it cannot be hit, thrown or pushed. The camera does not chase it meanwhile (it stays on the tagged-out point character)
+  - [x] On the 30th frame after the freeze the partner appears just inside the screen edge behind the point character and is controllable at once, as if it had run in from outside: a forward dash toward the opponent (ground), a jump (incoming height) or a super jump (super jump height)
   - [x] The counter-tag's entry spark is red: the same spark as a variable counter's, tinted, without its green ring
-  - [x] The team cannot counter-tag again for 180 frames after the partner is controllable
+  - [x] The team cannot counter-tag again for 180 frames after the partner appears
   - [x] Characters can come from three positions:
     - Ground (DownBack + Tag): a dash in along the ground
     - Incoming height (Back + Tag)

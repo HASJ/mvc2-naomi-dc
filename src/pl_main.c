@@ -11,6 +11,7 @@ extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );	/* s_pl14 declares it as an in
 extern int pl_active_tag_out_ck( PLAYER_WORK *pl_w );
 extern Uint8 pl_counter_tag_in_pos_get( const PLAYER_WORK *pl_w );
 extern Uint16 pl_counter_tag_keys_take( const PLAYER_WORK *pl_w );
+extern Float pl_counter_tag_x_get( const PLAYER_WORK *pl_w, int appear );
 
 static Uint8 nml_atck_frames[2] ;
 
@@ -1817,22 +1818,23 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 {
 	Uint8 pos_kind ;
 
+	/* out of play until it appears: not hit, thrown or pushed, off screen, hidden */
+	pl_w->catch_ng_timer = 2 ;
+	pl_w->nml_catch_ng_timer = 2 ;
+	pl_w->wall_ng_timer = 2 ;
+	pl_w->push_ng_timer = 2 ;
+	pl_w->atck_flag = 0 ;
+	pl_w->dm_flag = 0 ;
 	if( -- pl_w->timer0 > 0 ){
-		pl_w->catch_ng_timer = 2 ;
-		pl_w->nml_catch_ng_timer = 2 ;
-		pl_w->wall_ng_timer = 2 ;
-		pl_w->push_ng_timer = 2 ;
-		pl_w->atck_flag = 0 ;
-		pl_w->dm_flag = 0 ;
-		pl_char_move( pl_w ) ;
-		pl_w->pos.x += pl_w->spd.x ;
-		pl_w->spd.x += pl_w->acc.x ;
-		pl_w->pos.y += pl_w->spd.y ;
-		pl_w->spd.y += pl_w->acc.y ;
-		if( pl_w->pos.y < pl_w->ground_y ) pl_w->pos.y = pl_w->ground_y ;
+		pl_w->disp_flag = 0 ;
+		pl_w->pos.x = pl_counter_tag_x_get( pl_w, 0 ) ;	/* the camera moves: stay off screen */
+		pl_w->pos.y = pl_w->ground_y ;
 		return ;
 	}
+	/* it appears at the screen edge behind the point, with control, as if it had run in from outside */
 	pos_kind = pl_counter_tag_in_pos_get( pl_w ) ;
+	pl_w->disp_flag = 1 ;
+	pl_w->pos.x = pl_counter_tag_x_get( pl_w, 1 ) ;
 	pl_w->catch_ng_timer = 0 ;
 	pl_w->nml_catch_ng_timer = 0 ;
 	pl_w->wall_ng_timer = 0 ;
@@ -1841,17 +1843,13 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 	if( pl_w->pos.x > scr_work.stage_right - 35.0f ) pl_w->pos.x = scr_work.stage_right - 35.0f ;
 	pl_dir_set( pl_w ) ;
 	if( pos_kind == 0 ){
+		/* a forward dash from the edge, toward the opponent: the dash's own act, under the player's control */
 		pl_w->pos.y = pl_w->ground_y ;
-		pl_w->pl_stance = STANCE_STAND ;
 		pl_w->sjump_flag = 0 ;
 		pl_w->hop_stop_cnt = 0 ;
-		pl_w->spd.x = 0.0f ;	/* the ground dash ends */
-		pl_w->spd.y = 0.0f ;
-		pl_w->acc.x = 0.0f ;
-		pl_w->acc.y = 0.0f ;
-		pl_stop_stand_ret( pl_w ) ;
+		pl_act_set( pl_w, N_DASH ) ;
 	} else if( pos_kind == 1 ){
-		if( pl_w->pos.y <= pl_w->ground_y + DOT_Y( 16.0f ) ) pl_w->pos.y = pl_w->ground_y + DOT_Y( 128.0f ) ;
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( 192.0f ) ;	/* the incoming height */
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
@@ -1866,7 +1864,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 		pl_w->jump_dir = 0 ;
 		pl_jump_ret( pl_w ) ;
 	} else {
-		if( pl_w->pos.y <= pl_w->ground_y + DOT_Y( 160.0f ) ) pl_w->pos.y = pl_w->ground_y + DOT_Y( 260.0f ) ;
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( 320.0f ) ;	/* the super jump's height */
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
