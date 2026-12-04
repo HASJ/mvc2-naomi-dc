@@ -60,12 +60,14 @@ struct EditorSnapshot {
     HitDataVec hit_data;
     BounceVec bounce_rules;
     CancelVec cancel_rules;
+    RbeatVec rbeat_rules;
     IntVec atck_gauge_tbl;
     AppEditedWhiffs edited_whiffs;
     bool dirty_data;
     bool dirty_src_c;
     bool bounce_dirty;
     bool cancel_dirty;
+    bool rbeat_dirty;
     bool normal_whiff_dirty;
     bool has_action_ref;
     int64_t action_group;
@@ -358,6 +360,7 @@ static EditorSnapshot *capture_snapshot(App *app, bool fresh)
     snap->hit_data = c_data_hit_data_copy(cd->hit_data.v, cd->hit_data.n);
     snap->bounce_rules = c_data_bounce_rules_copy(app->bounce_rules.v, app->bounce_rules.n);
     snap->cancel_rules = c_data_cancel_rules_copy(app->cancel_rules.v, app->cancel_rules.n);
+    snap->rbeat_rules = c_data_rbeat_rules_copy(app->rbeat_rules.v, app->rbeat_rules.n);
     snap->atck_gauge_tbl = c_data_intvec_copy(app->atck_gauge_tbl.v, app->atck_gauge_tbl.n);
     snap->edited_whiffs = edited_whiffs_copy(&app->edited_whiffs);
     for (size_t i = 0; i < cd->whiff_gauges.n; i++) {
@@ -372,6 +375,7 @@ static EditorSnapshot *capture_snapshot(App *app, bool fresh)
     snap->dirty_src_c = app->dirty_src_c;
     snap->bounce_dirty = app->bounce_dirty;
     snap->cancel_dirty = app->cancel_dirty;
+    snap->rbeat_dirty = app->rbeat_dirty;
     snap->normal_whiff_dirty = app->normal_whiff_dirty;
 
     if (app->current_action) {
@@ -427,6 +431,7 @@ void app_snapshot_free(EditorSnapshot *snap)
     c_data_hit_data_free(&snap->hit_data);
     c_data_bounce_rules_free(&snap->bounce_rules);
     c_data_cancel_rules_free(&snap->cancel_rules);
+    c_data_rbeat_rules_free(&snap->rbeat_rules);
     VEC_FREE(&snap->atck_gauge_tbl);
     edited_whiffs_free(&snap->edited_whiffs);
     src_stage_ops_free(&snap->src_ops);
@@ -559,6 +564,16 @@ static bool cancel_equal(const CancelVec *a, const CancelVec *b)
     return true;
 }
 
+static bool rbeat_equal(const RbeatVec *a, const RbeatVec *b)
+{
+    if (a->n != b->n) return false;
+    for (size_t i = 0; i < a->n; i++) {
+        const RbeatRule *x = &a->v[i], *y = &b->v[i];
+        if (x->pl_type != y->pl_type || x->pct != y->pct || !same_text(x->comment, y->comment)) return false;
+    }
+    return true;
+}
+
 void app_recompute_dirty(App *app)
 {
     const EditorSnapshot *base = app->saved_baseline;
@@ -566,6 +581,7 @@ void app_recompute_dirty(App *app)
     app->dirty_data = !data_equal(app->char_data, base);
     app->bounce_dirty = !bounce_equal(&app->bounce_rules, &base->bounce_rules);
     app->cancel_dirty = !cancel_equal(&app->cancel_rules, &base->cancel_rules);
+    app->rbeat_dirty = !rbeat_equal(&app->rbeat_rules, &base->rbeat_rules);
     app->normal_whiff_dirty = !same_bytes(app->atck_gauge_tbl.v, app->atck_gauge_tbl.n * sizeof(int64_t),
                                          base->atck_gauge_tbl.v, base->atck_gauge_tbl.n * sizeof(int64_t));
     for (size_t i = 0; i < app->edited_whiffs.n; ) {
@@ -575,7 +591,7 @@ void app_recompute_dirty(App *app)
             memmove(w, w + 1, (--app->edited_whiffs.n - i) * sizeof *w);
         } else i++;
     }
-    app->dirty_src_c = app->bounce_dirty || app->cancel_dirty || app->normal_whiff_dirty ||
+    app->dirty_src_c = app->bounce_dirty || app->cancel_dirty || app->rbeat_dirty || app->normal_whiff_dirty ||
                        app->edited_whiffs.n || (app->src_stage && app->src_stage->ops.n);
 }
 
@@ -632,6 +648,10 @@ bool app_restore_snapshot(App *app, const EditorSnapshot *snap)
     CancelVec cr_copy = c_data_cancel_rules_copy(snap->cancel_rules.v, snap->cancel_rules.n);
     c_data_cancel_rules_free(&app->cancel_rules);
     app->cancel_rules = cr_copy;
+
+    RbeatVec rb_copy = c_data_rbeat_rules_copy(snap->rbeat_rules.v, snap->rbeat_rules.n);
+    c_data_rbeat_rules_free(&app->rbeat_rules);
+    app->rbeat_rules = rb_copy;
 
     IntVec tbl_copy = c_data_intvec_copy(snap->atck_gauge_tbl.v, snap->atck_gauge_tbl.n);
     VEC_FREE(&app->atck_gauge_tbl);

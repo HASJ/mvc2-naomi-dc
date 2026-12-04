@@ -583,6 +583,25 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "version's settings for all versions.",
     },
     {
+        "rbeat_default",
+        "On: this character uses RBEAT_DEFAULT_PCT (src/pl_com.c), the reverse beat every character has. Off: it has "
+        "an override row in rbeat_rules[] with the switch and percent shown here. Per-character tuning waits for the "
+        "open beta.\nRead by: src/pl_com.c:pl_rbeat_pct",
+    },
+    {
+        "rbeat_on",
+        "Reverse beat for this character: in a ground string any ground normal not yet used in it may follow, "
+        "heavier into lighter too. Changing it writes this character's override row of src/pl_com.c rbeat_rules[]; "
+        "off is a row with percent 0.\n"
+        "Read by: src/pl_com.c:pl_rbeat_pct",
+    },
+    {
+        "rbeat_pct",
+        "Damage (1..100%) of every later hit of a combo once a reverse beat cancel into a lighter normal hits; "
+        "rounded down, minimum 1. Changing it writes this character's override row of src/pl_com.c rbeat_rules[].\n"
+        "Read by: src/pl_com.c:pl_rbeat_pct, src/pl_dmg.c:dm_calc",
+    },
+    {
         "hd_mark",
         "Visual hit spark graphic ID (0=Small, 1=Medium, 2=Heavy, 4/5=Slash, 128/255=None).\n"
         "Read by: src/pl_dmg.c:dm_hitmark_set (negative = none, else hitmark_set)",
@@ -1247,7 +1266,8 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "hd_element", "hd_hit_stop", "hd_guard_time", "hd_sandbag", "hd_sleep", "hd_catch_ng", "hd_piyo", "hd_hit_cnt",
     "hd_jug", "hd_abyss_jug", "hd_kd_preset", "hd_dm_no", "hd_black_combo", "hd_aerial_fin", "hd_fly_screen",
     "hd_no_vec", "hd_no_zu", "hd_no_weight", "hd_power", "hd_vector", "hd_bounce_prop", "hd_bounce_air",
-    "hd_bounce_nofly", "hd_bounce_height", "cancel_jump", "cancel_special", "cancel_hyper", "cancel_separate",
+    "hd_bounce_nofly", "hd_bounce_height", "cancel_jump", "cancel_special", "cancel_hyper", "cancel_separate", "rbeat_default",
+    "rbeat_on", "rbeat_pct",
     "hd_mark", "hd_se",
     "hd_score", "hd_range", "hd_cpu_ans", "hd_rbox1", "hd_rbox2", "hd_unk13", "hd_unk15", "hd_unk1a0", "hd_unk1a1",
     "assist_panel", "ml_table", "override_panel", "ov_traits", "ov_name", "ov_properties", "ov_input", "ov_distance",

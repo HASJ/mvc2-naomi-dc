@@ -14,6 +14,8 @@
     PlDatArchive *pl_archive;         /* owned (pl_dat_close, then free); NULL: none */
     BounceVec bounce_rules;           /* parse_bounce_rules(repo_root) */
     CancelVec cancel_rules;           /* parse_cancel_rules(repo_root) */
+    RbeatVec rbeat_rules;             /* parse_rbeat_rules(repo_root): reverse beat override rows */
+    int64_t rbeat_default;            /* RBEAT_DEFAULT_PCT, -1 if missing */
     StrMap chain_tables;              /* name -> IntVec * (c_data_parse_chain_tables): owned */
     AppPlainRedirects plain_redirect; /* owned */
     IntVec atck_gauge_tbl;            /* parse_atck_gauge_tbl(repo_root)[0] */
@@ -56,6 +58,7 @@
     AppEditedWhiffs edited_whiffs; /* owned */
     bool bounce_dirty;
     bool cancel_dirty;
+    bool rbeat_dirty;
     bool normal_whiff_dirty;
     AppSnapshots undo_stack;           /* owned (app_snapshot_free) */
     AppSnapshots redo_stack;           /* owned (app_snapshot_free) */
@@ -149,6 +152,7 @@
     /* cancel options */
     const char *var_cancel_status, *var_cancel_jump, *var_cancel_special, *var_cancel_hyper, *var_cancel_separate;
     const char *chk_cancel_separate;
+    const char *var_rbeat_default, *var_rbeat_on, *var_rbeat_pct, *var_rbeat_status; /* reverse beat (Gauge, Cancels & Other) */
     char *cancel_separate_move_key; /* Explicit opt-in while this move is selected. */
     /* presentation and AI */
     const char *var_hd_mark, *var_hd_se, *var_hd_score, *var_hd_range, *var_hd_cpu_ans, *var_hd_rbox1, *var_hd_rbox2;

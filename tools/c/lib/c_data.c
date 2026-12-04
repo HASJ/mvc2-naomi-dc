@@ -1204,6 +1204,164 @@ bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t 
     return true;
 }
 
+/* rbeat_rules[] of src/pl_com.c, between REVERSE_BEAT_BEGIN and REVERSE_BEAT_END: { pl_type, pct }, one row per
+   character with reverse beat. Read and written as the cancel rules are: the save rewrites the region only. */
+void c_data_parse_rbeat_rules(const char *root, RbeatVec *out)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char *text;
+    PyReMatch *m;
+    StrList lines;
+    PyRe *row_re = pyre_cached("\\{([^}]*)\\}\\s*,?\\s*(?:/\\*(.*?)\\*/)?", 0);
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    m = pyre_search(pyre_cached("/\\*\\s*REVERSE_BEAT_BEGIN\\s*\\*/(.*?)/\\*\\s*REVERSE_BEAT_END\\s*\\*/", PYRE_S), text, 0, PYRE_END);
+    if (!m) {
+        cd_release(mk);
+        return;
+    }
+    lines = util_py_splitlines(cd_grp(m, 1), false);
+    pyre_match_free(m);
+    for (size_t li = 0; li < lines.n; li++) {
+        PyReMatch *rm = pyre_search(row_re, lines.v[li], 0, PYRE_END);
+        StrList parts;
+        RbeatRule r;
+        int id;
+        if (!rm) continue;
+        parts = brace_parts(cd_grp(rm, 1));
+        if (parts.n < 2) {
+            strlist_free(&parts);
+            pyre_match_free(rm);
+            continue;
+        }
+        memset(&r, 0, sizeof r);
+        r.pl_type = constants_char_sym_to_id(parts.v[0], &id) ? id : -1;
+        if (r.pl_type < 0) r.pl_type = py_int0(parts.v[0]);
+        if (r.pl_type == 0xFF) {
+            strlist_free(&parts);
+            pyre_match_free(rm);
+            continue;
+        }
+        r.pct = py_int0(parts.v[1]);
+        {
+            char *cmt = cd_grp(rm, 2);
+            r.comment = util_py_strip(cmt ? cmt : "");
+        }
+        VEC_PUSH(out, r);
+        strlist_free(&parts);
+        pyre_match_free(rm);
+    }
+    strlist_free(&lines);
+    cd_release(mk);
+}
+
+/* Writes text with the line ends the file has now: CRLF only when it has a CR, else LF as it is (cd_write_text
+   always writes CRLF), so a rewrite of one region leaves every other byte of the file as it was. */
+static void cd_write_same_eol(const char *path, const char *text)
+{
+    size_t n = 0;
+    unsigned char *old = util_read_bytes(path, &n);
+    bool crlf = old && memchr(old, '\r', n);
+    free(old);
+    if (crlf) cd_write_text(path, text);
+    else if (!util_write_bytes(path, text, strlen(text))) util_die("cannot write %s", path);
+}
+
+/* RBEAT_DEFAULT_PCT of src/pl_com.c: the reverse-beat percent of a character without a row; -1 if it is missing */
+int64_t c_data_parse_rbeat_default(const char *root)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    int64_t pct = -1;
+    if (util_file_exists(path)) {
+        char *text = cd_tmp(cd_read_source_or_die(path));
+        PyReMatch *m = pyre_search(pyre_cached("#define\\s+RBEAT_DEFAULT_PCT\\s+(\\d+)", 0), text, 0, PYRE_END);
+        if (m) {
+            pct = py_int0(cd_grp(m, 1));
+            pyre_match_free(m);
+        }
+    }
+    cd_release(mk);
+    return pct;
+}
+
+bool c_data_save_rbeat_rules(const char *root, const RbeatRule *rules, size_t n)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char *text;
+    PyRe *re;
+    StrBuf body, tpl;
+    char *new_text;
+    size_t count = 0;
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return false;
+    }
+    text = cd_tmp(cd_read_source_or_die(path));
+    re = pyre_cached("(/\\*\\s*REVERSE_BEAT_BEGIN\\s*\\*/)(.*?)(/\\*\\s*REVERSE_BEAT_END\\s*\\*/)", PYRE_S);
+    sb_init(&body);
+    sb_putc(&body, '\n');
+    for (size_t i = 0; i < n; i++) {
+        const RbeatRule *r = &rules[i];
+        const ConstChar *c = constants_char_by_id(r->pl_type);
+        char namebuf[32], symbuf[32];
+        const char *char_name, *char_sym;
+        if (c) {
+            char_name = c->name;
+            char_sym = c->sym;
+        } else {
+            char_name = c_data_char_name(r->pl_type, namebuf, sizeof namebuf);
+            snprintf(symbuf, sizeof symbuf, "%lld", (long long)r->pl_type);
+            char_sym = symbuf;
+        }
+        sb_puts(&body, "\t{ ");
+        cd_sb_ljust(&body, char_sym, 18);
+        sb_puts(&body, ", ");
+        cd_sb_int(&body, r->pct);
+        if (r->comment && *r->comment) sb_printf(&body, " },\t/* %s */\n", r->comment);
+        else sb_printf(&body, " },\t/* %s: reverse beat */\n", char_name);
+    }
+    sb_puts(&body, "\t");
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1>");
+    sb_puts(&tpl, body.s);
+    sb_puts(&tpl, "\\g<3>");
+    new_text = cd_tmp(pyre_subn(re, tpl.s, text, 1, &count));
+    sb_free(&tpl);
+    sb_free(&body);
+    if (count == 0) {
+        cd_release(mk);
+        return false;
+    }
+    cd_write_same_eol(path, new_text);
+    cd_release(mk);
+    return true;
+}
+
+RbeatVec c_data_rbeat_rules_copy(const RbeatRule *v, size_t n)
+{
+    RbeatVec out = {0};
+    if (!n) return out;
+    out.v = util_xmalloc(n * sizeof *out.v);
+    out.n = out.cap = n;
+    for (size_t i = 0; i < n; i++) {
+        out.v[i] = v[i];
+        out.v[i].comment = v[i].comment ? util_xstrdup(v[i].comment) : NULL;
+    }
+    return out;
+}
+
+void c_data_rbeat_rules_free(RbeatVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
 void c_data_parse_chain_tables(const char *root, int64_t char_id, StrMap *out)
 {
     size_t mk = cd_mark();

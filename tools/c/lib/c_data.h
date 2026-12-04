@@ -129,6 +129,14 @@ typedef struct {
 } CancelRule;
 typedef VEC(CancelRule) CancelVec;
 
+/* a row of rbeat_rules[] (src/pl_com.c): it overrides RBEAT_DEFAULT_PCT for one character */
+typedef struct {
+    int64_t pl_type;
+    int64_t pct; /* 1..100: the hits after a reverse beat do pct percent; 0: reverse beat off */
+    char *comment;
+} RbeatRule;
+typedef VEC(RbeatRule) RbeatVec;
+
 typedef struct {
     int64_t group, anim_idx;
     char *seq_name;
@@ -274,6 +282,13 @@ void c_data_parse_bounce_rules(const char *root, BounceVec *out);
 bool c_data_save_bounce_rules(const char *root, const BounceRule *rules, size_t n);
 void c_data_parse_cancel_rules(const char *root, CancelVec *out);
 bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t n);
+/* rbeat_rules[] between REVERSE_BEAT_BEGIN and REVERSE_BEAT_END (override rows; pct 0 turns reverse beat off); the
+ * save rewrites that region only (false when the file or the markers are missing) */
+void c_data_parse_rbeat_rules(const char *root, RbeatVec *out);
+int64_t c_data_parse_rbeat_default(const char *root); /* RBEAT_DEFAULT_PCT, -1 if missing */
+bool c_data_save_rbeat_rules(const char *root, const RbeatRule *rules, size_t n);
+RbeatVec c_data_rbeat_rules_copy(const RbeatRule *v, size_t n);
+void c_data_rbeat_rules_free(RbeatVec *v);
 /* parse_chain_tables: name -> IntVec * (4 values), in insertion order. */
 void c_data_parse_chain_tables(const char *root, int64_t char_id, StrMap *out);
 void c_data_free_chain_tables(StrMap *m);

@@ -540,15 +540,19 @@ the C Move Editor's **Separate per strength** option lets the host port apply th
 `dircls` is 0 neutral, 1 forward, 2 back, 3 up, 4 down (up and down in the air only), so `6HP` and `5HP` are different
 bits. A rule target that is already in the mask is refused, which stops `A -> B -> A` loops. `act_st_set` clears the
 mask whenever the fighter is not staying in `N_NML_ATCK` (any other action, including a special or a jump), which is the
-single reset point. Ordinary chains are not checked against the mask, except a reverse-beat character's (below). Akuma's
+single reset point. Ordinary chains are not checked against the mask, except ground strings under reverse beat (below), which is every
+character's unless a row turns it off. Akuma's
 `fwd_hk_cancel_used` is a related one-off that lasts a whole combo: it is cleared by `combo_reset` and gated by
 `combo_cnt`, while the mask lasts one string.
 
-**Reverse beat (mod, a prototype on Strider).** A character with a row in `rbeat_rules[]` (`src/pl_com.c`, between
-`REVERSE_BEAT_BEGIN` and `REVERSE_BEAT_END`: `{ pl_type, pct }`; only Strider, 80) may cancel any of its ground normals
-into any other not yet in the string, heavier into lighter too. `pl_rbeat_pct` reads the row. In `pl_nml_atck_ck`, a
-ground source with no normal-cancel rule takes this path instead of its `chain_tbl` (the gate before it, `hit_flag` and
-no `CG_ATCK_NG`, is the same, so it works on hit or block at the usual chain timing). `rbeat_level` (`src/pl_act.c`)
+**Reverse beat (mod, every character).** Every character may cancel any of its ground normals into any other not yet in
+the string, heavier into lighter too. `pl_rbeat_pct` (`src/pl_com.c`) gives the character's damage percent:
+`RBEAT_DEFAULT_PCT` (80) unless `rbeat_rules[]` (between `REVERSE_BEAT_BEGIN` and `REVERSE_BEAT_END`:
+`{ pl_type, pct }`) has a row for it, which overrides it: 1 to 100, or 0 to turn reverse beat off for that character
+(its strings are then the game's chains). The table is empty: per-character tuning waits for the open beta. In
+`pl_nml_atck_ck`, a ground source with no normal-cancel rule takes this path instead of its `chain_tbl` (the gate
+before it, `hit_flag` and no `CG_ATCK_NG`, is the same, so it works on hit or block at the usual chain timing); a
+character with no `chain_tbl` gets these strings too. `rbeat_level` (`src/pl_act.c`)
 picks the strength:
 
 - a heavy button gives the heavy;
@@ -558,15 +562,25 @@ picks the strength:
 - the press is refused when the normal it gives is already in `nml_used`.
 
 After the normal starts, `rbeat_mark` marks a plain normal (its `atck_no` equals its `NML_TGT`) used in all three ground
-stick classes, so forward or back does not make `5LP` a new normal; a command normal (Strider's `3HK`,
-`pl05_at_dfwd_hk`) keeps its own bit, but a plain `2HK` also marks the forward bit, so `3HK` is refused after `2HK`. A
-cancel into a lower strength than the normal it cancels (`nml_no`) on hit (not guarded) is a reverse beat: it sets
+stick classes, so forward or back does not make `5LP` a new normal, except a class in which the character has a ground
+command normal of its own: `rbeat_cmd_nmls[]` (`pl_rbeat_cmd_ck`, `src/pl_com.c`) lists them, and a command normal
+marks only its own bit. So Strider's `3HK` (`pl05_at_dfwd_hk`, his slide, the forward class of crouching HK) may follow
+his `2HK` and `2HK` may follow `3HK`, while neither can be used twice. Only Strider's `3HK` is listed so far; any other
+character's ground command normal is refused after the plain normal of its button, stance and strength. `3HK` in a
+string goes through the normal path (`crouch_kick` picks the slide from `atck_lever`); the down-forward command attack
+of `cmd_atck_sw_tbl` (`N_CMD_ATCK`, Strider's `3HP` launcher) starts only from neutral, so it is not one. A move's own
+`CG_ATCK_NG` still refuses every cancel out of it: the slide carries it for its whole length, so in practice nothing
+follows Strider's `3HK`. A cancel into a lower strength than the normal it cancels (`nml_no`) on hit (not guarded) is a reverse beat: it sets
 `rb_pen` (`PLAYER_WORK` 0x57c) on `target_w`, the fighter taking the combo, to `pct`, if that fighter has taken a hit of
 the combo (`dm_hit_cnt`). `dm_calc` multiplies the damage by `rb_pen / 100` after every other rate (at least 1) while
 `dm_hit_cnt` is non-zero, so partners' and shots' hits in the same combo are scaled too. `combo_reset` clears `rb_pen`
 with `dm_hit_cnt` when the fighter is free again. Air chains keep `chain_tbl`. `MVC2_RBEAT_TRACE=1` logs every normal
 started (`RBEAT ... start`, with the strength it cancelled from and the penalty) and every hit's damage before and
-after the penalty (`RBEAT ... hit`).
+after the penalty (`RBEAT ... hit`), and every press a reverse-beat string refused, with why: `no_cancel`
+(`CG_ATCK_NG`), `no_hit` (the normal has not hit or been blocked yet) or `used` (`RBEAT ... refuse ... why=`). The move
+editor's Gauge, Cancels & Other tab shows, per character, whether it uses the default or an override, and edits the
+override row (Use Default, Reverse Beat, Damage after one): an edit writes the row, Use Default removes it, and a save
+rewrites only the marked region of `src/pl_com.c`, keeping its line ends.
 
 ### One module per character
 

@@ -275,6 +275,9 @@ static void test_every_inspector_control_has_its_tooltip(void)
         {app->var_cancel_special, "cancel_special", NULL},
         {app->var_cancel_hyper, "cancel_hyper", NULL},
         {app->var_cancel_separate, "cancel_separate", NULL},
+        {app->var_rbeat_default, "rbeat_default", NULL},
+        {app->var_rbeat_on, "rbeat_on", NULL},
+        {app->var_rbeat_pct, "rbeat_pct", "Damage after one (%):"},
         {app->var_hd_mark, "hd_mark", "Hit Spark:"},
         {app->var_hd_se, "hd_se", "Hit Sound:"},
         {app->var_hd_score, "hd_score", "Score:"},
@@ -290,8 +293,8 @@ static void test_every_inspector_control_has_its_tooltip(void)
 
     size_t controls = 0, labels = 0;
     check_inspector_tips(app, app->insp, expected, sizeof expected / sizeof expected[0], &controls, &labels);
-    CHECK_INT_EQ(controls, 59);
-    CHECK_INT_EQ(labels, 26);
+    CHECK_INT_EQ(controls, 62);
+    CHECK_INT_EQ(labels, 27);
     app_test_shared_end();
 }
 

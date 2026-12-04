@@ -124,8 +124,66 @@ static void normal_chain(StrBuf *status, const App *app, int64_t group, int64_t 
     sb_putc(status, '\n');
 }
 
+/* the current character's row of rbeat_rules[], or -1 */
+static ptrdiff_t rbeat_row(const App *app)
+{
+    for (size_t i = 0; i < app->rbeat_rules.n; i++)
+        if (app->rbeat_rules.v[i].pl_type == app->char_id) return (ptrdiff_t)i;
+    return -1;
+}
+
+/* The default (RBEAT_DEFAULT_PCT) when the character has no row, else its override row: on/off and the percent.
+ * An off row shows the default percent, the one an override turned on again starts from. */
+static void sync_rbeat_to_ui(App *app)
+{
+    ptrdiff_t i = rbeat_row(app);
+    int64_t def = app->rbeat_default, pct = i >= 0 ? app->rbeat_rules.v[i].pct : def;
+    bool on = pct > 0;
+    if (!on) pct = def > 0 ? def : 100;
+    bool suppressed = app->suppress_callbacks;
+    app->suppress_callbacks = true;
+    tkc_var_set_int(app->tk, app->var_rbeat_default, i < 0);
+    tkc_var_set_int(app->tk, app->var_rbeat_on, on);
+    tkc_var_set_int(app->tk, app->var_rbeat_pct, pct);
+    app->suppress_callbacks = suppressed;
+    char text[96];
+    if (def < 0) snprintf(text, sizeof text, "Reverse beat: RBEAT_DEFAULT_PCT not found in src/pl_com.c");
+    else if (i < 0) snprintf(text, sizeof text, "Reverse beat: the default (%s, %" PRId64 "%%)", def ? "on" : "off", def);
+    else if (on) snprintf(text, sizeof text, "Reverse beat: this character's override (on, %" PRId64 "%%)", pct);
+    else snprintf(text, sizeof text, "Reverse beat: this character's override (off)");
+    tkc_var_set(app->tk, app->var_rbeat_status, text);
+}
+
+/* Sets the character's override row to pct (0: off), or removes it (pct < 0: use the default). */
+static void set_rbeat_row(App *app, int64_t pct)
+{
+    ptrdiff_t i = rbeat_row(app);
+    if (pct < 0 ? i < 0 : i >= 0 && app->rbeat_rules.v[i].pct == pct) {
+        sync_rbeat_to_ui(app);
+        return;
+    }
+    app_push_undo(app);
+    RbeatVec *rules = &app->rbeat_rules;
+    if (pct >= 0 && i >= 0) {
+        rules->v[i].pct = pct;
+    } else if (pct >= 0) {
+        RbeatRule rule = {app->char_id, pct, app_inspector_rule_comment(app->char_id, "reverse beat")};
+        VEC_PUSH(rules, rule);
+    } else {
+        free(rules->v[i].comment);
+        memmove(&rules->v[i], &rules->v[i + 1], (rules->n - (size_t)i - 1) * sizeof *rules->v);
+        rules->n--;
+    }
+    app->rbeat_dirty = true;
+    app->dirty_src_c = true;
+    sync_rbeat_to_ui(app);
+    app_set_status(app, pct < 0 ? "Reverse beat: this character uses the default."
+                                : "Reverse beat: this character has an override.");
+}
+
 void app_sync_cancel_to_ui(App *app)
 {
+    sync_rbeat_to_ui(app);
     Tkc *tk = app->tk;
     const char *move_key = app->current_move ? app->current_move->key : NULL;
     if (app->cancel_separate_move_key && (!move_key || strcmp(app->cancel_separate_move_key, move_key)))
@@ -287,6 +345,47 @@ void app_on_cancel_separate_changed(App *app)
     if (!split) return;
     apply_cancel_flags(app, &key, CANCEL_VERS_ALL, flags);
     app_set_status(app, "Applied the selected version's cancel settings to all versions.");
+}
+
+/* The on/off switch and the percent as one row value: the percent, or 0 for off; -1 when unreadable */
+static int64_t rbeat_ui_pct(App *app)
+{
+    bool on;
+    int64_t pct;
+    if (!app_inspector_read_bool(app->tk, app->var_rbeat_on, &on) ||
+        !app_inspector_read_int(app->tk, app->var_rbeat_pct, &pct) || pct < 1 || pct > 100)
+        return -1;
+    return on ? pct : 0;
+}
+
+/* The on/off switch or the percent: an edit writes the character's override row (one that gives what the default
+ * already gives writes none while the character has no row). */
+void app_on_rbeat_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data) return;
+    int64_t pct = rbeat_ui_pct(app);
+    if (pct < 0) return;
+    if (rbeat_row(app) < 0 && pct == app->rbeat_default) {
+        sync_rbeat_to_ui(app);
+        return;
+    }
+    set_rbeat_row(app, pct);
+}
+
+/* "Use Default": on removes the character's override row, off writes one with what the switch and percent show. */
+void app_on_rbeat_default_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data) return;
+    if (tkc_var_get_bool(app->tk, app->var_rbeat_default)) {
+        set_rbeat_row(app, -1);
+        return;
+    }
+    int64_t pct = rbeat_ui_pct(app);
+    if (pct < 0) {
+        sync_rbeat_to_ui(app);
+        return;
+    }
+    set_rbeat_row(app, pct);
 }
 
 static bool update_physics_readouts(App *app);

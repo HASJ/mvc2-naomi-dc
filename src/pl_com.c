@@ -495,10 +495,13 @@ static const NML_CANCEL_RULE nml_cancel_rules[] = {
 	{ 0xff, 0, 0, 0 },
 } ;
 
-/* Reverse beat, per character (after Melty Blood's): a character with a row may cancel any of its
-   ground normals into any other not yet used in the string, heavier into lighter too (pl_nml_atck_ck,
-   pl_act.c). A cancel into a lighter normal on hit is a reverse beat: every later hit of that combo
-   does pct percent of its damage (dm_calc, pl_dmg.c), 100 for no penalty. No row: the game's chains. */
+/* Reverse beat, every character (after Melty Blood's): a fighter may cancel any of its ground normals
+   into any other not yet used in the string, heavier into lighter too (pl_nml_atck_ck, pl_act.c). A
+   cancel into a lighter normal on hit is a reverse beat: every later hit of that combo does pct percent
+   of its damage (dm_calc, pl_dmg.c). Every character uses RBEAT_DEFAULT_PCT; a row of rbeat_rules[]
+   overrides it for one character: pct 1 to 100 (100 for no penalty), or 0 to turn reverse beat off for
+   that character (its strings are the game's chains). Per-character tuning waits for the open beta. */
+#define RBEAT_DEFAULT_PCT	80
 typedef struct RBEAT_RULE {
 	Uint8 pl_type;
 	Uint8 pct;	/* the damage percent of the hits after a reverse beat */
@@ -506,18 +509,45 @@ typedef struct RBEAT_RULE {
 
 static const RBEAT_RULE rbeat_rules[] = {
 	/* REVERSE_BEAT_BEGIN */
-	{ PL_STRIDER        , 80 },	/* Strider Hiryu: prototype, placeholder penalty */
 	/* REVERSE_BEAT_END */
 	{ 0xff, 0 },
 } ;
 
-/* The character's reverse-beat damage percent, 0 if it has no reverse beat */
+/* The character's reverse-beat damage percent: its row's, else RBEAT_DEFAULT_PCT; 0 if a row turns it off */
 Uint8 pl_rbeat_pct( const PLAYER_WORK *pl_w )
 {
 	const RBEAT_RULE *r ;
 
 	for( r = rbeat_rules ; r->pl_type != 0xff ; r ++ ){
-		if( r->pl_type == pl_w->pl_type ) return r->pct ? r->pct : 1 ;
+		if( r->pl_type == pl_w->pl_type ) return r->pct ;
+	}
+	return RBEAT_DEFAULT_PCT ;
+}
+
+/* The characters' ground command normals in a reverse-beat string: the stick classes (NML_DIR_) in which a button
+   gives a move of its own, not the plain normal (the character's atck_set picks it from atck_lever). A plain normal
+   leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it. Only
+   Strider's 3HK is listed so far: an unlisted command normal is refused after the plain normal of its button. The
+   down-forward command attack (cmd_atck_sw_tbl, N_CMD_ATCK) starts only from neutral and is not one: during a
+   normal, down-forward and its button give the normal path's move. */
+typedef struct RBEAT_CMD_NML {
+	Uint8 pl_type;
+	Uint8 tgt;	/* NML_TGT of the plain normal it shares its button with */
+	Uint8 dirs;	/* the NML_DIR_ keys that give the command normal */
+} RBEAT_CMD_NML;
+
+static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
+	{ PL_STRIDER, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_F },	/* 3HK: pl05_at_dfwd_hk, the slide */
+	{ 0xff, 0, 0 },
+} ;
+
+/* 1 if the input (stance, P or K, strength, stick class as nml_dir_cls gives it) is a command normal of the character's own */
+Uint8 pl_rbeat_cmd_ck( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 lv, Uint8 dircls )
+{
+	const RBEAT_CMD_NML *r ;
+
+	for( r = rbeat_cmd_nmls ; r->pl_type != 0xff ; r ++ ){
+		if( r->pl_type == pl_w->pl_type && r->tgt == NML_TGT( stance, pk, lv ) && ( r->dirs >> dircls & 1 ) ) return 1 ;
 	}
 	return 0 ;
 }

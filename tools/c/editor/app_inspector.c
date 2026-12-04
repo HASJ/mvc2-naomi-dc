@@ -34,6 +34,8 @@ static void hit_changed(void *ctx) { app_on_hit_data_changed(ctx); }
 static void bounce_changed(void *ctx) { app_on_bounce_changed(ctx); }
 static void cancel_changed(void *ctx) { app_on_cancel_changed(ctx); }
 static void cancel_separate_changed(void *ctx) { app_on_cancel_separate_changed(ctx); }
+static void rbeat_changed(void *ctx) { app_on_rbeat_changed(ctx); }
+static void rbeat_default_changed(void *ctx) { app_on_rbeat_default_changed(ctx); }
 static void apply_preset(void *ctx) { app_apply_kd_preset(ctx); }
 static void apply_whiff(void *ctx) { app_apply_special_whiff(ctx); }
 
@@ -360,6 +362,18 @@ static void cancel_cell(App *app, const char *cell)
     app->chk_cancel_separate = check(app, r, "Separate per strength", app->var_cancel_separate,
                                     cancel_separate_changed, "cancel_separate", "8");
     TKC(tk, app->chk_cancel_separate, "state", "disabled");
+    /* reverse beat: RBEAT_DEFAULT_PCT, or the character's override row of rbeat_rules[] (src/pl_com.c) */
+    readout(tk, box, app->var_rbeat_status, "InfoDark.TLabel", "Consolas 8", "6 0");
+    r = row(tk, box, "3 0");
+    check(app, r, "Use Default", app->var_rbeat_default, rbeat_default_changed, "rbeat_default", "2");
+    check(app, r, "Reverse Beat", app->var_rbeat_on, rbeat_changed, "rbeat_on", "8");
+    const char *lbl = label(tk, r, "Damage after one (%):", "8 2");
+    const char *pct = TKW(tk, "ttk::spinbox", r, "spin", "-from", "1", "-to", "100", "-textvariable", app->var_rbeat_pct,
+                          "-width", "4");
+    TKC(tk, "pack", pct, "-side", "left", "-padx", "2 8");
+    app_wire(app, pct, app->var_rbeat_pct, rbeat_changed, app, true, 1, 100, "Damage after one", false, true);
+    tip(app, lbl, "rbeat_pct");
+    tip(app, pct, "rbeat_pct");
 }
 
 static void other_cell(App *app, const char *cell)

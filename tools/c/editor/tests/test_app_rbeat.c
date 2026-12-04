@@ -1,0 +1,189 @@
+/* Reverse beat on the Gauge, Cancels & Other tab: every character uses RBEAT_DEFAULT_PCT of src/pl_com.c unless
+ * an override row of rbeat_rules[] (between REVERSE_BEAT_BEGIN and REVERSE_BEAT_END) says otherwise. The editor
+ * loads the default and the rows, the switches write or remove the character's row, and the save rewrites the
+ * marked region only (c_data_save_rbeat_rules, the writer the Save and Test in Game use), into a copy of the real
+ * src/pl_com.c that is then read back. */
+#include "app_test.h"
+#include "c_data.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void suite_app_rbeat(void);
+
+#define REQUIRE(cond)              \
+    do {                           \
+        bool ok = (cond);          \
+        CHECK(ok);                 \
+        if (!ok) {                 \
+            app_test_shared_end(); \
+            return;                \
+        }                          \
+    } while (0)
+
+static ptrdiff_t row_of(const App *app, int64_t char_id)
+{
+    for (size_t i = 0; i < app->rbeat_rules.n; i++)
+        if (app->rbeat_rules.v[i].pl_type == char_id) return (ptrdiff_t)i;
+    return -1;
+}
+
+/* the file's raw bytes (no newline translation), NUL-terminated */
+static char *read_raw(const char *path)
+{
+    size_t n;
+    unsigned char *b = util_read_bytes(path, &n);
+    if (!b) return NULL;
+    char *s = malloc(n + 1);
+    memcpy(s, b, n);
+    s[n] = 0;
+    free(b);
+    return s;
+}
+
+/* the bytes of the file before the BEGIN marker and from the END marker on */
+static bool outside_region(const char *text, size_t *head, const char **tail)
+{
+    const char *b = strstr(text, "/* REVERSE_BEAT_BEGIN */"), *e = strstr(text, "/* REVERSE_BEAT_END */");
+    if (!b || !e || e < b) return false;
+    *head = (size_t)(b - text);
+    *tail = e;
+    return true;
+}
+
+/* Saves the editor's rows into root's src/pl_com.c and reads them back. */
+static bool save_and_reread(App *app, const char *root, RbeatVec *back)
+{
+    if (!c_data_save_rbeat_rules(root, app->rbeat_rules.v, app->rbeat_rules.n)) return false;
+    *back = (RbeatVec){0};
+    c_data_parse_rbeat_rules(root, back);
+    return true;
+}
+
+static void test_reverse_beat_default_override_and_save(void)
+{
+    App *app = app_test_shared_get(0);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+
+    /* the scratch root: a copy of the real src/pl_com.c */
+    char *repo_file = util_path_join(app->repo_root, "src/pl_com.c");
+    char *orig = read_raw(repo_file);
+    free(repo_file);
+    REQUIRE(orig != NULL);
+    const char *tmp = getenv("TEMP");
+    char *root = util_path_join(tmp ? tmp : ".", "mvc2_rbeat_test");
+    char *src_dir = util_path_join(root, "src");
+    char *file = util_path_join(src_dir, "pl_com.c");
+    util_mkdirs(src_dir);
+    REQUIRE(util_write_bytes(file, orig, strlen(orig)));
+
+    /* load: the default, and no row for Ryu */
+    CHECK_INT_EQ(app->rbeat_default, 80);
+    REQUIRE(row_of(app, 0) < 0);
+    app_sync_cancel_to_ui(app);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_rbeat_default), 1);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_rbeat_on), 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_pct), "80");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_status), "Reverse beat: the default (on, 80%)");
+    size_t undo_base = app->undo_stack.n;
+
+    /* the default's own value writes no row */
+    app_on_rbeat_changed(app);
+    CHECK(row_of(app, 0) < 0);
+    CHECK(!app->rbeat_dirty);
+
+    /* the percent: an override row */
+    tkc_var_set_int(tk, app->var_rbeat_pct, 65);
+    app_on_rbeat_changed(app);
+    ptrdiff_t i = row_of(app, 0);
+    REQUIRE(i >= 0);
+    CHECK_INT_EQ(app->rbeat_rules.v[i].pct, 65);
+    CHECK(app->rbeat_dirty);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_rbeat_default), 0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_status), "Reverse beat: this character's override (on, 65%)");
+
+    /* off: the row's percent is 0, the spin shows the default */
+    tkc_var_set_int(tk, app->var_rbeat_on, 0);
+    app_on_rbeat_changed(app);
+    i = row_of(app, 0);
+    REQUIRE(i >= 0);
+    CHECK_INT_EQ(app->rbeat_rules.v[i].pct, 0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_pct), "80");
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_status), "Reverse beat: this character's override (off)");
+
+    /* save the off row, read it back; the rest of the file is unchanged */
+    RbeatVec back;
+    REQUIRE(save_and_reread(app, root, &back));
+    CHECK_INT_EQ(back.n, 1);
+    if (back.n == 1) {
+        CHECK_INT_EQ(back.v[0].pl_type, 0);
+        CHECK_INT_EQ(back.v[0].pct, 0);
+        CHECK_STR_EQ(back.v[0].comment, "Ryu reverse beat");
+    }
+    c_data_rbeat_rules_free(&back);
+    char *saved = read_raw(file);
+    REQUIRE(saved != NULL);
+    size_t head0, head1;
+    const char *tail0, *tail1;
+    REQUIRE(outside_region(orig, &head0, &tail0) && outside_region(saved, &head1, &tail1));
+    CHECK_INT_EQ(head1, head0);
+    CHECK(!memcmp(saved, orig, head0));
+    CHECK_STR_EQ(tail1, tail0);
+    CHECK(strstr(saved, "\t{ PL_RYU            , 0 },\t/* Ryu reverse beat */\n") != NULL);
+    free(saved);
+
+    /* on again from the default percent, then 100 */
+    tkc_var_set_int(tk, app->var_rbeat_on, 1);
+    tkc_var_set_int(tk, app->var_rbeat_pct, 100);
+    app_on_rbeat_changed(app);
+    i = row_of(app, 0);
+    REQUIRE(i >= 0);
+    CHECK_INT_EQ(app->rbeat_rules.v[i].pct, 100);
+    REQUIRE(save_and_reread(app, root, &back));
+    CHECK(back.n == 1 && back.v[0].pct == 100);
+    c_data_rbeat_rules_free(&back);
+
+    /* Use Default removes the row: the save gives back the original file, byte for byte */
+    tkc_var_set_int(tk, app->var_rbeat_default, 1);
+    app_on_rbeat_default_changed(app);
+    CHECK(row_of(app, 0) < 0);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_status), "Reverse beat: the default (on, 80%)");
+    REQUIRE(save_and_reread(app, root, &back));
+    CHECK_INT_EQ(back.n, 0);
+    c_data_rbeat_rules_free(&back);
+    saved = read_raw(file);
+    CHECK(saved && !strcmp(saved, orig));
+    free(saved);
+
+    /* Use Default off writes the row the switches show */
+    tkc_var_set_int(tk, app->var_rbeat_default, 0);
+    app_on_rbeat_default_changed(app);
+    i = row_of(app, 0);
+    CHECK(i >= 0 && app->rbeat_rules.v[i].pct == 80);
+
+    /* undo walks back to the loaded state, clean */
+    CHECK_INT_EQ(app->undo_stack.n - undo_base, 5);
+    while (app->undo_stack.n > undo_base) app_undo(app);
+    CHECK(row_of(app, 0) < 0);
+    CHECK(!app->rbeat_dirty);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_rbeat_default), 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_rbeat_status), "Reverse beat: the default (on, 80%)");
+
+    DeleteFileA(file);
+    RemoveDirectoryA(src_dir);
+    RemoveDirectoryA(root);
+    free(file);
+    free(src_dir);
+    free(root);
+    free(orig);
+    app_test_shared_end();
+}
+
+void suite_app_rbeat(void)
+{
+    test_reverse_beat_default_override_and_save();
+    app_test_shared_close();
+}
