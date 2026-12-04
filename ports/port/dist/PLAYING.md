@@ -36,7 +36,8 @@ Escape goes back; SAVE & EXIT keeps them for the next game.
 
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
   or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD,
-  `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`. In training, the game's own pause menu has these two pages too:
+  `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`. Its `SYSTEM >` page sets full screen, the sound's output and
+  mode, opens Netplay, and exits the game. In training, the game's own pause menu has these two pages too:
   on its `TRAINING MENU` page press Right (see "Training Dummy" below).
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast, in a build with `-DMVC2_ARCADE=ON` that found both versions' data.
@@ -143,7 +144,7 @@ for tiled character sprites. Each setting can also be overridden via environment
   - **aspect**: as large as it fits, at 4:3.
   - **integer**: whole multiples only, pixel exact.
   - **stretch**: the whole window.
-- Full screen: `fullscreen` in `mvc2.cfg`:
+- Full screen: F1 -> `SYSTEM >` -> `FULL SCREEN`, or `fullscreen` in `mvc2.cfg`:
   - **off** (default): a window.
   - **desktop**: the whole screen, at the desktop's resolution and refresh rate.
   - **exclusive**: the whole screen in a display mode of the game's own: the desktop's resolution, at the highest
@@ -157,8 +158,9 @@ for tiled character sprites. Each setting can also be overridden via environment
   too).
 - Speed: `rate` in `mvc2.cfg`: `arcade`, `arcade15`, `dc` (the default) or a number from 57 to 61. See "As the
   arcade" below.
-- Sound output: `audio_device` in `mvc2.cfg`, by its name. On Windows the game holds it to itself
-  (`audio_exclusive`) for the least delay; see "As the arcade".
+- Sound output: F1 -> `SYSTEM >` -> `SOUND OUTPUT`, or `audio_device` in `mvc2.cfg`, by its name. On Windows the
+  game holds it to itself (`SOUND MODE`, `audio_exclusive`) for the least delay; see "As the arcade". Both change at
+  once.
 
 ### Unlock
 
@@ -228,8 +230,8 @@ player 1 controls. Both need the same release and the data of the version the ho
 game's own defaults, with no saves read or written, and the host's unlock and free play. F1, F2 and F9 are off while
 playing; Escape leaves.
 
-**From the game:** the Netplay page. F1 in this build has no Netplay row yet (its first page is full): a
-`mvc2://join/CODE` link, or `--host` and `--join` on the command line, opens it. On the page:
+**From the game:** the Netplay page: F1 -> `SYSTEM >` -> `NETPLAY`, a `mvc2://join/CODE` link, or `--host` and
+`--join` on the command line opens it; Escape on it goes back to F1's `SYSTEM >` page. On the page:
 
 - **Host:** the game starts again and waits for the other player, showing your code. Ctrl+C (or Y on a pad)
   copies it; send it to them. On the same network they don't need it.

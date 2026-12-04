@@ -12,7 +12,7 @@
 #include "menu_font.h"
 
 int menu_active(void);
-void menu_open_join(const char* code);  /* netplay's page over the game, the code filled in */
+void menu_open_join(const char* code);  /* netplay's page over the game, the code filled in, over F1's page 5 */
 int menu_event(const SDL_Event* e);         /* 1 when it took the event */
 enum { RENDERER_SOFT, RENDERER_GL, RENDERER_GPU };
 int renderer_gpu(void);                     /* main_sdl.c */
@@ -30,11 +30,11 @@ enum { FULL_OFF, FULL_DESKTOP, FULL_EXCLUSIVE };
 int fullscreen_kind(void);                  /* FULL_OFF, _DESKTOP or _EXCLUSIVE */
 void fullscreen_set(int kind);              /* exclusive where it can be (not on Wayland), else the desktop's */
 void menu_draw(uint32_t* frame, int w, int h);
-void menu_test_render(int page, int pl, uint32_t* argb);  /* page 0 controls, 1 extras, 2 displays, 3 dummy; RD_WIDTH x RD_HEIGHT */
+void menu_test_render(int page, int pl, uint32_t* argb);  /* page 0 controls, 1 extras, 2 displays, 3 dummy, 4 fight, 5 system; RD_WIDTH x RD_HEIGHT */
 void menu_dummy_test_render(int subpage, uint32_t* argb); /* page 3 subpages 0..2 */
 int  menu_test_bottom(int page);                          /* bottom pixel row of the page's last text line */
 int  menu_dummy_bottom(int subpage);                      /* bottom pixel row of page 3 subpages 0..2 */
-int  menu_check_layout(void);                             /* 1 when page 0..2 and all page 3 subpages fit <= 480 */
+int  menu_check_layout(void);                             /* 1 when pages 0..5 and all page 3 subpages fit <= 480 */
 int  menu_headless_action(const char* name);              /* headless UI capture actions (MVC2_TRAINING_KEYS) */
 
 /* the game's training menu's page of F1's training options (src/pl_sw.c training_menu_5, which keeps the tab and

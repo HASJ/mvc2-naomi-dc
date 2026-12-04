@@ -63,7 +63,8 @@ static const struct {
     { '~', { 0x00, 0x00, 0x0C, 0x15, 0x06, 0x00, 0x00 } }, { '$', { 0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04 } },
 };
 
-enum { SCALE = 2, CW = 6 * SCALE, CH = 14, LEFT = 32, TOP = 6 };
+/* TOP 4: page 0's 30 rows and two help lines end on the 480th pixel row */
+enum { SCALE = 2, CW = 6 * SCALE, CH = 14, LEFT = 32, TOP = 4 };
 
 #define WHITE 0xFFFFFFFFu
 #define YELLOW 0xFFFFE040u
@@ -406,12 +407,12 @@ enum {
     ROW_FILTER_TARGET,
     ROW_FILTER_SCALE,
     ROW_ANISO,
+    ROW_SYSTEM,
     ROW_DEFAULTS,
     ROW_DONE,
     ROWS,
-    /* upstream's rows (full screen, the sound's output and mode, netplay, exit): page 0 holds 29 rows in 480 pixels
-       and has no room left, so they are past ROWS, neither drawn nor reached, until a page of their own takes them;
-       menu_open_join still opens netplay's menu */
+    /* upstream's rows (full screen, the sound's output and mode, netplay, exit): page 0 has no room for them, so
+       page 5 (SYSTEM >) holds them, its row r being ROW_FULL + r; setting() takes these numbers */
     ROW_FULL = ROWS,
     ROW_OUTPUT,
     ROW_MODE,
@@ -419,6 +420,19 @@ enum {
     ROW_NETPLAY,
 #endif
     ROW_EXIT
+};
+
+/* page 5, SYSTEM: upstream's rows in their order, then BACK */
+enum {
+    SYS_ROW_FULL = 0,
+    SYS_ROW_OUTPUT,
+    SYS_ROW_MODE,
+#ifdef MVC2_NETPLAY
+    SYS_ROW_NETPLAY,
+#endif
+    SYS_ROW_EXIT,
+    SYS_ROW_BACK,
+    SYS_ROWS
 };
 
 enum {
@@ -699,7 +713,7 @@ static const char* setting(int a, char* buf, size_t size) {
         snprintf(buf, size, "%s", kinds[fullscreen_kind()]);
     } else if (a == ROW_OUTPUT) {
         /* N/A: not there or didn't open, the default playing; cut to the screen's width */
-        size_t fit = (size_t)((dst_w - LEFT - LEFT / 2) / CW - 13 - 4);
+        size_t fit = (size_t)((dst_w - LEFT - LEFT / 2) / CW - 15 - 4);
         snprintf(buf, size, "%s%s", sdl_audio_on_default() ? "N/A: " : "", output());
         if (fit >= 3 && fit < size && strlen(buf) > fit) {
             strcpy(buf + fit - 2, "..");
@@ -1026,7 +1040,7 @@ int menu_active(void) {
 
 #ifdef MVC2_NETPLAY
 void menu_open_join(const char* code) {
-    open_ = 1, player = 0, row = ROW_NETPLAY, waiting = 0;
+    open_ = 1, page = 5, player = 0, row = SYS_ROW_NETPLAY, waiting = 0;   /* its menu's ESC comes back here */
     netmenu_open_code(code);
 }
 #endif
@@ -1064,6 +1078,34 @@ static void draw_bindings_line(int col, int line_num, const BINDING row_bindings
     draw_text(col, line_num, n > 0 ? line : "-", color);
 }
 
+/* page 5: upstream's rows (full screen, the sound's output and mode, netplay, exit), with upstream's labels */
+static void draw_system_page(void) {
+    static const char* const names[SYS_ROW_BACK] = {
+        "FULL SCREEN", "SOUND OUTPUT", "SOUND MODE",
+#ifdef MVC2_NETPLAY
+        "NETPLAY",
+#endif
+        "EXIT THE GAME",
+    };
+    char line[200], one[60];
+    int r;
+    draw_text(0, 0, "SYSTEM", WHITE);
+    for (r = 0; r < SYS_ROWS; r++) {
+        uint32_t color = r == row ? YELLOW : WHITE;
+        if (r == SYS_ROW_BACK) {
+            draw_text(0, row_line(r), "BACK", color);
+            continue;
+        }
+        draw_text(0, row_line(r), names[r], color);
+        if (r <= SYS_ROW_MODE) {     /* the three with a value */
+            snprintf(line, sizeof line, "< %s >", setting(ROWS + r, one, sizeof one));
+            draw_text(15, row_line(r), line, color);
+        }
+    }
+    draw_text(0, row_line(SYS_ROWS) + 1, "UP/DOWN CHOOSE   LEFT/RIGHT CHANGE   ENTER/A SET", GREY);
+    draw_text(0, row_line(SYS_ROWS) + 2, "ESC/B BACK", GREY);
+}
+
 void menu_draw(uint32_t* frame, int w, int h) {
     char line[200], one[60];
     SDL_Gamepad* pad = input_pad(player);
@@ -1077,6 +1119,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
 #endif
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
+    }
+    if (page == 5) {
+        draw_system_page();
+        return;
     }
     if (page == 4) {
         draw_fight_rows(row, 0);
@@ -1136,16 +1182,14 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "TRAINING DUMMY >", color);
             continue;
         }
+        if (a == ROW_SYSTEM) {
+            draw_text(0, row_line(a), "SYSTEM >", color);
+            continue;
+        }
         if (a == ROW_DEFAULTS) {
             draw_text(0, row_line(a), "SET TO DEFAULT", color);
             continue;
         }
-#ifdef MVC2_NETPLAY
-        if (a == ROW_NETPLAY) {
-            draw_text(0, row_line(a), "NETPLAY", color);
-            continue;
-        }
-#endif
         if (a == ROW_DONE) {
             draw_text(0, row_line(a), "DONE", color);
             continue;
@@ -1432,8 +1476,43 @@ static int fight_row_act(int row, int left, int right, int enter, int reset) {
     return row == FIGHT_ROW_BACK && enter;
 }
 
+/* a row of page 5 (row r is ROW_FULL + r); 1 when it goes back to page 0 */
+static int system_row_act(int r, int left, int right, int enter, int back) {
+    int a = ROWS + r;
+    if (back || (enter && r == SYS_ROW_BACK)) {
+        return 1;
+    }
+    if ((left || right || enter) && a == ROW_FULL) {
+        fullscreen_set((fullscreen_kind() + (left ? 2 : 1)) % 3);     /* off, desktop, exclusive */
+    } else if ((left || right || enter) && a == ROW_OUTPUT) {
+        change_output(left ? -1 : 1);
+    } else if ((left || right || enter) && a == ROW_MODE) {
+        change_mode();
+    } else if (enter && a == ROW_EXIT) {
+        SDL_Event quit = { SDL_EVENT_QUIT };
+        close_menu();
+        SDL_PushEvent(&quit);
+#ifdef MVC2_NETPLAY
+    } else if (enter && a == ROW_NETPLAY) {
+        netmenu_open();
+#endif
+    }
+    return 0;
+}
+
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
     int a;
+    if (page == 5) {
+        if (up) {
+            row = (row + SYS_ROWS - 1) % SYS_ROWS;
+        } else if (down) {
+            row = (row + 1) % SYS_ROWS;
+        } else if (system_row_act(row, left, right, enter, back)) {
+            page = 0;
+            row = ROW_SYSTEM;
+        }
+        return;
+    }
     if (page == 4) {
         if (up) {
             row = row > FIGHT_ROW_GAUGE ? row - 1 : FIGHT_ROW_BACK;
@@ -1503,12 +1582,6 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         cycle_mode("aniso", "on", aniso_modes, ANISO_MODES, left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_RENDERER) {
         change_renderer(left ? -1 : 1);
-    } else if ((left || right || enter) && row == ROW_FULL) {
-        fullscreen_set((fullscreen_kind() + (left ? 2 : 1)) % 3);     /* off, desktop, exclusive */
-    } else if ((left || right || enter) && row == ROW_OUTPUT) {
-        change_output(left ? -1 : 1);
-    } else if ((left || right || enter) && row == ROW_MODE) {
-        change_mode();
     } else if (enter && row == ROW_PICTURE) {
         change_picture(1);
     } else if (left || right) {
@@ -1532,16 +1605,12 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         row = 0;
         waiting = 0;
         dummy_msg[0] = 0;
+    } else if (enter && row == ROW_SYSTEM) {
+        page = 5;
+        row = 0;
+        waiting = 0;
     } else if (enter && row == ROW_DONE) {
         close_menu();
-    } else if (enter && row == ROW_EXIT) {
-        SDL_Event quit = { SDL_EVENT_QUIT };
-        close_menu();
-        SDL_PushEvent(&quit);
-#ifdef MVC2_NETPLAY
-    } else if (enter && row == ROW_NETPLAY) {
-        netmenu_open();
-#endif
     } else if (enter && row == ROW_DEFAULTS) {
         for (a = 0; a < ACTIONS; a++) {
             input_defaults(player, a);
@@ -1597,6 +1666,7 @@ int menu_test_bottom(int p) {
     case 0: last = ROWS; break;
     case 2: last = DISP_ROWS; break;
     case 4: last = FIGHT_ROWS; break;
+    case 5: last = SYS_ROWS; break;
     default: last = EXTRA_ROWS; break;
     }
     last = row_line(last) + (p == 0 ? 1 : 2);
@@ -1605,7 +1675,7 @@ int menu_test_bottom(int p) {
 
 int menu_check_layout(void) {
     int p, s;
-    for (p = 0; p <= 4; p++) {
+    for (p = 0; p <= 5; p++) {
         int b = menu_test_bottom(p);
         if (b <= 0 || b > RD_HEIGHT) {
             return 0;
@@ -1658,6 +1728,16 @@ int menu_headless_action(const char* name) {
         dummy_char_side = 0;
         waiting = 0;
         dummy_msg[0] = 0;
+        return 1;
+    }
+    if (strcmp(name, "menusys") == 0) {
+        /* page 0's SYSTEM > row, then its Enter, as a player reaches page 5 */
+        open_ = 1;
+        page = 0;
+        row = ROW_SYSTEM;
+        waiting = 0;
+        dummy_msg[0] = 0;
+        act(0, 0, 0, 0, 1, 0, 0);
         return 1;
     }
     if (strcmp(name, "menuclose") == 0) {
