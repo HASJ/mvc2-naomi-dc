@@ -796,6 +796,9 @@ Sint32 ADXT_IsIbufSafety(ADXT adxt) {
 
 void ADXT_Pause(ADXT adxt, Sint32 sw) {
     if (adxt != NULL) {
+        if (getenv("MVC2_SNDLOG")) {
+            host_log("adx: pause %d at sample %u (frame %u)", (int)sw, adxt->sample, host_frame());
+        }
         want.pause = sw;
         FILL_LOCK();
         adxt->pause = sw;

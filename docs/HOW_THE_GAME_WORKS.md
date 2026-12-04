@@ -1154,7 +1154,10 @@ computer can't do anything a player couldn't do from the same position.
 
 The game makes no sound itself. It sends requests to Sega's sound driver, and all of them go through `src/sound.c`.
 
-- **Music** is streamed from the ROM board. `stream_req` picks one of 14 streams, and each stage has its own.
+- **Music** is streamed from the ROM board. `stream_req` picks one of 14 streams, and each stage has its own. A fight
+  asks for its stage's song through `stage_stream_req`, and the pause holds the music (`adx_pause`). On the PC port the
+  training differs: its pause leaves the music playing, and a jukebox (`training_jukebox_host`, `src/sound.c`) can
+  make `stage_stream_req` ask for another stage's song, and start one at once.
 - **Sound effects and voices** are in packs loaded into the sound memory: common ones, and one for each character in the
   fight. `pl_se_req` plays a common effect and `voice_req` a character's voice, and both pan the sound to the side of
   the screen the fighter is on.

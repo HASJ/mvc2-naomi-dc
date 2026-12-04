@@ -21,6 +21,7 @@ extern void rnd_set( Uint32 seed ) ;
 extern void nlRandomSeed( int seed ) ;
 extern Uint32 stream_started_count( void ) ;
 extern Sint32 stream_is_playing( void ) ;
+extern Sint32 training_jukebox_host( Sint32 song, Sint32 play ) ;
 extern void scr_eye_x_set( int no, int spd ) ;
 extern void scr_target_x_set( int no, int spd ) ;
 extern void scr_edge_set( void ) ;
@@ -1516,6 +1517,13 @@ static int dc_training_menu_native( int op, int a, int b )
 	return 0 ;
 }
 
+/* ABI 10: the training's music jukebox (sound.c); it plays at once only in a training fight, held or live */
+static int dc_training_jukebox( int song, int play )
+{
+	if( dc_training_state() == MVC2_TRAINING_OFF ) return -1 ;
+	return training_jukebox_host( song, play && tr_fight_or_held() ) ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -1536,6 +1544,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_menu_page_set,
 	dc_training_fight_rules,
 	dc_training_menu_native,
+	dc_training_jukebox,
 } ;
 #endif
 #endif

@@ -296,7 +296,8 @@ board's own, but makes each frame wait for the other side's input.
 ## Sound
 
 The AICA's own driver runs on an emulated ARM7 with its DSP; the Dreamcast's ADX music is decoded by the
-port. `MVC2_SOUND=0` turns it off; `MVC2_WAV=file` records it.
+port. `MVC2_SOUND=0` turns it off; `MVC2_WAV=file` records it. In training the music is not held by the pause menu,
+and `FIGHT` -> `MUSIC` picks the song (see "Training Dummy").
 
 ## Saves
 
@@ -318,6 +319,12 @@ behaves. `CHARACTERS` lists only the states of characters on either team. `KEYBI
 and the other way round. Recording and playback cannot start
 while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
 
+- **Fight (`FIGHT`, also F1 -> `FIGHT >`):** `GAUGE`, `LIMITLESS C-TAGS` and `MUSIC`. In training the stage's music
+  keeps playing while the pause menu is open (the fight itself stays frozen). `MUSIC` is a jukebox: `STAGE` is the
+  stage's own song, and the other values (`STAGE 1` to `STAGE 8`, `FINAL STAGE`, `TRAINING STAGE`) play that stage's
+  song, looped, at once and in every fight after it, through resets and character changes and in the next training
+  session. The pick is kept in `mvc2.cfg` as `tr_jukebox` (`stage`, or the stage's number from 0). The stages have
+  no names in the game's data, so they are numbered as the arcade's route is. `SET TO DEFAULT` puts it back on `STAGE`.
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
   authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`
   (`OFF`, `INSTANT`, `LATE`, `RANDOM`), `AIR TECH` (`OFF`, `FORWARD`, `BACK`, `RANDOM`), `GROUND TECH` (`OFF`, `ROLL`,

@@ -11,6 +11,7 @@ extern void pl_work_init( PLAYER_WORK *pl_w ) ;
 extern int sprite_set_load( PLAYER_WORK *w, int no ) ;
 extern void sprite_set_free( PLAYER_WORK *w, int no ) ;
 extern void total_vol_init( void ) ;
+extern void stage_stream_req( Sint8 no ) ;	/* sound.c: the fight's music (the training's jukebox may change it) */
 extern void sel_main( void ) ;	/* the select */
 extern void StartDemoMain( void ) ;
 extern void pl_data_set( PLAYER_WORK *pl_w, int no ) ;
@@ -235,9 +236,9 @@ static void play_init( void )
 		sprite_set_load( pl_w, i ) ;
 	}
 	if( Sys->game_status == 64 ) pl_sound_load() ;
-	stream_req( stage_no ) ;
+	stage_stream_req( stage_no ) ;
 #else
-	stream_req( stage_no ) ;
+	stage_stream_req( stage_no ) ;
 	Palette_Init() ;
 	Texture_Init() ;
 	TexLoad( 1 ) ;

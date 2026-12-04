@@ -17,6 +17,7 @@
 #include "training_displays.h"
 #include "training_movelist.h"
 #include "training_dummy.h"
+#include "training_jukebox.h"
 #include "training_dummy_rec.h"
 #include "training_keys.h"
 #include "utf8.h"
@@ -479,6 +480,7 @@ enum {
     FIGHT_ROW_TAB = 0,
     FIGHT_ROW_GAUGE,
     FIGHT_ROW_LIMITLESS,
+    FIGHT_ROW_MUSIC,
     FIGHT_ROW_DEFAULTS,
     FIGHT_ROW_BACK,
     FIGHT_ROWS
@@ -864,7 +866,7 @@ static void draw_game_tab_row(int tab, int on) {
 }
 
 static void draw_fight_rows(int row, int game) {
-    static const char* const labels[] = { "GAUGE", "LIMITLESS C-TAGS", "SET TO DEFAULT", "BACK" };
+    static const char* const labels[] = { "GAUGE", "LIMITLESS C-TAGS", "MUSIC", "SET TO DEFAULT", "BACK" };
     static const char* const gauges[] = { "NORMAL", "REFILL", "INFINITE" };
     int r;
     char line[32];
@@ -878,8 +880,9 @@ static void draw_fight_rows(int row, int game) {
     for (r = FIGHT_ROW_GAUGE; r < FIGHT_ROWS; r++) {
         uint32_t color = row == r ? YELLOW : WHITE;
         draw_text(0, row_line(r), labels[r - FIGHT_ROW_GAUGE], color);
-        if (r == FIGHT_ROW_GAUGE || r == FIGHT_ROW_LIMITLESS) {
+        if (r == FIGHT_ROW_GAUGE || r == FIGHT_ROW_LIMITLESS || r == FIGHT_ROW_MUSIC) {
             const char* value = r == FIGHT_ROW_GAUGE ? gauges[training_fight_gauge()] :
+                                r == FIGHT_ROW_MUSIC ? training_jukebox_label(training_jukebox_get()) :
                                 (training_fight_limitless() ? "ON" : "OFF");
             snprintf(line, sizeof line, "< %s >", value);
             draw_text(20, row_line(r), line, color);
@@ -1504,9 +1507,13 @@ static int fight_row_act(int row, int left, int right, int enter, int reset) {
         training_fight_set_gauge(mode);
     } else if (row == FIGHT_ROW_LIMITLESS && (left || right || enter || reset)) {
         training_fight_set_limitless(reset || !training_fight_limitless());
+    } else if (row == FIGHT_ROW_MUSIC && (left || right || enter || reset)) {
+        int n = training_jukebox_count();
+        training_jukebox_set(reset ? 0 : (training_jukebox_get() + (left ? -1 : 1) + n) % n);
     } else if (row == FIGHT_ROW_DEFAULTS && enter) {
         training_fight_set_gauge(TR_GAUGE_NORMAL);
         training_fight_set_limitless(1);
+        training_jukebox_set(0);
     }
     return row == FIGHT_ROW_BACK && enter;
 }
@@ -1796,7 +1803,7 @@ static unsigned game_frame;             /* and on which frame */
    settings (the native pages 2 and 4), which the training API reads and steps (menu_native, ABI 9) */
 enum { GMR_RESUME = 1, GMR_RESTART, GMR_CHARSEL, GMR_DUMMY, GMR_EXIT, GMR_ROWS };
 enum {
-    GFR_GAUGE = 1, GFR_LIMITLESS, GFR_DELAY_HYPER, GFR_DAMAGE_DISP, GFR_MASH, GFR_DAMAGE_LEVEL, GFR_SPEED,
+    GFR_GAUGE = 1, GFR_LIMITLESS, GFR_MUSIC, GFR_DELAY_HYPER, GFR_DAMAGE_DISP, GFR_MASH, GFR_DAMAGE_LEVEL, GFR_SPEED,
     GFR_STANCE, GFR_GUARD, GFR_AIR_RECOVER, GFR_CHANGE, GFR_DEFAULTS, GFR_ROWS
 };
 
@@ -1853,6 +1860,9 @@ static int game_fight_act(int r, int left, int right, int enter) {
     }
     if (r == GFR_GAUGE || r == GFR_LIMITLESS) {
         return fight_row_act(r == GFR_GAUGE ? FIGHT_ROW_GAUGE : FIGHT_ROW_LIMITLESS, left, right, enter, 0);
+    }
+    if (r == GFR_MUSIC) {
+        return fight_row_act(FIGHT_ROW_MUSIC, left, right, enter, 0);
     }
     if (r == GFR_DEFAULTS) {
         if (enter) {
@@ -2465,6 +2475,9 @@ static int game_describe(int tab, int r, GROW* g) {
         } else if (r == GFR_LIMITLESS) {
             g_sw(g, "LIMITLESS C-TAGS", training_fight_limitless(),
                  "ON: NO LIMIT OF ONE COUNTER-TAG FOR EACH TEAM MEMBER");
+        } else if (r == GFR_MUSIC) {
+            g_enum(g, "MUSIC", training_jukebox_label(training_jukebox_get()), training_jukebox_get(),
+                   training_jukebox_count(), "STAGE: ITS OWN SONG. THE OTHERS PLAY THAT STAGE'S SONG AT ONCE");
         } else if (r == GFR_DELAY_HYPER) {
             g_sw(g, "DELAY HYPER FREE", nat_get(MVC2_TR_NF_DELAY_HYPER) > 0,
                  "ON: DELAYED HYPER COMBOS ARE FREE OF THEIR USUAL LIMIT");
@@ -2505,7 +2518,7 @@ static int game_describe(int tab, int r, GROW* g) {
                 snprintf(g->desc, sizeof g->desc, "ONLY WHEN THE OTHER SIDE IS THE DUMMY (MENU TAB: DUMMY CONTROL)");
             }
         } else if (r == GFR_DEFAULTS) {
-            g_act(g, "SET TO DEFAULT", "THE RULES AND THE DUMMY'S BEHAVIOUR BACK TO THEIR START");
+            g_act(g, "SET TO DEFAULT", "THE RULES, THE MUSIC AND THE DUMMY'S BEHAVIOUR BACK TO THEIR START");
             g->flags |= GF_GAP;
         } else {
             return 0;

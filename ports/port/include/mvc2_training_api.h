@@ -196,7 +196,14 @@ typedef struct MVC2_TRAINING_API {
        op MVC2_TR_NM_HAS_CHAR: 1 when character id a (pl_type) is on either team (b: 0 or 1 asks one side only, -1
        both), 0 when not or when no fight is up. -1 for a bad op. */
     int (*menu_native)(int op, int a, int b);
+    /* ABI 10: the training's music jukebox (src/sound.c training_jukebox_host). A song of 0 (the stage's own) to
+       MVC2_TR_JUKEBOX_SONGS (the stage songs in the order of the port's list) is the pick, kept by the game for the
+       training's fights; a negative one only reads it. With play, the song starts at once (when a training fight is
+       up, the pause included; else it is heard from the next fight). Returns the pick, or -1 outside training. */
+    int (*jukebox)(int song, int play);
 } MVC2_TRAINING_API;
+
+enum { MVC2_TR_JUKEBOX_SONGS = 10 };
 
 enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };
 

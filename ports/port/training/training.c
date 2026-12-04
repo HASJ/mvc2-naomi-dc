@@ -11,6 +11,7 @@
 #include "training_displays.h"
 #include "training_movelist.h"
 #include "training_dummy.h"
+#include "training_jukebox.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
@@ -287,6 +288,9 @@ void training_tick(void) {
     }
     if (state != MVC2_TRAINING_OFF) {
         training_fight_sync(tr_state == MVC2_TRAINING_OFF);
+        if (tr_state == MVC2_TRAINING_OFF) {
+            training_jukebox_sync();
+        }
     }
     training_note_state(state);
 }

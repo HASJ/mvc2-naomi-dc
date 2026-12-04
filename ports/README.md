@@ -181,6 +181,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   for a headless/test run (ignoring `mvc2.cfg`); `--display-check` runs the headless self-test for hitboxes, frame
   meter, input display, readouts, toggles, and `--replay` overlay rendering; `--movelist-check` runs the headless
   movelist overlay self-test, and `--measure-movelist=JOBS --measure-out=FILE` the frame-data measurement (see Movelists);
+- `MVC2_JUKEBOX=stage` or a stage's number (0 to 8, 11) sets the training jukebox (`FIGHT` -> `MUSIC`) for a run, ignoring
+  `tr_jukebox` in `mvc2.cfg`; `MVC2_SNDLOG=1` logs each ADX song started or stopped (with its sample position) and
+  each `ADXT_Pause` the game makes (`adx: pause 1 at sample ...`; the training pause makes none);
 - the frame meter (`port/training/frame_meter.c`) records a frame only when it changes frame data: startup,
   active (and the gap in a multi-hit), recovery, hitstun, blockstun, hitstop, super freeze, a projectile in flight, a jump's
   take-off, and a **landing** (`LAND`, `N_LAND`, the animation `pl_land_set` starts when a jump or an air attack touches the
@@ -410,7 +413,12 @@ and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs
 `FIGHT >` (training rules for both teams: `GAUGE` `NORMAL`/`REFILL`/`INFINITE` and `LIMITLESS C-TAGS`, on by
 default, which lifts the one counter-tag per team member while the 250% cost stays; `training_gauge` and
 `training_limitless_ctags` in `mvc2.cfg`, handed to the game through ABI 8 `fight_rules`; the native `AUTO GAUGE`
-row reads ON for `REFILL` or `INFINITE`), opens
+row reads ON for `REFILL` or `INFINITE`; and `MUSIC`, the jukebox: `STAGE` for the stage's own song or any stage's
+song, `STAGE 1` to `STAGE 8`, `FINAL STAGE` and `TRAINING STAGE` (the stages have no names in the data), played at once
+and kept in `tr_jukebox` in `mvc2.cfg` (`stage` or the stage's number); the host module is
+`port/training/training_jukebox.c`, the game's side `training_jukebox_host` in `src/sound.c` through ABI 10
+`jukebox`, and the fight's load asks for the pick through `stage_stream_req`; the training stage's own song is the
+one of stage 11; the boss's later forms' songs are not offered), opens
 `TRAINING DUMMY >` (Page 3 in `port/sdl/menu_sdl.c`, with three sub-pages switched by `L1`/`R1` or `SUBPAGE`: `SCRIPTED (1/3)` in `port/training/training_dummy.c/.h` for
 guard/pushblock/air & ground tech/incoming/variable counter/counter-tag (`COUNTER-TAG` `OFF`/`GROUND`/`INCOMING`/`SUPERJUMP`/`RANDOM`, with `PARTNER`, `ON HIT` 1st to 10th or random and `DELAY` 0 to 200 frames under it)/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
 for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS RECORDED`/`INSTANT` timing,
@@ -451,7 +459,9 @@ whose head says how a row is described). REC and PLAY start only in a live fight
 row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` and ABI 9's
 `menu_native` (the native settings, the commands, whether a character is on a team) in
 `port/include/mvc2_training_api.h`, so the two menus show and set the same values. F1's Delete (put the default back)
-has no in-game key. The character states are read and set while the game is paused too (`tr_fight_or_held` in
+has no in-game key. In training the pause leaves the music playing (`pause_music_hold` in `src/pl_sw.c` skips
+`adx_pause` when `Sys->home_mode` is `HOME_TRAINING`; the other modes hold it), so the jukebox row's song is heard
+while the menu is open. The character states are read and set while the game is paused too (`tr_fight_or_held` in
 `src/dc/training_api.c`), on both menus.
 
 ## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)

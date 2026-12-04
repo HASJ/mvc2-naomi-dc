@@ -832,6 +832,7 @@ function(mvc2_executable TARGET)
             ${PORT}/training/training_displays.c
             ${PORT}/training/training_movelist.c
             ${PORT}/training/training_dummy.c
+            ${PORT}/training/training_jukebox.c
             ${PORT}/training/training_dummy_check.c
             ${PORT}/training/training_dummy_rec.c
             ${PORT}/training/training_dummy_rec_check.c

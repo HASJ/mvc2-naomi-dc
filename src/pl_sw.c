@@ -213,6 +213,16 @@ void adx_pause( int flag )
 	ADXT_Pause( adxt, flag ) ;
 }
 
+/* the pause holds the music, except in the PC port's training, where it plays on through the menu (the
+   jukebox changes it there) */
+static void pause_music_hold( void )
+{
+#ifdef HOST_PORT
+	if( Sys->home_mode == HOME_TRAINING ) return ;
+#endif
+	adx_pause( 1 ) ;
+}
+
 /*==============================================================*/
 /*			What a side asks of the pause: its start button		*/
 /*			opens and ends it, and so does its pad pulled out	*/
@@ -273,7 +283,7 @@ static void pause_out_set( PAUSE_WORK *w, int end )
 		w->win_h = 32.0f ;
 		Vib_stop() ;
 		if( !Sys->adx_pause_flag ){
-			adx_pause( 1 ) ;
+			pause_music_hold() ;
 			se_all_off() ;
 		}
 		na_req( 57 ) ;
@@ -295,7 +305,7 @@ static void pause_start( PAUSE_WORK *w )
 	w->config_on = 0 ;
 	w->config_open = 0 ;
 	if( !Sys->adx_pause_flag ){
-		adx_pause( 1 ) ;
+		pause_music_hold() ;
 		se_all_off() ;
 	}
 	na_req( 57 ) ;

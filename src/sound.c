@@ -582,6 +582,53 @@ void stream_stop( void )
 }
 #endif
 
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+/*==============================================================*/
+/*			The training's jukebox: the fight's music is the	*/
+/*			one the player picked, not the stage's				*/
+/*==============================================================*/
+/* the songs the stages play, as stream_no_tbl's places: stages 0 to 8 and the training stage's (11); the boss's later forms'
+   songs (17, 18) are not a stage's. The other looks of a stage play its song */
+#define JUKEBOX_SONGS	10
+static const Sint8 jukebox_tbl[JUKEBOX_SONGS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 11 } ;
+static Sint8 jukebox_song = 0 ;	/* 0 the stage's own song, else 1 to JUKEBOX_SONGS */
+
+/* the stream a fight asks for: the stage's, or the jukebox's pick in training */
+static Sint8 jukebox_stream( Sint8 no )
+{
+	if( Sys->home_mode == HOME_TRAINING && jukebox_song > 0 && jukebox_song <= JUKEBOX_SONGS ){
+		return jukebox_tbl[jukebox_song - 1] ;
+	}
+	return no ;
+}
+
+/* the training API's jukebox (ABI 10): a song of 0 to JUKEBOX_SONGS is the pick, a negative one only reads it;
+   with play, the song starts at once (the fight's scene up, the pause included). Returns the pick, or -1
+   outside training */
+Sint32 training_jukebox_host( Sint32 song, Sint32 play )
+{
+	if( Sys == NULL || Sys->home_mode != HOME_TRAINING ) return -1 ;
+	if( song >= 0 && song <= JUKEBOX_SONGS ){
+		jukebox_song = ( Sint8 )song ;
+		if( play ){
+			stream_req( jukebox_stream( stage_no ) ) ;
+			stream_start() ;
+		}
+	}
+	return jukebox_song ;
+}
+#else
+#define jukebox_stream( no )	( no )
+#endif
+
+/****************************************************************/
+/*			The fight's own music: the stage's song				*/
+/****************************************************************/
+void stage_stream_req( Sint8 no )
+{
+	stream_req( jukebox_stream( no ) ) ;
+}
+
 /****************************************************************/
 void stream_dummy( void )
 {
