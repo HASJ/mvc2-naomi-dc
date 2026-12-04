@@ -1014,6 +1014,48 @@ static bool tracked_alive(const RrxFx *fx)
     return false;
 }
 
+/* Captain America's shield (shl0b_00) is his again: the game never frees it (pl_sub.c:514 installs it for the round)
+ * nor its two parts (shl0b_01, freed only once his routine_0 reaches 2, src/shl0b_01.c:115-119). Thrown, it is away
+ * (type 1, shield_st 1, src/shl0b_00.c:1034); it comes back to him when shl0b_00_back runs with type 0
+ * (src/shl0b_00.c:1205-1213): his catch in shl0b_00_dm_ck (:1129-1141, its catch box on his body box) or its own
+ * return in shl0b_00_wait_ck (:1093-1109). From then on shield_st is 0, which his own code reads as the shield in his
+ * hand (slash_ck and shield_req throw it again only then, src/s_pl0b.c:201, src/shl0b_00.c:1221; the normals pick
+ * their with-shield attacks by it, src/s_pl0b.c:329-379), and the shield is drawn from his frame table, part of his
+ * own picture (shl0b_00_follow_move, src/shl0b_00.c:284-306,1052-1090; its parts likewise, src/shl0b_01.c:120-129).
+ * So at the end of the pass in which the shield's type and his shield_st are both 0 the shot is over: its track and
+ * its parts' tracks stop there and stay RR_SHOT_OPEN ("alive when the run stopped": the work is alive, the run stops
+ * following it), with end_tick that pass. The tracks are detached from their works, so no later pass is recorded and
+ * the tail stops once nothing else is followed. False if the held shield could leave him again with nothing pressed:
+ * only another Shield Slash or a throw (shield_req, src/s_pl0b.c:1089) does, which the preview does not press. */
+static void shield_held_stop(RrMachine *m, RrxFx *fx)
+{
+    RrxWorkVec al = {0};
+    RrWork *shield = NULL;
+    CalcVal ty, st = calc_none();
+    if (!m->data || m->data->char_id != 0x0b || !m->fighter) return;
+    rrx_alive(fx, &al);
+    for (size_t i = 0; i < al.n && !shield; i++)
+        if (al.v[i]->fx && !strcmp(al.v[i]->fx->stem, "shl0b_00") && al.v[i]->fx->track >= 0 &&
+            (size_t)al.v[i]->fx->track < fx->tracks.n && fx->tracks.v[al.v[i]->fx->track].end == RR_SHOT_OPEN)
+            shield = al.v[i];
+    if (shield) {
+        ty = routine_run_work_get(shield, calc_sym("type"));
+        if (ty.kind == CV_INT && ty.u.i == 0 && !calc_set_has(shield->poisoned, calc_sym("type")) &&
+            calc_map_get(m->fighter->local, calc_sym("shield_st"), &st) && st.kind == CV_INT && st.u.i == 0 &&
+            !calc_set_has(m->fighter->poisoned, calc_sym("shield_st"))) {
+            for (size_t i = 0; i < al.n; i++) {
+                RrWork *w = al.v[i];
+                if (!w->fx || (strcmp(w->fx->stem, "shl0b_00") && strcmp(w->fx->stem, "shl0b_01"))) continue;
+                if (w->fx->track < 0 || (size_t)w->fx->track >= fx->tracks.n) continue;
+                if (fx->tracks.v[w->fx->track].end != RR_SHOT_OPEN) continue;
+                fx->tracks.v[w->fx->track].end_tick = m->tick;
+                w->fx->track = -1;
+            }
+        }
+    }
+    VEC_FREE(&al);
+}
+
 void rrx_shot_tail(RrMachine *m, int32_t t)
 {
     RrxFx *fx = m->fx;
@@ -1055,9 +1097,12 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * the fight camera's (the turn of pl_jump_ret's pl_dir_set and pl_stand_ret's pl_turn_ck, pl_wall_ck): scr_x_normal
      * then keeps the eye where it is, since for any fighter x inside the screen (eye.x - 285 on) the goal is at or
      * beyond the stage-limited one (src/scr.c:842-866,1427-1436). The move's own run is left as it was. False if
-     * the opponent were not on that wall, which is the scenario's own premise. */
-    if (m->preview_corner_whiff && !m->preview_cam_x_ok && !m->preview_dynamic_camera && !m->preview_assist &&
-        !m->preview_wall_target) {
+     * the opponent were not on that wall, which is the scenario's own premise. An assist's corner run (move_preview.c,
+     * corner_assist) has the same premise: the camera follows the two points (scr_x_normal), and its point partner,
+     * standing still, is inside that screen as pl_wall_ck keeps every point (src/pl_sub.c:1109-1119), so the eye stays
+     * at the stage end the same way. The round-start places of an assist's other runs (preview_cam_fixed,
+     * routine_run_run.c) are not this run's: the corner run does not set them. */
+    if (m->preview_corner_whiff && !m->preview_cam_x_ok && !m->preview_dynamic_camera && !m->preview_wall_target) {
         m->preview_cam_x_ok = true;
         m->preview_cam_eye_x = m->preview_cam_goal_x = m->preview_corner_eye_x;
         m->preview_cam_rival_x = m->preview_corner_eye_x + (m->preview_corner_eye_x > 0.0f ? 285.0f : -285.0f);
@@ -1091,11 +1136,12 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
             break;
         }
         rrx_record_pass(m, fx, false);
+        shield_held_stop(m, fx);
     }
     fx->tail = NULL;
     for (size_t i = 0; i < fx->tracks.n; i++) {
         RrShotTrack *tr = &fx->tracks.v[i];
-        if (tr->end == RR_SHOT_OPEN) {
+        if (tr->end == RR_SHOT_OPEN && !tr->end_tick) { /* an end_tick: stopped while alive (shield_held_stop) */
             tr->end = RR_SHOT_CUT;
             tr->end_tick = m->tick;
         }

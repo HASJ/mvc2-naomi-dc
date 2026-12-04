@@ -1547,6 +1547,66 @@ static void test_pike_inferno_35(const StRows *g)
     CHECK(hp - lp > 100.0f);
 }
 
+/* Reed, Shield Slash: the shield (shl0b_00) and its two parts (shl0b_01) are followed until the shield is his again
+ * (shl0b_00_back with type 0, his shield_st 0, src/shl0b_00.c:1205-1213): their tracks stop there, open ("alive
+ * when the run stopped"), on one tick, and the tail is that long, not the 600-pass limit. The (L) assist's shield is
+ * caught the same way: the tail's corner rule holds the still opponent on its wall for the assist too, so
+ * pl_stand_ret's turn gives its disp_dir to shl0b_00_dm_ck (src/shl0b_00.c:1129-1141). */
+static void test_reed_shield_end_0b(const StRows *g)
+{
+    static const struct { const char *cat, *label; int32_t tail; } rows[] = {
+        {"Specials", "Shield Slash (LP)", 25}, {"Specials", "Shield Slash (HP)", 37}, {"Assists", "Shield Slash (L)", 25}};
+    for (size_t r = 0; r < sizeof rows / sizeof *rows; r++) {
+        const EdMove *m = rows_find(g, rows[r].cat, rows[r].label);
+        CHECK(m != NULL);
+        if (!m) continue;
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+        CHECK_INT_EQ(p.tail, rows[r].tail);
+        size_t n00 = 0, n01 = 0;
+        int32_t last = -1;
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            bool shield = s->stem && !strcmp(s->stem, "shl0b_00");
+            if (!s->stem || (!shield && strcmp(s->stem, "shl0b_01"))) continue;
+            n00 += shield;
+            n01 += !shield;
+            CHECK_INT_EQ(s->end, RR_SHOT_OPEN);
+            if (last < 0) last = s->last_tick;
+            CHECK_INT_EQ(s->last_tick, last);
+            CHECK_INT_EQ(s->last_tick, p.total + p.tail - 1);
+        }
+        CHECK_INT_EQ(n00, 1);
+        CHECK_INT_EQ(n01, 2);
+        move_preview_free(&p);
+    }
+    test_not_lost_on(g, "Assists", "Shield Slash (L)", "shl0b_00", "shield catch requires");
+    test_not_lost_on(g, "Assists", "Shield Slash (L)", "shl0b_01", "lw->shield_st");
+}
+
+/* Reed, Shield Slash: while he holds the shield its place is his frame table's (ef_pos_tbl, PL0B_DAT block 4,
+ * src/shl0b_00.c:1052-1090), and thrown it is its flight's: the shield has x, y and facing on every tick. */
+static void test_reed_shield_place_0b(const StRows *g)
+{
+    static const struct { const char *cat, *label; } rows[] = {
+        {"Specials", "Shield Slash (LP)"}, {"Specials", "Shield Slash (HP)"}, {"Assists", "Shield Slash (L)"}};
+    for (size_t r = 0; r < sizeof rows / sizeof *rows; r++) {
+        const EdMove *m = rows_find(g, rows[r].cat, rows[r].label);
+        CHECK(m != NULL);
+        if (!m) continue;
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (!s->stem || strcmp(s->stem, "shl0b_00")) continue;
+            CHECK(s->ticks.n >= 1);
+            for (size_t k = 0; k < s->ticks.n; k++)
+                CHECK(s->ticks.v[k].x_known && s->ticks.v[k].y_known && s->ticks.v[k].dir >= 0);
+        }
+        move_preview_free(&p);
+    }
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -1864,5 +1924,10 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x35)) test_pike_inferno_35(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2d)) test_dune_eye_body_2d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x0b)) {
+        test_reed_shield_end_0b(&p2);
+        test_reed_shield_place_0b(&p2);
+    }
     rows_close(&p2);
 }
