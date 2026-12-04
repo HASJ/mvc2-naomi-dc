@@ -40,6 +40,7 @@
 #include "training_displays.h"
 #include "training_movelist.h"
 #include "training_dummy.h"
+#include "training_persist.h"
 #include "training_dummy_rec.h"
 #include "training_measure.h"
 #include "training_rec.h"
@@ -1530,11 +1531,13 @@ static int open_window(void) {
         }
     }
 #endif
-    training_displays_set_persist(keep_settings);
+    /* the training settings are saved in mvc2.cfg and loaded from it, but a test run keeps its own unless it asks */
+    training_displays_set_persist(keep_settings || getenv("MVC2_TRAINING_PERSIST") != NULL);
     training_displays_init();
     training_movelist_init();
-    training_dummy_set_persist(keep_settings);
+    training_dummy_set_persist(keep_settings || getenv("MVC2_TRAINING_PERSIST") != NULL);
     training_dummy_init();
+    training_persist_init();
     return i;
 }
 

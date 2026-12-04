@@ -1,0 +1,119 @@
+/*
+ * training_persist.c  The native training menu's settings saved in mvc2.cfg (tr_stance ... tr_delay_hyper_free).
+ *
+ * The game's pause pages change training_work inside the game, where there is no mvc2.cfg, so the host watches it
+ * (get_settings, the bytes the session recording carries) and writes each change as it happens. The other way, the
+ * host hands the saved values to the game (set_saved), which starts a training session from them: training_init only
+ * reads them for the training mode, so versus and netplay never see them, and a canonical boot clears them, so a
+ * replay or a session recording starts from the game's defaults and its own carried settings, never from mvc2.cfg.
+ * The auto gauge and the limitless counter-tags are the fight rules (training_gauge, training_limitless_ctags in
+ * training_dummy.c); the displays, the scripted dummy and the recordings' options have their own keys.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "training_persist.h"
+#include "training_dummy.h"
+#include "training.h"
+#include "training_play.h"
+#include "training_rec.h"
+#include "ggpo_glue.h"
+#include "naomi_host.h"
+#include "replay.h"
+#include "sdl_front.h"
+
+#define TP_COUNT MVC2_TR_SAVED_AUTO_GAUGE     /* the keyed ones; the gauge and the limitless counter-tags are training_dummy.c's */
+/* get_settings' blob ends with the training menu's eleven bytes: dummy mode, stance, guard, air recover, partner change,
+   damage display, renda, damage level, speed, auto gauge, delay hyper free */
+#define TP_BLOB_TAIL 11
+
+static const char* const tp_keys[TP_COUNT] = {
+    "tr_stance", "tr_dummy_guard", "tr_air_recover", "tr_dummy_change",
+    "tr_damage_disp", "tr_renda_level", "tr_damage_level", "tr_game_speed", "tr_delay_hyper_free",
+};
+/* what each takes: 0 up to max - 1 (training_menu_1 and _2 in the game's pl_sw.c); the game's default */
+static const signed char tp_max[TP_COUNT] = { 3, 3, 2, 2, 2, 8, 4, 3, 2 };
+static const signed char tp_default[TP_COUNT] = { 0, 0, 0, 0, 0, 1, 1, 1, 0 };
+/* the place of each in the blob's tail (the dummy mode is first, the auto gauge before delay_hyper_free: neither is here) */
+static const int tp_blob[TP_COUNT] = { 1, 2, 3, 4, 5, 6, 7, 8, 10 };
+
+static signed char tp_cache[TP_COUNT];
+static int tp_ready;
+
+static int tp_on(void) {
+    return training_dummy_persist_enabled() && tp_ready;
+}
+
+static int tp_isolated(void) {
+    return trplay_active() || replay_session_is_active() || netplay_session_active();
+}
+
+void training_persist_init(void) {
+    int i;
+    for (i = 0; i < TP_COUNT; i++) {
+        const char* v = training_dummy_persist_enabled() ? config_get(tp_keys[i]) : NULL;
+        int n = v != NULL ? atoi(v) : tp_default[i];
+        tp_cache[i] = (signed char)(n >= 0 && n < tp_max[i] ? n : tp_default[i]);
+    }
+    tp_ready = 1;
+}
+
+static void tp_save(int i) {
+    char number[8];
+    snprintf(number, sizeof number, "%d", tp_cache[i]);
+    config_set(tp_keys[i], number);
+}
+
+void training_persist_tick(int state) {
+    const MVC2_TRAINING_API* api = training_api();
+    uint8_t blob[TRSESS_CARRY_MAX + 64];
+    signed char saved[MVC2_TR_SAVED_COUNT];
+    int gauge, limitless;
+    int n, i;
+
+    if (!tp_on() || api == NULL || api->set_saved == NULL) {
+        return;
+    }
+    if (tp_isolated()) {
+        return;                         /* the game's own start: a canonical boot cleared what it held */
+    }
+    memcpy(saved, tp_cache, sizeof tp_cache);
+    training_fight_stored(&gauge, &limitless);
+    saved[MVC2_TR_SAVED_AUTO_GAUGE] = (signed char)gauge;
+    saved[MVC2_TR_SAVED_LIMITLESS] = (signed char)limitless;
+    api->set_saved(saved);
+    if (state == MVC2_TRAINING_OFF || api->get_settings == NULL) {
+        return;
+    }
+    n = api->get_settings(blob, (int)sizeof blob);
+    if (n < TP_BLOB_TAIL + 2 || !(blob[1] & 1)) {
+        return;
+    }
+    for (i = 0; i < TP_COUNT; i++) {
+        int v = (signed char)blob[n - TP_BLOB_TAIL + tp_blob[i]];
+        if (v >= 0 && v < tp_max[i] && v != tp_cache[i]) {
+            tp_cache[i] = (signed char)v;
+            tp_save(i);
+        }
+    }
+}
+
+int training_persist_wanted(void) {
+    return tp_on();
+}
+
+void training_persist_carry(uint8_t* carry, int len) {
+    int i;
+    int gauge, limitless;
+    if (!tp_on() || carry == NULL || len < TP_BLOB_TAIL + 2) {
+        return;
+    }
+    training_fight_stored(&gauge, &limitless);
+    carry[1] = (uint8_t)((carry[1] & ~2) | 1 | 4 | (limitless ? 0 : 2));
+    for (i = 0; i < TP_COUNT; i++) {
+        carry[len - TP_BLOB_TAIL + tp_blob[i]] = (uint8_t)tp_cache[i];
+    }
+    carry[len - TP_BLOB_TAIL + 9] = (uint8_t)gauge;
+}

@@ -58,9 +58,9 @@ static void load(void) {
         return;
     }
     jb_value = 0;
-    /* MVC2_JUKEBOX (a test run: ignores mvc2.cfg) and a headless run's own default is the stage's song */
+    /* MVC2_JUKEBOX (a test run: ignores mvc2.cfg); mvc2.cfg only where the training settings persist (not a plain headless run) */
     v = getenv("MVC2_JUKEBOX");
-    if (v == NULL && !host_is_headless()) {
+    if (v == NULL && persist()) {
         v = config_get("tr_jukebox");
     }
     if (v == NULL || strcmp(v, "stage") == 0 || *v < '0' || *v > '9') {

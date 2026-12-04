@@ -26,6 +26,7 @@
 #include "ggpo_glue.h"
 #include "mvc2_training_api.h"
 #include "patch_dll.h"
+#include "training_displays.h"
 #include "training_movelist.h"
 
 extern void sdl_audio_step_silent(void);
@@ -257,6 +258,7 @@ typedef struct MlRow {
 static const char* const tab_names[ML_TAB_COUNT] = { "[ALL]", "[NORMALS]", "[SPECIALS]", "[HYPERS]", "[INFO]" };
 
 static int ml_open;
+static int ml_restore;          /* the player left it open: it opens again at the first live fight of a training session */
 static int ml_char = -1;        /* the character shown (the P1 point character); -1 until one is seen */
 static int ml_tab;
 static int ml_scroll;
@@ -484,6 +486,7 @@ static int follow_point(void) {
 
 void training_movelist_init(void) {
     ml_open = 0;
+    ml_restore = training_displays_saved_movelist();
     ml_char = -1;
     ml_tab = ML_TAB_ALL;
     ml_scroll = 0;
@@ -502,16 +505,28 @@ void training_movelist_set_open(int on) {
         }
         ml_open = 1;
         follow_point();
+        training_displays_save_movelist(1);
     } else {
         ml_open = 0;
+        training_displays_save_movelist(0);
     }
+    ml_restore = 0;
 }
 
 void training_movelist_toggle(void) {
     training_movelist_set_open(!ml_open);
 }
 
+void training_movelist_session_start(void) {
+    ml_restore = training_displays_saved_movelist();
+}
+
 void training_movelist_tick(void) {
+    if (!ml_open && ml_restore && ml_allowed()) {
+        ml_restore = 0;
+        ml_open = 1;
+        follow_point();
+    }
     if (!ml_open) {
         return;
     }
@@ -589,6 +604,7 @@ int training_movelist_key(int scancode, int ctrl_held, int repeat) {
         return 1;
     case SDL_SCANCODE_ESCAPE:
         ml_open = 0;
+        training_displays_save_movelist(0);
         return 1;
     default:
         return 0;
@@ -617,6 +633,7 @@ int training_movelist_action(const char* name) {
     }
     if (strcmp(name, "mlclose") == 0) {
         ml_open = 0;
+        training_displays_save_movelist(0);
         return 1;
     }
     return 0;

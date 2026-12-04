@@ -37,6 +37,7 @@
 
 #include "training_rec.h"
 #include "training.h"
+#include "training_persist.h"
 #include "training_archive.h"
 #include "ed25519_verify.h"
 #include "naomi_host.h"
@@ -828,6 +829,14 @@ int trsess_live_begin(void) {
         return 0;
     }
     api = training_api();       /* the booted program's */
+    if (api != NULL && api->get_settings != NULL && training_persist_wanted()) {
+        /* the saved training settings go into the carry: from the game as it was, or (a launch with --training, no
+           game yet) from the booted one. The session starts from them and its re-simulation applies them from the file */
+        if (carry_len <= 0) {
+            carry_len = api->get_settings(carry, (int)sizeof carry);
+        }
+        training_persist_carry(carry, carry_len);
+    }
     if (carry_len > 0 && api != NULL && api->set_settings != NULL) {
         api->set_settings(carry, carry_len);
     } else {

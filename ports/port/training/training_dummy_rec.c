@@ -756,7 +756,7 @@ void training_dummy_rec_init(void) {
     }
     set_defaults();
     memset(&rt, 0, sizeof rt);
-    if (!host_is_headless()) {
+    if (training_dummy_persist_enabled()) {
         for (i = 0; i < TDREC_OPT_COUNT; i++) {
             int* p = opt_ptr((TDRecOpt)i);
             if (p != NULL) {

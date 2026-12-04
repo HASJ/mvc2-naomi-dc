@@ -64,7 +64,7 @@ void training_displays_init(void) {
     if (!td_inited) {
         const char* env = getenv("MVC2_DISPLAYS");
         for (i = 0; i < TD_COUNT; i++) {
-            td_enabled[i] = host_is_headless() ? 0 : parse_on(config_get(td_cfg_keys[i]));
+            td_enabled[i] = !td_persist ? 0 : parse_on(config_get(td_cfg_keys[i]));
         }
         if (env != NULL && env[0] != 0) {
             const char* p = env;
@@ -120,6 +120,17 @@ void training_displays_set(TD_FLAG which, int on) {
     td_enabled[which] = on ? 1 : 0;
     if (td_persist) {
         config_set(td_cfg_keys[which], td_enabled[which] ? "on" : "off");
+    }
+}
+
+int training_displays_saved_movelist(void) {
+    training_displays_init();
+    return td_persist && parse_on(config_get("tr_disp_movelist"));
+}
+
+void training_displays_save_movelist(int on) {
+    if (td_persist) {
+        config_set("tr_disp_movelist", on ? "on" : "off");
     }
 }
 

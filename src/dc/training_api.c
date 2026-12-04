@@ -28,6 +28,8 @@ extern void scr_edge_set( void ) ;
 extern void sys_set_load( void ) ;
 extern void training_rule_set_host( void ) ;
 extern int training_menu_native_host( int op, int a, int b ) ;
+extern void training_saved_set( const Sint8 *v ) ;
+extern void training_saved_keep( void ) ;
 extern Uint8 dm_hit_rate_tbl[][20] ;
 extern int pl_team_active_tag_lockout_get( int work_no ) ;
 extern int pl_team_counter_tag_used_get( int work_no ) ;
@@ -290,6 +292,7 @@ static void dc_training_set_settings( const unsigned char *in, int len )
 		/* Recordings with no fight-rule flag used the match limit. */
 		tw->limit_counter_tags = !( in[1] & 4 ) || ( in[1] & 2 ) ;
 		tw->delay_hyper_free = ( Sint8 )in[n ++] ;
+		if( Sys->home_mode == HOME_TRAINING ) training_saved_keep() ;	/* the training start after a canonical boot runs on them */
 	}
 	if( Sys->home_mode == HOME_TRAINING ){
 		/* training's own rules over what sys_set_load put there, as the menu's training start sets them after it
@@ -1524,6 +1527,12 @@ static int dc_training_jukebox( int song, int play )
 	return training_jukebox_host( song, play && tr_fight_or_held() ) ;
 }
 
+/* ABI 11: the training settings saved in mvc2.cfg, for the next training start (training_saved_set in pl_sw.c) */
+static void dc_training_set_saved( const signed char *values )
+{
+	training_saved_set( ( const Sint8 * )values ) ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -1545,6 +1554,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_fight_rules,
 	dc_training_menu_native,
 	dc_training_jukebox,
+	dc_training_set_saved,
 } ;
 #endif
 #endif

@@ -1382,6 +1382,7 @@ void pl_sw_config_sub2( int side )
 #include "mvc2_match_api.h"
 #include "vs_menu.h"
 #include "fighter.h"
+extern void training_saved_set( const Sint8 *v ) ;	/* pl_sw.c */
 
 extern void entry_init( PLAYER_WORK *pl_w ) ;
 extern void bright_init( void ) ;
@@ -1411,6 +1412,7 @@ static void dc_match_reset_common( Uint32 seed )
 		button_cfg[1][i] = ( Uint16 )i ;
 	}
 	sys_set_load() ;
+	training_saved_set( NULL ) ;	/* a canonical boot starts from the game's defaults, not mvc2.cfg's */
 	training_init() ;
 	rnd_set( seed ) ;
 	nlRandomSeed( ( int )( seed ? seed : 1u ) ) ;

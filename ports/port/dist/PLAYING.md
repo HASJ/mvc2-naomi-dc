@@ -325,6 +325,14 @@ while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
   song, looped, at once and in every fight after it, through resets and character changes and in the next training
   session. The pick is kept in `mvc2.cfg` as `tr_jukebox` (`stage`, or the stage's number from 0). The stages have
   no names in the game's data, so they are numbered as the arcade's route is. `SET TO DEFAULT` puts it back on `STAGE`.
+**Your training settings are kept.** Everything you set for training comes back the next time you train, except the
+character states (`CHARACTERS`): the displays and the movelist (open or shut), the fight rules (`GAUGE`,
+`LIMITLESS C-TAGS`), the scripted dummy, the recordings' play options, and the game's own training pages (the
+dummy's stance, guard, air recovery and partner change, and the settings page's damage display, difficulty, damage,
+speed and delayed hyper combos). Not the dummy mode (dummy, computer, second player). They are saved in `mvc2.cfg`
+as you change them, from F1 or from the game's menu alike, and every `SET TO DEFAULT` row puts its settings back.
+Replays and recorded sessions keep their own settings, so a change here never alters one that is already played.
+
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
   authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`
   (`OFF`, `INSTANT`, `LATE`, `RANDOM`), `AIR TECH` (`OFF`, `FORWARD`, `BACK`, `RANDOM`), `GROUND TECH` (`OFF`, `ROLL`,

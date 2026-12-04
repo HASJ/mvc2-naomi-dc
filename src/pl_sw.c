@@ -914,6 +914,46 @@ static void btn_config_move( PAUSE_WORK *w )
 	}
 }
 
+#ifdef HOST_PORT
+/* the host's saved training settings (mvc2.cfg, patch ABI 11 set_saved), the order of MVC2_TR_SAVED_*: a training start
+   (and only that) begins from them; a canonical boot clears them */
+static Sint8 training_saved[11] ;
+static int training_saved_ok = 0 ;
+
+void training_saved_set( const Sint8 *v )
+{
+	int i ;
+
+	training_saved_ok = v != NULL ;
+	for( i = 0 ; v != NULL && i < 11 ; i ++ ) training_saved[i] = v[i] ;
+}
+
+/* a settings carry (a canonical boot's, a session's) taken in training: the training start that follows it, which would
+   reset them, runs on them again, so a session and its re-simulation start from the same rules */
+void training_saved_keep( void )
+{
+	TRAINING_WORK *tw = &training_work ;
+
+	training_saved[0] = tw->stance ;
+	training_saved[1] = tw->dummy_guard ;
+	training_saved[2] = tw->dummy_air_recover ;
+	training_saved[3] = tw->dummy_change ;
+	training_saved[4] = tw->damage_disp ;
+	training_saved[5] = tw->renda_level ;
+	training_saved[6] = tw->damage_level ;
+	training_saved[7] = tw->game_speed ;
+	training_saved[8] = tw->delay_hyper_free ;
+	training_saved[9] = tw->auto_gauge ;
+	training_saved[10] = !tw->limit_counter_tags ;
+	training_saved_ok = 1 ;
+}
+
+static Sint8 training_saved_pick( int i, int max )
+{
+	return training_saved[i] < 0 || training_saved[i] >= max ? 0 : training_saved[i] ;
+}
+#endif
+
 /*==============================================================*/
 /*			The training menu's settings to the game's rules	*/
 /*==============================================================*/
@@ -960,6 +1000,22 @@ void training_init( void )
 	training_rule_set( tw ) ;
 	Sys->no_ko_flag = 0 ;
 	if( Sys->home_mode != HOME_TRAINING ) return ;
+#ifdef HOST_PORT
+	if( training_saved_ok ){
+		tw->stance = training_saved_pick( 0, 3 ) ;
+		tw->dummy_guard = training_saved_pick( 1, 3 ) ;
+		tw->dummy_air_recover = training_saved_pick( 2, 2 ) ;
+		tw->dummy_change = training_saved_pick( 3, 2 ) ;
+		tw->damage_disp = training_saved_pick( 4, 2 ) ;
+		tw->renda_level = training_saved[5] >= 0 && training_saved[5] < 8 ? training_saved[5] : 1 ;
+		tw->damage_level = training_saved[6] >= 0 && training_saved[6] < 4 ? training_saved[6] : 1 ;
+		tw->game_speed = training_saved[7] >= 0 && training_saved[7] < 3 ? training_saved[7] : 1 ;
+		tw->delay_hyper_free = training_saved_pick( 8, 2 ) ;
+		tw->auto_gauge = training_saved_pick( 9, 3 ) ;
+		tw->limit_counter_tags = training_saved[10] == 0 ;
+		training_rule_set( tw ) ;
+	}
+#endif
 	Sys->no_ko_flag = 1 ;
 	tw->side = Sys->entry_side ;
 }

@@ -147,8 +147,10 @@ void training_dummy_init(void);
 void training_dummy_shutdown(void);
 void training_dummy_set_defaults(void);
 void training_dummy_set_persist(int on);
-/* settings persist to mvc2.cfg only when asked to and never in a headless run (tdummy_persist && !host_is_headless()) */
+/* the training settings are saved to mvc2.cfg and loaded from it only when asked to (training_dummy_set_persist): a
+   normal run, and a test run that sets MVC2_TRAINING_PERSIST */
 int  training_dummy_persist_enabled(void);
+void training_fight_stored(int* gauge, int* limitless);
 
 /* Reset transient multi-frame dummy sequences & edge detectors.
    leaving_fight!=0 also disables dummy bypass cleanly when exiting MVC2_TRAINING_FIGHT. */

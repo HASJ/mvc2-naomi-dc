@@ -12,6 +12,7 @@
 #include "training_movelist.h"
 #include "training_dummy.h"
 #include "training_jukebox.h"
+#include "training_persist.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
 #include "menu_sdl.h"
@@ -191,6 +192,7 @@ static int begin_reset(int place, int hold_source, int player) {
 
 void training_note_state(int state) {
     if (tr_state == MVC2_TRAINING_OFF && state != MVC2_TRAINING_OFF) {
+        training_movelist_session_start();
         tr_last_place = MVC2_TRAINING_PLACE_CENTER;
         tr_hold_source = TR_HOLD_NONE;
         tr_hold_ticks = 0;
@@ -286,6 +288,7 @@ void training_tick(void) {
     if (api != NULL && !netplay_session_active() && !replay_session_is_active()) {
         state = api->state();
     }
+    training_persist_tick(state);
     if (state != MVC2_TRAINING_OFF) {
         training_fight_sync(tr_state == MVC2_TRAINING_OFF);
         if (tr_state == MVC2_TRAINING_OFF) {

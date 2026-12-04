@@ -411,6 +411,12 @@ int training_fight_limitless(void) {
     return rules < 0 ? td_fight_limitless != 0 : (rules & 4) != 0;
 }
 
+/* what mvc2.cfg and the menus last set, not what a game just started from its defaults runs on (set_saved hands it over) */
+void training_fight_stored(int* gauge, int* limitless) {
+    *gauge = td_fight_gauge < 0 ? TR_GAUGE_NORMAL : td_fight_gauge;
+    *limitless = td_fight_limitless != 0;
+}
+
 static void store_fight_gauge(int mode) {
     td_fight_gauge = mode;
     if (training_dummy_persist_enabled()) {
@@ -466,7 +472,7 @@ void training_dummy_init(void) {
         return;
     }
     training_dummy_set_defaults();
-    if (!host_is_headless()) {
+    if (training_dummy_persist_enabled()) {
         const char* gauge = config_get("training_gauge");
         const char* limitless = config_get("training_limitless_ctags");
         for (i = 0; gauge != NULL && i < TR_GAUGE_COUNT; i++) {
@@ -501,7 +507,7 @@ void training_dummy_shutdown(void) {
 }
 
 int training_dummy_persist_enabled(void) {
-    return tdummy_persist && !host_is_headless();
+    return tdummy_persist;
 }
 
 void training_dummy_reset_runtime(int leaving_fight) {

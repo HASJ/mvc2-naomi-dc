@@ -177,6 +177,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   `boxes`, `meter`, `inputs`, `readouts`, `drec`, `dplay`, `dslot-`, `dslot+`, `dguard`, `dstop`, `dclear`, `dtrig`,
   `dmode`, `dtiming`, plus headless menu/state actions `menu0`, `dsub0`..`dsub2`, `menuclose`, `dcs_<side>_<kind>_<a>`)
   at display tick `tick`;
+- `MVC2_TRAINING_PERSIST=1` makes a test run save the training settings to `mvc2.cfg` and load them from it, as a
+  normal run does (a test run leaves them alone otherwise, so the self-tests start from the same defaults);
 - `MVC2_DISPLAYS=all` or a comma-separated list (`boxes`, `meter`, `inputs`, `readouts`) enables training displays
   for a headless/test run (ignoring `mvc2.cfg`); `--display-check` runs the headless self-test for hitboxes, frame
   meter, input display, readouts, toggles, and `--replay` overlay rendering; `--movelist-check` runs the headless
@@ -263,7 +265,9 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   stop there, and times count from it; a session that never reaches the fight is not kept. Going back to the
   character select after the fight saves the session, and the next fight is recorded as a new one. The options with
   the button config, and the training menu's settings, are carried through each session's canonical boot and kept in
-  its file.
+  its file. A session always runs on the settings in its own file: the saved training settings (below) go into
+  that file when the session starts, a canonical boot clears the ones the game holds (patch ABI 11 `set_saved`), and a
+  playback or re-simulation never reads `mvc2.cfg` for them.
   The keys are `MVC2_PLAY_KEYS=tick:name,...` in a test run (`pause`, `step`, `back`, `slower`, `faster`, `normal`,
   `up`, `down`, `enter`, `prev`, `next`, `take1`, `take2`, `takereset`, `copy`, `train`, `boxes`, `meter`, `inputs`,
   `readouts`);
@@ -463,6 +467,31 @@ has no in-game key. In training the pause leaves the music playing (`pause_music
 `adx_pause` when `Sys->home_mode` is `HOME_TRAINING`; the other modes hold it), so the jukebox row's song is heard
 while the menu is open. The character states are read and set while the game is paused too (`tr_fight_or_held` in
 `src/dc/training_api.c`), on both menus.
+
+**Saved training settings.** Every training setting except the character states (`CHARACTERS`) is written to
+`mvc2.cfg` when it changes, from either menu, and comes back when a training session starts:
+
+- the displays: `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`, and `tr_disp_movelist` (the
+  movelist is left open or shut; the first live fight of a training session opens it again if it was open, and Esc
+  or Ctrl+5 shuts it and saves that);
+- the fight rules: `training_gauge` (`normal`/`refill`/`infinite`, which is the native `AUTO GAUGE` row) and
+  `training_limitless_ctags`;
+- the scripted dummy: `td_guard`, `td_pushblock`, `td_air_tech`, `td_ground_tech`, `td_incoming`, `td_vcounter`,
+  `td_counter_tag`, `td_ct_partner`, `td_ct_hit`, `td_ct_delay`, `td_assist_slot`, `td_assist_type`,
+  `td_assist_trig`; and the recordings' play options `td_rec_slot`, `td_rec_mode`, `td_rec_timing`,
+  `td_rec_trigger` and `td_rec_weights`;
+- the game's own pause pages, in `port/training/training_persist.c` (the host reads `training_work` through
+  `get_settings` and writes each change): `tr_stance`, `tr_dummy_guard`, `tr_air_recover`, `tr_dummy_change` (the
+  dummy's sub-menu), `tr_damage_disp`, `tr_renda_level`, `tr_damage_level`, `tr_game_speed`, `tr_delay_hyper_free`
+  (the settings page; its numbers are the row's choices counted from 0). Not `DUMMY MODE` (dummy, computer, second
+  player), which also decides who plays the other side and restarts the fight.
+
+The game starts a training session from them through ABI 11's `set_saved` (`training_init` in `src/pl_sw.c`, training
+mode only: versus and netplay never read them, and training is off in netplay). The `SET TO DEFAULT` rows (F1 and
+the game's pages) put the saved values back too. A canonical boot clears what the game holds, so a replay and a
+session recording start from the game's defaults plus the settings carried in the file: the carry is filled from the
+saved settings when a live session starts (`training_persist_carry`), and `set_settings` keeps the carried values for
+the training start that follows the boot. A test run keeps its own settings unless `MVC2_TRAINING_PERSIST=1`.
 
 ## Movelists (Ctrl+5 / Ctrl+M, or `F1 -> TRAINING DISPLAYS >` -> `MOVELIST`)
 

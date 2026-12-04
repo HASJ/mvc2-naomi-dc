@@ -201,9 +201,26 @@ typedef struct MVC2_TRAINING_API {
        training's fights; a negative one only reads it. With play, the song starts at once (when a training fight is
        up, the pause included; else it is heard from the next fight). Returns the pick, or -1 outside training. */
     int (*jukebox)(int song, int play);
+    /* ABI 11: the training settings saved in mvc2.cfg. The game starts a training session from them instead of its
+       defaults: the MVC2_TR_SAVED_COUNT values in the order of MVC2_TR_SAVED_* (not the dummy mode, which also sets
+       who plays the other side and restarts the fight). NULL, and a canonical boot (dc_match_reset_common), clear
+       them: a replay or a session recording starts from the game's defaults and its own carried settings, never from
+       mvc2.cfg. Only a training start reads them (not versus, not netplay). The host sends them again each frame,
+       while no replay or netplay session is on. */
+    void (*set_saved)(const signed char* values);
 } MVC2_TRAINING_API;
 
 enum { MVC2_TR_JUKEBOX_SONGS = 10 };
+
+/* the order of set_saved's values; the first nine are the mvc2.cfg keys tr_<name> */
+enum {
+    MVC2_TR_SAVED_STANCE, MVC2_TR_SAVED_DUMMY_GUARD, MVC2_TR_SAVED_AIR_RECOVER,
+    MVC2_TR_SAVED_DUMMY_CHANGE, MVC2_TR_SAVED_DAMAGE_DISP, MVC2_TR_SAVED_RENDA_LEVEL, MVC2_TR_SAVED_DAMAGE_LEVEL,
+    MVC2_TR_SAVED_GAME_SPEED, MVC2_TR_SAVED_DELAY_HYPER_FREE,
+    MVC2_TR_SAVED_AUTO_GAUGE,           /* 0 normal, 1 refill, 2 infinite (training_gauge) */
+    MVC2_TR_SAVED_LIMITLESS,            /* 1 limitless counter-tags (training_limitless_ctags) */
+    MVC2_TR_SAVED_COUNT
+};
 
 enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };
 

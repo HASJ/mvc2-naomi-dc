@@ -21,6 +21,10 @@ void training_displays_init(void);
 void training_displays_set_persist(int on);
 void training_displays_reset(void);
 
+/* the movelist overlay's own key (tr_disp_movelist): whether the player left it open; the overlay is in training_movelist.c */
+int  training_displays_saved_movelist(void);
+void training_displays_save_movelist(int on);
+
 int  training_displays_get(TD_FLAG which);
 void training_displays_set(TD_FLAG which, int on);
 void training_displays_toggle(TD_FLAG which);
