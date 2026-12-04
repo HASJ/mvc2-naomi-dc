@@ -465,6 +465,10 @@ static void test_07_super_hop_tables_are_read_in_pl_sub_and_the_stop_is_clamped(
     CHECK(search("#define\\s+HOP_STOP_MAX\\s+0x3F", 0, sub));
     CHECK_INT_EQ(get(&p, "hop_stop")->lo, 1);
     CHECK_INT_EQ(get(&p, "hop_stop")->hi, 63);
+    CHECK(get(&p, "hop_on")->read_at.n && site_file_is(get(&p, "hop_on")->read_at.v[0], "src/pl_sub.c"));
+    CHECK_INT_EQ(get(&p, "hop_on")->value, 1);
+    CHECK_INT_EQ(get(&p, "hop_on")->lo, 0);
+    CHECK_INT_EQ(get(&p, "hop_on")->hi, 1);
     free(sub);
     free(path);
     char_props_free(&p);
@@ -639,6 +643,7 @@ static void test_12_refusals_write_nothing(void)
         src_patch_err_free(&E);
     }
     REFUSED(char_props_set_property(tmp, 0x00, "hop_min", CHAR_PROPS_INT(-1), &W, &E));
+    REFUSED(char_props_set_property(tmp, 0x00, "hop_on", CHAR_PROPS_INT(2), &W, &E));
     REFUSED(char_props_set_property(tmp, 0x00, "hopctrl_fwd_back", CHAR_PROPS_INT(40000), &W, &E));
     REFUSED(char_props_set_property(tmp, 0x00, "hoplim_up_max", CHAR_PROPS_FLOAT(1.5), &W, &E));
     REFUSED(char_props_set_property(tmp, 0x3B, "hoplim_min", CHAR_PROPS_INT(-1), &W, &E)); /* no 60th character */

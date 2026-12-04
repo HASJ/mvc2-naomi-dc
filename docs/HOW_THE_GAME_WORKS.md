@@ -472,6 +472,10 @@ walk. Two of the rules behind them:
   jump or wall jump, a hit taken, a tag-in) and on the fighter's first frame on the ground. A launcher doesn't lock it:
   it hits from the ground, before `sjump_flag` is set. `MVC2_HOP_TRACE` also logs `down`, `hit` (the fighter's
   `hit_flag`), `dx` and `ey` (the opponent's distance and height) for these tests.
+  Super Hop can be turned off per character: `hop_on_tbl[pl_type]` (`src/chrmove.c`, 1 for everyone today) is checked
+  first in `pl_hop_ck`, and a 0 returns before any state changes, so that character's super jump with down held stays
+  a plain super jump (no stop, no cooldown, no `hop_active`, so the super jump's steering). The move editor's
+  Character tab sets it (the `hop_on` field of `tools/c/lib/char_props.c`, "Allowed (1) or off (0)").
 - **Dash momentum (mod).** A forward dash (`N_DASH`) cancelled by pulling down (`pl_crouch_now_ck` in `act_dash`,
   `src/pl_main.c`) goes into the crouch as before, with the same frames and the same actions open. What changes is the
   speed. The crouch's set-up, `act_crouch` in `src/pl_act.c`, calls `pl_dash_slide_set`, which reads the stick on the

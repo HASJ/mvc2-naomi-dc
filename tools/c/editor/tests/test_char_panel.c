@@ -387,20 +387,23 @@ static void test_super_hop_fields_stage_edits_and_refuse_out_of_range_values(voi
     OPEN(0x00);
     CHECK_STR_EQ(value_of(app, "hop_min"), "7168");
     CHECK_STR_EQ(value_of(app, "hop_stop"), "5");
+    CHECK_STR_EQ(value_of(app, "hop_on"), "1");
     const AppCharField *hop = field(app, "hop_min");
     CHECK(hop && hop->equiv);
     if (hop && hop->equiv) CHECK(strstr(R(hop->equiv, "cget", "-text"), "28") != NULL); /* 7168 / 256 dots */
     type_value(app, "hop_stop", "12");
     type_value(app, "hop_min", "5120");
-    CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    type_value(app, "hop_on", "0");
+    CHECK_INT_EQ(app->src_stage->ops.n, 3);
     check_prop_op(app, 0, "hop_stop", false, 12);
     check_prop_op(app, 1, "hop_min", false, 5120);
-    static const char *const bad[][2] = {{"hop_stop", "0"}, {"hop_stop", "64"}, {"hop_min", "-1"}};
-    for (size_t i = 0; i < 3; i++) {
+    check_prop_op(app, 2, "hop_on", false, 0);
+    static const char *const bad[][2] = {{"hop_stop", "0"}, {"hop_stop", "64"}, {"hop_min", "-1"}, {"hop_on", "2"}};
+    for (size_t i = 0; i < 4; i++) {
         type_value(app, bad[i][0], bad[i][1]);
         CHECK(is_invalid(app, bad[i][0]));
     }
-    CHECK_INT_EQ(app->src_stage->ops.n, 2);
+    CHECK_INT_EQ(app->src_stage->ops.n, 3);
     app_test_shared_end();
 }
 
@@ -413,6 +416,7 @@ static void test_super_hop_steering_and_limits_show_values_and_support_undo(void
     static const char *const sticks[] = {"fwd", "back"}, *const directions[] = {"neutral", "fwd", "back"};
     static const char *const speeds[] = {"hoplim", "hoplim_up"}, *const bounds[] = {"min", "max"};
     StrList ids = {0};
+    strlist_push(&ids, "hop_on");
     strlist_push(&ids, "hop_min");
     strlist_push(&ids, "hop_stop");
     char ident[48];
@@ -426,7 +430,7 @@ static void test_super_hop_steering_and_limits_show_values_and_support_undo(void
             snprintf(ident, sizeof ident, "%s_%s", speeds[s], bounds[b]);
             strlist_push(&ids, ident);
         }
-    for (size_t i = 2; i < ids.n; i++) {
+    for (size_t i = 3; i < ids.n; i++) {
         const AppCharField *f = field(app, ids.v[i]);
         const CharProp *prop = char_props_get(&cp, ids.v[i]);
         CHECK(f != NULL && prop != NULL);

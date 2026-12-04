@@ -442,6 +442,15 @@ Uint8 hop_stop_tbl[59] = {
 	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
 	5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
 } ;
+/* Super Hop: whether the character may hop (pl_hop_ck in pl_sub.c): 1 it may, 0 it may not, and its super jump stays a plain
+   super jump with down held (no stop, no cooldown, no hop steering). The move editor sets it per character. Today every
+   character has 1. */
+Uint8 hop_on_tbl[59] = {
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+} ;
 /* Super Hop steering (pl_hop_steer_ck in pl_sub.c): a hop, from the frame its stop starts until the fighter lands or a new jump starts,
    steers with these three tables instead of the super jump's. Each is today a copy of its super jump twin; the layout is the twin's. */
 Sint16 hop_ctrl_tbl[59][3][2] = {

@@ -681,32 +681,34 @@ static void g_super_hop(App *app, const CharProps *cp, int arg)
 {
     (void)arg;
     const char *f = char_group(app, "Super Hop", false);
-    prop_label(app, f, "Lowest stop height", by(cp, "hop_min"), 0, 0, NULL, 1);
-    char_spin(app, f, by(cp, "hop_min"), 0, 1, 3);
-    prop_label(app, f, "Frames to stop the rise", by(cp, "hop_stop"), 1, 0, NULL, 1);
-    char_spin(app, f, by(cp, "hop_stop"), 1, 1, 3);
+    prop_label(app, f, "Allowed (1) or off (0)", by(cp, "hop_on"), 0, 0, NULL, 1);
+    char_spin(app, f, by(cp, "hop_on"), 0, 1, 3);
+    prop_label(app, f, "Lowest stop height", by(cp, "hop_min"), 1, 0, NULL, 1);
+    char_spin(app, f, by(cp, "hop_min"), 1, 1, 3);
+    prop_label(app, f, "Frames to stop the rise", by(cp, "hop_stop"), 2, 0, NULL, 1);
+    char_spin(app, f, by(cp, "hop_stop"), 2, 1, 3);
     for (int i = 0; i < 3; i++) {
         char title[24];
         snprintf(title, sizeof title, "%s jump", dirs[i].name);
-        muted(app, f, title, "char_hint", 2, 1 + i, 1);
+        muted(app, f, title, "char_hint", 3, 1 + i, 1);
     }
     static const Named sticks[2] = {{"fwd", "Hold forward"}, {"back", "Hold back"}};
     for (int s = 0; s < 2; s++) {
-        prop_label(app, f, sticks[s].name, byf(cp, "hopctrl_neutral_%s", sticks[s].id), 3 + s, 0, NULL, 1);
+        prop_label(app, f, sticks[s].name, byf(cp, "hopctrl_neutral_%s", sticks[s].id), 4 + s, 0, NULL, 1);
         for (int i = 0; i < 3; i++)
-            char_spin(app, f, byf(cp, "hopctrl_%s_%s", dirs[i].id, sticks[s].id), 3 + s, 1 + i, 0);
+            char_spin(app, f, byf(cp, "hopctrl_%s_%s", dirs[i].id, sticks[s].id), 4 + s, 1 + i, 0);
     }
-    muted(app, f, "Sideways speed limits", "char_hint", 5, 0, 1);
-    prop_label(app, f, "Toward", by(cp, "hoplim_min"), 5, 1, "Muted.TLabel", 1);
-    prop_label(app, f, "Away", by(cp, "hoplim_max"), 5, 2, "Muted.TLabel", 1);
+    muted(app, f, "Sideways speed limits", "char_hint", 6, 0, 1);
+    prop_label(app, f, "Toward", by(cp, "hoplim_min"), 6, 1, "Muted.TLabel", 1);
+    prop_label(app, f, "Away", by(cp, "hoplim_max"), 6, 2, "Muted.TLabel", 1);
     static const Named speeds[2] = {{"hoplim", "Normal"}, {"hoplim_up", "Sped up"}};
     for (int s = 0; s < 2; s++) {
-        prop_label(app, f, speeds[s].name, byf(cp, "%s_min", speeds[s].id), 6 + s, 0, NULL, 1);
-        char_spin(app, f, byf(cp, "%s_min", speeds[s].id), 6 + s, 1, 0);
-        char_spin(app, f, byf(cp, "%s_max", speeds[s].id), 6 + s, 2, 0);
+        prop_label(app, f, speeds[s].name, byf(cp, "%s_min", speeds[s].id), 7 + s, 0, NULL, 1);
+        char_spin(app, f, byf(cp, "%s_min", speeds[s].id), 7 + s, 1, 0);
+        char_spin(app, f, byf(cp, "%s_max", speeds[s].id), 7 + s, 2, 0);
     }
     const char *note = muted(app, f, "Steering is added each frame; limits are speeds. Hover a field for units and "
-                                     "details.", "char_hint", 8, 0, 4);
+                                     "details.", "char_hint", 9, 0, 4);
     if (!fp_out) TKC(app->tk, note, "configure", "-wraplength", "400");
 }
 

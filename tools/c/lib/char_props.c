@@ -476,7 +476,7 @@ typedef struct {
     int64_t lo, hi;
 } CpSpec;
 
-#define N_SPECS 25
+#define N_SPECS 26
 static CpSpec cp_specs[N_SPECS];
 static int cp_n_specs;
 
@@ -646,6 +646,15 @@ static void cp_build_specs(void)
     s->has_lo = s->has_hi = true;
     s->lo = 1;
     s->hi = 63;
+    s = spec("hop_on", "Super Hop", "hop_on_tbl", 1, "Uint8", "1 allowed, 0 off", false, 0, "",
+             "Whether the character may Super Hop at all (pl_hop_ck). 1 lets it hop as above; 0 turns the hop off, so "
+             "its super jump with down held stays a plain super jump: no stop, no cooldown, and the super jump's own "
+             "steering. Every character starts with 1.");
+    field(s, util_xstrdup("v"), util_xstrdup("Super Hop: allowed (1) or off (0)"));
+    reads(s, "src/pl_sub.c", util_xstrdup("hop_on_tbl\\[pl_w->pl_type\\]"));
+    s->has_lo = s->has_hi = true;
+    s->lo = 0;
+    s->hi = 1;
     s = spec("hopctrl", "Super Hop", "hop_ctrl_tbl", 6, "Sint16", "1/256 dot per frame, added each frame", true, X256,
              "dots per frame\xc2\xb2",
              "Steering a Super Hop (pl_sjump_ctrl): laid out like the super jump's (sjctrl) and used in its place from "

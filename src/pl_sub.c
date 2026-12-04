@@ -82,6 +82,7 @@ extern Sint16 sjump_ctrl_tbl[][3][2];	/* steering a super jump, by direction and
 extern Sint16 sjump_fall_tbl[];	/* the fall from the top of a super jump */
 extern Sint16 hop_min_rise_tbl[];	/* Super Hop: the lowest a hop can stop, in 1/256 dot */
 extern Uint8 hop_stop_tbl[];	/* Super Hop: the frames its rise takes to stop */
+extern Uint8 hop_on_tbl[];	/* Super Hop: 1 the character may hop, 0 it may not */
 extern Sint16 hop_ctrl_tbl[][3][2];	/* Super Hop: steering a hop, laid out like sjump_ctrl_tbl */
 extern Sint16 hop_limit_tbl[];	/* Super Hop: the sideways speed limits of a hop, like sjump_limit_tbl */
 extern Sint16 hop_limit_up_tbl[];	/* and sped up */
@@ -946,7 +947,8 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 /*			downward, so the fall and air actions				*/
 /*			stay as they were. A jump that follows a super		*/
 /*			jump (an air jump, a wall jump) keeps sjump_flag	*/
-/*			and can stop too; a normal jump can't				*/
+/*			and can stop too; a normal jump can't. A			*/
+/*			character whose hop_on_tbl entry is 0 never hops	*/
 /****************************************************************/
 #define HOP_PENDING		0x80
 #define HOP_STOP_MAX	0x3F	/* hop_stop_tbl's top: 0x40 and 0x80 mean the lock and the wait in hop_stop_cnt */
@@ -1003,6 +1005,7 @@ void pl_hop_cool_ck( PLAYER_WORK *pl_w )
 
 void pl_hop_ck( PLAYER_WORK *pl_w )
 {
+	if( !hop_on_tbl[pl_w->pl_type] ) return ;	/* Super Hop turned off for this character: a plain super jump */
 	if( !pl_w->sjump_flag || pl_w->cpu_flag || pl_w->hop_stop_cnt == HOP_LOCK ) return ;
 	if( !( pl_w->spd.y > 0.0f ) ){
 		pl_w->hop_stop_cnt = 0 ;

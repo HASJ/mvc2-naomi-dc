@@ -220,6 +220,9 @@ from trying the characters in training mode):
 - [x] Super Hop
   - The Move Editor's Character tab edits each character's minimum stop height, frames to stop the rise, steering,
     and sideways speed limits. The steering and limits default to that character's super jump values.
+  - [x] Super Hop can be turned off per character in the Move Editor's Character tab ("Allowed (1) or off (0)", beside
+    the minimum stop height): with 0 the character's super jump with down held stays a plain super jump. Every
+    character starts with it on.
 
 # v0.6: Training mode modernization and movelists
 
@@ -340,7 +343,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
 - [x] Move editor (`tools/move_editor/`): [layout spec](superpowers/specs/2026-11-22-move-editor-layout.md)
   - [x] Layout C: every animation in the browser, each move one entry with all of its states (one strip since 2026-12-01), a searchable move tree, hover help on every control, light and dark themes, and the V14 polish
   - [x] Keyboard control, parts 1 and 2
-  - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (minimum stop height, frames to stop the rise, steering)
+  - [x] Character workspace: each character's movement (air jumps, air dashes) and Super Hop (on or off, minimum stop height, frames to stop the rise, steering)
   - [x] Per-move normal-into-normal cancel rules, read and staged in the Gauge, Cancels & Other tab
   - [x] A plain normal's timing follows the animation the character's code plays (2026-11-23)
   - [x] Done 2026-11-23:
