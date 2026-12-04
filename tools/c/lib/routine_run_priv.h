@@ -189,6 +189,8 @@ typedef struct RrTail {
 void rr_tail_begin(RrMachine *m, RrTail *t);
 void rr_tail_frame(RrMachine *m, RrTail *t, int32_t k);
 void rr_tail_end(RrMachine *m, RrTail *t);
+/* The row pl_char_move goes on to from row cur of the flat rows (an END row's loop target, else the next), -1 for none. */
+int64_t rr_tail_next_row(const FdPlDatCharData *d, int64_t cur);
 /* The fighter fields the tail gives values: name i, or NULL past the last. */
 const char *rr_tail_name(const RrTail *t, size_t i);
 const char *rr_tail_why(const RrTail *t, const char *name, int32_t k);

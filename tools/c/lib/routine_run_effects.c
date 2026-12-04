@@ -2165,6 +2165,102 @@ RrStatus rrx_still_rival_hit_stop(const RrMachine *m, CalcVal *out)
                       (long long)since);
 }
 
+/* pls1c_05_box_ck (src/pls1c_05.c:405-425) for one frame row of the fighter: the row's catch box in the fighter's
+ * hit_box_tbl (hit_box_tbl[frame_box->catch_box], :407; frame_box is the row's frame_box_no, src/pl_char.c:108,128),
+ * measured from the fighter's pos and disp_dir against the item's pos, in the game's own float steps. -1 when the row
+ * or its box is outside the data. */
+static int item_catch_row(const FdPlDatCharData *d, int64_t row, float ix, float iy, float px, float py, int64_t dir)
+{
+    int64_t fb, cb;
+    const HitBox *h;
+    float bx, by, x, y, bw;
+    if (row < 0 || (size_t)row >= d->rows.n || (fb = d->rows.v[row].box) < 0 || (size_t)fb >= d->frame_boxes.n) return -1;
+    cb = d->frame_boxes.v[fb].catch_box & 0xffff; /* Uint16, include/pl_data.h:105 */
+    if ((size_t)cb >= d->hit_boxes.n) return -1;
+    h = &d->hit_boxes.v[cb];
+    bx = (float)routine_run_wrap(h->x, 16, true) * 1.6666666f; /* DOT_X, include/player.h:53; HIT_BOX is Sint16 */
+    x = ix;
+    if (dir) bx = -bx;
+    bx += px;
+    x -= bx;
+    if (x < 0.0f) x = -x;
+    bw = (float)routine_run_wrap(h->w, 16, true) * 1.6666666f;
+    if (bw == 0.0f || !(bw > x)) return 0;
+    y = iy;
+    by = (float)routine_run_wrap(h->y, 16, true) * 2.142857f; /* DOT_Y, include/player.h:54 */
+    by = -by + py;
+    y -= by;
+    if (y < 0.0f) y = -y;
+    if ((float)routine_run_wrap(h->h, 16, true) * 2.142857f != 0.0f && (float)routine_run_wrap(h->h, 16, true) * 2.142857f > y)
+        return 1;
+    return 0;
+}
+
+/* pls1c_05_box_ck( ew, pl_w ) (src/pls1c_05.c:405-425), asked by the item of Mega Man's and Roll's Special Weapon
+ * Change (pls1c_05_hit_ck, :376-400): is the item inside the catch box of pl_w's current animation frame? The run
+ * holds no HIT_BOX pointer, so the answer comes from the character's data (frame rows, frame boxes, hit boxes of
+ * PLxx_DAT.BIN, the readers of frame_data). pl_w must be the fighter: the still opponent's half of hit_ck runs only for
+ * a Mega Man or a Roll (:389), and the preview's opponent is Ryu (still_rival).
+ * During the move the fighter's frame is the row the run steps (RrWork.cur). After the move's end call the fighter is
+ * not stepped: routine_run_tail.c gives its pose (char_no) frame by frame, set by the pl_char_set of the action the
+ * end call or the frames after it start (src/pl_act.c:1314-1345,1425-1433, src/pl_char.c:116-131), and from then on
+ * only pl_char_move steps it (src/pl_char.c:97-111): the fighter is on one of the rows pl_char_set and pl_char_move
+ * reach from the pose's first row (each one's loop, CG_END's loop_ofs). When every one of those rows gives the same
+ * answer, that is the check's answer; when they differ, the frame would have to be counted and the item is lost.
+ * What would make it false: a pose the tail gives that the game sets by another way than pl_char_set (the tail models
+ * none), or a speed-up (two pl_char_move a frame, still on the same rows). */
+RrStatus rrx_item_catch_ck(RrMachine *m, RrWork *ew, RrWork *pl, CalcVal *out)
+{
+    const FdPlDatCharData *d = m->data;
+    RrWork *f = m->fighter;
+    CalcVal ix = rrf_fget(m, ew, "pos.x"), iy = rrf_fget(m, ew, "pos.y"), px, py, dir;
+    int64_t row = -1;
+    int ans = -1;
+    *out = calc_none();
+    if (pl != f) return rr_unknown("pls1c_05_box_ck: the catch box of a work other than the fighter");
+    px = rrf_fget(m, f, "pos.x");
+    py = rrf_fget(m, f, "pos.y");
+    dir = routine_run_work_get(f, calc_sym("disp_dir"));
+    if (ix.kind != CV_F32 || iy.kind != CV_F32 || px.kind != CV_F32 || py.kind != CV_F32 || !isfinite(ix.u.f) ||
+        !isfinite(iy.u.f) || !isfinite(px.u.f) || !isfinite(py.u.f))
+        return rr_unknown("pls1c_05_box_ck: the item's or the fighter's pos is not held");
+    if (dir.kind != CV_INT || (dir.u.i != 0 && dir.u.i != 1) || calc_set_has(f->poisoned, calc_sym("disp_dir")))
+        return rr_unknown("pls1c_05_box_ck: the fighter's disp_dir is not held");
+    if (!m->fx || !m->fx->tail) {
+        if ((ans = item_catch_row(d, f->cur, ix.u.f, iy.u.f, px.u.f, py.u.f, dir.u.i)) < 0)
+            return rr_unknown("pls1c_05_box_ck: the fighter's frame is not held");
+    } else {
+        CalcVal w = routine_run_work_get(f, calc_sym("char_no.w"));
+        int n = 0;
+        if (w.kind != CV_INT || calc_set_has(f->poisoned, calc_sym("char_no.w")) ||
+            !frame_data_map_get(&d->start, frame_data_ga_key((w.u.i >> 8) & 255, w.u.i & 255), &row) || row < 0 ||
+            row >= (int64_t)d->rows.n)
+            return rr_unknown("pls1c_05_box_ck: the fighter's pose after the end call is not held");
+        /* pl_char_set's skip of the rows with cg_ctr 0, then each row pl_char_move goes on to, until one repeats */
+        int64_t seen[256];
+        size_t n_seen = 0;
+        for (;;) {
+            bool again = false;
+            while (row >= 0 && !(d->rows.v[row].ctr & 255) && ++n < 512) row = rr_tail_next_row(d, row);
+            if (row < 0 || n >= 512) return rr_unknown("pls1c_05_box_ck: the fighter's pose runs outside the data");
+            for (size_t i = 0; i < n_seen && !again; i++) again = seen[i] == row;
+            if (again) break;
+            if (n_seen == sizeof seen / sizeof seen[0])
+                return rr_unknown("pls1c_05_box_ck: the fighter's pose has too many frames");
+            seen[n_seen++] = row;
+            int a = item_catch_row(d, row, ix.u.f, iy.u.f, px.u.f, py.u.f, dir.u.i);
+            if (a < 0) return rr_unknown("pls1c_05_box_ck: the fighter's frame box is outside the data");
+            if (ans >= 0 && a != ans)
+                return rr_unknown("pls1c_05_box_ck: the frames of the fighter's pose %#llx answer differently, and the tail "
+                                  "does not count the frame", (long long)w.u.i);
+            ans = a;
+            row = rr_tail_next_row(d, row);
+        }
+    }
+    *out = calc_int(ans);
+    return RS_OK;
+}
+
 /* ---- _in_file, _sync_master, _refresh, _lose ---- */
 
 static size_t rrx_count(const char *pat, const char *text)

@@ -1689,6 +1689,99 @@ static void test_sedge_rows_1d(const StRows *g)
 {
     sedge_weapon_rows(g);
 }
+/* pls1c_05_box_ck (src/pls1c_05.c:405-425) restated: is a point at (ix, iy) inside hit box h of a fighter at (px, py)
+ * with disp_dir dir? */
+static bool tarn_in_catch_box(const HitBox *h, float ix, float iy, float px, float py, int dir)
+{
+    float bx = (float)(int16_t)h->x * 1.6666666f, bw = (float)(int16_t)h->w * 1.6666666f;
+    float by = (float)(int16_t)h->y * 2.142857f, bh = (float)(int16_t)h->h * 2.142857f;
+    if (dir) bx = -bx;
+    float x = fabsf(ix - (bx + px)), y = fabsf(iy - (-by + py));
+    return bw != 0.0f && bw > x && bh != 0.0f && bh > y;
+}
+/* Tarn: the Special Weapon Change item (pls1c_05) asks pls1c_05_box_ck whether it is inside the catch box of the
+ * fighter's current frame (src/pls1c_05.c:376-425). After the move's end call the fighter stands (Char_Stand 0, the
+ * tail), and the run answers from the stand pose's frame rows (rrx_item_catch_ck); the still opponent is Ryu (pl_type 0,
+ * still_rival), so the opponent's half is skipped (:389). The item falls into the fighter's catch box and is picked up:
+ * pls1c_05_hit ends it and starts the worn picture pls1c_00 (:359-369). Each row: the item and its two parts are freed,
+ * the item well before its 300-frame timer (:80), the parts on the item's last tick (pls1c_05_b_move, :277-286), and one
+ * pls1c_00 starts on a tick the item's place is inside the stand pose's catch box, after a tick it was not. */
+static void tarn_item_pickup(const StRows *g)
+{
+    static const char *const labels[] = {
+        "Special Weapon Change: Rock Ball (LK)",    "Special Weapon Change: Rock Ball (HK)",
+        "Special Weapon Change: Tornado Hold (LK)", "Special Weapon Change: Tornado Hold (HK)",
+        "Special Weapon Change: Leaf Shield (LK)",  "Special Weapon Change: Leaf Shield (HK)",
+    };
+    int64_t stand = -1;
+    CHECK(frame_data_map_get(&g->data.start, frame_data_ga_key(0, 0), &stand));
+    while (stand >= 0 && (size_t)stand < g->data.rows.n && !(g->data.rows.v[stand].ctr & 255)) stand++;
+    CHECK(stand >= 0 && (size_t)stand < g->data.rows.n);
+    if (stand < 0 || (size_t)stand >= g->data.rows.n) return;
+    int64_t fb = g->data.rows.v[stand].box;
+    CHECK(fb >= 0 && (size_t)fb < g->data.frame_boxes.n);
+    if (fb < 0 || (size_t)fb >= g->data.frame_boxes.n) return;
+    int64_t cb = g->data.frame_boxes.v[fb].catch_box & 0xffff;
+    CHECK(cb > 0 && (size_t)cb < g->data.hit_boxes.n);
+    if (cb <= 0 || (size_t)cb >= g->data.hit_boxes.n) return;
+    const HitBox *h = &g->data.hit_boxes.v[cb];
+    for (size_t r = 0; r < sizeof labels / sizeof *labels; r++) {
+        test_all_freed(g, "Specials", labels[r], "pls1c_05", 3);
+        test_all_freed(g, "Specials", labels[r], "pls1c_00", 1);
+        const EdMove *m = rows_find(g, "Specials", labels[r]);
+        CHECK(m != NULL);
+        if (!m) continue;
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+        const MovePreviewShot *item = NULL, *pic = NULL;
+        size_t n_pic = 0, n_part = 0;
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (!s->stem) continue;
+            if (!strcmp(s->stem, "pls1c_05") && s->set_func && !strcmp(s->set_func, "pls1c_05_set")) item = s;
+            if (!strcmp(s->stem, "pls1c_00")) pic = s, n_pic++;
+        }
+        CHECK(item != NULL && pic != NULL);
+        CHECK_INT_EQ((long long)n_pic, 1);
+        CHECK(p.fighter_pos.n >= 1);
+        if (!item || !pic || !p.fighter_pos.n) {
+            move_preview_free(&p);
+            continue;
+        }
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (s == item || !s->stem || strcmp(s->stem, "pls1c_05")) continue;
+            n_part++;
+            CHECK_INT_EQ(s->last_tick, item->last_tick);
+        }
+        CHECK_INT_EQ((long long)n_part, 2);
+        CHECK(item->last_tick < item->first_tick + 299);
+        CHECK(pic->first_tick > item->first_tick + 24 && pic->first_tick <= item->last_tick);
+        /* the fighter stands where the move left him (the tail moves him not) */
+        const MovePreviewPos *fp = &p.fighter_pos.v[p.fighter_pos.n - 1];
+        CHECK(fp->x_known && fp->y_known && (fp->dir == 0 || fp->dir == 1));
+        const MovePreviewShotTick *at = NULL, *before = NULL;
+        for (size_t k = 0; k < item->ticks.n; k++) {
+            if (item->ticks.v[k].tick == pic->first_tick) at = &item->ticks.v[k];
+            if (item->ticks.v[k].tick == pic->first_tick - 1) before = &item->ticks.v[k];
+        }
+        CHECK(at != NULL && before != NULL);
+        if (at && before && fp->x_known && fp->y_known) {
+            CHECK(at->x_known && at->y_known && before->x_known && before->y_known);
+            CHECK(tarn_in_catch_box(h, at->x, at->y, fp->x, fp->y, fp->dir));
+            CHECK(!tarn_in_catch_box(h, before->x, before->y, fp->x, fp->y, fp->dir));
+        }
+        move_preview_free(&p);
+    }
+}
+static void test_tarn_item_pickup_1c(const StRows *g)
+{
+    tarn_item_pickup(g);
+}
+static void test_tarn_item_pickup_1d(const StRows *g)
+{
+    tarn_item_pickup(g);
+}
 
 void suite_shot_tracks(void)
 {
@@ -2020,5 +2113,9 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x1c)) test_sedge_rows_1c(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1d)) test_sedge_rows_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_tarn_item_pickup_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_tarn_item_pickup_1d(&p2);
     rows_close(&p2);
 }

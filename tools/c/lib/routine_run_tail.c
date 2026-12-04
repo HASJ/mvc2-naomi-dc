@@ -544,6 +544,11 @@ static int64_t next_row(const FdPlDatCharData *d, int64_t cur)
     return tgt >= 0 && tgt < (int64_t)d->rows.n ? tgt : -1;
 }
 
+int64_t rr_tail_next_row(const FdPlDatCharData *d, int64_t cur)
+{
+    return next_row(d, cur);
+}
+
 /* The frame (1 = the first pl_char_move after pl_char_set( grp, no )) on which pl_char_move returns below 0: it
  * counts cg_ctr down and, at 0, goes on over the rows with cg_ctr 0, returning the CG_END flag of the last row it
  * left (src/pl_char.c:97-111); pl_char_set skips the rows with cg_ctr 0 the same way (:116-130). 0 when the data

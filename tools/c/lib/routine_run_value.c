@@ -463,6 +463,10 @@ static RrWork *still_rival(RrMachine *m)
             rrf_fset(m, r, "ground_y", calc_f32(0.0f)) != RS_OK)
             return NULL;
         calc_map_set(r->fields, calc_sym("be_flag"), calc_int(1));
+        /* Its pl_type is Ryu's: pl_work_init sets pl_type = load_type, the character's id (src/pl_sub.c:365), PL_RYU
+         * 0x00 (include/fighter.h:5). The same ruling ("Ryu"): another opponent has another pl_type, and a shot that
+         * asks for it (the Special Weapon Change item's opponent half, src/pls1c_05.c:389) can act otherwise. */
+        calc_map_set(r->fields, calc_sym("pl_type"), calc_int(0x00));
         if (rr_char_body_size(m, 0x00, &top, &bottom)) {
             calc_map_set(r->fields, calc_sym("size_top"), calc_int(top));
             calc_map_set(r->fields, calc_sym("size_bottom"), calc_int(bottom));

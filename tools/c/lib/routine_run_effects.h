@@ -188,6 +188,8 @@ RrStatus rrx_c_char_anim_copy(const RrCall *self, RrMachine *m, RrWork *w, const
 RrStatus rrx_c_hit_work_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_preview_scr_in_ck(RrMachine *m, RrWork *work, CalcVal *out);
+/* pls1c_05_box_ck( ew, pl ) (src/pls1c_05.c:405-425) from the fighter's frame data (routine_run_effects.c). */
+RrStatus rrx_item_catch_ck(RrMachine *m, RrWork *ew, RrWork *pl, CalcVal *out);
 RrStatus rrx_c_scr_in_x_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 RrStatus rrx_c_scr_in_y_ck(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out);
 /* get_2d_pos (src/o_sub1.c:63-92, src/scr.c:316-392): projects w->pos to the 640x480 screen when the preview holds the

@@ -4101,6 +4101,12 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             if (f) return rrx_in_file_call(m,rrx_fx(m),f,args[0].u.work,name,args,n,out);
         }
     }
+    /* pls1c_05_box_ck (src/pls1c_05.c:405-425): the Special Weapon Change item against a fighter's catch box, which
+     * the run reads from the character's frame data (rrx_item_catch_ck). */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name,"pls1c_05_box_ck") && n == 2 &&
+        routine_run_is_work(args[0]) && routine_run_is_work(args[1]) && args[0].u.work->fx &&
+        !strcmp(args[0].u.work->fx->stem,"pls1c_05"))
+        return rrx_item_catch_ck(m,args[0].u.work,args[1].u.work,out);
     if (m->preview_corner_whiff && m->data->char_id == 0x0b &&
         !strcmp(name,"shl0b_00_hit_ck") && n == 2 &&
         routine_run_is_work(args[0]) && args[0].u.work->fx &&
