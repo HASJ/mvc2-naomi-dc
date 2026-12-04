@@ -317,6 +317,9 @@ The mod's movelist generator, calculator, editor and supporting tools now run in
 - [x] The C move editor in `tools/c/editor/` replaced the Python editor. `move_editor.bat` starts the C executable.
   - [x] The data layer the editor saves through (`editor_data.py`, `override_edit.py`, `src_patch.py`, `nml_cancels.py`, `char_props.py`) is rewritten with it. `backup_git.py` is ported already (`backup_tool`)
   - The cutover removed the Python editor and its imported calculator and generator modules. The existing move override data remains in `tools/move_editor/move_overrides/`.
+  - Deferred with no target release (`mvc2-naomi-dc-zrd`)
+    - Add a control like Legion's spinboxes that writes a code countdown value back to the move's C source.
+    - Show the same amber countdown marks from **Preview whole move** on the dock's timeline strip. Abyss IDs `18`, `19` and `1a` are out of scope.
 - [x] The small tools: `tools/version.py`, `ports/port/tools/gen_filter_weights.py`, the netplay tests and the PowerShell art scripts
 
 # v0.6.70: Speed and optimization research
