@@ -18,6 +18,11 @@ extern Sint16 pl_counter_tag_cost( void );
 extern int pl_counter_tag_pending_ck( Uint8 pl_no );
 extern int pl_counter_tag_wait_ck( Uint8 pl_no );
 extern void pl_counter_tag_req_set( Uint8 pl_no, Uint8 team_idx, Uint8 pos_kind );
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+#endif
 
 /* a command's move number, read as the low byte of com[2] */
 #define COM_NO( com )	( ( Uint8 * )&( com )[2] )[0]
@@ -997,6 +1002,7 @@ static int pl_counter_tag_ready_ck( const PLAYER_WORK *pl_w )
 	if( Sys->partner_ng || Sys->one_char ) return 0 ;
 #endif
 	if( pl_w->routine_1 != PL_DAMAGE || pl_w->vital_new <= 0 || pl_w->ko_flag ) return 0 ;
+	if( pl_shot_hold_pending_ck( pl_w ) ) return 0 ;	/* a holding shot hit it and takes it next (Hyper Grav) */
 	if( pl_w->target_w == NULL || pl_w->target_w->fly_screen_flag || pl_w->target_w->hyper_stop_flag ) return 0 ;
 	if( pl_counter_tag_pending_ck( pl_w->pl_no ) ) return 0 ;
 	if( pl_counter_tag_wait_ck( pl_w->pl_no ) ) return 0 ;
@@ -1056,6 +1062,13 @@ Uint8 pl_counter_tag_ck( PLAYER_WORK *pl_w )
 	if( !pl_counter_tag_partner_ck( pl_w, idx ) ) return 0 ;
 
 	pl_counter_tag_req_set( pl_w->pl_no, idx, pos_kind ) ;
+#ifdef HOST_PORT
+	{
+		static int on = -1 ;
+		if( on < 0 ) on = host_env_on( "MVC2_GRAV_TRACE" ) ;
+		if( on ) host_log( "CTAG f=%u req p%u wn=%u r1=%u ct=%u idx=%u", host_frame(), pl_w->pl_no, pl_w->work_no, pl_w->routine_1, pl_w->catch_type, idx ) ;
+	}
+#endif
 	return 1 ;
 }
 

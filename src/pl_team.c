@@ -4,6 +4,22 @@
 #include "pl_char.h"
 #include "pl_color.h"
 
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+
+/* MVC2_GRAV_TRACE=1: a counter-tag asked for, and one that starts (or is refused) */
+static void counter_tag_trace( const char *what, const PLAYER_WORK *pl_w )
+{
+	static int on = -1 ;
+
+	if( on < 0 ) on = host_env_on( "MVC2_GRAV_TRACE" ) ;
+	if( on ) host_log( "CTAG f=%u %s p%u wn=%u r1=%u ct=%u act=%u team=%u", host_frame(), what, pl_w->pl_no, pl_w->work_no,
+		pl_w->routine_1, pl_w->catch_type, pl_w->act_st, pl_w->team_no ) ;
+}
+#endif
+
 static PLAYER_WORK *pl_list_top ;	/* the players in the fight, run in this order */
 static PLAYER_WORK *pl_list_end ;
 static PLAYER_WORK *pl_list2_top ;	/* those with routine_1 2, run after them */
@@ -541,6 +557,9 @@ static void team_change_ck( void )
 			active_tag_req[i] = 0 ;
 		}
 		if( counter_tag_req[i] ){
+#ifdef HOST_PORT
+			counter_tag_trace( "run", vs_sys_work.team_w[i][0] ) ;
+#endif
 			change_counter_tag( vs_sys_work.team_w[i][0], counter_tag_req[i], counter_tag_pos_req[i] ) ;
 			counter_tag_req[i] = 0 ;
 		}
@@ -714,9 +733,14 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	Sint8 partner_cnt ;
 	Uint8 from_left ;
 
+	/* a held fighter (PL_CAUGHT) cannot leave, and neither can one a holding shot hit and takes next: the request is dropped, unpaid */
 	if( pl_w->team_no || pl_w->vital_new <= 0 || pl_w->ko_flag || pl_w->routine_1 != PL_DAMAGE ) return ;
+	if( pl_shot_hold_pending_ck( pl_w ) ) return ;
 	if( nw->be_flag || nw->vital_new <= 0 || !pl_counter_tag_ok_ck( nw ) || pl_counter_tag_wait_ck( pl_no ) ) return ;
 	if( !pl_gauge_pay( pl_w, pl_counter_tag_cost() ) ) return ;
+#ifdef HOST_PORT
+	counter_tag_trace( "fire", pl_w ) ;
+#endif
 
 	counter_tag_used[nw->work_no] = 1 ;
 	counter_tag_freeze = COUNTER_TAG_FREEZE ;

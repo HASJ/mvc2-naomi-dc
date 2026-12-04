@@ -691,6 +691,20 @@ A fighter never switches itself. It writes a request number into `change_req`, a
   the attack's own animation duration.
 - **Snapback.** Down, down-forward, forward and an assist button, for one gauge level (`pl_snapback_ck`). If it hits,
   the fighter it struck is sent off the screen and the partner the button chose comes in instead.
+- **Counter tag** (the mod's). While the human point fighter is being hit (`routine_1` at `PL_DAMAGE`, alive): back
+  with light punch and light kick brings the first partner, back with the two heavies the second (forward must not be
+  held; down-back enters on the ground, up-back at super-jump height, back alone at the incoming height). The check is
+  `pl_counter_tag_ck` (`src/pl_com.c`) and `change_counter_tag` (`src/pl_team.c`) carries it out after all fighters
+  have moved, checking again before it takes the gauge: 144 points in the first 600 frames of the opening round, 360
+  after. It is refused while the opponent's point flies off the screen or is in a hyper combo's stop, while a request
+  is pending, for 180 frames after the last counter tag's partner has control, when that partner has used its counter
+  tag this match (training: only with the limit option on), and on a computer player. A fighter that is held cannot
+  leave: thrown or held by any capture it is in `PL_CAUGHT`, not `PL_DAMAGE`, through the hold and through the float
+  or fall after the release until it recovers. Neither can a fighter a holding shot (`ATR_SHOT_HOLD`, such as Hyper
+  Grav's magnets) has just hit (`pl_shot_hold_pending_ck`, `src/pl_act.c`): the shot runs after the team changes and
+  takes the fighter one frame after its hit, and in that frame the fighter is still in its hit state. A counter tag
+  asked for in that frame is dropped and costs nothing. A hit on a fighter after the release is an ordinary hit, and
+  a counter tag out of it is allowed.
 - **Variable counter.** While guarding: back, down-back, down and an assist button, for one gauge level
   (`pl_vcounter_ck`). The partner appears and runs slot 19.
 - **Team hyper combo.** Both assist buttons together (`pl_v_combi_ck`). It takes as many partners as there are gauge

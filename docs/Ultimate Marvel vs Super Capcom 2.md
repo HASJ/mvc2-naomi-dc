@@ -165,6 +165,7 @@ from trying the characters in training mode):
   - [x] Costs 250% gauge units from frame 600 onward and in later rounds
     - [x] (P2) Costs 100% gauge units on frames 0–599, starting when players get control in the opening round
   - [x] Activated by tagging while the point character is getting hit
+    - [x] Not while it is held: a throw or any other capture (Hyper Grav's magnets included), through the hold and the float or fall after it until it recovers; nor on the frame between a holding shot's hit and its catch, when a counter tag asked for is dropped and costs nothing (bug 3bj: Hyper Grav vanished when the victim counter-tagged)
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
   - [x] On activation, the whole game freezes for 13 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
