@@ -736,7 +736,8 @@ static void test_real_runs(void)
             routine_run_result_free(&res);
         }
         if (c->want_log_sub) {
-            if (!strcmp(c->want_log_sub, "grav_end")) CHECK(log_contains_both("grav_end", "||"));
+            /* the refusal at grav_end's `hold_flag || -- timer1 < 0` names the operand the run does not hold */
+            if (!strcmp(c->want_log_sub, "grav_end")) CHECK(log_contains_both("grav_end", "->hold_flag"));
             else CHECK(log_contains(c->want_log_sub));
         }
         if (c->forbid_log_sub) CHECK(!log_contains(c->forbid_log_sub));

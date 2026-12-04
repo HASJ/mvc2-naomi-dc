@@ -151,8 +151,11 @@ static void test_preview_array_and_camera(void)
         {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; speed[0][0] = 7.0f ; pl_w->timer0 = 5 ;", false, 0},
         {"Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; pl_w->timer0 = (Sint32)*p ;", false, 0},
         {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; p += 2 ; p -- ; pl_w->timer0 = (Sint32)*p ;", true, 4},
-        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; pl_w->timer0 = (Sint32)p[2] ;", false, 0},
-        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[1] ; pl_w->timer0 = (Sint32)p[-1] ;", false, 0},
+        /* a pointer to a row of a static table moves over the whole table (rrf_decay), into the next row or the one before */
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[0] ; pl_w->timer0 = (Sint32)p[2] ;", true, 5},
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[1] ; pl_w->timer0 = (Sint32)p[-1] ;", true, 4},
+        /* past the table stays unknown */
+        {"static Float speed[2][2] = {{3.0f, 4.0f}, {5.0f, 6.0f}} ; Float *p = speed[1] ; pl_w->timer0 = (Sint32)p[2] ;", false, 0},
         {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; pl_w->timer0 = 5 ;", true, 5},
         {"pl_w->pos.x = scr_work.eye[0].x + 10.0f ; if( pl_w->pos.x > 0.0f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", false, 0},
         {"if( nlCos(0) > 0.99f && nlSin(0x4000) > 0.99f && nlCos(0x8000) < -0.99f && nlSin(0xc000) < -0.99f ) pl_w->timer0 = 5 ; else pl_w->timer0 = 6 ;", true, 5},
@@ -405,7 +408,11 @@ static void test_preview_effect_integer_struct(void)
         CHECK(smap_get(tables,cases[i].table,&t));
         if (smap_get(tables,cases[i].table,&t)) {
             RrfTable *table = t.p;
-            CHECK_INT_EQ(table->integer_bits,cases[i].bits);
+            /* every member is typed from the struct's declaration as a signed integer of the table's width */
+            const RrfMemberType want_mt = cases[i].bits == 16 ? RRF_MT_S16 : RRF_MT_S32;
+            CHECK(table->member_types != NULL);
+            for (size_t k = 0; table->member_types && k < table->members.n; k++)
+                CHECK_INT_EQ(table->member_types[k],want_mt);
             CHECK_INT_EQ(table->items.n,cases[i].count);
             CHECK_INT_EQ(table->members.n,4);
             CalcVal got = calc_none();
