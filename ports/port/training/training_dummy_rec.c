@@ -99,7 +99,7 @@ static const char* const tdr_trig_cfg[TDREC_TRIG_COUNT] = { "manual", "on_block"
 #define TDR_KEY_WEIGHTS "td_rec_weights"
 
 static int isolated_session(void) {
-    return trplay_active() || replay_session_is_active() || ggpo_glue_is_active();
+    return trplay_active() || replay_session_is_active() || netplay_session_active();
 }
 
 static int valid_slot(int slot) {

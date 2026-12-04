@@ -249,7 +249,7 @@ void training_run_pending_reset(void) {
     int saved_discard, n;
 
     if (api == NULL || api->reset_pending == NULL || !api->reset_pending() ||
-        ggpo_glue_is_active() || replay_session_is_active()) {
+        netplay_session_active() || replay_session_is_active()) {
         return;
     }
     saved_in = *host_input();
@@ -281,7 +281,7 @@ void training_note_finish_headless(void) {
 void training_tick(void) {
     const MVC2_TRAINING_API* api = training_api();
     int state = MVC2_TRAINING_OFF;
-    if (api != NULL && !ggpo_glue_is_active() && !replay_session_is_active()) {
+    if (api != NULL && !netplay_session_active() && !replay_session_is_active()) {
         state = api->state();
     }
     if (state != MVC2_TRAINING_OFF) {

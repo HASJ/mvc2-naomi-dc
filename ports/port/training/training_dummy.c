@@ -337,7 +337,7 @@ static void persist_opt(TDummyOpt opt, int val) {
 }
 
 static int isolated_session(void) {
-    return trplay_active() || replay_session_is_active() || ggpo_glue_is_active();
+    return trplay_active() || replay_session_is_active() || netplay_session_active();
 }
 
 static int cfg_wants_bypass(void) {

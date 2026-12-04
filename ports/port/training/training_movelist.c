@@ -448,7 +448,7 @@ static void select_char(int id) {
 
 static int ml_allowed(void) {
     const MVC2_TRAINING_API* api;
-    if (ggpo_glue_is_active() || trplay_active() || replay_session_is_active()) {
+    if (netplay_session_active() || trplay_active() || replay_session_is_active()) {
         return 0;
     }
     api = training_api();
@@ -548,7 +548,7 @@ int training_movelist_view_rows(void) {
 /* ---- keys ---- */
 
 int training_movelist_key(int scancode, int ctrl_held, int repeat) {
-    if (ggpo_glue_is_active()) {
+    if (netplay_session_active()) {
         return 0;
     }
     if (ctrl_held && (scancode == SDL_SCANCODE_5 || scancode == SDL_SCANCODE_M)) {

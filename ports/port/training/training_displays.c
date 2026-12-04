@@ -135,7 +135,7 @@ const char* training_displays_label(TD_FLAG which) {
 
 static int displays_mode_allowed(void) {
     const MVC2_TRAINING_API* api;
-    if (ggpo_glue_is_active()) {
+    if (netplay_session_active()) {
         return 0;
     }
     if (trplay_active() || replay_session_is_active()) {
@@ -223,7 +223,7 @@ int training_displays_has_hud(void) {
 }
 
 int training_displays_key(int scancode, int ctrl_held, int repeat) {
-    if (repeat || ggpo_glue_is_active()) {
+    if (repeat || netplay_session_active()) {
         return 0;
     }
     if (scancode == SDL_SCANCODE_F12) {

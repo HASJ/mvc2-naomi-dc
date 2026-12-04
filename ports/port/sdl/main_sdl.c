@@ -2273,7 +2273,7 @@ int main(int argc, char** argv) {
                 training_displays_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
                 continue;
             }
-            if (!trplay_active() && !replay_session_is_active() && !ggpo_glue_is_active() &&
+            if (!trplay_active() && !replay_session_is_active() && !netplay_session_active() &&
                 !menu_active() && !net_ui_is_open() && e.type == SDL_EVENT_KEY_DOWN &&
                 training_dummy_key(key_scancode(&e), key_ctrl(&e), e.key.repeat)) {
                 continue;

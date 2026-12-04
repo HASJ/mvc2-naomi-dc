@@ -35,6 +35,9 @@
 #include "patch_dll.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#ifdef MVC2_NETPLAY
+#include "net_play.h"
+#endif
 
 #define POOL_SLOTS 32
 #define HASH_RING  64
@@ -1182,6 +1185,15 @@ void ggpo_glue_stop(void) {
 }
 
 int ggpo_glue_is_active(void) {
+    return gg.active;
+}
+
+int netplay_session_active(void) {
+#ifdef MVC2_NETPLAY
+    if (net_on()) {
+        return 1;
+    }
+#endif
     return gg.active;
 }
 
