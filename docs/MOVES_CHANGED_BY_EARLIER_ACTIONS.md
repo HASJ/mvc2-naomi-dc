@@ -142,15 +142,13 @@ An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) f
 
 A shot's code may also set its fighter's own animation, and the preview runs it as the game does, after the fighter's code of the same frame (`src/all_move.c:18-25`; user ruling, 2026-12-04): Storm's Double Typhoon, Gambit's Royal Flush, Shuma-Gorath's Chaos Dimension (`src/pls2d_00.c:389`) and Captain Commando's Captain Sword (`src/shl38_02.c:258`). Such a write after the move's end call is not followed.
 
-In a few shots the game's code reads past the end of one of its own tables or animations. What it gets is whatever the build or the disc's file has after it, so the result belongs to the build, not to the move. The preview shows what the PC port's build reads (user ruling, 2026-12-04); another layout of the port's data would change it, and the comment on each rule in `tools/c/lib` names the object that follows and how it was checked.
+In one shot the game's code steps past the end of one of its own animations. What it gets is whatever the character's data file has after it, so the result belongs to the file's layout, not to the move. The preview reads the disc's file each time and shows the next rows only where another animation starts right there; otherwise the frame stays unknown (user ruling, 2026-12-04).
+
+Four more shots read past the end of a table in the game's code: Iceman's Ice Avalanche (`src/shl09_02.c`), Hayato's Rasetsu Zan (`src/shl12_00.c`), Ruby Heart's Flammeile (`src/shl13_00.c`) and Captain Commando's Captain Sword (`src/shl38_02.c`). What they got depended on the build's layout. Since `v0.6.70.43.1` the source holds those values itself, the ones the PC port's build read, so the moves are as before and neither the game nor the preview depends on the layout.
 
 | Character | Move | Routine | Reads past | The preview reads |
 |---|---|---|---|---|
-| Iceman (09) | Ice Avalanche (LK, HK, the beta assist) | `shl09_02_trail_init`, `src/shl09_02.c:178,184` | `shl09_02_trail_ofs`: 17 trail pieces index a table for 16 (`:32`) | the first pair of `shl09_02_shard_ofs`, which follows it: the last piece is placed at -30, -10 |
-| Ruby Heart (13) | Flammeile | `ef_flammeile_move`, `src/shl13_00.c:2546` | `ef_flammeile_jmp`, a table of one, with `routine_1` 1 after the flame's animation ends (`:2565`) | the functions of `ef_mille_jmp`, which follows it; both flames last until she leaves the super |
-| Hayato (12) | Rasetsu Zan | `ef06_init`, `src/shl12_00.c:289` | `shl12_00_pos`: 8 parts index a table of 7 (`:273`) | the first word of `shl12_00_jmp`, an address inside the game's DLL, which as a number is close to 0: the eighth part is at the first part's height |
 | Cable (17) | Viper Beam (LP, HP, the alpha assist) | `pls17_00_move2`, `src/pls17_00.c:176-181` | animation 27:17 of the muzzle flash: frames 3 to 7 are asked of an animation of 3 rows (`data/char_17.c:2510-2514`) | the next rows of `PL17_DAT.BIN`, which the game holds whole: the rows of 27:18 and 27:19, which follow 27:17 in the file |
-| Captain Commando (38) | Captain Sword | `shl38_02_chain_main`, `src/shl38_02.c:350,363` | `shl38_02_head_tbl`, `shl38_02_tail_tbl` and `shl38_02_ofs_tbl`, tables of 36: the chain works index them at 510 and 511 until the head's `dir` is set (`:45,103,259`) | what the port links after them (`sp_flash_tbl`, `sp_fade_tbl`, `sp_obj_tbl2`, `src/sp_ef.c:6-18`); the chain works are hidden on those frames, so only their place before they appear depends on it |
 
 ## Not shown yet
 
