@@ -71,19 +71,33 @@ Items that belong to no version yet are under Unscheduled.
 
 ## System
 
+Order of work for the open system changes (set 2026-12-04; they come before v0.7, whose character changes will come
+from trying the characters in training mode):
+
+- P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list), assist calls during throws, remove
+  unblockable incoming setups and guard breaks
+- P1: pushblock investigation, reverse beat prototype, dash momentum, free movement before the round starts
+- P2: the counter-tag costing 100% gauge units during the first 10 seconds
+- P3: the wall bounce infinites fix
+
 - [/] Add ground and wall bounces
   - [x] Bounces are triggered by specific moves or specific hits in certain conditions
   - Needs refinement
     - Define what "refinement" is with a proper plan of action
       - [/] Animation and sound effects are lacking
-  - [] Devise a solution for the wall bounce infinites
-    - Planned for v0.9.50: the anti-infinite rule takes the bounce off a flagged move that is repeated in a combo (see "Anti-infinite: same move proration")
-    - [?] After the first wall bounce, stop the victims from hitting the wall and just cause a soft knockdown (unless the move has a hard knockdown property)
+  - [] (P3) Fix the wall bounce infinites: the wall bounce wears off within a combo (hit property deterioration, like
+    v0.7's bounce knockdown limit)
+    - 1st wall bounce: as now
+    - 2nd wall bounce hit: the victim hits the wall and falls down
+    - 3rd wall bounce hit: the victim no longer hits the wall and keeps travelling along its knockback until it lands
+    - The v0.9.50 anti-infinite rule also takes the bounce off a flagged move that is repeated in a combo (see
+      "Anti-infinite: same move proration")
 - Movement
-  - [] Dashes maintain more momentum after being cancelled with a `2` input
+  - [] (P1) Dashes keep their forward momentum when cancelled with `2`, so a wave dash (dash, `2` to cancel it, dash
+    again) keeps moving forward. Today `2` after a dash stops the character where it stands
     - [] Dash momentum is cancelled with a `1` input instead
 - Opening gambit
-  - [] Allow complete movement freedom except super jumps and flight
+  - [] (P1) Allow complete movement freedom except super jumps and flight
   - [] Allow assist calls but assists will only attack after the fight start announcement
   - [] Calling an assist at the wrong time will cause the assist to stay on the screen for double the duration
   - [] The assist can be active tagged into even if they don't attack
@@ -112,7 +126,7 @@ Items that belong to no version yet are under Unscheduled.
 - [x] Allow calling both assists in one combo
 - [x] Allow calling both assists at the same time but increase their cooldown
 - [x] Allow calling assists after a superjump during a combo
-- [] Remove unblockable incoming setups/guard breaks
+- [] (P0) Remove unblockable incoming setups/guard breaks
   - Cause is assumed to be that the player is only allowed to block once per normal jump, so if the blockstun ends they cannot block again until touching the ground
 - [-] Increase damage scaling
   - Touches of Death should not happen unless the player spends a lot of resources
@@ -137,7 +151,7 @@ Items that belong to no version yet are under Unscheduled.
     - Any other input is just the selected assist that do not cost gauge units
 - [x] Counter-tag
   - [x] Costs 250% gauge units
-    - [] Costs 100% gauge units during the first 10 seconds of the match
+    - [] (P2) Costs 100% gauge units during the first 10 seconds of the match
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
@@ -154,8 +168,19 @@ Items that belong to no version yet are under Unscheduled.
     - Ground (DownBack + Tag): walks in along the ground
     - Incoming height (Back + Tag)
     - Superjump height (UpBack + Tag)
-- [] Pushblock
+- [] (P1) Pushblock
   - [] Need to be understood how it works
+- [] (P0) Allow assist calling during throws (moved from v0.7 on 2026-12-04)
+  - [] Costs 25% gauge units
+  - [] Active tag possible
+- [] (P1) Reverse beat prototype (moved from v0.7 on 2026-12-04): cancel a heavier normal into a lighter one, after
+  Melty Blood's Reverse Beat (not in the original game)
+  - Example string: 2LK > 2HK > 2MK > 5LP > 5HP > 2MP, which gives Medium normals more use
+  - Each normal (button and direction) can be used only once per string, in any order
+  - Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes
+  - Per character, set through the move editor: not every character gets it, and each needs fine balance (which normals,
+    and the penalty)
+  - Builds on v0.6's per-move normal cancel rules (the Cancels section of the editor's Gauge, Cancels & Other tab), which track the normals already used in a string
 - [x] Super Hop
   - The Move Editor's Character tab edits each character's minimum stop height, frames to stop the rise, steering,
     and sideways speed limits. The steering and limits default to that character's super jump values.
@@ -183,6 +208,8 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
   - [x] 16 slots
   - [x] Load a save state from any replay frame (moved to session recording: replays run on a patch DLL): Insert in session playback copies the frame, Home trains from it; versus replays are not training, so they are not sources
 - [/] Session recording
+  - To be removed (the user, 2026-12-04: an unnecessary feature). `--session-verify` has desynced at frame 60 on every
+    training session since at least `974c4aab`; the fix is dropped with the feature
   - [x] Stage 1: a `--training` session is recorded (inputs, save, load and reset events, checksums) and re-simulates exactly in headless runs; the real renderer and audio path still needs the author's check: [plan](superpowers/plans/2026-11-20-v0.6-session-recording.md)
   - [x] Every training session is recorded, with chapter marks about every minute when both point characters are idle (also on every load and reset)
   - [x] Notes hotkey (F6): bookmark, screenshot and a line of text, also written to `notes.md`
@@ -279,7 +306,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - [x] Mecha Zangief's lariats and giant Son Son's normals are measured in their form; Cable's Crackdown is measured at point-blank
     - [x] The generator reads the move's C routines (`tools/move_editor/code_timing.py`): the init routine's first step, the animation flag that spawns a projectile, and the states entered when the animation before them runs out. Where the code cannot be read it answers nothing, and a move's override cites the source lines instead (`spawn`, `busy_timer`)
     - [x] A move that stays active until it lands (a dive kick) lists no active frames, with a note on the page
-    - [/] Leftover rows (2026-11-26): 80 of the 316 real disagreements have no cause yet. The last round (round 9) ended here: its lanes fixed the rows whose rule could be read from the code, and 17 rows left the list only because their block value is now a blank (the blocked run of the move's routine meets a test it cannot follow) instead of a wrong number. Each was read once and not explained; they are the rows with an empty Cause cell in `docs/movelists/mismatch_triage.md`. Not started: the rules the cause entries call fixable (a shot's own attack row, shots that re-arm on a fixed count, `pl_frame_jump` during the hyper combo freeze, a button read that is 0 when nothing is pressed), about twenty rows to measure again (a charge held too short, a press too early in the jump, a pass that ends before the move), and Juggernaut's Headcrush, whose hard knockdown the harness cannot read
+    - [/] Leftover rows (2026-11-26): 80 of the 316 real disagreements have no cause yet. The last round (round 9) ended here: its lanes fixed the rows whose rule could be read from the code, and 17 rows left the list only because their block value is now a blank (the blocked run of the move's routine meets a test it cannot follow) instead of a wrong number. Each was read once and not explained; they are the rows with an empty Cause cell in `docs/movelists/mismatch_triage.md`. Not started: the rules the cause entries call fixable (a shot's own attack row, shots that re-arm on a fixed count, `pl_frame_jump` during the hyper combo freeze, a button read that is 0 when nothing is pressed), about twenty rows to measure again (a charge held too short, a press too early in the jump, a pass that ends before the move), and Juggernaut's Headcrush, whose hard knockdown the harness cannot read (P0, 2026-12-04: measure it)
     - [x] Dhalsim's near and far rows are measured with the dummy placed for each (`range:near` / `range:far`). Two stay computed: far 2MK (the near animation comes out) and far j.MP (unproven: the chained far j.MP never comes out)
     - [x] Silver Samurai's 5MK measured -25 on block against a computed -13: the blocked 5LK pushes him out of reach and the chained 5MK whiffs, and the meter counted the whiff. A chain's hit and block are now only read when the chained attack itself touches P2, after a retry with the fighters pressed together and the second press made in the light normal's hitstop; otherwise they stay computed (`chain_whiffed`). Silver Samurai's 5MK keeps the computed -13 (it cannot reach a blocking opponent from a 5LK)
   - [x] Full pages (`[FULL]`) for all 56 playable characters: traits, assists with their team hyper, command normals, Invuln and Armor, and Strider's wall follow-ups; every measurable move has an in-game `[M]` measurement with 0 TIMEOUT rows and two NO_ATTACK rows (Sakura's Shun Goku Satsu does not start in its pass; Strider's Formation C with HK shows no attack box)
@@ -326,7 +353,7 @@ The mod's movelist generator, calculator, editor and supporting tools now run in
 - [x] The C move editor in `tools/c/editor/` replaced the Python editor. `move_editor.bat` starts the C executable.
   - [x] The data layer the editor saves through (`editor_data.py`, `override_edit.py`, `src_patch.py`, `nml_cancels.py`, `char_props.py`) is rewritten with it. `backup_git.py` is ported already (`backup_tool`)
   - The cutover removed the Python editor and its imported calculator and generator modules. The existing move override data remains in `tools/move_editor/move_overrides/`.
-  - Deferred with no target release (`mvc2-naomi-dc-zrd`)
+  - Declined on 2026-12-04 (`mvc2-naomi-dc-zrd`): the countdown display in Preview whole move is enough
     - Add a control like Legion's spinboxes that writes a code countdown value back to the move's C source.
     - Show the same amber countdown marks from **Preview whole move** on the dock's timeline strip. Abyss IDs `18`, `19` and `1a` are out of scope.
 - [x] The small tools: `tools/version.py`, `ports/port/tools/gen_filter_weights.py`, the netplay tests and the PowerShell art scripts
@@ -353,17 +380,9 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
   - [] Limit a move's number of "bounce knockdowns" — the hits that launch the enemies after the first ground/wall bounce that knockdown the victims down instead of bounce them
 - [] Move Editor
   - [] Some moves have different hitboxes in different animation frames, such as Juggernaut's j.HP. Find a way to edit those hitboxes' properties together or independently
-- [] Allow assist calling during throws
-  - [] Costs 25% gauge units
-  - [] Active tag possible
-- [] Reverse beat: cancel a heavier normal into a lighter one, after Melty Blood's Reverse Beat (not in the original game)
-  - Example string: 2LK > 2HK > 2MK > 5LP > 5HP > 2MP, which gives Medium normals more use
-  - Each normal (button and direction) can be used only once per string, in any order
-  - Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes
-  - Per character, set through the move editor: not every character gets it, and each needs fine balance (which normals,
-    and the penalty)
-  - Builds on v0.6's per-move normal cancel rules (the Cancels section of the editor's Gauge, Cancels & Other tab), which track the normals already used in a string
+- Assist calls during throws and the reverse beat prototype moved to the v0.5 system changes on 2026-12-04
 - [] Every character gets their planned changes
+  - The ideas come from trying the characters in training mode
   - The changes are tracked per character in [Ultimate Marvel vs Super Capcom 2 - Character balance.md](Ultimate%20Marvel%20vs%20Super%20Capcom%202%20-%20Character%20balance.md)
 
 # v0.8: All assists rebalanced
