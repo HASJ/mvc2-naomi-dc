@@ -961,8 +961,9 @@ typedef struct {
     uint32_t ring, base, ram_size, mem_size, stream_mem, stream_start;
     int32_t used, stream_size;
     SLOT slot[SND_PORTS];
+    SLOT held[SND_PORTS];   /* with the sound RAM the savestate brings back: where those bytes put the packs */
     STREAM stream[SND_STREAMS];
-    uint32_t frac, frame_us;
+    uint32_t frac, frame_us;   /* base_us is left out: the machine's rate (snd_set_rate), not the game's */
     int prepared;
     int16_t mix_buf[2 * 2048];
 } SND_NL_STATE;
@@ -984,6 +985,7 @@ void snd_nl_state_save(void* out) {
     s.used = used;
     s.stream_size = stream_size;
     memcpy(s.slot, slot, sizeof slot);
+    memcpy(s.held, held, sizeof held);
     memcpy(s.stream, stream, sizeof stream);
     s.frac = frac;
     s.frame_us = frame_us;
@@ -1005,6 +1007,7 @@ void snd_nl_state_load(const void* in) {
     used = s.used;
     stream_size = s.stream_size;
     memcpy(slot, s.slot, sizeof slot);
+    memcpy(held, s.held, sizeof held);
     memcpy(stream, s.stream, sizeof stream);
     frac = s.frac;
     frame_us = s.frame_us;
