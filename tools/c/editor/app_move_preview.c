@@ -16,7 +16,8 @@ typedef struct AppMovePreview {
     bool playing;
     double started;
     int64_t start_tick;
-    /* a move that spawns shots (model.shots.n): the stage and the lanes below; for any other move all of this stays 0 */
+    /* a move that spawns a projectile (move_preview_has_projectile): the stage and the lanes below, with all its shots,
+     * sparks too; for any other move, one whose shots are only sparks or trails included, all of this stays 0 */
     bool has_shots;
     int32_t end;     /* the strip's ticks: model.total, or the end of the longest shot track when later */
     int strip_h;     /* the strip canvas's height: 36 for a move without shots, with the lanes' room for one with */
@@ -726,7 +727,7 @@ static void rebuild(App *app, float d)
     char *reason = NULL;
     const char *source = app->src_stage && app->src_stage->ops.n ? app->src_stage->mirror : app->repo_root;
     MovePreviewStatus st = move_preview_build_editor_status_dummy(app->repo_root, source, &p->data, p->em, d, &model, &reason);
-    if (st != MOVE_PREVIEW_MODELED || !model.shots.n || model.total != p->model.total) {
+    if (st != MOVE_PREVIEW_MODELED || !move_preview_has_projectile(&model, &p->data) || model.total != p->model.total) {
         app_set_status(app, reason ? reason : "The preview could not be rebuilt at this distance; it stays as it was.");
         move_preview_free(&model);
         free(reason);
@@ -890,8 +891,9 @@ void app_open_move_preview_shot(App *app, const char *stem)
         move_preview_build_editor_status_dummy(app->repo_root, source, &data, app->current_editor_move,
                                                app->preview_dummy_distance_set ? app->preview_dummy_distance :
                                                move_preview_dummy_default_distance(), &model, &reason);
-    /* the rows stay with a move that spawns shots: the stage draws their sprites from them */
-    bool keep_data = result == MOVE_PREVIEW_MODELED && model.shots.n > 0;
+    /* the rows stay with a move that spawns a projectile, a shot that can hit: the stage draws the sprites of its shots
+     * from them. A move whose shots are only sparks or trails keeps the plain window (the user's ruling, 2026-12-04). */
+    bool keep_data = result == MOVE_PREVIEW_MODELED && move_preview_has_projectile(&model, &data);
     if (!keep_data) frame_data_free(&data);
     if (result != MOVE_PREVIEW_MODELED) {
         app_set_status(app, reason ? reason : "Whole-move preview unavailable for this path.");

@@ -31,6 +31,7 @@ typedef struct {
     float scale_x, scale_y;
     int32_t rot;
     int16_t rot_ofs_x, rot_ofs_y;
+    int8_t atck; /* RrShotTick.atck: the work's atck_flag is nonzero (1), zero (0), not known (-1) */
 } MovePreviewShotTick;
 typedef struct {
     const char *stem, *set_func, *why;  /* interned; set_func and why may be NULL */
@@ -131,6 +132,16 @@ MovePreviewStatus move_preview_build_extra_throw(const char *repo_root, const ch
                                                 const FdPlDatCharData *data, const GenRow *row,
                                                 MovePreview *out, char **reason);
 void move_preview_free(MovePreview *p);
+/* A shot that can hit: on one of its ticks the work's atck_flag is nonzero (the game's own test, src/hit.c:64), or, on a
+ * tick where atck_flag is not known, its frame box has an attack box (atck_box, or atck_box2 when it is set: the boxes
+ * routine_run_contact.c tests against the dummy). A spark, trail, picture or web line (every pls work the runner meets)
+ * leaves atck_flag 0. The flag goes first because the run does not always step a shot's animation: Beat Plane's arms
+ * (shl1c_08) stay on a row with frame box 0 although they hit. data: the attacker's, whose frame boxes the shot's box_no
+ * index; NULL skips the box test. */
+bool move_preview_shot_attacks(const MovePreviewShot *s, const FdPlDatCharData *data);
+/* The preview has a projectile: one of its shots can hit (move_preview_shot_attacks). Only such a move gets the shots'
+ * stage in the editor's preview window (the user's ruling of 2026-12-04: only real projectiles count). */
+bool move_preview_has_projectile(const MovePreview *p, const FdPlDatCharData *data);
 /* Compress consecutive visits to the same runtime row (not merely sprite).
  * A return to a row after another row is a separate span. False on incomplete
  * or invalid trace; never return a plausible-looking partial timeline. */

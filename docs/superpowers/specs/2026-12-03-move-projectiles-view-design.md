@@ -75,7 +75,15 @@ A position that is not known on a tick gives no contact test on that tick.
 
 ### 3. The preview window
 
-Only for a move that spawns shots; for any other move the window stays as it is.
+Only for a move that spawns a projectile; for any other move the window stays as it is. A projectile is a shot that can hit, which is the user's ruling of 2026-12-04. A move whose shots are only sparks, trails or pictures keeps the plain window. The test is `move_preview_has_projectile` (`tools/c/lib/move_preview.c`). A shot counts when the work's `atck_flag` is nonzero after some pass, which is the game's own test before it checks a work's attack boxes (`src/hit.c:64`). On a pass where the flag is not known, it counts when its frame box has an attack box. Once a move has a projectile, the stage draws all of its shots, sparks included.
+
+Measured with `shot_coverage` on 2026-12-04 (`v0.6.70.49.1` plus this change), over the 641 modeled moves with a shot:
+
+- 418 moves keep the stage and 223 lose it.
+- Every move whose shots are all `pls` works loses it, because no `pls` file the runner meets sets `atck_flag`.
+- 59 moves with an `shl` shot lose it. Most are right: Chun-Li's kick pictures, Hayato's and Ruby Heart's sword trails, Marrow's Towering Spine pictures and Felicia's Cat Spike ball. That ball can be hit but does not attack (`src/shl20_00.c:109`). Captain Storm's companions attack only after the rush connects (`src/shl38_01.c:261`), and the preview's rush whiffs.
+- Five are the runner's gap, not the rule's: Akuma's Gou Hadouken (LP, HP and the assist) and Zankuu Hadouken (LP and HP). Each fireball is freed on the pass it spawns, before `atck_flag` is set.
+- Without the flag, an attack-box test alone missed Mega Man's Beat Plane arms and Strider's Formation B robot. The run leaves their animation on a row with frame box 0, yet they hit.
 
 - **Stage.** The picture becomes one game screen wide, with a ground line. The attacker is drawn at its position for the tick (or at its start position when the run does not know it), each shot's sprite at its position, and the dummy at D. A shot with no sprite is drawn as an outline of its boxes with its name.
 - **Boxes.** A "Boxes" switch draws the shots' attack boxes and the dummy's body boxes in the editor's box colours. On a contact tick the two boxes that met are filled.

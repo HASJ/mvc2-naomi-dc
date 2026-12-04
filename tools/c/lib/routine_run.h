@@ -173,6 +173,9 @@ typedef struct RrShotTick {
     float scale_x, scale_y;
     int32_t rot;
     int16_t rot_ofs_x, rot_ofs_y;
+    /* The work's atck_flag after the pass: 1 nonzero, 0 zero, -1 not known. Nonzero is what makes the game test the work's
+     * attack boxes (src/hit.c:64, hit_ck_work); a spark or picture leaves it 0. */
+    int8_t atck;
 } RrShotTick;
 typedef struct RrShotTrack {
     CalcSym stem;         /* "shl00_00" */

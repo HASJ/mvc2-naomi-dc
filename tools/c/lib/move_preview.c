@@ -19,6 +19,28 @@ float move_preview_dummy_default_distance(void)
     return start + start;
 }
 
+bool move_preview_shot_attacks(const MovePreviewShot *s, const FdPlDatCharData *data)
+{
+    if (!s) return false;
+    for (size_t k = 0; k < s->ticks.n; k++) {
+        if (s->ticks.v[k].atck == 1) return true;
+        int32_t b = s->ticks.v[k].box_no;
+        if (s->ticks.v[k].atck == 0 || !data || b < 0 || (uint64_t)b >= data->frame_boxes.n) continue;
+        const FrameBox *fb = &data->frame_boxes.v[b];
+        /* contact_core (routine_run_contact.c): atck_box, and atck_box2 only when it is positive as a signed 16 bits */
+        if ((fb->atck_box & 0x1fff) || (routine_run_wrap(fb->atck_box2, 16, true) > 0 && (fb->atck_box2 & 0x1fff)))
+            return true;
+    }
+    return false;
+}
+
+bool move_preview_has_projectile(const MovePreview *p, const FdPlDatCharData *data)
+{
+    for (size_t i = 0; p && i < p->shots.n; i++)
+        if (move_preview_shot_attacks(&p->shots.v[i], data)) return true;
+    return false;
+}
+
 void move_preview_free(MovePreview *p)
 {
     VEC_FREE(&p->spans);
@@ -129,7 +151,7 @@ static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MoveP
             if (pt < 0 || (s.ticks.n && s.ticks.v[s.ticks.n - 1].tick >= pt)) continue;
             MovePreviewShotTick q = {pt, r->row, r->box_no, r->x_known, r->y_known, r->x, r->y, r->dir,
                                      r->scale_x_known, r->scale_y_known, r->rot_known, r->rot_ofs_known,
-                                     r->scale_x, r->scale_y, r->rot, r->rot_ofs_x, r->rot_ofs_y};
+                                     r->scale_x, r->scale_y, r->rot, r->rot_ofs_x, r->rot_ofs_y, r->atck};
             VEC_PUSH(&s.ticks, q);
         }
         if (!s.ticks.n) {
@@ -137,7 +159,7 @@ static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MoveP
              * tick, at a place the run does not know. */
             int32_t pt = preview_tick(run, starts, out, t->spawn_tick);
             MovePreviewShotTick q = {pt < 0 ? 0 : pt, -1, -1, false, false, 0.0f, 0.0f, -1, false, false, false, false,
-                                     0.0f, 0.0f, 0, 0, 0};
+                                     0.0f, 0.0f, 0, 0, 0, -1};
             VEC_PUSH(&s.ticks, q);
         }
         s.first_tick = s.ticks.v[0].tick;

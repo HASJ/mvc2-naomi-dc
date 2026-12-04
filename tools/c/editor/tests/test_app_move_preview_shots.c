@@ -1,6 +1,7 @@
 /* Suite app_move_preview_shots: the "Preview whole move" window of a move that spawns shots (app_move_preview.c: the
  * stage, the Boxes and Shots switches, the lanes under the strip, the status line) and of a move that spawns none (it
- * keeps what it showed before), through the widgets, on Guile (02) and Ryu (00) loaded by the shared editor on a withdrawn
+ * keeps what it showed before, as does one whose shots are only sparks or trails), through the widgets, on Guile (02), Ryu
+ * (00), Cyclops (06) and Spider-Man (0c) loaded by the shared editor on a withdrawn
  * root. The window is found by walking the Tk tree (a toplevel of the root, its canvases and switches), so the checks use
  * what the user sees; the expectations come from the move's preview model (app_move_preview_model_of), which the window
  * is drawn from. Each test closes the window it opened and puts back the move. */
@@ -777,6 +778,45 @@ static void test_a_move_without_shots_has_no_dummy_and_the_same_model(void)
     app_test_shared_end();
 }
 
+/* Spider-Man's Web Swing (LK) spawns works of pls0c_04, the web line, and none of them has an attack box on any tick: only
+ * a projectile, a shot that can hit, gets the stage (the user's ruling of 2026-12-04), so the window is the plain one. */
+static void test_a_move_with_only_sparks_keeps_its_window(void)
+{
+    App *app = app_test_shared_get(0x0c);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    CHECK(pick(app, "Web Swing (LK)") != NULL);
+    const EdMove *em = app->current_editor_move;
+    Win w;
+    if (!open_preview(app, &w)) {
+        app_test_shared_end();
+        return;
+    }
+    const MovePreview *m = app_move_preview_model_of(app, em);
+    CHECK(m != NULL);
+    if (m) {
+        CHECK(m->shots.n > 0);
+        FdPlDatCharData data = {0};
+        frame_data_from_char_data(app->char_id, app->char_data, &data);
+        for (size_t i = 0; i < m->shots.n; i++) {
+            CHECK_STR_EQ(m->shots.v[i].stem, "pls0c_04");
+            CHECK(!move_preview_shot_attacks(&m->shots.v[i], &data));
+        }
+        CHECK(!move_preview_has_projectile(m, &data));
+        frame_data_free(&data);
+        CHECK(w.shots[0] == 0 && w.boxes[0] == 0 && w.dist[0] == 0 && w.reset[0] == 0);
+        CHECK_STR_EQ(R(w.stage, "cget", "-height"), "310");
+        CHECK_INT_EQ(count_tag(app, w.stage, "stage"), 0);
+        CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy"), 0);
+        CHECK_INT_EQ(count_tag(app, w.strip, "lane"), 0);
+        CHECK(isnan(app_move_preview_distance(app)));
+        CHECK(!app_move_preview_highlight(app, "pls0c_04"));
+    }
+    app_close_move_preview(app);
+    app_test_shared_end();
+}
+
 /* ---- the Projectiles tab and the window ---- */
 
 static void tab_walk(Tkc *tk, const char *path, StrList *out)
@@ -951,6 +991,7 @@ void suite_app_move_preview_shots(void)
     test_ryu_shinkuu_hadouken_has_the_stage_and_its_lanes();
     test_the_dummy_the_contacts_the_drag_and_the_reset();
     test_a_move_without_shots_has_no_dummy_and_the_same_model();
+    test_a_move_with_only_sparks_keeps_its_window();
     test_the_projectiles_tab_highlights_its_shot_in_the_window();
     app_test_shared_close();
 }

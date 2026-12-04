@@ -2750,6 +2750,8 @@ void rrx_record_pass(RrMachine *m, RrxFx *fx, bool fighter)
                 k.rot_ofs_x = (int16_t)ox; /* Sint16 */
                 k.rot_ofs_y = (int16_t)oy;
             }
+            int64_t af;
+            k.atck = held_int(w, "atck_flag", &af) ? (af != 0) : -1;
         }
         /* One record per pass: a second record of the same call (a freeze step) replaces the first. */
         if (tr->ticks.n && tr->ticks.v[tr->ticks.n - 1].tick == k.tick) tr->ticks.v[tr->ticks.n - 1] = k;
