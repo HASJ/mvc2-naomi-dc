@@ -1055,8 +1055,8 @@ static const Mc1Case MC1_CASES[] = {
      "row [\"x\" \"y\"]\n"
      "", NULL},
     {"_parse_sp_table", "_parse_sp_table", 2, "s_pl03.c", -1, NULL, NULL, NULL, 0, 0, 0, {0},
-     "= rows=1 cmts=[\"00\" \"01 Soul Fist\" \"02 Shadow Blade\" \"03 Vector Drain\" \"04\" \"05\" \"06 Darkness Illusion (hyper)\" \"07 Finishing Shower (hyper)\" \"08 the taunt\" \"09 Silhouette Blade (hyper)\" \"0a\" \"0b\" \"0c\" \"0d\" \"0e the snapback\" \"0f Shell Kick (in the air)\"]\n"
-     "row [\"sp_soul\" \"sp_soul\" \"sp_blade\" \"sp_vector\" \"sp_soul\" \"sp_soul\" \"sp_illusion\" \"sp_shower\" \"sp_chouhatsu\" \"sp_silhouette\" \"sp_soul\" \"sp_soul\" \"sp_soul\" \"sp_soul\" \"sp_snapback\" \"sp_shell\"]\n"
+     "= rows=1 cmts=[\"00\" \"01 Soul Fist\" \"02 Shadow Blade\" \"03 Vector Drain\" \"04 Diagonal Soul Fist\" \"05 Horizontal Aerial Soul Fist\" \"06 Darkness Illusion (hyper)\" \"07 Finishing Shower (hyper)\" \"08 the taunt\" \"09 Silhouette Blade (hyper)\" \"0a Soul Drain\" \"0b Aerial Soul Drain\" \"0c Mirror Image (hyper, pls03_mirror.c)\" \"0d\" \"0e the snapback\" \"0f Shell Kick (in the air)\"]\n"
+     "row [\"sp_soul\" \"sp_soul\" \"sp_blade\" \"sp_vector\" \"sp_dsoul\" \"sp_jhsoul\" \"sp_illusion\" \"sp_shower\" \"sp_chouhatsu\" \"sp_silhouette\" \"sp_drain\" \"sp_jdrain\" \"pl03_sp_mirror_move\" \"sp_soul\" \"sp_snapback\" \"sp_shell\"]\n"
      "", NULL},
     {"_parse_sp_table", "_parse_sp_table", 2, "s_pl2f.c", -1, NULL, NULL, NULL, 0, 0, 0, {0},
      "= rows=1 cmts=[\"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\" \"\"]\n"

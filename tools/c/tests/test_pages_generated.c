@@ -608,8 +608,10 @@ static void check_measured_chain_rows(void)
         /* test_an_air_chain_row_is_ok_only_with_a_measured_column */
         if (!in) continue;
         n++;
-        if (ok && no_adv) bad1++;
+        /* an airborne dummy (tm_air_dummy_chain, tag air_dummy) proves only the chained normal's startup: hit and block stay '-' */
+        if (ok && no_adv && !(has_tok(f->v[10], "air_dummy") && strcmp(f->v[4], "-") != 0 && strcmp(f->v[4], "0") != 0)) bad1++;
         if (ok && st_none && !has_tok(f->v[10], "keep_st")) bad2++;
+        /* since the airborne dummy no air chain row stays unproven for want of one (v0.6.50.50.0) */
         if (!strcmp(f->v[3], "RANGE_UNPROVEN") && util_startswith(f->v[10], "chain_not_air")) unproven = true;
     }
     CHECK_INT_EQ((int64_t)until_land, 0);
@@ -617,7 +619,7 @@ static void check_measured_chain_rows(void)
     CHECK(n > 50);
     CHECK_INT_EQ((int64_t)bad1, 0);
     CHECK_INT_EQ((int64_t)bad2, 0);
-    CHECK(unproven);
+    CHECK(!unproven);
     smap_free(&air_chain);
     rows_free(&rows);
 }

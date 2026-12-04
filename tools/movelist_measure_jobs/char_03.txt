@@ -37,4 +37,4 @@ JOB	sp_shell:*	SPEC	air 214+LK	stand	close,air:12
 JOB	sp_illusion:*	HYPER	236+KK	auto	close,gauge:3
 JOB	sp_shower:*	HYPER	236+PP	auto	close,gauge:3
 JOB	sp_silhouette:*	HYPER	623+PP	auto	close,gauge:3
-JOB	pl03_sp_mirror_move:*	HYPER	2,2+PP	none	skip
+JOB	pl03_sp_mirror_move:*	HYPER	2,2+PP	none	mid,gauge:3,non_attack

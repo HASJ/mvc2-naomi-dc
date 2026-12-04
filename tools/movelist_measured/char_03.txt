@@ -37,3 +37,4 @@ RES	03	sp_drain:LK	OK	26	1	1	35	+0	-7	st_from_hit
 RES	03	sp_drain:HK	OK	26	1	1	35	-	-	whiffed,unblocked
 RES	03	sp_jdrain:LK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air
 RES	03	sp_jdrain:HK	OK	21	1	1	44	-	-	whiffed,unblocked,not_air
+RES	03	pl03_sp_mirror_move:*	OK	-	-	-	81	-	-	non_attack

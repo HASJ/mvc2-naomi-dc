@@ -2194,10 +2194,10 @@ static const Mc2Case MC2_CASES[] = {
      "", NULL}},
     {"b:03", "build_catalog", NULL, NULL, 3,
      (const char *const[]){"{\"use_overrides\": true, \"keys\": [\"sp_soul\"], \"actions\": false}", NULL},
-     (const char *const[]){"catalog char=03 moves=9 overrides_used=T\n"
+     (const char *const[]){"catalog char=03 moves=14 overrides_used=T\n"
      "forms none\n"
-     "keys [\"sp_soul\" \"sp_blade\" \"sp_vector\" \"sp_illusion\" \"sp_shower\" \"sp_chouhatsu\" \"sp_silhouette\" \"sp_snapback\" \"sp_shell\"]\n"
-     "move key=\"sp_soul\" name=\"Soul Fist\" command=\"236+P\" kind=\"Special\" sp=[0 1 4 5 10 11 12 13] form=none form_label=\"\" mark=F freeze=F\n"
+     "keys [\"sp_soul\" \"sp_blade\" \"sp_vector\" \"sp_dsoul\" \"sp_jhsoul\" \"sp_illusion\" \"sp_shower\" \"sp_chouhatsu\" \"sp_silhouette\" \"sp_drain\" \"sp_jdrain\" \"pl03_sp_mirror_move\" \"sp_snapback\" \"sp_shell\"]\n"
+     "move key=\"sp_soul\" name=\"Soul Fist\" command=\"236+P\" kind=\"Special\" sp=[0 1 13] form=none form_label=\"\" mark=F freeze=F\n"
      " version \"LP\" \"Light Punch (LP)\" [0,0]\n"
      " version \"HP\" \"Heavy Punch (HP)\" [1,0]\n"
      " state 21 0 label=\"Soul Fist: start-up\" funcs=[\"soul_init\"] versions=[\"LP\"] hits={\"LP\":[55]} effect=F tags=[] custom=F stance=\"ground\" vc=F\n"
@@ -2211,11 +2211,11 @@ static const Mc2Case MC2_CASES[] = {
      " state 21 14 label=\"Soul Fist: jsoul fly [projectile/effect]\" funcs=[\"shl03_00_jsoul_fly\"] versions=[\"HP\" \"LP\"] hits={\"LP\":[56] \"HP\":[56]} effect=T tags=[] custom=F stance=\"air\" vc=F\n"
      " hit 55 versions=[\"HP\" \"LP\"] label=\"Soul Fist\" sym=\"pl03_at_soul\" note=\"Soul Fist on the ground (Morrigan and shl03_00)\" vcounter=F effect=F stance=\"ground\" vc=F\n"
      " hit 56 versions=[\"HP\" \"LP\"] label=\"Soul Fist \\xe2\\x80\\x93 jsoul\" sym=\"pl03_at_jsoul\" note=\"Soul Fist in the air (Morrigan and shl03_00)\" vcounter=F effect=F stance=\"air\" vc=F\n"
-     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1710 `pl_w->char_no.b.no = pl_w->atck_level`\"\n"
-     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1921 `pl_w->char_no.b.no = pl_w->atck_level + 2`\"\n"
+     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1712 `pl_w->char_no.b.no = pl_w->atck_level`\"\n"
+     " note \"Light/Heavy (or Punch/Kick) also change behavior in code, e.g. s_pl03.c:1923 `pl_w->char_no.b.no = pl_w->atck_level + 2`\"\n"
      " alts []\n"
      "",
-     " seen [\"sp_soul\" \"soul\" \"soul_init\" \"sp_stand_set\" \"soul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_soul_fly\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_soul_fly\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul\" \"jsoul_init\" \"jsoul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_jsoul_fly\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_jsoul_fly\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul_land\"]\n"
+     " seen [\"sp_soul\" \"soul\" \"soul_init\" \"sp_stand_set\" \"soul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_scr_ck\" \"shl03_00_flag_free\" \"shl03_00_soul_fly\" \"shl03_00_drain\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_soul_init\" \"shl03_00_move\" \"shl03_00_soul_move\" \"shl03_00_scr_ck\" \"shl03_00_flag_free\" \"shl03_00_soul_fly\" \"shl03_00_drain\" \"shl03_00_soul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul\" \"jsoul_init\" \"jsoul_move\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_scr_ck\" \"shl03_00_flag_free\" \"shl03_00_jsoul_fly\" \"shl03_00_drain\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"shl03_00_main\" \"shl03_00_init\" \"shl03_00_jsoul_init\" \"shl03_00_move\" \"shl03_00_jsoul_move\" \"shl03_00_scr_ck\" \"shl03_00_flag_free\" \"shl03_00_jsoul_fly\" \"shl03_00_drain\" \"shl03_00_jsoul_hit\" \"shl03_00_end\" \"shl03_00_free\" \"jsoul_land\"]\n"
      " r2 {\"ground\":0 \"air\":1}\n"
      " vlevels {}\n"
      "", NULL}},
