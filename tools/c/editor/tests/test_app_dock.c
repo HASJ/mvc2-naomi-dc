@@ -2337,7 +2337,10 @@ static void test_whole_move_preview_preserves_raw_editor(App *app)
         app_move_preview_seek(app, 100);
         CHECK_INT_EQ(app_move_preview_tick(app), 100);
         app_move_preview_seek(app, 9999);
-        CHECK_INT_EQ(app_move_preview_tick(app), 113);
+        /* the move is 114 ticks; its shots outlive it, so the strip runs to the end of the longest shot track */
+        CHECK_INT_EQ(app_move_preview_total(app), 114);
+        CHECK(app_move_preview_ticks(app) >= 114);
+        CHECK_INT_EQ(app_move_preview_tick(app), app_move_preview_ticks(app) - 1);
         app_move_preview_seek(app, -1);
         CHECK_INT_EQ(app_move_preview_tick(app), 0);
         CHECK(app->current_action == action);

@@ -264,10 +264,44 @@ static int32_t strip_frame_tick(App *app, const MovePreview *m, const FdPlDatCha
 
 /* ---- drawing ---- */
 
+/* Where the drawing of a set of works goes. The Move workspace's canvas is the default; the preview window's stage
+ * (app_shots_draw_stage) sets `target` for the length of one call. app_canvas_sprite_at and app_canvas_sprite_xform_at
+ * draw on app->canvas, so sprite_on and sprite_xform_on put the stage's canvas there for the length of one call. */
+typedef struct {
+    const char *canvas; /* NULL: app->canvas */
+    bool stage;         /* the preview window's stage: the attack boxes follow `boxes`, not the layer switches, and a part
+                         * with no sprite is an outline of its boxes with its name */
+    bool boxes;
+} DrawTarget;
+static const DrawTarget DEFAULT_TARGET = {NULL, false, false};
+static const DrawTarget *target = &DEFAULT_TARGET;
+
+static const char *target_canvas(const App *app) { return target->canvas ? target->canvas : app->canvas; }
+
+static bool sprite_on(App *app, const CGFrame *fr, bool flip, double sx, double sy, double x, double y, const char *tags,
+                      double bbox[4])
+{
+    const char *keep = app->canvas;
+    if (target->canvas) app->canvas = target->canvas;
+    bool ok = app_canvas_sprite_at(app, fr, flip, sx, sy, x, y, tags, bbox);
+    app->canvas = keep;
+    return ok;
+}
+
+static bool sprite_xform_on(App *app, const CGFrame *fr, bool flip, const AppSpriteXform *xf, double sx, double sy,
+                            double x, double y, const char *tags, double bbox[4])
+{
+    const char *keep = app->canvas;
+    if (target->canvas) app->canvas = target->canvas;
+    bool ok = app_canvas_sprite_xform_at(app, fr, flip, xf, sx, sy, x, y, tags, bbox);
+    app->canvas = keep;
+    return ok;
+}
+
 static void put_rect(App *app, double x0, double y0, double x1, double y1, const char *color, const char *dash)
 {
     char *a = pyfloat_repr(x0), *b = pyfloat_repr(y0), *c = pyfloat_repr(x1), *e = pyfloat_repr(y1);
-    TKC(app->tk, app->canvas, "create", "rectangle", a, b, c, e, "-outline", color, "-width", "2", "-dash", dash,
+    TKC(app->tk, target_canvas(app), "create", "rectangle", a, b, c, e, "-outline", color, "-width", "2", "-dash", dash,
         "-tags", "shot shot_box");
     free(a);
     free(b);
@@ -279,7 +313,7 @@ static void put_note(App *app, int line, const char *text)
 {
     char y[32];
     snprintf(y, sizeof y, "%d", 6 + 16 * line);
-    TKC(app->tk, app->canvas, "create", "text", "6", y, "-text", text, "-anchor", "nw", "-fill",
+    TKC(app->tk, target_canvas(app), "create", "text", "6", y, "-text", text, "-anchor", "nw", "-fill",
         theme_c(app->theme, "warn"), "-font", "Consolas 9 normal", "-tags", "shot shot_note");
 }
 
@@ -333,15 +367,18 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
     double bb[4];
     if (known && (kx != 1.0 || ky != 1.0 || turn != 0)) {
         AppSpriteXform xf = {kx, ky, q->rot, q->rot_ofs_known ? q->rot_ofs_x : 0, q->rot_ofs_known ? q->rot_ofs_y : 0};
-        if (!app_canvas_sprite_xform_at(app, fr, mirror, &xf, sx, sy, px, py, "shot shot_sprite", bb)) return false;
-    } else if (!app_canvas_sprite_at(app, fr, mirror, sx, sy, px, py, "shot shot_sprite", bb)) {
+        if (!sprite_xform_on(app, fr, mirror, &xf, sx, sy, px, py, "shot shot_sprite", bb)) return false;
+    } else if (!sprite_on(app, fr, mirror, sx, sy, px, py, "shot shot_sprite", bb)) {
         return false;
     }
     ShotPart part = {bb[0], bb[1], bb[2], bb[3], q->row, stem};
+    bool no_sprite = bb[0] > bb[2]; /* nothing was drawn: the frame has no sprite, or none that can be rendered */
+    bool want_boxes = target->stage ? (target->boxes || no_sprite) : true;
     static const char *const slots[2] = {"atck_box", "atck_box2"};
     FrameBox *fb = app_get_frame_box(app, q->box_no);
     for (int i = 0; i < 2; i++) {
-        if (!tkc_var_get_bool(app->tk, app->var_show_layer[i])) continue; /* the atk and atk2 layer switches */
+        /* the atk and atk2 layer switches on the canvas; on the stage the Boxes switch (a part with no sprite always) */
+        if (target->stage ? !want_boxes : !tkc_var_get_bool(app->tk, app->var_show_layer[i])) continue;
         HitBox *hb = NULL;
         app_resolve_box_for_slot(app, fb, slots[i], &hb);
         if (!hb || (hb->w == 0 && hb->h == 0)) continue;
@@ -357,6 +394,14 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
             part.x0 = fmin(part.x0, x0), part.y0 = fmin(part.y0, y0);
             part.x1 = fmax(part.x1, x1), part.y1 = fmax(part.y1, y1);
         }
+    }
+    if (target->stage && no_sprite && stem) {
+        /* a shot with no sprite: its boxes (above) and its name, at its position */
+        char x[32], y[32];
+        snprintf(x, sizeof x, "%.3f", px);
+        snprintf(y, sizeof y, "%.3f", py - 4.0);
+        TKC(app->tk, target_canvas(app), "create", "text", x, y, "-text", stem, "-anchor", "s", "-fill",
+            theme_c(app->theme, "warn"), "-font", "Consolas 9 normal", "-tags", "shot shot_name");
     }
     if (part.x0 <= part.x1) VEC_PUSH(&p->parts, part);
     return true;
@@ -379,6 +424,7 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
 {
     AppShots *p = state(app);
     size_t alive = 0, no_place = 0, no_row = 0;
+    char unplaced[160] = "";
     DrawCounts dc = {0};
     bool same = face_right == (fdir == 1);
     for (size_t i = 0; i < m->shots.n; i++) {
@@ -386,12 +432,18 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
         const MovePreviewShotTick *q = track_at(&m->shots.v[i], t);
         if (!q) continue;
         alive++;
-        if (q->row < 0 || (uint64_t)q->row >= d->rows.n) {
+        bool placed = ref && ref->x_known && ref->y_known && q->x_known && q->y_known && q->dir >= 0;
+        /* on the stage a work with no place says so first: its lane is hatched over that tick whatever its animation */
+        if ((q->row < 0 || (uint64_t)q->row >= d->rows.n) && (placed || !target->stage)) {
             no_row++;
             continue;
         }
-        if (!ref || !ref->x_known || !ref->y_known || !q->x_known || !q->y_known || q->dir < 0) {
+        if (!placed) {
             no_place++;
+            if (target->stage && m->shots.v[i].stem && !strstr(unplaced, m->shots.v[i].stem) &&
+                strlen(unplaced) + 12 < sizeof unplaced) /* each shot file once */
+                snprintf(unplaced + strlen(unplaced), sizeof unplaced - strlen(unplaced), "%s%s", unplaced[0] ? ", " : "",
+                         m->shots.v[i].stem);
             continue;
         }
         double dx = (double)(q->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
@@ -415,6 +467,10 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
     if (no_place) {
         snprintf(line, sizeof line, "%zu shot part%s alive, position not known%s", no_place, no_place == 1 ? "" : "s",
                  ref && ref->x_known && ref->y_known ? "" : " (the fighter's position on this tick is not known)");
+        if (unplaced[0]) {
+            size_t used = strlen(line);
+            snprintf(line + used, sizeof line - used, ": %s", unplaced);
+        }
         put_note(app, (*notes)++, line);
     }
     if (no_row) {
@@ -773,4 +829,55 @@ bool app_shots_draw_row(App *app, double ox, double oy, double sx, double sy, bo
     }
     drop_tmp(tmp);
     return ok;
+}
+
+/* ---- the preview window's stage (app_move_preview.c, part 3 of the design) ---- */
+
+bool app_shots_sprite_at(App *app, const char *canvas, const CGFrame *fr, bool flip, double sx, double sy, double x,
+                         double y, const char *tags, double bbox[4])
+{
+    const char *keep = app->canvas;
+    app->canvas = canvas;
+    bool ok = app_canvas_sprite_at(app, fr, flip, sx, sy, x, y, tags, bbox);
+    app->canvas = keep;
+    return ok;
+}
+
+bool app_shots_draw_stage(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
+                          const MovePreview *m, const FdPlDatCharData *d, int32_t tick)
+{
+    AppShots *p = state(app);
+    /* the Move workspace's canvas keeps the parts it drew (its clicks read them) and its count of unplaced ones */
+    size_t kept_parts = p->parts.n, kept_unplaced = p->unplaced;
+    /* World coordinates: x 0 is the middle of the screen at the start of a round and y 0 the ground (the run starts the
+     * fighter at +-128 dots, routine_run_run.c:1181), so the reference is a fighter at (0, 0) facing as disp_dir 1
+     * drawn at (ox, oy) with the switch "on". */
+    MovePreviewPos ref = {tick, true, true, 0.0f, 0.0f, RUN_FIGHTER_DIR};
+    DrawTarget stage = {canvas, true, boxes};
+    const DrawTarget *keep = target;
+    target = &stage;
+    int notes = 0;
+    bool ok = draw_tick(app, m, d, NULL, tick, &ref, RUN_FIGHTER_DIR, ox, oy, sx, sy, true, &notes);
+    target = keep;
+    p->parts.n = kept_parts;
+    p->unplaced = kept_unplaced;
+    return ok;
+}
+
+int app_shots_track_state(const MovePreviewShot *s, int32_t tick)
+{
+    const MovePreviewShotTick *q = track_at(s, tick);
+    if (!q) return 0;
+    return q->x_known && q->y_known && q->dir >= 0 ? 2 : 1;
+}
+
+void app_shots_end_label(const MovePreviewShot *s, char *out, size_t n)
+{
+    switch (s->end) {
+    case RR_SHOT_FREED: snprintf(out, n, "freed"); break;
+    case RR_SHOT_LEFT_SCREEN: snprintf(out, n, "left screen"); break;
+    case RR_SHOT_LOST: snprintf(out, n, "lost: %s", s->why ? s->why : "no reason recorded"); break;
+    case RR_SHOT_CUT: snprintf(out, n, "cut"); break;
+    default: snprintf(out, n, "run ended"); break; /* RR_SHOT_OPEN: the run stopped with the shot alive */
+    }
 }

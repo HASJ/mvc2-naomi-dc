@@ -494,6 +494,7 @@ void app_open_move_preview(App *app);
 void app_close_move_preview(App *app);
 void app_move_preview_seek(App *app, int64_t tick);
 int64_t app_move_preview_total(const App *app);
+int64_t app_move_preview_ticks(const App *app); /* the strip's ticks: the move's total, or more for a move with shots */
 int64_t app_move_preview_tick(const App *app);
 /* Caller frees the text. NULL when the tick has no countdown. */
 char *app_move_preview_countdown_text(const App *app, int64_t tick);
@@ -587,6 +588,22 @@ bool app_shots_follow_ticks(App *app);
 /* The preview tick whose shots the last redraw drew; -1 when it drew none (for the tests). */
 int32_t app_shots_tick(const App *app);
 void app_shots_free(App *app);
+/* ---- the preview window's stage (app_move_preview.c): the same drawing on that window's canvas ---- */
+/* Draws, on the canvas `canvas`, the works of m alive on preview tick `tick`, with the stage's origin (world x 0, y 0) at
+ * canvas (ox, oy) and the dot scales sx, sy: sprites at their positions, attack boxes in the editor's colours when `boxes`
+ * is set (a part with no sprite always shows its boxes, with its name). A work whose position is not known is not drawn:
+ * a note with its name stands apart (tag "shot_note"). Items are tagged "shot" and "shot_sprite", "shot_box", "shot_name"
+ * or "shot_note". False when a redraw must stop (a sprite too large). */
+bool app_shots_draw_stage(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
+                          const MovePreview *m, const FdPlDatCharData *d, int32_t tick);
+/* The sprite of fr at canvas (x, y) on `canvas`, as app_canvas_sprite_at on the Move workspace's. */
+bool app_shots_sprite_at(App *app, const char *canvas, const CGFrame *fr, bool flip, double sx, double sy, double x,
+                         double y, const char *tags, double bbox[4]);
+/* 0: the shot's track is not alive on the tick; 1: alive, its position not known (draw_tick draws no part of it); 2: alive
+ * and placed. */
+int app_shots_track_state(const MovePreviewShot *s, int32_t tick);
+/* How the track ended, for a lane's end: "freed", "left screen", "lost: <reason>", "cut" or "run ended". */
+void app_shots_end_label(const MovePreviewShot *s, char *out, size_t n);
 /* ---- the shot row: a "shot" item of the move tree (key: the shot file's stem) plays that shot on the canvas ---- */
 /* The ticks of the selected shot row's strip: the first tick of the file's first work to the last tick of its last
  * (tail included), the tick the cursor is on, and the move's length in ticks; preview ticks, counted from 0 (the strip
