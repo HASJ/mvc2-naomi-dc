@@ -64,9 +64,11 @@ static void shl09_02_shard_set( PLAYER_WORK *ew )
 	}
 }
 
-static Sint16 shl09_02_trail_ofs[32] = {	/* a trail piece's place, x and y */
+static Sint16 shl09_02_trail_ofs[34] = {	/* a trail piece's place, x and y */
 	-64, -48, -80, -40, -88, 48, 56, -48, -56, 72, 72, 56, 64, 64, 32, -72,
 	-48, 64, -40, -80, 48, -88, -48, 56, 72, -56, 56, 72, 48, 48, -72, -32,
+	-30, -10,	/* piece 16: the original code read past a table of 32 here; these are the first two of
+			   shl09_02_shard_ofs, what the PC port's build read after it, so the move is unchanged */
 } ;
 static Sint16 shl09_02_shard_ofs[16] = {	/* a shard's place, x and y */
 	-30, -10, -20, 10, -18, -8, 0, -10, 10, -12, 5, -2, 30, -10, 20, -1,

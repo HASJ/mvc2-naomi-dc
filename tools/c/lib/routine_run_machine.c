@@ -1577,77 +1577,6 @@ static CalcVal make_fn_matrix(RrMachine *m, const CTable *table)
     return routine_run_val_tbl(t);
 }
 
-/* Tables the game's own code reads past the end of, with the object that follows each one in the PC port's
- * build (the user's ruling of 2026-12-04: the preview shows what the game shows). Each row was checked with
- * `nm -n -S` on the object file that dc_game.dll links (ports/build, CMakeFiles/dc_game.dir/...): the next
- * object starts where the table ends, with the same element type, so index n + k reads the next object's
- * element k. A preview reads the table as the two joined; another layout of the port's .data would make a
- * row false. next_fn names the function whose body declares the next table (a function's static), NULL
- * for a table at file level. */
-static const struct {
-    const char *stem, *table, *next_fn, *next;
-} rr_past_end_rows[] = {
-    /* src/shl09_02.c:32-36 gives the trail pieces sub_type 0..16, and shl09_02_trail_init (:178,:184)
-     * reads shl09_02_trail_ofs[sub_type * 2] and [+ 1]: piece 16 reads [32] and [33] of a table of 32.
-     * shl09_02_shard_ofs follows it (:67-72; gen/dc/fmac/shl09_02.c.obj: _shl09_02_trail_ofs at 0x0,
-     * _shl09_02_shard_ofs at 0x40 = 32 Sint16), so the piece reads -30 and -10. */
-    {"shl09_02", "shl09_02_trail_ofs", NULL, "shl09_02_shard_ofs"},
-    /* src/shl13_00.c:2563-2566: ef_flammeile_fade sets routine_1 to 1 when kind 21's animation ends, and
-     * while Ruby Heart still flies (s_pl13.c:1901 flammeile_fly, routine_2 2 of the super with pl_sp_type 3)
-     * ef_flammeile_move (:2541-2546) calls ef_flammeile_jmp[1] of a table of one. ef_mille_jmp, the static
-     * of ef_mille_move (:2582-2583), follows it (src/shl13_00.c.obj: _ef_flammeile_jmp.3 at 0x34c, 4 bytes,
-     * _ef_mille_jmp.2 at 0x350), so routine_1 1, 2 and 3 call ef_mille_start, ef_mille_end and
-     * ef_mille_vanish on the kind 21 work. Past those come the two-argument ef_mille_shot_jmp's functions,
-     * which this row does not join (their second argument would be what the one-argument call leaves). */
-    {"shl13_00", "ef_flammeile_jmp", "ef_mille_move", "ef_mille_jmp"},
-};
-
-static void rr_past_end_join(RrMachine *m, CalcSym name, CalcVal *out)
-{
-    if (!m->preview || !m->fx || !m->fx->cur_file || out->kind != CV_TBL) return;
-    for (size_t i = 0; i < sizeof rr_past_end_rows / sizeof rr_past_end_rows[0]; i++) {
-        RrTbl *t = (RrTbl *)out->u.tbl, *j;
-        SmapVal sv;
-        if (strcmp(m->fx->cur_file->stem, rr_past_end_rows[i].stem) || strcmp(name, rr_past_end_rows[i].table)) continue;
-        if (t->kind == 'i' && t->int_rows && !rr_past_end_rows[i].next_fn) {
-            const CItem *a = t->int_rows, *b;
-            CItem *c;
-            if (!m->int_tables || !smap_get(m->int_tables, rr_past_end_rows[i].next, &sv)) return;
-            b = sv.p;
-            c = calc_arena_alloc(m->arena, sizeof *c);
-            c->n = a->n + b->n;
-            c->items = calc_arena_alloc(m->arena, c->n * sizeof *c->items);
-            memcpy(c->items, a->items, a->n * sizeof *c->items);
-            memcpy(c->items + a->n, b->items, b->n * sizeof *c->items);
-            j = calc_arena_alloc(m->arena, sizeof *j);
-            *j = *t;
-            j->int_rows = c;
-            *out = routine_run_val_tbl(j);
-        } else if (t->kind == 'f' && t->fn_rows && rr_past_end_rows[i].next_fn) {
-            const StrList *a = t->fn_rows, *b;
-            const StrMap *ft;
-            const CTable *ct;
-            StrList *c;
-            if (!smap_get(m->fx->cur_file->funcs, rr_past_end_rows[i].next_fn, &sv)) return;
-            ft = rr_ftables(m, sv.p);
-            if (!ft || !smap_get(ft, rr_past_end_rows[i].next, &sv)) return;
-            ct = sv.p;
-            if (ct->rows.n != 1) return;
-            b = &ct->rows.v[0];
-            c = calc_arena_alloc(m->arena, sizeof *c);
-            c->n = c->cap = a->n + b->n;
-            c->v = calc_arena_alloc(m->arena, c->n * sizeof *c->v);
-            memcpy(c->v, a->v, a->n * sizeof *c->v);
-            memcpy(c->v + a->n, b->v, b->n * sizeof *c->v);
-            j = calc_arena_alloc(m->arena, sizeof *j);
-            *j = *t;
-            j->fn_rows = c;
-            *out = routine_run_val_tbl(j);
-        }
-        return;
-    }
-}
-
 static RrStatus rr_lookup(RrMachine *m, CalcSym name, CalcMap *vars, const CFunc *fn, CalcVal *out)
 {
     SmapVal sv;
@@ -1662,7 +1591,6 @@ static RrStatus rr_lookup(RrMachine *m, CalcSym name, CalcMap *vars, const CFunc
                 const CTable *ct = sv.p;
                 if (!ct->rows.n) return rr_unknown("an empty function table");
                 *out = ct->rows.n > 1 ? make_fn_matrix(m, ct) : make_fn_tbl(m, &ct->rows.v[0]);
-                rr_past_end_join(m, name, out);
             } else *out = make_fn_tbl(m, sv.p);
             return RS_OK;
         }
@@ -1686,7 +1614,6 @@ static RrStatus rr_lookup(RrMachine *m, CalcSym name, CalcMap *vars, const CFunc
     }
     if (m->int_tables && smap_get(m->int_tables, name, &sv)) {
         *out = make_int_tbl(m, sv.p);
-        rr_past_end_join(m, name, out);
         return RS_OK;
     }
     if (m->tables && smap_get(m->tables, name, &sv)) {

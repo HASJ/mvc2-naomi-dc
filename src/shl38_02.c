@@ -334,7 +334,7 @@ static void shl38_02_push( PLAYER_WORK *ew, PLAYER_WORK *em_w ) ;
 /*==============================================================*/
 static void shl38_02_chain_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK *prev_w )
 {
-	Float hx, hy, tx, ty, ox ;
+	Float hx, hy, tx, ty, ox, oy ;
 	Sint8 no ;
 	int t ;
 	PLAYER_WORK *head_w ;
@@ -360,11 +360,27 @@ static void shl38_02_chain_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK
 			HIT_RESET( ew ) ;
 		}
 	}
-	hx = shl38_02_head_tbl[ew->dir * 2] ;
-	hy = shl38_02_head_tbl[ew->dir * 2 + 1] ;
-	tx = shl38_02_tail_tbl[ew->dir * 2] ;
-	ty = shl38_02_tail_tbl[ew->dir * 2 + 1] ;
-	ox = shl38_02_ofs_tbl[ew->dir * 2] ;
+	if( ew->dir != 0xff ){
+		hx = shl38_02_head_tbl[ew->dir * 2] ;
+		hy = shl38_02_head_tbl[ew->dir * 2 + 1] ;
+		tx = shl38_02_tail_tbl[ew->dir * 2] ;
+		ty = shl38_02_tail_tbl[ew->dir * 2 + 1] ;
+		ox = shl38_02_ofs_tbl[ew->dir * 2] ;
+		oy = shl38_02_ofs_tbl[ew->dir * 2 + 1] ;
+	} else {
+		/* dir 0xff, until the head's dir changes: the original code read element 510 and 511 of these
+		   tables of 36 here, and the PC port's build read 0.0f from the head's, 1.0f from the tail's and
+		   from ofs the integers 210 and 211 as Floats (about 2.9e-43). Those places only hide the work (the
+		   head's flag is still 0 below) and the next frame takes each place anew from the one before it, so
+		   nothing reads them; ofs is 0.0f, which leaves a place of the screen's scale as the two did. So
+		   the move is unchanged. */
+		hx = 0.0f ;
+		hy = 0.0f ;
+		tx = 1.0f ;
+		ty = 1.0f ;
+		ox = 0.0f ;
+		oy = 0.0f ;
+	}
 	if( ew->disp_dir ){
 		hx = -hx ;
 		tx = -tx ;
@@ -378,7 +394,7 @@ static void shl38_02_chain_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK
 		ew->pos.y = prev_w->pos.y + ty ;
 	}
 	ew->pos.x += ox ;
-	ew->pos.y += shl38_02_ofs_tbl[ew->dir * 2 + 1] ;
+	ew->pos.y += oy ;
 	if( SHL38_02_LW( head_w )->flag ){
 		if( !pl_w->hit_flag ) hit_work_set( ew ) ;
 		if( scr_in_ck( ew ) ) ew->disp_flag = 1 ;

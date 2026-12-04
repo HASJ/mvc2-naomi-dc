@@ -1850,11 +1850,11 @@ static void test_cove_flight_height_2e(const StRows *g)
     move_preview_free(&p);
 }
 
-/* Birch: reads past the end of a table that the game's code makes, with the object that follows it in the PC port's
- * build (the user's ruling of 2026-12-04; rr_past_end_rows in routine_run_machine.c, fe_pointer_element in
- * routine_run_float_eval.c). Iceman's Ice Avalanche: shl09_02_trail_set gives the trail pieces sub_type 0..16
- * (src/shl09_02.c:32-36) and shl09_02_trail_init reads shl09_02_trail_ofs[sub_type * 2] and [+ 1] (:178,:184), a
- * table of 32; piece 16 reads shl09_02_shard_ofs[0] and [1] (:72), -30 and -10, which follows it in the port's .data.
+/* Birch: reads past the end of a table that the original game's code made; the game's source now holds the values the
+ * PC port's build read there, and the run reads the source as written. Iceman's Ice Avalanche: shl09_02_trail_set
+ * gives the trail pieces sub_type 0..16 (src/shl09_02.c:32-36) and shl09_02_trail_init reads
+ * shl09_02_trail_ofs[sub_type * 2] and [+ 1] (:180,:186); piece 16 reads [32] and [33], -30 and -10 (:70), the first
+ * two of shl09_02_shard_ofs, which followed the table of 32 in the port's .data.
  * Each piece starts at the block's place plus its offset and moves an offset / 32 back each frame (:180-188,
  * :343-353), so at every tick piece 16's offset from piece 0 over piece 1's is (-30 + 64) / (-80 + 64) in x and
  * (-10 + 48) / (-40 + 48) in y. */
@@ -1886,11 +1886,11 @@ static void test_birch_trail_past_end_09(const StRows *g)
     CHECK(checked >= 15);
     move_preview_free(&p);
 }
-/* Ruby Heart's Flammeile: ef_flammeile_fade sets kind 21's routine_1 to 1 when its animation ends (src/shl13_00.c:2563),
- * and while she still flies ef_flammeile_move calls ef_flammeile_jmp[1] of a table of one (:2541-2546). The port's
- * build has ef_mille_move's ef_mille_jmp next (:2582-2583), so the work runs ef_mille_start and then ef_mille_end
- * (:2589-2641) until she leaves the super, when ef_flammeile_move ends it (:2547-2550): both kind 21 works outlive
- * the move's end and are freed. */
+/* Ruby Heart's Flammeile: ef_flammeile_fade sets kind 21's routine_1 to 1 when its animation ends (src/shl13_00.c:2572),
+ * and while she still flies ef_flammeile_move calls ef_flammeile_jmp[1] (:2544-2553). The source now gives that table
+ * ef_mille_jmp's three functions after its one (:2549), what the port's build read past it, so the work runs
+ * ef_mille_start and then ef_mille_end (:2593-2648) until she leaves the super, when ef_flammeile_move ends it
+ * (:2554-2557): both kind 21 works outlive the move's end and are freed. */
 static void test_birch_flammeile_past_end_13(const StRows *g)
 {
     test_not_lost_on(g, "Hypers", "Flammeile", "shl13_00", "table index out of range");
@@ -1908,10 +1908,10 @@ static void test_birch_flammeile_past_end_13(const StRows *g)
     CHECK_INT_EQ((long long)past, 2);
     move_preview_free(&p);
 }
-/* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with sub_no 0..7 (src/shl12_00.c:273), and ef06_init adds
- * shl12_00_pos[sub_no] to pos.y (:280,:289), a table of seven. Part 7 reads the next object of the port's .data,
- * shl12_00_jmp's first word (the address of shl12_00_init in dc_game.dll), about 1.33e-19 as a Float, so it sits at
- * the height of part 0, whose entry is 0.0: of the eight parts exactly two share a height. */
+/* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with sub_no 0..7 (src/shl12_00.c:277), and ef06_init adds
+ * shl12_00_pos[sub_no] to pos.y (:284,:293). Part 7 reads the eighth entry the source now gives, 0.0f (:18), where the
+ * port's build read past a table of seven a code address under 2.2e-19 as a Float, so it sits at the height of
+ * part 0, whose entry is 0.0 too: of the eight parts exactly two share a height. */
 static void test_birch_rasetsu_past_end_12(const StRows *g)
 {
     test_all_freed(g, "Hypers", "Rasetsu Zan", "shl12_00", 9);
@@ -2026,10 +2026,9 @@ static void test_marsh_chaos_2d(const StRows *g)
     test_all_freed(g, "Hypers", "Chaos Dimension", "pls2d_00", 1);
     test_marsh_total(g, "Hypers", "Chaos Dimension", 74);
 }
-/* Captain Commando's Captain Sword: the head sets his cg_ctr (src/shl38_02.c:258); the first chain work reads its
- * tables at dir 0xff (src/shl38_02.c:45,103,350,363), past their 36 values, into what the build links next
- * (routine_run_float_eval.c, shl38_02_past_end). The head and its seven chain works are freed; 137 frames, 46 of them
- * the flash; measured sp_sword 22 1 1 69 is 91. */
+/* Captain Commando's Captain Sword: the head sets his cg_ctr (src/shl38_02.c:258); at dir 0xff the chain works take
+ * the values the source now gives in place of reading past their tables of 36 (src/shl38_02.c:45,103,350,363-383).
+ * The head and its seven chain works are freed; 137 frames, 46 of them the flash; measured sp_sword 22 1 1 69 is 91. */
 static void test_marsh_sword_38(const StRows *g)
 {
     test_all_freed(g, "Hypers", "Captain Sword", "shl38_02", 8);

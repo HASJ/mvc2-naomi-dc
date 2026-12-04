@@ -2532,6 +2532,9 @@ static void ef_paretonnre_fire_end( PLAYER_WORK *ew )
 }
 
 static void ef_flammeile_fade( PLAYER_WORK *ew );
+static void ef_mille_start( PLAYER_WORK *ew );
+static void ef_mille_end( PLAYER_WORK *ew );
+static void ef_mille_vanish( PLAYER_WORK *ew );
 
 /*==============================================================*/
 /*			Kind 21 fades out on the player during the move		*/
@@ -2540,6 +2543,10 @@ static void ef_flammeile_move( PLAYER_WORK *ew )
 {
 	static void ( *ef_flammeile_jmp[] )( PLAYER_WORK *ew ) = {
 		ef_flammeile_fade,
+		/* routine_1 1 to 3: the original code read past a table of one here (ef_flammeile_fade sets 1 when the
+		   animation ends, ef_mille_start and ef_mille_end set 2, nothing sets 3). These are ef_mille_jmp's
+		   three, what the PC port's build read after it, so the move is unchanged. */
+		ef_mille_start, ef_mille_end, ef_mille_vanish,
 	} ;
 	PLAYER_WORK *pl_w = ew->master_w ;
 
@@ -2568,10 +2575,6 @@ static void ef_flammeile_fade( PLAYER_WORK *ew )
 	}
 	pl_char_move( ew ) ;
 }
-
-static void ef_mille_start( PLAYER_WORK *ew );
-static void ef_mille_end( PLAYER_WORK *ew );
-static void ef_mille_vanish( PLAYER_WORK *ew );
 
 /*==============================================================*/
 /*			Kind 22 is in front of the player; its frames		*/

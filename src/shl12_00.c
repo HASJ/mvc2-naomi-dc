@@ -15,6 +15,10 @@ static Float shl12_00_ofs[2][8] = {
 /* where kinds 4 and 6 sit from the effect they ride on, by sub_no */
 static Float shl12_00_pos[] = {
 	0.0f, 213.0f, 426.0f, 639.0f, -213.0f, -426.0f, -639.0f,
+	0.0f,	/* sub_no 7: the original code read past a table of seven here, and the PC port's build read the first
+		   word of shl12_00_jmp, a code address that as a Float is under 2.2e-19; added to a place of the
+		   scale of a screen (any of magnitude 2^-37 or more) it rounds back to that place, as 0.0f does, so
+		   the move is unchanged */
 } ;
 
 static void shl12_00_main( PLAYER_WORK *ew );
