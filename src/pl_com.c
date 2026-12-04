@@ -529,7 +529,10 @@ Uint8 pl_rbeat_pct( const PLAYER_WORK *pl_w )
    leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it, and a
    command normal in a string may be cancelled on hit or block even where its frames say CG_ATCK_NG (rb_cmd,
    pl_nml_atck_ck). One row per command normal, every character but Abyss: a move given by two stick classes is
-   one row with both. Left out: a stick class that keeps the plain normal's atck_no (Anakaris's HK forward or back
+   one row with both (B.B. Hood's 6HP and 4HP), and rows of one character with the same non-zero grp give the same
+   move (no row needs one yet); each move is used once per string, whichever of its inputs started it (rbeat_mark).
+   A command normal that leaves the ground (Guile's 4LK and 4HK) may be cancelled into an air normal (rbeat_air_ck,
+   pl_act.c). Left out: a stick class that keeps the plain normal's atck_no (Anakaris's HK forward or back
    slides the same kick, Omega Red's 2HK aims its shot, Rogue's 6HP with Juggernaut's power changes only the
    animation), the dash's own attacks (B.B. Hood's nml_atck_dash) and the air. The down-forward command attack
    (cmd_atck_sw_tbl, N_CMD_ATCK) starts only from neutral and is not one: during a normal, down-forward and its
@@ -538,6 +541,7 @@ typedef struct RBEAT_CMD_NML {
 	Uint8 pl_type;
 	Uint8 tgt;	/* NML_TGT of the plain normal it shares its button with */
 	Uint8 dirs;	/* the NML_DIR_ keys that give the command normal */
+	Uint8 grp;	/* 0, or a number the character's rows that give the same move share */
 } RBEAT_CMD_NML;
 
 static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
@@ -567,9 +571,7 @@ static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
 	{ PL_AKUMA, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl1e_at_fwd_hk */
 	{ PL_BB_HOOD, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F | NML_DIR_B },	/* 6HP or 4HP: pl1f_at_fwd_hp, a hop attack */
 	{ PL_BB_HOOD, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: atck_no 0x13 (stand_kick) */
-	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_L ), NML_DIR_B },	/* 1LK: atck_no 0x14 (crouch_kick), the same move as her 1MK and 1HK */
-	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_M ), NML_DIR_B },	/* 1MK: atck_no 0x14 */
-	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_B },	/* 1HK: atck_no 0x14 */
+	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_B },	/* 1HK: atck_no 0x14 (crouch_kick) and a shot; her 1LK and 1MK are her plain 2LK and 2MK */
 	{ PL_FELICIA, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl20_at_back_hk_1 */
 	{ PL_CHARLIE, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl21_at_fwd_hp */
 	{ PL_CHARLIE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl21_at_fwd_hk */
@@ -580,18 +582,26 @@ static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
 	{ PL_JUGGERNAUT, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl29_at_fwd_hp */
 	{ PL_THANOS, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl36_at_back_hk */
 	{ PL_BONE_WOLVERINE, NML_TGT( NML_CROUCH, NML_P, NML_H ), NML_DIR_F },	/* 3HP: atck_no 0x12 (crouch_punch) */
-	{ 0xff, 0, 0 },
+	{ 0xff, 0, 0, 0 },
 } ;
 
-/* 1 if the input (stance, P or K, strength, stick class as nml_dir_cls gives it) is a command normal of the character's own */
-Uint8 pl_rbeat_cmd_ck( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 lv, Uint8 dircls )
+/* The command normal an input (stance, P or K, strength, stick class as nml_dir_cls gives it) gives: 0 if it is none
+   of the character's own, else a number every input that gives the same move shares (its row's, or its group's) */
+Uint8 pl_rbeat_cmd_key( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 lv, Uint8 dircls )
 {
 	const RBEAT_CMD_NML *r ;
+	Uint8 i ;
 
-	for( r = rbeat_cmd_nmls ; r->pl_type != 0xff ; r ++ ){
-		if( r->pl_type == pl_w->pl_type && r->tgt == NML_TGT( stance, pk, lv ) && ( r->dirs >> dircls & 1 ) ) return 1 ;
+	for( r = rbeat_cmd_nmls, i = 1 ; r->pl_type != 0xff ; r ++, i ++ ){
+		if( r->pl_type == pl_w->pl_type && r->tgt == NML_TGT( stance, pk, lv ) && ( r->dirs >> dircls & 1 ) ) return r->grp ? ( Uint8 )( 0x80 | r->grp ) : i ;
 	}
 	return 0 ;
+}
+
+/* 1 if the input is a command normal of the character's own */
+Uint8 pl_rbeat_cmd_ck( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 lv, Uint8 dircls )
+{
+	return pl_rbeat_cmd_key( pl_w, stance, pk, lv, dircls ) != 0 ;
 }
 
 Uint8 pl_nml_rule_src_ck( const PLAYER_WORK *pl_w )

@@ -566,13 +566,16 @@ picks the strength:
 After the normal starts, `rbeat_mark` marks a plain normal (its `atck_no` equals its `NML_TGT`) used in all three ground
 stick classes, so forward or back does not make `5LP` a new normal, except a class in which the character has a ground
 command normal of its own: `rbeat_cmd_nmls[]` (`pl_rbeat_cmd_ck`, `src/pl_com.c`) lists them, and a command normal
-marks only its own bit. So Strider's `3HK` (`pl05_at_dfwd_hk`, his slide, the forward class of crouching HK) may follow
+marks the bits of every input that gives the same move: `pl_rbeat_cmd_key` gives each listed input a number, its
+row's or, when the row has a non-zero `grp`, its group's, and `rbeat_mark` marks every ground input with the same
+number. So B.B. Hood's `6HP` and `4HP` (one row, `pl1f_at_fwd_hp`) are one use. Strider's `3HK` (`pl05_at_dfwd_hk`, his slide, the forward class of crouching HK) may follow
 his `2HK` and `2HK` may follow `3HK`, while neither can be used twice. The table lists every character's ground command
-normals (39 rows over 22 characters, Abyss left out): a row is the input (stance, button, strength) and the stick classes
+normals (37 rows over 22 characters, Abyss left out): a row is the input (stance, button, strength) and the stick classes
 in which the character's `atck_set` (`stand_punch`, `crouch_kick`, `nml_atck`... in `src/s_plXX.c`) gives a move of its
 own from `atck_lever`. Inputs that keep the plain normal's `atck_no` are not listed (Anakaris's `HK` forward or back
 slides the same kick, Omega Red's `2HK` only aims its shot, Rogue's `6HP` with Juggernaut's power only changes the
-animation), nor are B.B. Hood's dash attacks. `3HK` in a string goes through the normal path (`crouch_kick` picks the
+animation, B.B. Hood's `1LK` and `1MK` are her `2LK` and `2MK`: only her `1HK` gives `0x14` and a shot), nor are B.B.
+Hood's dash attacks. `3HK` in a string goes through the normal path (`crouch_kick` picks the
 slide from `atck_lever`); the down-forward command attack of `cmd_atck_sw_tbl` (`N_CMD_ATCK`, Strider's `3HP` launcher)
 starts only from neutral, so it is not one.
 
@@ -582,9 +585,20 @@ normal's: Hayato's `4HP` after a light or medium is his plain `5HP`, and its `rb
 the gate before the reverse-beat path asks only for `hit_flag` (hit or block), so Strider's `2HK > 3HK > 5LP` works:
 the slide carries `CG_ATCK_NG` for its whole length. Plain normals keep their `CG_ATCK_NG`. `act_st_set` clears
 `rb_cmd` with `nml_used` when the string ends. `rb_no` (0x57e) keeps the strength the normal started with, which
-the reverse-beat path compares instead of `nml_no`, since Guile's `4LK` and `4HK` rewrite `nml_no` (0x61, 0x60). A
-command normal that leaves the ground (Guile's `4HK`, a hop kick: `lever_atck` puts him in `STANCE_AIR`) is an air move
-from then on, so no ground normal can follow it. A cancel into a lower strength than the normal it cancels (`rb_no`) on hit (not guarded) is a reverse beat: it sets
+the reverse-beat path compares instead of `nml_no`, since Guile's `4LK` and `4HK` rewrite `nml_no` (0x61, 0x60).
+
+A command normal that has left the ground may be cancelled into an air normal. `rbeat_air_ck` is 1 while the
+normal under way has `rb_cmd` and the fighter is in `STANCE_AIR` or above `ground_y`. Guile's `4HK` (`lever_hk`) puts
+him in `STANCE_AIR` with no vertical speed: he stays at ground height and moves back, and the hop is only in the
+pictures. His `4LK` (`lever_lk`) rises and falls with gravity but stays in `STANCE_STAND`, and it hits before it rises.
+While `rbeat_air_ck` holds, the reverse-beat path runs in the air too: `nml_stance_pred` and `nml_dir_cls` read the
+press as an air input, `rbeat_level` gives the light for a light button (the medium once that is used), and a used air
+normal is refused. When the press is taken, `pl_air_set` makes the hop a jump (fresh jump attacks and counts), so
+`atck_type_set` starts a jump attack, which carries on the hop's speed and lands through `pl_land_ck`. The cancel needs
+the same `hit_flag`. It is a reverse beat when the air normal is lighter than the hop kick's `rb_no` on hit: `4HK > j.LK`
+takes the 80%. The air normal gets `rb_cmd` 0, so its own cancels are the jump's air chains (`chain_tbl`), and no ground
+normal can follow while he is in the air. Out of `4HK` the air normal plays at ground height, then lands. A cancel
+into a lower strength than the normal it cancels (`rb_no`) on hit (not guarded) is a reverse beat: it sets
 `rb_pen` (`PLAYER_WORK` 0x57c) on `target_w`, the fighter taking the combo, to `pct`, if that fighter has taken a hit of
 the combo (`dm_hit_cnt`). `dm_calc` multiplies the damage by `rb_pen / 100` after every other rate (at least 1) while
 `dm_hit_cnt` is non-zero, so partners' and shots' hits in the same combo are scaled too. `combo_reset` clears `rb_pen`

@@ -18,6 +18,7 @@ static Uint8 nml_used_ck( const PLAYER_WORK *pl_w, Uint8 id );
 static void nml_used_set( PLAYER_WORK *pl_w, Uint8 id );
 static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit );
 static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat );
+static Uint8 rbeat_air_ck( const PLAYER_WORK *pl_w );
 #ifdef HOST_PORT
 extern void host_log( const char *fmt, ... ) ;
 extern unsigned host_frame( void ) ;
@@ -178,7 +179,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no ;
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
-	Uint8 rule_src, id, rb_pct = 0, rb_beat = 0, rb_from = 0 ;
+	Uint8 rule_src, id, rb_pct = 0, rb_beat = 0, rb_from = 0, rb_air = 0 ;
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -189,7 +190,8 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->act_st == N_NML_ATCK ){
 		rule_src = pl_nml_rule_src_ck( pl_w ) ;
 		rb_from = pl_w->nml_no ;	/* the strength of the normal being cancelled */
-		if( !rule_src && pl_w->pl_stance != STANCE_AIR ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
+		rb_air = rbeat_air_ck( pl_w ) ;	/* a ground command normal that has left the ground: the press gives an air normal */
+		if( !rule_src && ( pl_w->pl_stance != STANCE_AIR || rb_air ) ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
 		if( rb_pct ) rb_from = pl_w->rb_no ;	/* as the normal started: Guile's back LK and HK rewrite nml_no */
 		if( !rule_src && !rb_pct && !pl_w->chain_tbl ) return 0 ;
 		/* a command normal in a reverse-beat string ignores its no-cancel frames (rb_cmd); it still needs a hit or a block */
@@ -216,6 +218,10 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 				return 0 ;
 			}
 			rb_beat = ( Uint8 )( no < rb_from && !( pl_w->hit_flag & HR_GUARD ) ) ;
+			if( rb_air ){	/* the hop becomes a jump, and the normal a jump attack (atck_type_set) */
+				pl_w->pl_stance = STANCE_STAND ;
+				pl_air_set( pl_w ) ;
+			}
 		} else {
 			tbl = pl_w->chain_tbl ;
 			if( bit == KEY_LP ) no = tbl[0] ;
@@ -258,7 +264,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		pl_w->rb_cmd = pl_rbeat_cmd_ck( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, nml_dir_cls( pl_w ) )
 			&& ( pl_w->atck_no & ATCK_NO_MASK ) != ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ;
 		rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;
-	}
+	} else if( rb_air ) rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;	/* an air normal out of a hop: marked, and the penalty */
 #ifdef HOST_PORT
 	{	/* MVC2_RBEAT_TRACE=1: every normal started, and from what strength when it cancelled one */
 		static int on = -1 ;
@@ -286,7 +292,8 @@ static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
 
 	if( bit & KEY_LIGHT ){
 		lv = pl_w->chain_tbl ? pl_w->chain_tbl[( bit == KEY_LP ) ? 0 : 2] : -1 ;
-		if( lv < 0 || lv > 1 ){
+		if( st == STANCE_AIR ) lv = 0 ;	/* out of a hop (rbeat_air_ck): the hop's chain table is the ground's */
+		else if( lv < 0 || lv > 1 ){
 			lv = 0 ;
 			for( s = STANCE_STAND ; s <= STANCE_CROUCH ; s ++ ){
 				for( d = 0 ; d < 3 ; d ++ ) if( nml_used_ck( pl_w, nml_id( s, pk, 0, d ) ) ) lv = 1 ;
@@ -319,14 +326,31 @@ static void rbeat_refuse_log( const PLAYER_WORK *pl_w, const char *why )
 static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat )
 {
 	PLAYER_WORK *em = pl_w->target_w ;
-	Uint8 d ;
+	Uint8 d, s, pk, key ;
+	Sint8 lv ;
 
 	if( ( pl_w->atck_no & ATCK_NO_MASK ) == ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ){
-		for( d = 0 ; d < 3 ; d ++ ){
+		for( d = 0 ; d < ( pl_w->pl_stance == STANCE_AIR ? 5 : 3 ) ; d ++ ){
 			if( !pl_rbeat_cmd_ck( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, d ) ) nml_used_set( pl_w, nml_id( pl_w->pl_stance, pl_w->atck_pk, no, d ) ) ;
+		}
+	} else if( pl_w->rb_cmd && ( key = pl_rbeat_cmd_key( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, nml_dir_cls( pl_w ) ) ) != 0 ){
+		/* a command normal: every input that gives the same move is used with it (B.B. Hood's 6HP and 4HP; rows of one grp) */
+		for( s = STANCE_STAND ; s <= STANCE_CROUCH ; s ++ ){
+			for( pk = 0 ; pk < 2 ; pk ++ ){
+				for( lv = 0 ; lv < 3 ; lv ++ ){
+					for( d = 0 ; d < 3 ; d ++ ) if( pl_rbeat_cmd_key( pl_w, s, pk, ( Uint8 )lv, d ) == key ) nml_used_set( pl_w, nml_id( s, pk, lv, d ) ) ;
+				}
+			}
 		}
 	}
 	if( beat && em && em->dm_hit_cnt ) em->rb_pen = pct ;
+}
+
+/* 1 while a ground command normal of a reverse-beat string (rb_cmd) has left the ground: Guile's 4HK puts him in
+   STANCE_AIR at the ground's height, his 4LK rises and falls in STANCE_STAND. A press then gives an air normal. */
+static Uint8 rbeat_air_ck( const PLAYER_WORK *pl_w )
+{
+	return pl_w->act_st == N_NML_ATCK && pl_w->rb_cmd && ( pl_w->pl_stance == STANCE_AIR || pl_w->pos.y > pl_w->ground_y ) ;
 }
 
 /*==============================================================*/
@@ -343,7 +367,7 @@ static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat )
    gives it (not one of the character's command normals). */
 static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w )
 {
-	if( pl_w->pl_stance == STANCE_AIR ) return STANCE_AIR ;
+	if( pl_w->pl_stance == STANCE_AIR || rbeat_air_ck( pl_w ) ) return STANCE_AIR ;
 	return ( pl_w->pl_new_lvbt & KEY_DOWN ) ? STANCE_CROUCH : STANCE_STAND ;
 }
 
@@ -354,7 +378,7 @@ static Uint8 nml_dir_cls( const PLAYER_WORK *pl_w )
 
 	if( lv & KEY_FORWARD ) return 1 ;
 	if( lv & KEY_BACK ) return 2 ;
-	if( pl_w->pl_stance == STANCE_AIR ){
+	if( pl_w->pl_stance == STANCE_AIR || rbeat_air_ck( pl_w ) ){
 		if( lv & KEY_UP ) return 3 ;
 		if( lv & KEY_DOWN ) return 4 ;
 	}

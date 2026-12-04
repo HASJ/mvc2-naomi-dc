@@ -195,12 +195,19 @@ from trying the characters in training mode):
     button gives what the chain table gives when it gives anything, so every chain of the original game is unchanged;
     otherwise it gives the medium if a light of that kind (punch or kick) is already in the string, else the light.
     Forward or back does not make a plain normal a new one (5LP then 6LP is refused); a listed command normal is its
-    own: `rbeat_cmd_nmls[]` lists every character's ground command normals (39 rows over 22 characters, Abyss left
+    own: `rbeat_cmd_nmls[]` lists every character's ground command normals (37 rows over 22 characters, Abyss left
     out), such as Ryu's 6HP and 6HK or Strider's 3HK. A command normal may follow the plain normal of its button and
     the other way round, and in a string it may be cancelled on hit or block even where its frames forbid a cancel,
-    so Strider's 2HK > 3HK > 5LP works. Plain normals keep their no-cancel frames. A command normal that leaves the
-    ground (Guile's 4HK) is an air move from then on, so no ground normal follows it. Air chains, specials, hypers and
-    jump cancels are unchanged.
+    so Strider's 2HK > 3HK > 5LP works. Plain normals keep their no-cancel frames. Inputs that give the same move are
+    one use (the user): B.B. Hood's 6HP and 4HP are one hop attack, so either one uses both. Her 1LK and 1MK are her
+    plain 2LK and 2MK in the code, so they share those normals' use; only her 1HK is a move of its own. Rows that give
+    the same move can share a group number (`grp`). A command normal that leaves the ground (Guile's 4HK, and his 4LK
+    once it has risen) may, on hit or block, be cancelled into an air normal not yet used in the string (the user),
+    with the 80% after it when it is lighter than the hop kick on hit: 5HK > 4HK > j.HK, and 4HK > j.LK takes the
+    penalty. No ground normal follows it while he is in the air. After that air normal, the jump's own air chains
+    apply. Guile's 4HK moves him back without rising (the hop is only in its pictures), so its air normal plays at
+    ground height and short ones miss after 5HK > 4HK. Air chains in an ordinary jump, specials, hypers and jump
+    cancels are unchanged.
   - [x] Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes. A
     cancel into a lighter normal on hit makes every later hit of that combo do `RBEAT_DEFAULT_PCT` (80%) of its damage
     (after the game's own scaling), until the combo ends.
