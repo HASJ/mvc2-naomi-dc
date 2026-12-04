@@ -753,6 +753,9 @@ static void gauge_add( PLAYER_WORK *pl_w, Sint16 no )
 #ifdef TARGET_DC	/* a home rule: the gauge fills at twice the rate */
 	if( Sys->gauge_double ) no *= 2 ;
 #endif
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ) return ;
+#endif
 	if( !no ) return ;
 	if( no > 0 ){
 		if( vs_sys_w->vs_st != VS_FIGHT ) return ;
@@ -790,6 +793,9 @@ static void gauge_add( PLAYER_WORK *pl_w, Sint16 no )
 /****************************************************************/
 void pl_gauge_sub( PLAYER_WORK *pl_w, int no )
 {
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ) return ;
+#endif
 	if( ( *pl_w->gauge_level -= no ) < 0 ) *pl_w->gauge_level = 0 ;
 }
 
@@ -2801,6 +2807,9 @@ int pl_gauge_pay( PLAYER_WORK *pl_w, Sint16 no )
 	if( no <= 0 ) return 1 ;
 	total = *pl_w->gauge_level * 144 + *pl_w->gauge ;
 	if( total < no ) return 0 ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ) return 1 ;
+#endif
 	total -= no ;
 	*pl_w->gauge_level = ( Sint8 )( total / 144 ) ;
 	*pl_w->gauge = ( Sint16 )( total % 144 ) ;

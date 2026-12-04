@@ -1743,13 +1743,14 @@ static int check_carry(void) {
     }
     note_live_dir();
     api = training_api();
-    if (api->get_settings == NULL || (n = api->get_settings(want, (int)sizeof want)) <= 0 || want[1] != 1) {
+    if (api->get_settings == NULL || (n = api->get_settings(want, (int)sizeof want)) <= 0 || !(want[1] & 1)) {
         return live_fail("the bridge gives no training settings in training");
     }
     tr = n - 11;                        /* the training menu's bytes, at the end */
     want[tr + 2] = 2;                   /* the dummy always guards */
     want[tr + 8] = 2;                   /* game speed */
-    want[tr + 9] = 1;                   /* the gauges fill themselves */
+    want[tr + 9] = 2;                   /* infinite gauge */
+    want[1] |= 2;                       /* enforce the counter-tag limit */
     {
         uint8_t t0 = want[n - 11 - 24], t1 = want[n - 11 - 24 + 1];      /* P1's first two buttons swapped */
         want[n - 11 - 24] = want[n - 11 - 22];
@@ -1902,10 +1903,15 @@ static int check_dummy_session(void) {
     /* Enable scripted dummy Guard + Pushblock so TRSESS_EV_DUMMY_BYPASS + P2 dummy inputs are logged */
     training_dummy_set_opt(TDUMMY_OPT_GUARD, TDUMMY_GUARD_STAND);
     training_dummy_set_opt(TDUMMY_OPT_PUSHBLOCK, TDUMMY_PB_INSTANT);
+    training_fight_set_gauge(TR_GAUGE_INFINITE);
+    training_fight_set_limitless(0);
     for (f = 0; f < 90; f++) {
         uint32_t p1 = (f < 40) ? JVS_RIGHT : ((f % 6 == 0) ? JVS_B1 : 0u);
         live_dummy_frame(p1, 0u);
     }
+
+    training_fight_set_gauge(TR_GAUGE_NORMAL);
+    training_fight_set_limitless(1);
 
     /* Toggle Ruby Heart char state ON, step, save slot, toggle OFF, step, load slot, reset */
     if (!training_dummy_apply_char_state(0, MVC2_CS_RUBY_BUFF, 1, 0)) {
@@ -1946,12 +1952,14 @@ static int check_dummy_session(void) {
     free(raw);
 
     if (count_kind(&a, TRSESS_EV_DUMMY_BYPASS) < 2 || count_kind(&a, TRSESS_EV_CHAR_STATE) < 2 ||
-        count_chapters(&a, TRSESS_CH_LOAD) < 1 || count_chapters(&a, TRSESS_CH_RESET) < 1) {
-        host_log("SESSION_CHECK dummy events: bypass=%d char=%d load_ch=%d reset_ch=%d",
+        count_kind(&a, TRSESS_EV_FIGHT_RULES) != 4 || count_chapters(&a, TRSESS_CH_LOAD) < 1 ||
+        count_chapters(&a, TRSESS_CH_RESET) < 1) {
+        host_log("SESSION_CHECK dummy events: bypass=%d char=%d rules=%d load_ch=%d reset_ch=%d",
                  count_kind(&a, TRSESS_EV_DUMMY_BYPASS), count_kind(&a, TRSESS_EV_CHAR_STATE),
+                 count_kind(&a, TRSESS_EV_FIGHT_RULES),
                  count_chapters(&a, TRSESS_CH_LOAD), count_chapters(&a, TRSESS_CH_RESET));
         trsess_free(&a);
-        return fail("dummy", "missing dummy bypass / char state / chapter events");
+        return fail("dummy", "unexpected dummy, fight-rule, or chapter events");
     }
     if (!trsess_save(&a, CHECK_PATH) || !trsess_load(&loaded, CHECK_PATH)) {
         trsess_free(&a);

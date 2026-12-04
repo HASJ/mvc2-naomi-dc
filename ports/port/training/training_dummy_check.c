@@ -89,10 +89,14 @@ static int reset_place(const MVC2_TRAINING_API* api, int place, int swap) {
     int f;
     api->request_reset(place, swap);
     training_run_pending_reset();
-    for (f = 0; f < 10; f++) {
+    for (f = 0; f < 300; f++) {
         step_dummy(0u, 0u, NULL);
+        if (f >= 9 && api->state() == MVC2_TRAINING_FIGHT && !api->reset_pending()) {
+            return 1;
+        }
     }
-    return api->state() == MVC2_TRAINING_FIGHT && api->reset_pending() == 0;
+    host_log("DUMMY_CHECK reset timeout state=%d pending=%d", api->state(), api->reset_pending());
+    return 0;
 }
 
 static int find_grid_pos(int char_id, int* out_r, int* out_c) {
@@ -836,6 +840,176 @@ static int tag_to_char(const MVC2_TRAINING_API* api, int side, int target_char) 
     return 0;
 }
 
+static int check_gauge_points(const MVC2_TRAINING_SNAPSHOT* snap, int side) {
+    return snap->sides[side].gauge_level * 144 + snap->sides[side].gauge;
+}
+
+static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, int gauge_mode, int mode) {
+    MVC2_TRAINING_SNAPSHOT snap;
+    MVC2_TR_DUMMY_INFO info;
+    const uint32_t expected_buttons = JVS_B1 | JVS_B4;
+    const uint32_t expected_vertical = mode == TDUMMY_CT_GROUND ? JVS_DOWN :
+                                       mode == TDUMMY_CT_SUPERJUMP ? JVS_UP : 0u;
+    uint32_t second_hit = 0, fired_frame = 0;
+    float height = 0.0f;
+    int p2_point, partner, saw_second = 0, sent = 0, swapped = 0, spent = 0;
+    int f, punches = 0, max_hits = 0;
+    uint32_t prior_input = 0u;
+
+    if (!api->get_snapshot(&snap)) {
+        return dc_fail("counter_tag", "fight snapshot unavailable");
+    }
+    p2_point = snap.sides[1].point_work_no;
+    partner = snap.sides[1].assist1_work_no;
+
+    /* Ryu's toward+HP is an uncancellable two-hit normal. */
+    for (f = 0; f < 200; f++) {
+        uint32_t input = 0u;
+        HOST_INPUT out;
+        const MVC2_TR_FIGHTER* p1;
+        const MVC2_TR_FIGHTER* p2;
+        int before_gauge = check_gauge_points(&snap, 1);
+        p1 = &snap.fighters[snap.sides[0].point_work_no];
+        p2 = &snap.fighters[p2_point];
+        if (!saw_second && p1->actionable) {
+            uint32_t toward = p1->x < p2->x ? JVS_RIGHT : JVS_LEFT;
+            input = toward;
+            if (fabsf(p1->x - p2->x) <= 95.0f && !p2->in_hitstun && !(prior_input & JVS_B2)) {
+                input |= JVS_B2;
+                punches++;
+            }
+        }
+        if (snap.sides[0].combo_count > max_hits) {
+            max_hits = snap.sides[0].combo_count;
+        }
+        prior_input = input;
+        if (!saw_second && p2->in_hitstun && snap.sides[0].combo_count >= 2) {
+            second_hit = snap.frame_counter;
+            saw_second = 1;
+        }
+        step_dummy(input, 0u, &out);
+        if (!sent && (out.player[1] & expected_buttons) == expected_buttons) {
+            sent = 1;
+            fired_frame = snap.frame_counter;
+            if (!must_tag || !saw_second || fired_frame - second_hit != 3u ||
+                (out.player[1] & (JVS_UP | JVS_DOWN)) != expected_vertical) {
+                return dc_fail("counter_tag", "command did not match eligible second hit + 3 and entry direction");
+            }
+        }
+        api->get_snapshot(&snap);
+        if (snap.sides[1].point_work_no != p2_point) {
+            api->get_dummy_info(&info);
+            if (!must_tag || !sent || snap.sides[1].point_work_no != partner ||
+                info.fighters[partner].change_type != 12 || !snap.fighters[partner].counter_tag_used) {
+                return dc_fail("counter_tag", "input did not swap point with the selected counter-tag partner");
+            }
+            height = snap.fighters[partner].y - snap.fighters[p2_point].y;
+            spent = before_gauge - check_gauge_points(&snap, 1);
+            swapped = 1;
+            break;
+        }
+        if (saw_second && !p2->in_hitstun) {
+            break;
+        }
+    }
+    if (!saw_second || swapped != must_tag) {
+        const MVC2_TR_FIGHTER* p1 = &snap.fighters[snap.sides[0].point_work_no];
+        const MVC2_TR_FIGHTER* p2 = &snap.fighters[p2_point];
+        host_log("DUMMY_CHECK counter_tag mode=%d hit2=%d swapped=%d input=%d max_hits=%d punches=%d "
+                 "state=%d chars=%d,%d actions=%d,%d gap=%.1f",
+                 mode, saw_second, swapped, sent, max_hits, punches, api->state(),
+                 p1->char_no, p2->char_no, p1->act_st, p2->act_st, fabsf(p1->x - p2->x));
+        return dc_fail("counter_tag", "expected a two-hit combo and configured swap outcome");
+    }
+    if (must_tag) {
+        int expected_cost = gauge_mode == TR_GAUGE_INFINITE ? 0 : 360;
+        int fill_allowance = gauge_mode == TR_GAUGE_REFILL ? 8 : 0;
+        int after_spend = check_gauge_points(&snap, 1);
+        if ((mode == TDUMMY_CT_GROUND && height >= 130.0f) ||
+            (mode == TDUMMY_CT_INCOMING && (height < 250.0f || height >= 550.0f)) ||
+            (mode == TDUMMY_CT_SUPERJUMP && height < 550.0f)) {
+            return dc_fail("counter_tag", "partner appeared at the wrong height for this entry");
+        }
+        if (spent > expected_cost || spent < expected_cost - fill_allowance) {
+            return dc_fail("counter_tag", "team gauge changed by an unexpected amount");
+        }
+        for (f = 0; f < 100; f++) {
+            step_dummy(0u, 0u, NULL);
+        }
+        api->get_snapshot(&snap);
+        if (check_gauge_points(&snap, 1) != (gauge_mode == TR_GAUGE_NORMAL ? after_spend : 720) ||
+            (gauge_mode != TR_GAUGE_NORMAL && check_gauge_points(&snap, 0) != 720)) {
+            return dc_fail("counter_tag", "gauge did not behave as configured after payment");
+        }
+        host_log("DUMMY_CHECK PASS counter_tag mode=%d delay=%u height=%.1f spent=%d gauge=%d,%d",
+                 mode, (unsigned)(fired_frame - second_hit), height, spent,
+                 check_gauge_points(&snap, 0), check_gauge_points(&snap, 1));
+    } else {
+        for (f = 0; f < 90; f++) {
+            step_dummy(0u, 0u, NULL);
+        }
+    }
+    return 0;
+}
+
+static int check_counter_tags(void) {
+    static const int p1[3] = { 0x00, 0x05, 0x27 };
+    static const int p2[3] = { 0x00, 0x05, 0x27 };
+    const MVC2_TRAINING_API* api;
+    int mode;
+
+    if (dummy_check_boot_teams(p1, p2) != 0) {
+        return 1;
+    }
+    api = training_api();
+    if (!reset_place(api, MVC2_TRAINING_PLACE_RIGHT, 0)) {
+        return dc_fail("counter_tag", "could not place the dummy after selecting teams");
+    }
+
+    training_dummy_set_opt(TDUMMY_OPT_COUNTER_TAG, TDUMMY_CT_GROUND);
+    training_dummy_set_opt(TDUMMY_OPT_CT_PARTNER, 1);
+    training_dummy_set_opt(TDUMMY_OPT_CT_HIT, 1);
+    training_dummy_set_opt(TDUMMY_OPT_CT_DELAY, 3);
+    training_fight_set_gauge(TR_GAUGE_NORMAL);
+    training_fight_set_limitless(0);
+    if (check_counter_tag_combo(api, 0, TR_GAUGE_NORMAL, TDUMMY_CT_GROUND) != 0) {
+        return 1;
+    }
+    host_log("DUMMY_CHECK PASS counter_tag cost threshold");
+
+    for (mode = TDUMMY_CT_GROUND; mode <= TDUMMY_CT_SUPERJUMP; mode++) {
+        int gauge_mode = mode - TDUMMY_CT_GROUND;
+        if (!reset_place(api, MVC2_TRAINING_PLACE_RIGHT, 0)) {
+            return dc_fail("counter_tag", "could not reset placement and team");
+        }
+        training_dummy_set_opt(TDUMMY_OPT_COUNTER_TAG, mode);
+        training_fight_set_gauge(TR_GAUGE_INFINITE);
+        step_dummy(0u, 0u, NULL);
+        training_fight_set_gauge(gauge_mode);
+        if (check_counter_tag_combo(api, 1, gauge_mode, mode) != 0) {
+            return 1;
+        }
+    }
+
+    /* The normal tag back to the original point keeps A1's counter-tag marked spent. */
+    if (!tag_to_char(api, 1, p2[0])) {
+        return dc_fail("counter_tag", "could not tag back to the original dummy point");
+    }
+    training_dummy_reset_runtime(0); /* The manual tag changed the game's dummy bypass. */
+    if (check_counter_tag_combo(api, 0, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP) != 0) {
+        return 1;
+    }
+    training_fight_set_limitless(1);
+    if (check_counter_tag_combo(api, 1, TR_GAUGE_INFINITE, TDUMMY_CT_SUPERJUMP) != 0) {
+        return 1;
+    }
+    host_log("DUMMY_CHECK PASS counter_tag used partner blocked with limit and accepted with limitless");
+    training_fight_set_gauge(TR_GAUGE_NORMAL);
+    training_dummy_set_defaults();
+    training_dummy_reset_runtime(0);
+    return 0;
+}
+
 static int exercise_char_state(const MVC2_TRAINING_API* api, int side, int char_id, int kind, int on_a, int on_b) {
     int a = -1, b = -1, f;
     MVC2_TRAINING_SNAPSHOT snap;
@@ -1099,12 +1273,20 @@ static int check_hotkeys_hud_isolation(void) {
 
 int training_dummy_run_check_cli(void) {
     const HOST_PROGRAM* prog = board_program();
+    const char* only = getenv("MVC2_DUMMY_CHECK_ONLY");
     if (prog == NULL || prog->training == NULL || prog->match == NULL) {
         return dc_fail("init", "no training bridge (run with Dreamcast version)");
     }
 
     if (check_menu_layout_and_render() != 0) {
         return 1;
+    }
+
+    if (check_counter_tags() != 0) {
+        return 1;
+    }
+    if (only != NULL && strcmp(only, "counter-tag") == 0) {
+        return 0;
     }
 
     /* Full Milestone 3 recording/mode/facing/reversal suite */

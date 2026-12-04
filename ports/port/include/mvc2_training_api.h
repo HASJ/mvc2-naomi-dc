@@ -123,11 +123,17 @@ typedef struct MVC2_TR_DUMMY_FIGHTER {
     short         stun_remain;      /* estimated exact remaining frames until actionable, or -1 if unknown/air-juggle */
 } MVC2_TR_DUMMY_FIGHTER;
 
+enum {
+    MVC2_TR_CT_A1 = 1,
+    MVC2_TR_CT_A2 = 2,
+    MVC2_TR_CT_BACK_RIGHT = 4
+};
+
 typedef struct MVC2_TR_DUMMY_INFO {
     unsigned char dummy_side;
     unsigned char player_side;
     unsigned char opp_attacking;
-    unsigned char reserved;
+    unsigned char counter_tag;    /* MVC2_TR_CT_* for the dummy point, zero in old patches */
     MVC2_TR_DUMMY_FIGHTER fighters[6];
 } MVC2_TR_DUMMY_INFO;
 
@@ -178,6 +184,10 @@ typedef struct MVC2_TRAINING_API {
        back, has the page close. Called each frame by ports/port/sdl/menu_sdl.c (menu_game_poll). */
     int  (*menu_page)(int* tab, int* row, int* keys);
     void (*menu_page_set)(const int* rows, int tabs, int back);
+
+    /* ABI 8: live training rules. A negative input leaves that option alone.
+       Returns gauge mode in bits 0..1, limitless in bit 2, or -1 outside training. */
+    int (*fight_rules)(int gauge, int limitless);
 } MVC2_TRAINING_API;
 
 enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };

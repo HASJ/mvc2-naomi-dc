@@ -52,6 +52,9 @@ static void shl03_00_drain( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		mine = *pl_w->gauge_level * 144 + *pl_w->gauge ;
 		take = PL03_DRAIN_POINTS ;
 		if( take > opp ) take = opp ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+		if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ) take = 0 ;
+#endif
 		ev = "hit" ;
 		if( take > 0 ){
 			opp -= take ;

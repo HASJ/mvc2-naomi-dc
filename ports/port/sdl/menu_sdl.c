@@ -391,6 +391,7 @@ static const char* const labels[ACTIONS] = {
 enum {
     ROW_EXTRAS = ACTIONS,
     ROW_DISPLAYS,
+    ROW_FIGHT,
     ROW_DUMMY,
     ROW_RENDERER,
     ROW_PICTURE,
@@ -443,6 +444,15 @@ enum {
     DUMMY_C_CS0,
     DUMMY_C_BACK = DUMMY_C_CS0 + 11,
     DUMMY_C_ROWS
+};
+
+enum {
+    FIGHT_ROW_TAB = 0,
+    FIGHT_ROW_GAUGE,
+    FIGHT_ROW_LIMITLESS,
+    FIGHT_ROW_DEFAULTS,
+    FIGHT_ROW_BACK,
+    FIGHT_ROWS
 };
 
 enum {
@@ -728,10 +738,10 @@ static const char* char_state_value_label(int kind, int a) {
 
 /* the game's training menu's page of these options (menu_game_*): its tabs, F1's page 2 and page 3's three
    subpages, chosen on its row 0 */
-enum { GAME_TAB_DISPLAYS = 0, GAME_TAB_DUMMY0, GAME_TABS = GAME_TAB_DUMMY0 + DUMMY_SUBPAGES };
+enum { GAME_TAB_DISPLAYS = 0, GAME_TAB_FIGHT, GAME_TAB_DUMMY0, GAME_TABS = GAME_TAB_DUMMY0 + DUMMY_SUBPAGES };
 
 static const char* const game_tab_labels[GAME_TABS] = {
-    "TRAINING DISPLAYS", "DUMMY: SCRIPTED", "DUMMY: RECORDINGS", "DUMMY: CHARACTERS"
+    "TRAINING DISPLAYS", "FIGHT", "DUMMY: SCRIPTED", "DUMMY: RECORDINGS", "DUMMY: CHARACTERS"
 };
 
 static void draw_game_tab_row(int tab, int on) {
@@ -739,6 +749,30 @@ static void draw_game_tab_row(int tab, int on) {
     snprintf(line, sizeof line, "< %s >", game_tab_labels[tab]);
     draw_text(0, row_line(0), "PAGE", on ? YELLOW : WHITE);
     draw_text(20, row_line(0), line, on ? YELLOW : WHITE);
+}
+
+static void draw_fight_rows(int row, int game) {
+    static const char* const labels[] = { "GAUGE", "LIMITLESS C-TAGS", "SET TO DEFAULT", "BACK" };
+    static const char* const gauges[] = { "NORMAL", "REFILL", "INFINITE" };
+    int r;
+    char line[32];
+
+    draw_text(0, 0, "TRAINING OPTIONS", WHITE);
+    if (game) {
+        draw_game_tab_row(GAME_TAB_FIGHT, row == FIGHT_ROW_TAB);
+    } else {
+        draw_text(0, row_line(FIGHT_ROW_TAB), "FIGHT", WHITE);
+    }
+    for (r = FIGHT_ROW_GAUGE; r < FIGHT_ROWS; r++) {
+        uint32_t color = row == r ? YELLOW : WHITE;
+        draw_text(0, row_line(r), labels[r - FIGHT_ROW_GAUGE], color);
+        if (r == FIGHT_ROW_GAUGE || r == FIGHT_ROW_LIMITLESS) {
+            const char* value = r == FIGHT_ROW_GAUGE ? gauges[training_fight_gauge()] :
+                                (training_fight_limitless() ? "ON" : "OFF");
+            snprintf(line, sizeof line, "< %s >", value);
+            draw_text(20, row_line(r), line, color);
+        }
+    }
 }
 
 /* page 3's subpage, with that row chosen; game: drawn for the game's training menu (its row 0 is the tab row
@@ -771,8 +805,10 @@ static void draw_dummy_rows(int dummy_subpage, int row, int game) {
     if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
         for (i = 0; i < TDUMMY_OPT_COUNT; i++) {
             int r = DUMMY_A_OPT0 + i;
-            uint32_t col = row == r ? YELLOW : WHITE;
-            draw_text(0, row_line(r), training_dummy_opt_name((TDummyOpt)i), col);
+            TDummyOpt opt = (TDummyOpt)i;
+            int indent = opt >= TDUMMY_OPT_CT_PARTNER && opt <= TDUMMY_OPT_CT_DELAY;
+            uint32_t col = !training_dummy_opt_enabled(opt) ? GREY : (row == r ? YELLOW : WHITE);
+            draw_text(indent ? 2 : 0, row_line(r), training_dummy_opt_name(opt), col);
             snprintf(line, sizeof line, "< %s >",
                      training_dummy_opt_value_label((TDummyOpt)i, training_dummy_get_opt((TDummyOpt)i)));
             draw_text(20, row_line(r), line, col);
@@ -961,6 +997,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
     }
+    if (page == 4) {
+        draw_fight_rows(row, 0);
+        return;
+    }
     if (page == 3) {
         draw_dummy_page();
         return;
@@ -1007,6 +1047,10 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "TRAINING DISPLAYS >", color);
             continue;
         }
+        if (a == ROW_FIGHT) {
+            draw_text(0, row_line(a), "FIGHT >", color);
+            continue;
+        }
         if (a == ROW_DUMMY) {
             draw_text(0, row_line(a), "TRAINING DUMMY >", color);
             continue;
@@ -1036,9 +1080,8 @@ void menu_draw(uint32_t* frame, int w, int h) {
         }
         draw_bindings_line(15, row_line(a), bindings[player][a], color);
     }
-    draw_text(0, row_line(ROWS), "UP/DOWN CHOOSE   LEFT/RIGHT PLAYER OR SETTING", GREY);
-    draw_text(0, row_line(ROWS) + 1, "ENTER/A SET   DEL/X DEFAULT   ESC/B DONE", GREY);
-    draw_text(0, row_line(ROWS) + 2, "F4 NETPLAY & REPLAYS   F8 REPLAY HUD", YELLOW);
+    draw_text(0, row_line(ROWS), "UP/DOWN CHOOSE   LEFT/RIGHT CHANGE   ENTER/A SET", GREY);
+    draw_text(0, row_line(ROWS) + 1, "ESC/B DONE   DEL/X DEFAULT   F4 NETPLAY   F8 HUD", GREY);
 }
 
 static void close_menu(void) {
@@ -1114,6 +1157,9 @@ static int dummy_row_act(int dummy_subpage, int row, int left, int right, int en
     if (dummy_subpage == DUMMY_SUB_SCRIPTED) {
         if (row >= DUMMY_A_OPT0 && row < DUMMY_A_DEFAULTS) {
             TDummyOpt opt = (TDummyOpt)(row - DUMMY_A_OPT0);
+            if (!training_dummy_opt_enabled(opt)) {
+                return 0;
+            }
             if (left || right || enter) {
                 training_dummy_cycle_opt(opt, delta);
                 dummy_msg[0] = 0;
@@ -1285,8 +1331,33 @@ static int displays_row_act(int row, int left, int right, int enter, int reset) 
     return 0;
 }
 
+static int fight_row_act(int row, int left, int right, int enter, int reset) {
+    if (row == FIGHT_ROW_GAUGE && (left || right || enter || reset)) {
+        int mode = training_fight_gauge();
+        mode = reset ? TR_GAUGE_NORMAL : (mode + (left ? -1 : 1) + TR_GAUGE_COUNT) % TR_GAUGE_COUNT;
+        training_fight_set_gauge(mode);
+    } else if (row == FIGHT_ROW_LIMITLESS && (left || right || enter || reset)) {
+        training_fight_set_limitless(reset || !training_fight_limitless());
+    } else if (row == FIGHT_ROW_DEFAULTS && enter) {
+        training_fight_set_gauge(TR_GAUGE_NORMAL);
+        training_fight_set_limitless(1);
+    }
+    return row == FIGHT_ROW_BACK && enter;
+}
+
 static void act(int up, int down, int left, int right, int enter, int reset, int back) {
     int a;
+    if (page == 4) {
+        if (up) {
+            row = row > FIGHT_ROW_GAUGE ? row - 1 : FIGHT_ROW_BACK;
+        } else if (down) {
+            row = row < FIGHT_ROW_BACK ? row + 1 : FIGHT_ROW_GAUGE;
+        } else if (back || fight_row_act(row, left, right, enter, reset)) {
+            page = 0;
+            row = ROW_FIGHT;
+        }
+        return;
+    }
     if (page == 3) {
         act_dummy(up, down, left, right, enter, reset, back);
         return;
@@ -1359,6 +1430,10 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         page = 2;
         row = 0;
         waiting = 0;
+    } else if (enter && row == ROW_FIGHT) {
+        page = 4;
+        row = FIGHT_ROW_GAUGE;
+        waiting = 0;
     } else if (enter && row == ROW_DUMMY) {
         page = 3;
         row = 0;
@@ -1417,13 +1492,19 @@ int menu_test_bottom(int p) {
     if (p == 3) {
         return menu_dummy_bottom(dummy_subpage);
     }
-    last = p == 0 ? row_line(ROWS) + 2 : (p == 2 ? row_line(DISP_ROWS) + 2 : row_line(EXTRA_ROWS) + 2);
+    switch (p) {
+    case 0: last = ROWS; break;
+    case 2: last = DISP_ROWS; break;
+    case 4: last = FIGHT_ROWS; break;
+    default: last = EXTRA_ROWS; break;
+    }
+    last = row_line(last) + (p == 0 ? 1 : 2);
     return TOP + last * CH + 7 * SCALE;
 }
 
 int menu_check_layout(void) {
     int p, s;
-    for (p = 0; p < 3; p++) {
+    for (p = 0; p <= 4; p++) {
         int b = menu_test_bottom(p);
         if (b <= 0 || b > RD_HEIGHT) {
             return 0;
@@ -1499,6 +1580,9 @@ static int menu_game_rows(int tab) {
     if (tab == GAME_TAB_DISPLAYS) {
         return 1 + DISP_ROWS;
     }
+    if (tab == GAME_TAB_FIGHT) {
+        return FIGHT_ROWS;
+    }
     if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
         return dummy_sub_rows(tab - GAME_TAB_DUMMY0);
     }
@@ -1511,6 +1595,9 @@ static int menu_game_act(int tab, int r, int left, int right, int enter) {
     }
     if (tab == GAME_TAB_DISPLAYS) {
         return displays_row_act(r - 1, left, right, enter, 0);
+    }
+    if (tab == GAME_TAB_FIGHT) {
+        return fight_row_act(r, left, right, enter, 0);
     }
     if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
         return dummy_row_act(tab - GAME_TAB_DUMMY0, r, left, right, enter, 0);
@@ -1802,7 +1889,9 @@ static void g_num(GROW* g, const char* label, const char* val, int cur, int lo, 
 /* the scripted tab's options: flags for those that hang on another one (see the head of this block), and a
    one-line description each; a TDummyOpt with no case here is a plain row with no description */
 static unsigned game_opt_flags(TDummyOpt opt) {
-    (void)opt;
+    if (opt == TDUMMY_OPT_CT_PARTNER || opt == TDUMMY_OPT_CT_HIT || opt == TDUMMY_OPT_CT_DELAY) {
+        return GF_CHILD | (training_dummy_get_opt(TDUMMY_OPT_COUNTER_TAG) == 0 ? GF_OFF : 0);
+    }
     return 0;
 }
 
@@ -1814,6 +1903,10 @@ static const char* game_opt_desc(TDummyOpt opt) {
     case TDUMMY_OPT_GROUND_TECH: return "WHAT THE DUMMY DOES AFTER A KNOCKDOWN";
     case TDUMMY_OPT_INCOMING:    return "WHAT THE NEXT CHARACTER DOES AS IT COMES IN";
     case TDUMMY_OPT_VCOUNTER:    return "THE DUMMY COUNTERS OUT OF GUARD WITH THIS PARTNER";
+    case TDUMMY_OPT_COUNTER_TAG: return "THE DUMMY COUNTER-TAGS OUT OF YOUR COMBO FROM HERE (250% GAUGE)";
+    case TDUMMY_OPT_CT_PARTNER:  return "COUNTER-TAG: WHICH PARTNER COMES IN";
+    case TDUMMY_OPT_CT_HIT:      return "COUNTER-TAG: THE HIT OF YOUR COMBO THAT SETS IT OFF";
+    case TDUMMY_OPT_CT_DELAY:    return "COUNTER-TAG: FRAMES THE DUMMY WAITS AFTER THAT HIT, 0 TO 200";
     case TDUMMY_OPT_ASSIST_SLOT: return "WHICH ASSIST THE DUMMY CALLS";
     case TDUMMY_OPT_ASSIST_TYPE: return "THE TYPE THAT ASSIST USES";
     case TDUMMY_OPT_ASSIST_TRIG: return "WHEN THE DUMMY CALLS IT";
@@ -1863,6 +1956,24 @@ static int game_describe(int tab, int r, GROW* g) {
             g_act(g, "SET TO DEFAULT", "PUTS EVERY DISPLAY BACK TO ITS DEFAULT");
             g->flags |= GF_GAP;
         } else if (a == DISP_ROW_BACK) {
+            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
+        } else {
+            return 0;
+        }
+        return 1;
+    }
+    if (tab == GAME_TAB_FIGHT) {
+        static const char* const gauges[] = { "NORMAL", "REFILL", "INFINITE" };
+        if (r == FIGHT_ROW_GAUGE) {
+            g_enum(g, "GAUGE", gauges[training_fight_gauge()], training_fight_gauge(), 3,
+                   "NORMAL: SPENT AS IN A MATCH. REFILL: FILLS BACK UP. INFINITE: NEVER DROPS");
+        } else if (r == FIGHT_ROW_LIMITLESS) {
+            g_sw(g, "LIMITLESS C-TAGS", training_fight_limitless(),
+                 "ON: NO LIMIT OF ONE COUNTER-TAG FOR EACH TEAM MEMBER");
+        } else if (r == FIGHT_ROW_DEFAULTS) {
+            g_act(g, "SET TO DEFAULT", "GAUGE NORMAL, LIMITLESS COUNTER-TAGS ON");
+            g->flags |= GF_GAP;
+        } else if (r == FIGHT_ROW_BACK) {
             g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
         } else {
             return 0;
@@ -1990,6 +2101,7 @@ static const struct {
     int dummy;
 } game_tab_info[GAME_TABS] = {
     [GAME_TAB_DISPLAYS] = { "DISPLAYS", "WORK IN TRAINING MODE AND REPLAYS", 0 },
+    [GAME_TAB_FIGHT] = { "FIGHT", "RULES OF THE TRAINING FIGHT, FOR BOTH TEAMS", 0 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_SCRIPTED] = { "SCRIPTED", "WHAT THE DUMMY DOES BY ITSELF IN A TRAINING FIGHT", 1 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_RECORDINGS] = { "RECORDINGS", "EIGHT SLOTS OF RECORDED DUMMY INPUTS", 1 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_CHARS] = { "CHARACTERS", "STATES OF THE POINT CHARACTER, SET WHILE THE FIGHT IS PAUSED", 1 },

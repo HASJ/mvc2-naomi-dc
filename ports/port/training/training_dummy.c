@@ -30,10 +30,22 @@ TrainingDummyConfig tdummy_cfg;
 
 static int tdummy_inited;
 static int tdummy_persist;
+/* -1 leaves the game's own default or carried setting in place until the host has a preference. */
+static int td_fight_gauge = -1;
+static int td_fight_limitless = -1;
+static const char* const td_gauge_cfg[TR_GAUGE_COUNT] = { "normal", "refill", "infinite" };
 static int td_last_nonzero_guard = TDUMMY_GUARD_STAND;
 
 static const TrainingDummyHook* td_hook;
 static void* td_hook_ctx;
+
+typedef struct TDummyCounterTag {
+    uint32_t command;
+    int delay;
+    int point;
+    int hits;
+    int target_hit;
+} TDummyCounterTag;
 
 typedef struct TDummyRuntime {
     int bypass_synced;
@@ -81,6 +93,8 @@ typedef struct TDummyRuntime {
     int vc_step; /* 0=idle, 1..3=command frames, 4=wait guard end */
     uint32_t vc_btn;
 
+    TDummyCounterTag ct;
+
     /* Assist call state */
     int assist_step; /* 0=idle, 1=press, 2=release */
     int assist_slot_active; /* 0=A1, 1=A2 */
@@ -101,6 +115,10 @@ static const char* const td_cfg_keys[TDUMMY_OPT_COUNT] = {
     "td_ground_tech",
     "td_incoming",
     "td_vcounter",
+    "td_counter_tag",
+    "td_ct_partner",
+    "td_ct_hit",
+    "td_ct_delay",
     "td_assist_slot",
     "td_assist_type",
     "td_assist_trig"
@@ -113,6 +131,10 @@ static const char* const td_opt_names[TDUMMY_OPT_COUNT] = {
     "GROUND TECH",
     "INCOMING",
     "VAR COUNTER",
+    "COUNTER-TAG",
+    "PARTNER",
+    "ON HIT",
+    "DELAY",
     "ASSIST CALL",
     "ASSIST TYPE",
     "ASSIST TRIG"
@@ -159,6 +181,13 @@ static const char* const td_vc_labels[TDUMMY_VC_COUNT] = {
 static const char* const td_vc_cfg[TDUMMY_VC_COUNT] = {
     "off", "a1", "a2", "random"
 };
+
+static const char* const td_counter_tag_labels[] = { "OFF", "GROUND", "INCOMING", "SUPERJUMP", "RANDOM" };
+static const char* const td_counter_tag_cfg[] = { "off", "ground", "incoming", "superjump", "random" };
+static const char* const td_ct_partner_labels[] = { "RANDOM", "A1", "A2" };
+static const char* const td_ct_partner_cfg[] = { "random", "a1", "a2" };
+static const char* const td_ct_hit_labels[] = { "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH", "RANDOM" };
+static const char* const td_ct_hit_cfg[] = { "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th", "random" };
 
 static const char* const td_aslot_labels[TDUMMY_ASSIST_COUNT] = {
     "OFF", "A1", "A2", "RANDOM"
@@ -217,6 +246,10 @@ static int* opt_ptr(TDummyOpt opt) {
     case TDUMMY_OPT_GROUND_TECH: return &tdummy_cfg.ground_tech;
     case TDUMMY_OPT_INCOMING:    return &tdummy_cfg.incoming;
     case TDUMMY_OPT_VCOUNTER:    return &tdummy_cfg.vcounter;
+    case TDUMMY_OPT_COUNTER_TAG: return &tdummy_cfg.counter_tag;
+    case TDUMMY_OPT_CT_PARTNER: return &tdummy_cfg.ct_partner;
+    case TDUMMY_OPT_CT_HIT: return &tdummy_cfg.ct_hit;
+    case TDUMMY_OPT_CT_DELAY: return &tdummy_cfg.ct_delay;
     case TDUMMY_OPT_ASSIST_SLOT: return &tdummy_cfg.assist_slot;
     case TDUMMY_OPT_ASSIST_TYPE: return &tdummy_cfg.assist_type;
     case TDUMMY_OPT_ASSIST_TRIG: return &tdummy_cfg.assist_trig;
@@ -232,6 +265,9 @@ static const char* const* opt_cfg_table(TDummyOpt opt, int* out_count) {
     case TDUMMY_OPT_GROUND_TECH: *out_count = TDUMMY_GROUND_TECH_COUNT; return td_gtech_cfg;
     case TDUMMY_OPT_INCOMING:    *out_count = TDUMMY_INC_COUNT;         return td_inc_cfg;
     case TDUMMY_OPT_VCOUNTER:    *out_count = TDUMMY_VC_COUNT;          return td_vc_cfg;
+    case TDUMMY_OPT_COUNTER_TAG: *out_count = 5; return td_counter_tag_cfg;
+    case TDUMMY_OPT_CT_PARTNER: *out_count = 3; return td_ct_partner_cfg;
+    case TDUMMY_OPT_CT_HIT: *out_count = 11; return td_ct_hit_cfg;
     case TDUMMY_OPT_ASSIST_SLOT: *out_count = TDUMMY_ASSIST_COUNT;      return td_aslot_cfg;
     case TDUMMY_OPT_ASSIST_TYPE: *out_count = TDUMMY_ATYPE_COUNT;       return td_atype_cfg;
     case TDUMMY_OPT_ASSIST_TRIG: *out_count = TDUMMY_ATRIG_COUNT;       return td_atrig_cfg;
@@ -247,6 +283,9 @@ static const char* const* opt_label_table(TDummyOpt opt, int* out_count) {
     case TDUMMY_OPT_GROUND_TECH: *out_count = TDUMMY_GROUND_TECH_COUNT; return td_gtech_labels;
     case TDUMMY_OPT_INCOMING:    *out_count = TDUMMY_INC_COUNT;         return td_inc_labels;
     case TDUMMY_OPT_VCOUNTER:    *out_count = TDUMMY_VC_COUNT;          return td_vc_labels;
+    case TDUMMY_OPT_COUNTER_TAG: *out_count = 5; return td_counter_tag_labels;
+    case TDUMMY_OPT_CT_PARTNER: *out_count = 3; return td_ct_partner_labels;
+    case TDUMMY_OPT_CT_HIT: *out_count = 11; return td_ct_hit_labels;
     case TDUMMY_OPT_ASSIST_SLOT: *out_count = TDUMMY_ASSIST_COUNT;      return td_aslot_labels;
     case TDUMMY_OPT_ASSIST_TYPE: *out_count = TDUMMY_ATYPE_COUNT;       return td_atype_labels;
     case TDUMMY_OPT_ASSIST_TRIG: *out_count = TDUMMY_ATRIG_COUNT;       return td_atrig_labels;
@@ -268,6 +307,9 @@ static int clamp_opt(TDummyOpt opt, int val) {
 static int parse_opt_cfg(TDummyOpt opt, const char* s) {
     int count = 0, i;
     const char* const* tbl = opt_cfg_table(opt, &count);
+    if (opt == TDUMMY_OPT_CT_DELAY) {
+        return s != NULL ? clamp_opt(opt, atoi(s)) : 0;
+    }
     if (s == NULL || s[0] == 0 || tbl == NULL) {
         return 0;
     }
@@ -282,10 +324,16 @@ static int parse_opt_cfg(TDummyOpt opt, const char* s) {
 static void persist_opt(TDummyOpt opt, int val) {
     int count = 0;
     const char* const* tbl = opt_cfg_table(opt, &count);
-    if (!tdummy_persist || host_is_headless() || tbl == NULL || val < 0 || val >= count) {
+    if (!training_dummy_persist_enabled()) {
         return;
     }
-    config_set(td_cfg_keys[opt], tbl[val]);
+    if (opt == TDUMMY_OPT_CT_DELAY) {
+        char number[8];
+        snprintf(number, sizeof number, "%d", val);
+        config_set(td_cfg_keys[opt], number);
+    } else if (tbl != NULL && val >= 0 && val < count) {
+        config_set(td_cfg_keys[opt], tbl[val]);
+    }
 }
 
 static int isolated_session(void) {
@@ -299,6 +347,7 @@ static int cfg_wants_bypass(void) {
            tdummy_cfg.ground_tech != TDUMMY_GROUND_TECH_OFF ||
            tdummy_cfg.incoming != TDUMMY_INC_OFF ||
            tdummy_cfg.vcounter != TDUMMY_VC_OFF ||
+           tdummy_cfg.counter_tag != TDUMMY_CT_OFF ||
            tdummy_cfg.assist_slot != TDUMMY_ASSIST_OFF;
 }
 
@@ -345,6 +394,71 @@ void training_dummy_set_persist(int on) {
     tdummy_persist = on ? 1 : 0;
 }
 
+static int fight_rules(int gauge, int limitless) {
+    const MVC2_TRAINING_API* api = training_api();
+    return api != NULL && api->fight_rules != NULL && !isolated_session()
+           ? api->fight_rules(gauge, limitless) : -1;
+}
+
+int training_fight_gauge(void) {
+    int rules = fight_rules(-1, -1);
+    return rules < 0 ? (td_fight_gauge < 0 ? TR_GAUGE_NORMAL : td_fight_gauge) : rules & 3;
+}
+
+int training_fight_limitless(void) {
+    int rules = fight_rules(-1, -1);
+    return rules < 0 ? td_fight_limitless != 0 : (rules & 4) != 0;
+}
+
+static void store_fight_gauge(int mode) {
+    td_fight_gauge = mode;
+    if (training_dummy_persist_enabled()) {
+        config_set("training_gauge", td_gauge_cfg[mode]);
+    }
+}
+
+void training_fight_set_gauge(int mode) {
+    int rules;
+    if (mode < 0 || mode >= TR_GAUGE_COUNT || isolated_session()) {
+        return;
+    }
+    store_fight_gauge(mode);
+    rules = fight_rules(mode, -1);
+    if (rules >= 0) {
+        trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(rules & 3), (uint8_t)((rules & 4) != 0));
+    }
+}
+
+void training_fight_set_limitless(int on) {
+    int rules;
+    if (isolated_session()) {
+        return;
+    }
+    td_fight_limitless = on != 0;
+    if (training_dummy_persist_enabled()) {
+        config_set("training_limitless_ctags", on ? "on" : "off");
+    }
+    rules = fight_rules(-1, on != 0);
+    if (rules >= 0) {
+        trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(rules & 3), (uint8_t)((rules & 4) != 0));
+    }
+}
+
+void training_fight_sync(int entering) {
+    if (entering) {
+        int before = fight_rules(-1, -1);
+        int after = fight_rules(td_fight_gauge, td_fight_limitless);
+        if (after >= 0 && before != after) {
+            trsess_rec_event(TRSESS_EV_FIGHT_RULES, (uint8_t)(after & 3), (uint8_t)((after & 4) != 0));
+        }
+    } else if (training_dummy_persist_enabled()) {
+        int rules = fight_rules(-1, -1);
+        if (rules >= 0 && (rules & 3) != td_fight_gauge) {
+            store_fight_gauge(rules & 3);
+        }
+    }
+}
+
 void training_dummy_init(void) {
     int i;
     if (tdummy_inited) {
@@ -352,6 +466,17 @@ void training_dummy_init(void) {
     }
     training_dummy_set_defaults();
     if (!host_is_headless()) {
+        const char* gauge = config_get("training_gauge");
+        const char* limitless = config_get("training_limitless_ctags");
+        for (i = 0; gauge != NULL && i < TR_GAUGE_COUNT; i++) {
+            if (strcmp(gauge, td_gauge_cfg[i]) == 0) {
+                td_fight_gauge = i;
+                break;
+            }
+        }
+        if (limitless != NULL) {
+            td_fight_limitless = strcmp(limitless, "off") != 0;
+        }
         for (i = 0; i < TDUMMY_OPT_COUNT; i++) {
             int* p = opt_ptr((TDummyOpt)i);
             if (p != NULL) {
@@ -715,6 +840,63 @@ static int pick_slot_2(int cfg_slot, int avail0, int avail1, uint32_t frame_hint
     return avail0 ? 0 : 1;
 }
 
+static uint32_t run_counter_tag(const MVC2_TR_FIGHTER* dummy) {
+    TDummyCounterTag* ct = &td_rt.ct;
+    unsigned int available = td_rt.info.counter_tag;
+    uint32_t frame = td_rt.snap.frame_counter;
+    int hits = td_rt.snap.sides[td_rt.player_side].combo_count;
+    int slot, mode;
+
+    if (tdummy_cfg.counter_tag == TDUMMY_CT_OFF || hits == 0 || !dummy->in_hitstun) {
+        *ct = (TDummyCounterTag){0};
+        return 0u;
+    }
+    if (ct->target_hit != 0 && ct->point != td_rt.dummy_wn) {
+        return 0u; /* The combo can remain active on the outgoing fighter. */
+    }
+    if (hits < ct->hits) {
+        *ct = (TDummyCounterTag){0};
+    }
+    if (ct->target_hit == 0) {
+        ct->point = td_rt.dummy_wn;
+        ct->target_hit = tdummy_cfg.ct_hit + 1;
+        if (tdummy_cfg.ct_hit == TDUMMY_CT_RANDOM_HIT) {
+            ct->target_hit = 1 + (int)(td_next_rand(frame) % TDUMMY_CT_RANDOM_HIT);
+        }
+    }
+    if (hits >= ct->target_hit && ct->hits < ct->target_hit) {
+        ct->delay = tdummy_cfg.ct_delay;
+    } else if (ct->delay > 0) {
+        ct->delay--;
+    }
+    ct->hits = hits;
+    if (hits < ct->target_hit || ct->delay > 0) {
+        return 0u;
+    }
+    if (ct->command == 0u) {
+        slot = pick_slot_2(tdummy_cfg.ct_partner, available & MVC2_TR_CT_A1,
+                          available & MVC2_TR_CT_A2, frame);
+        if (slot < 0) {
+            return 0u;
+        }
+        ct->command = slot == 0 ? JVS_B1 | JVS_B4 : JVS_B2 | JVS_B5;
+        mode = tdummy_cfg.counter_tag;
+        if (mode == TDUMMY_CT_RANDOM) {
+            mode = TDUMMY_CT_GROUND + (int)(td_next_rand(frame) % 3u);
+        }
+        if (mode == TDUMMY_CT_GROUND) {
+            ct->command |= JVS_DOWN;
+        } else if (mode == TDUMMY_CT_SUPERJUMP) {
+            ct->command |= JVS_UP;
+        }
+    }
+    slot = (ct->command & JVS_B1) ? MVC2_TR_CT_A1 : MVC2_TR_CT_A2;
+    if (!(available & (unsigned int)slot)) {
+        return 0u;
+    }
+    return ct->command | ((available & MVC2_TR_CT_BACK_RIGHT) ? JVS_RIGHT : JVS_LEFT);
+}
+
 static uint32_t run_vcounter(const MVC2_TRAINING_SNAPSHOT* snap,
                              const MVC2_TR_FIGHTER* df,
                              const MVC2_TR_DUMMY_FIGHTER* d_extra,
@@ -920,7 +1102,7 @@ void training_dummy_apply_p2_input(HOST_INPUT* in) {
     const MVC2_TR_DUMMY_FIGHTER* d_extra;
     int opp_attacking;
     uint32_t out_bits;
-    uint32_t g_bits, pb_bits, at_bits, gt_bits, inc_bits, vc_bits, as_bits;
+    uint32_t g_bits, pb_bits, at_bits, gt_bits, inc_bits, vc_bits, ct_bits, as_bits;
     int gtech_active = 0, inc_suppress_guard = 0, vc_override_dirs = 0, assist_override_vert = 0;
     int busy;
 
@@ -938,6 +1120,7 @@ void training_dummy_apply_p2_input(HOST_INPUT* in) {
     sync_bypass(want_bypass);
 
     if (override_dummy || !cfg_active) {
+        td_rt.ct = (TDummyCounterTag){0};
         return;
     }
 
@@ -947,6 +1130,11 @@ void training_dummy_apply_p2_input(HOST_INPUT* in) {
     opp_attacking = (td_rt.info.opp_attacking != 0 || of->is_attacking != 0);
 
     out_bits = in->player[td_rt.dummy_side] & JVS_START;
+    ct_bits = run_counter_tag(df);
+    if (ct_bits != 0u) {
+        in->player[td_rt.dummy_side] = out_bits | ct_bits;
+        return;
+    }
 
     at_bits = run_air_tech(&td_rt.snap, df, d_extra);
     gt_bits = run_ground_tech(&td_rt.snap, df, d_extra, &gtech_active);
@@ -1029,6 +1217,9 @@ void training_dummy_set_opt(TDummyOpt opt, int val) {
         return;
     }
     clamped = clamp_opt(opt, val);
+    if (opt >= TDUMMY_OPT_COUNTER_TAG && opt <= TDUMMY_OPT_CT_DELAY && *p != clamped) {
+        td_rt.ct = (TDummyCounterTag){0};
+    }
     *p = clamped;
     if (opt == TDUMMY_OPT_GUARD && clamped != TDUMMY_GUARD_OFF) {
         td_last_nonzero_guard = clamped;
@@ -1047,8 +1238,16 @@ void training_dummy_cycle_opt(TDummyOpt opt, int delta) {
     training_dummy_set_opt(opt, cur);
 }
 
+int training_dummy_opt_enabled(TDummyOpt opt) {
+    return opt < TDUMMY_OPT_CT_PARTNER || opt > TDUMMY_OPT_CT_DELAY ||
+           tdummy_cfg.counter_tag != TDUMMY_CT_OFF;
+}
+
 int training_dummy_opt_count(TDummyOpt opt) {
     int count = 0;
+    if (opt == TDUMMY_OPT_CT_DELAY) {
+        return TDUMMY_CT_MAX_DELAY + 1;
+    }
     (void)opt_label_table(opt, &count);
     return count;
 }
@@ -1061,7 +1260,12 @@ const char* training_dummy_opt_name(TDummyOpt opt) {
 }
 
 const char* training_dummy_opt_value_label(TDummyOpt opt, int val) {
+    static char delay[16];
     int count = 0;
+    if (opt == TDUMMY_OPT_CT_DELAY) {
+        snprintf(delay, sizeof delay, "%d", clamp_opt(opt, val));
+        return delay;
+    }
     const char* const* tbl = opt_label_table(opt, &count);
     if (tbl == NULL || val < 0 || val >= count) {
         return "";

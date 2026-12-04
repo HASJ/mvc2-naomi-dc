@@ -29,6 +29,7 @@ extern void training_rule_set_host( void ) ;
 extern Uint8 dm_hit_rate_tbl[][20] ;
 extern int pl_team_active_tag_lockout_get( int work_no ) ;
 extern int pl_team_counter_tag_used_get( int work_no ) ;
+extern Uint16 pl_counter_tag_input_options_host( const PLAYER_WORK *pl_w ) ;
 extern int pl_team_active_tag_pending_get( int side ) ;
 extern void pl_bounce_used_get( int work_no, int *gb, int *wb ) ;
 extern void atck_plus_set( PLAYER_WORK *pl_w, int time, int pow ) ;
@@ -227,7 +228,7 @@ static int dc_training_get_settings( unsigned char *out, int cap )
 
 	if( out == NULL || cap < TR_SETTINGS_BYTES || Sys == NULL ) return 0 ;
 	out[n ++] = TR_SETTINGS_VERSION ;
-	out[n ++] = ( unsigned char )( Sys->home_mode == HOME_TRAINING ? 1 : 0 ) ;
+	out[n ++] = ( unsigned char )( Sys->home_mode == HOME_TRAINING ? ( 5 | ( tw->limit_counter_tags ? 2 : 0 ) ) : 0 ) ;
 	memcpy( out + n, &option_w, sizeof( OPTION_WORK ) ) ;
 	n += ( int )sizeof( OPTION_WORK ) ;
 	for( i = 0 ; i < 2 ; i ++ ){
@@ -283,6 +284,9 @@ static void dc_training_set_settings( const unsigned char *in, int len )
 		tw->damage_level = ( Sint8 )in[n ++] ;
 		tw->game_speed = ( Sint8 )in[n ++] ;
 		tw->auto_gauge = ( Sint8 )in[n ++] ;
+		if( tw->auto_gauge < 0 || tw->auto_gauge > TRAINING_GAUGE_INFINITE ) tw->auto_gauge = TRAINING_GAUGE_NORMAL ;
+		/* Recordings with no fight-rule flag used the match limit. */
+		tw->limit_counter_tags = !( in[1] & 4 ) || ( in[1] & 2 ) ;
 		tw->delay_hyper_free = ( Sint8 )in[n ++] ;
 	}
 	if( Sys->home_mode == HOME_TRAINING ){
@@ -863,6 +867,12 @@ static int dc_training_get_dummy_info( MVC2_TR_DUMMY_INFO *out )
 	tr_dummy_sides( &dummy_side, &player_side ) ;
 	out->dummy_side = ( unsigned char )dummy_side ;
 	out->player_side = ( unsigned char )player_side ;
+	{
+		Uint16 inputs = pl_counter_tag_input_options_host( vs_sys_work.team_w[dummy_side][0] ) ;
+		if( inputs & KEY_LP ) out->counter_tag |= MVC2_TR_CT_A1 ;
+		if( inputs & KEY_HP ) out->counter_tag |= MVC2_TR_CT_A2 ;
+		if( inputs & KEY_RIGHT ) out->counter_tag |= MVC2_TR_CT_BACK_RIGHT ;
+	}
 
 	for( i = 0 ; i < 6 ; i++ ){
 		const PLAYER_WORK *w = &pl_work[i] ;
@@ -1475,6 +1485,17 @@ static void dc_training_menu_page_set( const int *rows, int tabs, int back )
 	if( back ) tr_menu_back_req = 1 ;
 }
 
+static int dc_training_fight_rules( int gauge, int limitless )
+{
+	if( dc_training_state() == MVC2_TRAINING_OFF ) return -1 ;
+	if( gauge >= TRAINING_GAUGE_NORMAL && gauge <= TRAINING_GAUGE_INFINITE ){
+		training_work.auto_gauge = ( Sint8 )gauge ;
+		Sys->auto_gauge = ( Uint8 )gauge ;
+	}
+	if( limitless >= 0 ) training_work.limit_counter_tags = !limitless ;
+	return training_work.auto_gauge | ( training_work.limit_counter_tags ? 0 : 4 ) ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -1493,6 +1514,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_set_turbo_bypass,
 	dc_training_menu_page,
 	dc_training_menu_page_set,
+	dc_training_fight_rules,
 } ;
 #endif
 #endif

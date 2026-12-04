@@ -935,7 +935,8 @@ void training_init( void )
 	tw->renda_level = 1 ;
 	tw->damage_level = 1 ;
 	tw->game_speed = 1 ;
-	tw->auto_gauge = 0 ;
+	tw->auto_gauge = TRAINING_GAUGE_NORMAL ;
+	tw->limit_counter_tags = 0 ;
 	training_rule_set( tw ) ;
 	Sys->no_ko_flag = 0 ;
 	if( Sys->home_mode != HOME_TRAINING ) return ;
@@ -1280,6 +1281,13 @@ static void training_menu_2( TRAINING_WORK *tw, int side )
 			old = *item ;
 			if( ( sw_work[side].on | sw_work[side].rep ) & KEY_LEFT ) ( *item ) -- ;
 			if( ( sw_work[side].on | sw_work[side].rep ) & KEY_RIGHT ) ( *item ) ++ ;
+#ifdef HOST_PORT
+			/* The original artwork has OFF/ON. INFINITE is ON; changing it selects OFF. */
+			if( item == &tw->auto_gauge && old == TRAINING_GAUGE_INFINITE ){
+				*item = ( ( sw_work[side].on | sw_work[side].rep ) & ( KEY_LEFT | KEY_RIGHT ) )
+					? TRAINING_GAUGE_NORMAL : old ;
+			} else
+#endif
 			*item = ( *item + max ) % max ;
 			if( old != *item ) na_req( 4 ) ;
 		}

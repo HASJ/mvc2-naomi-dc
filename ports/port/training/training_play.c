@@ -81,6 +81,13 @@ static int apply_event(const TRSESS* log, uint32_t i) {
         }
         return 0;
     }
+    case TRSESS_EV_FIGHT_RULES: {
+        const MVC2_TRAINING_API* api = training_api();
+        if (api == NULL || api->fight_rules == NULL || api->fight_rules(e->a, e->b) < 0) {
+            return 0;
+        }
+        return 1;
+    }
     case TRSESS_EV_CHAR_STATE: {
         const MVC2_TRAINING_API* api = training_api();
         if (api != NULL && api->set_char_state != NULL) {

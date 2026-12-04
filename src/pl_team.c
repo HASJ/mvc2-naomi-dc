@@ -33,7 +33,11 @@ void pl_counter_tag_reset_all( void )
 
 int pl_counter_tag_ok_ck( PLAYER_WORK *nw )
 {
-	return !counter_tag_used[nw->work_no] && !counter_tag_out_pending[nw->work_no] ;
+	if( counter_tag_out_pending[nw->work_no] ) return 0 ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && !training_work.limit_counter_tags ) return 1 ;
+#endif
+	return !counter_tag_used[nw->work_no] ;
 }
 
 int pl_counter_tag_pending_ck( Uint8 pl_no )
@@ -547,18 +551,12 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	PLAYER_WORK *em = vs_sys_work.team_w[pl_no ^ 1][0] ;
 	VEC3 pos ;
 	Float ofs ;
-	Sint16 total ;
 	Sint8 partner_cnt ;
 	Uint8 from_left ;
 
 	if( pl_w->team_no || pl_w->vital_new <= 0 || pl_w->ko_flag || pl_w->routine_1 != PL_DAMAGE ) return ;
-	if( nw->be_flag || nw->vital_new <= 0 || counter_tag_used[nw->work_no] ) return ;
-
-	total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-	if( total < 360 ) return ;
-	total -= 360 ;
-	*pl_w->gauge_level = (Sint8)( total / 144 ) ;
-	*pl_w->gauge = total % 144 ;
+	if( nw->be_flag || nw->vital_new <= 0 || !pl_counter_tag_ok_ck( nw ) ) return ;
+	if( !pl_gauge_pay( pl_w, 360 ) ) return ;
 
 	counter_tag_used[nw->work_no] = 1 ;
 	double_assist_pending[pl_no] &= (Uint8)~( 1 << idx ) ;
@@ -1170,6 +1168,13 @@ static void gauge_auto_add( void )
 {
 	if( !Sys->auto_gauge ) return ;
 	if( vs_sys_w->game_stop ) return ;
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ){
+		vs_sys_w->gauge_level[0] = vs_sys_w->gauge_level[1] = 5 ;
+		vs_sys_w->gauge[0] = vs_sys_w->gauge[1] = 0 ;
+		return ;
+	}
+#endif
 	pl_gauge_add( vs_sys_w->team_w[0][0], 4 ) ;
 	pl_gauge_add( vs_sys_w->team_w[1][0], 4 ) ;
 }

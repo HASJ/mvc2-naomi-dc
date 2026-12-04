@@ -284,6 +284,9 @@ void training_tick(void) {
     if (api != NULL && !ggpo_glue_is_active() && !replay_session_is_active()) {
         state = api->state();
     }
+    if (state != MVC2_TRAINING_OFF) {
+        training_fight_sync(tr_state == MVC2_TRAINING_OFF);
+    }
     training_note_state(state);
 }
 

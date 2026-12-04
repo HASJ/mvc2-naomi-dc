@@ -597,13 +597,7 @@ static int partner_ck( PLAYER_WORK *pl_w, Uint8 no )
 			if( !nw->disp_flag || nw->vital_new <= 0 || nw->routine_1 != PL_NORM
 			 || nw->act_st == N_DOWN || ( nw->act_st == N_CHANGE && nw->change_type == 2 ) ) return 0 ;
 			if( !pl_active_tag_ok_ck( nw ) ) return 0 ;
-			{
-				Sint16 total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-				if( total < 72 ) return 0 ;
-				total -= 72 ;
-				*pl_w->gauge_level = (Sint8)( total / 144 ) ;
-				*pl_w->gauge = total % 144 ;
-			}
+			if( !pl_gauge_pay( pl_w, 72 ) ) return 0 ;
 			pl_active_tag_req_set( pl_w->pl_no, nw->team_no ) ;
 			return 1 ;
 		}
@@ -694,15 +688,9 @@ cpu :
 				cost += 36 ;
 			}
 		}
-		if( cost ){
-			Sint16 total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-			if( total < cost ){
-				*cnt = 0 ;
-				goto ng ;
-			}
-			total -= cost ;
-			*pl_w->gauge_level = (Sint8)( total / 144 ) ;
-			*pl_w->gauge = total % 144 ;
+		if( !pl_gauge_pay( pl_w, cost ) ){
+			*cnt = 0 ;
+			goto ng ;
 		}
 		pl_assist_extra_set( pl_w->pl_no, idx, extra ) ;
 		pl_w->partner_no = idx ;
@@ -762,31 +750,62 @@ Uint8 pl_change_ck( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
-Uint8 pl_counter_tag_ck( PLAYER_WORK *pl_w )
+static int pl_counter_tag_ready_ck( const PLAYER_WORK *pl_w )
 {
-	Uint16 sw, back_bit, fwd_bit ;
-	Uint8 idx, pos_kind ;
-	Float ofs ;
-	PLAYER_WORK *nw ;
 	Sint16 total ;
 
-	if( pl_w->team_no || pl_w->pl_no >= 2 || pl_w->cpu_flag ) return 0 ;
+	if( pl_w == NULL || pl_w->team_no || pl_w->pl_no >= 2 || pl_w->cpu_flag ) return 0 ;
 	if( vs_sys_w->vs_st != VS_FIGHT ) return 0 ;
 #ifdef TARGET_DC
 	if( Sys->partner_ng || Sys->one_char ) return 0 ;
 #endif
 	if( pl_w->routine_1 != PL_DAMAGE || pl_w->vital_new <= 0 || pl_w->ko_flag ) return 0 ;
-	if( pl_w->target_w->fly_screen_flag || pl_w->target_w->hyper_stop_flag ) return 0 ;
+	if( pl_w->target_w == NULL || pl_w->target_w->fly_screen_flag || pl_w->target_w->hyper_stop_flag ) return 0 ;
 	if( pl_counter_tag_pending_ck( pl_w->pl_no ) ) return 0 ;
+	total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
+	return total >= 360 ;
+}
 
+static Uint16 pl_counter_tag_back_bit( const PLAYER_WORK *pl_w )
+{
+	Float ofs = pl_w->pl_dir ? DOT_X( 14.0f ) : -DOT_X( 14.0f ) ;
+	return ( pl_w->pos.x > pl_w->target_w->pos.x + ofs ) ? KEY_RIGHT : KEY_LEFT ;
+}
+
+static int pl_counter_tag_partner_ck( const PLAYER_WORK *pl_w, Uint8 idx )
+{
+	PLAYER_WORK *nw = vs_sys_w->team_w[pl_w->pl_no][idx] ;
+	return nw != NULL && !nw->be_flag && nw->vital_new > 0
+		&& !( pl_w->delay_change_flag & ( 1 << idx ) ) && pl_counter_tag_ok_ck( nw ) ;
+}
+
+#if defined( HOST_PORT ) && defined( TARGET_DC )
+Uint16 pl_counter_tag_input_options_host( const PLAYER_WORK *pl_w )
+{
+	Uint16 inputs ;
+
+	if( !pl_counter_tag_ready_ck( pl_w ) ) return 0 ;
+	inputs = pl_counter_tag_back_bit( pl_w ) ;
+	if( pl_counter_tag_partner_ck( pl_w, 1 ) ) inputs |= KEY_LP ;
+	if( pl_counter_tag_partner_ck( pl_w, 2 ) ) inputs |= KEY_HP ;
+	return inputs ;
+}
+#endif
+
+Uint8 pl_counter_tag_ck( PLAYER_WORK *pl_w )
+{
+	Uint16 sw, back_bit, fwd_bit ;
+	Uint8 idx, pos_kind ;
+	PLAYER_WORK *nw ;
+
+	if( !pl_counter_tag_ready_ck( pl_w ) ) return 0 ;
 	idx = 1 ;
 	if( !( sw_pair_ck( pl_w, 0x0240, &sw ) || sw_now_ck( pl_w, 0x0240, &sw, 0 ) ) ){
 		idx = 2 ;
 		if( !( sw_pair_ck( pl_w, 0x0120, &sw ) || sw_now_ck( pl_w, 0x0120, &sw, 0 ) ) ) return 0 ;
 	}
 
-	ofs = pl_w->pl_dir ? DOT_X( 14.0f ) : -DOT_X( 14.0f ) ;
-	back_bit = ( pl_w->pos.x > pl_w->target_w->pos.x + ofs ) ? KEY_RIGHT : KEY_LEFT ;
+	back_bit = pl_counter_tag_back_bit( pl_w ) ;
 	fwd_bit = back_bit ^ ( KEY_LEFT | KEY_RIGHT ) ;
 	if( !( pl_w->pl_new_lvbt & back_bit ) || ( pl_w->pl_new_lvbt & fwd_bit ) ) return 0 ;
 
@@ -795,15 +814,8 @@ Uint8 pl_counter_tag_ck( PLAYER_WORK *pl_w )
 	else pos_kind = 1 ;
 
 	nw = vs_sys_w->team_w[pl_w->pl_no][idx] ;
-	if( !nw->vital_new && !nw->be_flag ){
-		idx ^= 3 ;
-		nw = vs_sys_w->team_w[pl_w->pl_no][idx] ;
-	}
-	if( nw->be_flag || nw->vital_new <= 0 || ( pl_w->delay_change_flag & ( 1 << idx ) ) ) return 0 ;
-	if( !pl_counter_tag_ok_ck( nw ) ) return 0 ;
-
-	total = (Sint16)( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-	if( total < 360 ) return 0 ;
+	if( nw != NULL && !nw->vital_new && !nw->be_flag ) idx ^= 3 ;
+	if( !pl_counter_tag_partner_ck( pl_w, idx ) ) return 0 ;
 
 	pl_counter_tag_req_set( pl_w->pl_no, idx, pos_kind ) ;
 	return 1 ;

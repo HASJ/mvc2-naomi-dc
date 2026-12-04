@@ -372,6 +372,8 @@ typedef struct PAUSE_WORK {
 extern void pause_ck( void );	/* a side's start button, or its pad pulled out, holds the fight */
 extern void pause_main( void );	/* the pause's menus, each frame the fight is held */
 
+enum { TRAINING_GAUGE_NORMAL, TRAINING_GAUGE_REFILL, TRAINING_GAUGE_INFINITE };
+
 /* the training mode's settings, from its menu (pl_sw.c) */
 typedef struct TRAINING_WORK {
 	Sint8	page;		/* 000: the menu's page, a routine of training_menu */
@@ -394,7 +396,8 @@ typedef struct TRAINING_WORK {
 	Sint8	delay_hyper_free;	/* 019: a player in the chain of delayed hyper combos may join it again (to Sys's) */
 	Sint8	step[2];	/* 01a: the page's step (fade out, wait, the menu, leave), and the line chosen */
 	Sint8	menu_disp;	/* 01c: the menu's windows to show: 1 the backdrop, 2 the menu, 3 a sub-menu, 4 the settings, 5 the yes/no, 6 the port's page of training options (none of the game's windows); 0 none */
-	Uint8	unk_1d[0x20 - 0x1d];
+	Uint8	limit_counter_tags;	/* 01d: enforce the match's one counter-tag per member */
+	Uint8	unk_1e[0x20 - 0x1e];
 } TRAINING_WORK;
 
 /* a part of a training menu window, in the list a work's work2 points at (pause_obj_disp) */

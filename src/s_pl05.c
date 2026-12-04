@@ -264,14 +264,9 @@ static Uint8 warp_ck( PLAYER_WORK *pl_w )
 static Uint8 hwarp_ck( PLAYER_WORK *pl_w )
 {
 	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
-	Sint16 total ;
 
 	if( !com_nml_ck( pl_w, com_hwarp, &lw->hwarp_w ) ) return 0 ;
-	total = ( Sint16 )( *pl_w->gauge_level ) * 144 + *pl_w->gauge ;
-	if( total < HWARP_GAUGE_COST ) return 0 ;
-	total -= HWARP_GAUGE_COST ;
-	*pl_w->gauge_level = ( Sint8 )( total / 144 ) ;
-	*pl_w->gauge = total % 144 ;
+	if( !pl_gauge_pay( pl_w, HWARP_GAUGE_COST ) ) return 0 ;
 	com_sw_set( pl_w, &lw->hwarp_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;

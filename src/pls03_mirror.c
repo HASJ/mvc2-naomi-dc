@@ -75,6 +75,9 @@ static int mirror_gauge_points( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void mirror_gauge_take( PLAYER_WORK *pl_w, int no )
 {
+#if defined(HOST_PORT) && defined(TARGET_DC)
+	if( Sys->home_mode == HOME_TRAINING && Sys->auto_gauge == TRAINING_GAUGE_INFINITE ) return ;
+#endif
 	while( no -- > 0 ){
 		if( *pl_w->gauge > 0 ) -- *pl_w->gauge ;
 		else if( *pl_w->gauge_level > 0 ){

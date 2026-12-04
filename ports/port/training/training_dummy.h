@@ -82,6 +82,16 @@ typedef enum TDummyAssistTrig {
     TDUMMY_ATRIG_COUNT
 } TDummyAssistTrig;
 
+enum { TDUMMY_CT_OFF, TDUMMY_CT_GROUND, TDUMMY_CT_INCOMING, TDUMMY_CT_SUPERJUMP, TDUMMY_CT_RANDOM };
+enum { TDUMMY_CT_MAX_DELAY = 200, TDUMMY_CT_RANDOM_HIT = 10 };
+enum { TR_GAUGE_NORMAL, TR_GAUGE_REFILL, TR_GAUGE_INFINITE, TR_GAUGE_COUNT };
+
+int training_fight_gauge(void);
+int training_fight_limitless(void);
+void training_fight_set_gauge(int mode);
+void training_fight_set_limitless(int on);
+void training_fight_sync(int entering);
+
 typedef enum TDummyOpt {
     TDUMMY_OPT_GUARD = 0,
     TDUMMY_OPT_PUSHBLOCK,
@@ -89,6 +99,10 @@ typedef enum TDummyOpt {
     TDUMMY_OPT_GROUND_TECH,
     TDUMMY_OPT_INCOMING,
     TDUMMY_OPT_VCOUNTER,
+    TDUMMY_OPT_COUNTER_TAG,
+    TDUMMY_OPT_CT_PARTNER,
+    TDUMMY_OPT_CT_HIT,
+    TDUMMY_OPT_CT_DELAY,
     TDUMMY_OPT_ASSIST_SLOT,
     TDUMMY_OPT_ASSIST_TYPE,
     TDUMMY_OPT_ASSIST_TRIG,
@@ -102,6 +116,10 @@ typedef struct TrainingDummyConfig {
     int ground_tech;
     int incoming;
     int vcounter;
+    int counter_tag;
+    int ct_partner;
+    int ct_hit;
+    int ct_delay;
     int assist_slot;
     int assist_type;
     int assist_trig;
@@ -150,6 +168,7 @@ int         training_dummy_get_opt(TDummyOpt opt);
 void        training_dummy_set_opt(TDummyOpt opt, int val);
 void        training_dummy_cycle_opt(TDummyOpt opt, int delta);
 int         training_dummy_opt_count(TDummyOpt opt);
+int         training_dummy_opt_enabled(TDummyOpt opt);
 const char* training_dummy_opt_name(TDummyOpt opt);
 const char* training_dummy_opt_value_label(TDummyOpt opt, int val);
 int         training_dummy_bypass_active(void);

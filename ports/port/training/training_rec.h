@@ -18,6 +18,7 @@
 #define TRSESS_EV_RESET 3   /* a = place (MVC2_TRAINING_PLACE_*), b = swap: a request_reset call */
 #define TRSESS_EV_RUN   4   /* a pending reset ran to its end (the frames it steps are not input frames) */
 #define TRSESS_EV_DUMMY_BYPASS 5 /* a = on (0/1) */
+#define TRSESS_EV_FIGHT_RULES  7 /* a = gauge mode, b = limitless counter-tags */
 #define TRSESS_EV_CHAR_STATE   6 /* a = ((side & 1) << 7) | (kind & 0x7F), b = a, c = b */
 
 #define TRSESS_CH_IDLE  1   /* TRSESS_CHAPTER_GAP frames since the last mark and both sides idle */
