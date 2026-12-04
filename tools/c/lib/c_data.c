@@ -12,6 +12,7 @@
 
 #include "c_data_priv.h"
 #include "constants.h"
+#include "nml_cancels.h"
 #include "pyfloat.h"
 #include "pyre.h"
 
@@ -1359,6 +1360,295 @@ RbeatVec c_data_rbeat_rules_copy(const RbeatRule *v, size_t n)
 }
 
 void c_data_rbeat_rules_free(RbeatVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
+/* ---- chain_off_rules[] and nml_from_rules[] of src/pl_com.c (chains on or off, "from" limits of the normal cancels) ----
+   Read and written as rbeat_rules[] are: the save rewrites the region between the markers only, with the line ends the
+   file has. */
+
+/* the text between the markers (owned by the cd_tmp mark), NULL when the file or the markers are missing */
+static char *cd_region_body(const char *root, const char *begin, const char *end)
+{
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char pat[160];
+    PyReMatch *m;
+    char *body;
+    if (!util_file_exists(path)) return NULL;
+    snprintf(pat, sizeof pat, "/\\*\\s*%s\\s*\\*/(.*?)/\\*\\s*%s\\s*\\*/", begin, end);
+    m = pyre_search(pyre_cached(pat, PYRE_S), cd_tmp(cd_read_source_or_die(path)), 0, PYRE_END);
+    if (!m) return NULL;
+    body = cd_grp(m, 1);
+    pyre_match_free(m);
+    return body;
+}
+
+/* rewrites the region between the markers with body (rows, each "\t{ ... },...\n"), keeping the file's line ends */
+static bool cd_save_region(const char *root, const char *begin, const char *end, const char *rows)
+{
+    size_t mk = cd_mark();
+    char *path = cd_tmp(cd_join(root, "src/pl_com.c"));
+    char pat[160];
+    StrBuf tpl;
+    char *new_text;
+    size_t count = 0;
+    if (!util_file_exists(path)) {
+        cd_release(mk);
+        return false;
+    }
+    snprintf(pat, sizeof pat, "(/\\*\\s*%s\\s*\\*/)(.*?)(/\\*\\s*%s\\s*\\*/)", begin, end);
+    sb_init(&tpl);
+    sb_puts(&tpl, "\\g<1>\n");
+    for (const char *p = rows; *p; p++) { /* a backslash of a comment is literal in the template */
+        if (*p == '\\') sb_putc(&tpl, '\\');
+        sb_putc(&tpl, *p);
+    }
+    sb_puts(&tpl, "\t\\g<3>");
+    new_text = cd_tmp(pyre_subn(pyre_cached(pat, PYRE_S), tpl.s, cd_tmp(cd_read_source_or_die(path)), 1, &count));
+    sb_free(&tpl);
+    if (count == 0) {
+        cd_release(mk);
+        return false;
+    }
+    cd_write_same_eol(path, new_text);
+    cd_release(mk);
+    return true;
+}
+
+/* the rows of a region: { body } and the comment after it, the body split at its top-level commas */
+typedef struct {
+    StrList parts;
+    char *comment;
+} CdRow;
+typedef VEC(CdRow) CdRows;
+
+static CdRows cd_region_rows(const char *region)
+{
+    CdRows out = {0};
+    StrList lines = util_py_splitlines(region, false);
+    PyRe *row_re = pyre_cached("\\{((?:[^{}()]|\\([^()]*\\))*)\\}\\s*,?\\s*(?:/\\*(.*?)\\*/)?", 0);
+    for (size_t li = 0; li < lines.n; li++) {
+        PyReMatch *rm = pyre_search(row_re, lines.v[li], 0, PYRE_END);
+        CdRow row = {0};
+        StrBuf cur;
+        int depth = 0;
+        if (!rm) continue;
+        sb_init(&cur);
+        for (const char *p = cd_grp(rm, 1);; p++) {
+            if (!*p || (*p == ',' && !depth)) {
+                char *t = util_py_strip(cur.s ? cur.s : "");
+                if (*t) strlist_push(&row.parts, t);
+                free(t);
+                sb_free(&cur);
+                sb_init(&cur);
+                if (!*p) break;
+                continue;
+            }
+            if (*p == '(') depth++;
+            if (*p == ')') depth--;
+            sb_putc(&cur, *p);
+        }
+        sb_free(&cur);
+        {
+            char *cmt = cd_grp(rm, 2);
+            row.comment = util_py_strip(cmt ? cmt : "");
+        }
+        pyre_match_free(rm);
+        VEC_PUSH(&out, row);
+    }
+    strlist_free(&lines);
+    return out;
+}
+
+static void cd_rows_free(CdRows *rows)
+{
+    for (size_t i = 0; i < rows->n; i++) {
+        strlist_free(&rows->v[i].parts);
+        free(rows->v[i].comment);
+    }
+    VEC_FREE(rows);
+}
+
+static int64_t cd_char_value(const char *tok)
+{
+    int id;
+    return constants_char_sym_to_id(tok, &id) ? id : py_int0(tok);
+}
+
+static const char *cd_char_sym(int64_t pl_type, char *buf, size_t n)
+{
+    const ConstChar *c = constants_char_by_id(pl_type);
+    if (c) return c->sym;
+    snprintf(buf, n, "%lld", (long long)pl_type);
+    return buf;
+}
+
+/* a symbol of syms (its index), else the number */
+static int64_t cd_sym_value(const char *tok, const char *const *syms, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        if (!strcmp(tok, syms[i])) return (int64_t)i;
+    return py_int0(tok);
+}
+
+/* NML_TGT( stance, pk, level ), or a number */
+static int64_t cd_tgt_value(const char *tok)
+{
+    PyReMatch *m = pyre_search(pyre_cached("^NML_TGT\\(\\s*(\\w+)\\s*,\\s*(\\w+)\\s*,\\s*(\\w+)\\s*\\)$", 0), tok, 0, PYRE_END);
+    int64_t v;
+    if (!m) return py_int0(tok);
+    v = nml_cancels_tgt_value(cd_sym_value(cd_grp(m, 1), nml_cancels_stance_syms, 3),
+                              cd_sym_value(cd_grp(m, 2), nml_cancels_pk_syms, 2),
+                              cd_sym_value(cd_grp(m, 3), nml_cancels_level_syms, 3));
+    pyre_match_free(m);
+    return v;
+}
+
+/* NML_DIR_ keys joined by |, NML_DIR_ANY, or numbers */
+static int64_t cd_dirs_value(const char *text)
+{
+    StrList toks = util_py_split(text, "|");
+    int64_t v = 0;
+    for (size_t i = 0; i < toks.n; i++) {
+        char *t = util_py_strip(toks.v[i]);
+        bool found = !strcmp(t, "NML_DIR_ANY");
+        if (found) v |= NML_CANCELS_DIR_ANY;
+        for (size_t k = 0; !found && k < 5; k++) {
+            if (!strcmp(t, nml_cancels_dir_syms[k].sym)) {
+                v |= nml_cancels_dir_syms[k].bit;
+                found = true;
+            }
+        }
+        if (!found) v |= py_int0(t);
+        free(t);
+    }
+    strlist_free(&toks);
+    return v;
+}
+
+void c_data_parse_chain_off_rules(const char *root, ChainOffVec *out)
+{
+    size_t mk = cd_mark();
+    char *region = cd_region_body(root, "CHAIN_RULES_BEGIN", "CHAIN_RULES_END");
+    CdRows rows = cd_region_rows(region ? region : "");
+    for (size_t i = 0; i < rows.n; i++) {
+        ChainOffRule r;
+        if (rows.v[i].parts.n < 1) continue;
+        r.pl_type = cd_char_value(rows.v[i].parts.v[0]);
+        if (r.pl_type == 0xFF) continue;
+        r.comment = util_xstrdup(rows.v[i].comment);
+        VEC_PUSH(out, r);
+    }
+    cd_rows_free(&rows);
+    cd_release(mk);
+}
+
+bool c_data_save_chain_off_rules(const char *root, const ChainOffRule *rules, size_t n)
+{
+    StrBuf body;
+    bool ok;
+    sb_init(&body);
+    sb_puts(&body, "");
+    for (size_t i = 0; i < n; i++) {
+        char symbuf[32], namebuf[32];
+        sb_puts(&body, "\t{ ");
+        sb_puts(&body, cd_char_sym(rules[i].pl_type, symbuf, sizeof symbuf));
+        if (rules[i].comment && *rules[i].comment) sb_printf(&body, " },\t/* %s */\n", rules[i].comment);
+        else sb_printf(&body, " },\t/* %s: chains off */\n", c_data_char_name(rules[i].pl_type, namebuf, sizeof namebuf));
+    }
+    ok = cd_save_region(root, "CHAIN_RULES_BEGIN", "CHAIN_RULES_END", body.s);
+    sb_free(&body);
+    return ok;
+}
+
+ChainOffVec c_data_chain_off_rules_copy(const ChainOffRule *v, size_t n)
+{
+    ChainOffVec out = {0};
+    for (size_t i = 0; i < n; i++) {
+        ChainOffRule r = {v[i].pl_type, v[i].comment ? util_xstrdup(v[i].comment) : NULL};
+        VEC_PUSH(&out, r);
+    }
+    return out;
+}
+
+void c_data_chain_off_rules_free(ChainOffVec *v)
+{
+    for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
+    VEC_FREE(v);
+}
+
+void c_data_parse_nml_from_rules(const char *root, NmlFromVec *out)
+{
+    size_t mk = cd_mark();
+    char *region = cd_region_body(root, "NML_FROM_RULES_BEGIN", "NML_FROM_RULES_END");
+    CdRows rows = cd_region_rows(region ? region : "");
+    for (size_t i = 0; i < rows.n; i++) {
+        const StrList *p = &rows.v[i].parts;
+        NmlFromRule r;
+        if (p->n < 4) continue;
+        r.pl_type = cd_char_value(p->v[0]);
+        if (r.pl_type == 0xFF) continue;
+        r.tgt = cd_tgt_value(p->v[1]);
+        r.dirs = cd_dirs_value(p->v[2]);
+        r.src = py_int0(p->v[3]);
+        r.comment = util_xstrdup(rows.v[i].comment);
+        VEC_PUSH(out, r);
+    }
+    cd_rows_free(&rows);
+    cd_release(mk);
+}
+
+bool c_data_save_nml_from_rules(const char *root, const NmlFromRule *rules, size_t n)
+{
+    StrBuf body;
+    bool ok;
+    sb_init(&body);
+    sb_puts(&body, "");
+    for (size_t i = 0; i < n; i++) {
+        const NmlFromRule *r = &rules[i];
+        char symbuf[32], namebuf[32];
+        int64_t stance, pk, level;
+        nml_cancels_tgt_parts(r->tgt, &stance, &pk, &level);
+        sb_puts(&body, "\t{ ");
+        sb_puts(&body, cd_char_sym(r->pl_type, symbuf, sizeof symbuf));
+        if (stance >= 0 && stance < 3 && pk >= 0 && pk < 2 && level >= 0 && level < 3)
+            sb_printf(&body, ", NML_TGT( %s, %s, %s ), ", nml_cancels_stance_syms[stance], nml_cancels_pk_syms[pk],
+                      nml_cancels_level_syms[level]);
+        else
+            sb_printf(&body, ", %lld, ", (long long)r->tgt);
+        if ((r->dirs & NML_CANCELS_DIR_ANY) == NML_CANCELS_DIR_ANY) sb_puts(&body, "NML_DIR_ANY");
+        else {
+            bool first = true;
+            for (size_t k = 0; k < 5; k++) {
+                if (!(r->dirs & nml_cancels_dir_syms[k].bit)) continue;
+                sb_printf(&body, "%s%s", first ? "" : " | ", nml_cancels_dir_syms[k].sym);
+                first = false;
+            }
+            if (first) sb_puts(&body, "0");
+        }
+        sb_printf(&body, ", 0x%02llx", (unsigned long long)r->src);
+        if (r->comment && *r->comment) sb_printf(&body, " },\t/* %s */\n", r->comment);
+        else sb_printf(&body, " },\t/* %s: from limit */\n", c_data_char_name(r->pl_type, namebuf, sizeof namebuf));
+    }
+    ok = cd_save_region(root, "NML_FROM_RULES_BEGIN", "NML_FROM_RULES_END", body.s);
+    sb_free(&body);
+    return ok;
+}
+
+NmlFromVec c_data_nml_from_rules_copy(const NmlFromRule *v, size_t n)
+{
+    NmlFromVec out = {0};
+    for (size_t i = 0; i < n; i++) {
+        NmlFromRule r = v[i];
+        r.comment = v[i].comment ? util_xstrdup(v[i].comment) : NULL;
+        VEC_PUSH(&out, r);
+    }
+    return out;
+}
+
+void c_data_nml_from_rules_free(NmlFromVec *v)
 {
     for (size_t i = 0; i < v->n; i++) free(v->v[i].comment);
     VEC_FREE(v);

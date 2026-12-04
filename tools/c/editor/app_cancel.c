@@ -181,9 +181,14 @@ static void set_rbeat_row(App *app, int64_t pct)
                                 : "Reverse beat: this character has an override.");
 }
 
+static void sync_chains_to_ui(App *app);
+static void sync_from_to_ui(App *app);
+
 void app_sync_cancel_to_ui(App *app)
 {
     sync_rbeat_to_ui(app);
+    sync_chains_to_ui(app);
+    sync_from_to_ui(app);
     Tkc *tk = app->tk;
     const char *move_key = app->current_move ? app->current_move->key : NULL;
     if (app->cancel_separate_move_key && (!move_key || strcmp(app->cancel_separate_move_key, move_key)))
@@ -386,6 +391,203 @@ void app_on_rbeat_default_changed(App *app)
         return;
     }
     set_rbeat_row(app, pct);
+}
+
+/* ---- chains on or off: the character's row of chain_off_rules[] (src/pl_com.c) ---- */
+
+static ptrdiff_t chain_off_row(const App *app)
+{
+    for (size_t i = 0; i < app->chain_off_rules.n; i++)
+        if (app->chain_off_rules.v[i].pl_type == app->char_id) return (ptrdiff_t)i;
+    return -1;
+}
+
+static void sync_chains_to_ui(App *app)
+{
+    bool suppressed = app->suppress_callbacks;
+    app->suppress_callbacks = true;
+    tkc_var_set_int(app->tk, app->var_chains_on, chain_off_row(app) < 0);
+    app->suppress_callbacks = suppressed;
+}
+
+/* The "Chains" switch: off writes the character's row of chain_off_rules[], on removes it. */
+void app_on_chains_changed(App *app)
+{
+    if (app->suppress_callbacks || !app->char_data) return;
+    bool on;
+    if (!app_inspector_read_bool(app->tk, app->var_chains_on, &on)) return;
+    ptrdiff_t i = chain_off_row(app);
+    if (on == (i < 0)) {
+        sync_chains_to_ui(app);
+        return;
+    }
+    app_push_undo(app);
+    ChainOffVec *rules = &app->chain_off_rules;
+    if (!on) {
+        ChainOffRule rule = {app->char_id, app_inspector_rule_comment(app->char_id, "chains off")};
+        VEC_PUSH(rules, rule);
+    } else {
+        free(rules->v[i].comment);
+        memmove(&rules->v[i], &rules->v[i + 1], (rules->n - (size_t)i - 1) * sizeof *rules->v);
+        rules->n--;
+    }
+    app->chain_dirty = true;
+    app->dirty_src_c = true;
+    sync_chains_to_ui(app);
+    app_set_status(app, on ? "Chains: this character's chain tables are used again."
+                           : "Chains: off for this character (its chain tables are never used).");
+}
+
+/* ---- "from" limits of the selected normal as a target: rows of nml_from_rules[] (src/pl_com.c) ---- */
+
+/* the character's normals (nml_cancels_normals), read once per character */
+static const NmlNormalVec *from_normals(App *app)
+{
+    if (app->from_normals_char != app->char_id) {
+        nml_cancels_normals_free(&app->from_normals);
+        app->from_normals = nml_cancels_normals(app->repo_root, app->char_id);
+        app->from_normals_char = app->char_id;
+    }
+    return &app->from_normals;
+}
+
+static bool normal_runs(const NmlNormal *n, int64_t atck_no)
+{
+    for (size_t k = 0; k < n->atck_nos.n; k++)
+        if (n->atck_nos.v[k] == atck_no) return true;
+    return false;
+}
+
+/* the normal whose records hold atck_no (the first one), NULL if none */
+static const NmlNormal *normal_of_atck(const NmlNormalVec *v, int64_t atck_no)
+{
+    for (size_t i = 0; i < v->n; i++)
+        if (normal_runs(&v->v[i], atck_no)) return &v->v[i];
+    return NULL;
+}
+
+/* the selected move as a target normal: the normal that runs the selected HIT_DATA's atck_no; NULL if none */
+static const NmlNormal *from_target(App *app)
+{
+    if (!app->char_data || app->no_active_hit_data || !app_current_hit_data(app)) return NULL;
+    const NmlNormal *n = normal_of_atck(from_normals(app), app->current_atck_no);
+    return n && n->dirs ? n : NULL;
+}
+
+static bool from_row_of(const App *app, const NmlFromRule *r, const NmlNormal *tgt)
+{
+    return r->pl_type == app->char_id && r->tgt == nml_cancels_normal_tgt(tgt) && (r->dirs & tgt->dirs);
+}
+
+static void sync_from_to_ui(App *app)
+{
+    const NmlNormal *tgt = from_target(app);
+    if (app->cmb_from_src) TKC(app->tk, app->cmb_from_src, "state", tgt ? "!disabled" : "disabled");
+    if (!tgt) {
+        tkc_var_set(app->tk, app->var_from_status, "From limits: select a normal");
+        return;
+    }
+    if (app->cmb_from_src) {
+        const NmlNormalVec *v = from_normals(app);
+        const char **names = util_xmalloc((v->n + 1) * sizeof *names);
+        for (size_t i = 0; i < v->n; i++) names[i] = v->v[i].name;
+        char *list = tkc_list(names, v->n);
+        TKC(app->tk, app->cmb_from_src, "configure", "-values", list);
+        free(list);
+        free(names);
+    }
+    StrBuf text;
+    StrList seen = {0};
+    sb_init(&text);
+    sb_printf(&text, "From limits of %s: ", tgt->name);
+    for (size_t i = 0; i < app->from_rules.n; i++) {
+        const NmlFromRule *r = &app->from_rules.v[i];
+        if (!from_row_of(app, r, tgt)) continue;
+        const NmlNormal *src = normal_of_atck(&app->from_normals, r->src);
+        char hex[16];
+        snprintf(hex, sizeof hex, "0x%02" PRIx64, (uint64_t)r->src);
+        const char *name = src ? src->name : hex;
+        bool dup = false;
+        for (size_t k = 0; k < seen.n; k++)
+            if (!strcmp(seen.v[k], name)) dup = true;
+        if (dup) continue;
+        sb_printf(&text, "%s%s", seen.n ? ", " : "only from ", name);
+        strlist_push(&seen, name);
+    }
+    if (!seen.n) sb_puts(&text, "none (any normal may cancel into it)");
+    tkc_var_set(app->tk, app->var_from_status, text.s);
+    strlist_free(&seen);
+    sb_free(&text);
+}
+
+/* the normal the source box names, NULL (with a status) if none */
+static const NmlNormal *from_source(App *app)
+{
+    const char *name = tkc_var_get(app->tk, app->var_from_src);
+    const NmlNormalVec *v = from_normals(app);
+    for (size_t i = 0; i < v->n; i++)
+        if (name && !strcmp(v->v[i].name, name)) {
+            if (v->v[i].atck_nos.n) return &v->v[i];
+            break;
+        }
+    app_set_status(app, "From limits: pick a source normal first.");
+    return NULL;
+}
+
+/* Add: the selected normal may be cancelled into from the source (a row for each record the source runs). */
+void app_on_from_add(App *app)
+{
+    if (app->suppress_callbacks) return;
+    const NmlNormal *tgt = from_target(app), *src = tgt ? from_source(app) : NULL;
+    if (!src) return;
+    int64_t t = nml_cancels_normal_tgt(tgt);
+    bool pushed = false;
+    for (size_t k = 0; k < src->atck_nos.n; k++) {
+        bool have = false;
+        for (size_t i = 0; i < app->from_rules.n; i++) {
+            const NmlFromRule *r = &app->from_rules.v[i];
+            if (r->pl_type == app->char_id && r->tgt == t && r->dirs == tgt->dirs && r->src == src->atck_nos.v[k])
+                have = true;
+        }
+        if (have) continue;
+        if (!pushed) app_push_undo(app);
+        pushed = true;
+        char label[96];
+        snprintf(label, sizeof label, "%s from %s", tgt->name, src->name);
+        NmlFromRule rule = {app->char_id, t, tgt->dirs, src->atck_nos.v[k], app_inspector_rule_comment(app->char_id, label)};
+        VEC_PUSH(&app->from_rules, rule);
+    }
+    if (pushed) {
+        app->from_dirty = true;
+        app->dirty_src_c = true;
+    }
+    sync_from_to_ui(app);
+    if (pushed) app_set_status(app, "From limits: source added.");
+}
+
+/* Remove: the rows of the selected normal that name the source. */
+void app_on_from_remove(App *app)
+{
+    if (app->suppress_callbacks) return;
+    const NmlNormal *tgt = from_target(app), *src = tgt ? from_source(app) : NULL;
+    if (!src) return;
+    NmlFromVec *rules = &app->from_rules;
+    bool pushed = false;
+    for (size_t i = 0; i < rules->n;) {
+        if (from_row_of(app, &rules->v[i], tgt) && normal_runs(src, rules->v[i].src)) {
+            if (!pushed) app_push_undo(app);
+            pushed = true;
+            free(rules->v[i].comment);
+            memmove(&rules->v[i], &rules->v[i + 1], (rules->n - i - 1) * sizeof *rules->v);
+            rules->n--;
+        } else i++;
+    }
+    if (pushed) {
+        app->from_dirty = true;
+        app->dirty_src_c = true;
+    }
+    sync_from_to_ui(app);
+    if (pushed) app_set_status(app, "From limits: source removed.");
 }
 
 static bool update_physics_readouts(App *app);

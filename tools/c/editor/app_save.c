@@ -537,7 +537,7 @@ static void backup_list(Save *s)
         if (!in_list(&s->files, fp)) strlist_push(&s->files, fp);
     }
     static const char *const srcs[3] = {"src\\pl_act.c", "src\\pl_bounce.c", "src\\pl_com.c"};
-    const bool dirty[3] = {app->normal_whiff_dirty, app->bounce_dirty, app->cancel_dirty || app->rbeat_dirty};
+    const bool dirty[3] = {app->normal_whiff_dirty, app->bounce_dirty, app->cancel_dirty || app->rbeat_dirty || app->chain_dirty || app->from_dirty};
     for (int i = 0; i < 3; i++) {
         if (!dirty[i]) continue;
         char *p = util_path_join(s->root, srcs[i]);
@@ -764,6 +764,16 @@ static void write_rules_and_dat(Save *s)
             util_die("Reverse beat table no longer matches the source");
         s->code_changed = true;
     }
+    if (app->chain_dirty) {
+        if (!c_data_save_chain_off_rules(s->prepared.mirror, app->chain_off_rules.v, app->chain_off_rules.n))
+            util_die("Chain rules table no longer matches the source");
+        s->code_changed = true;
+    }
+    if (app->from_dirty) {
+        if (!c_data_save_nml_from_rules(s->prepared.mirror, app->from_rules.v, app->from_rules.n))
+            util_die("From rules table no longer matches the source");
+        s->code_changed = true;
+    }
     if (!in_list(&s->files, s->dat_path)) return;
     char *rel = relative_path(s->root, s->dat_path);
     if (!rel) util_die("Invalid DAT destination");
@@ -866,7 +876,7 @@ static void install_saved_state(Save *s)
     App *app = s->app;
     app->dirty_data = false;
     app->dirty_src_c = false;
-    app->normal_whiff_dirty = app->bounce_dirty = app->cancel_dirty = app->rbeat_dirty = false;
+    app->normal_whiff_dirty = app->bounce_dirty = app->cancel_dirty = app->rbeat_dirty = app->chain_dirty = app->from_dirty = false;
     for (size_t i = 0; i < app->edited_whiffs.n; i++) {
         app->edited_whiffs.v[i].entry->amount = app->edited_whiffs.v[i].amount;
         free(app->edited_whiffs.v[i].file_path);

@@ -1186,6 +1186,140 @@ static void test_snapshot_copy_helpers(void)
     VEC_FREE(&ic);
 }
 
+/* the file's bytes, NUL-terminated (no newline translation) */
+static char *read_all(const char *root, const char *rel)
+{
+    char *path = util_path_join(root, rel);
+    size_t len = 0;
+    unsigned char *b = util_read_bytes(path, &len);
+    char *s = util_xmalloc(len + 1);
+    if (b) memcpy(s, b, len);
+    s[b ? len : 0] = 0;
+    free(b);
+    free(path);
+    return s;
+}
+
+/* chain_off_rules[] (CHAIN_RULES_BEGIN/END) and nml_from_rules[] (NML_FROM_RULES_BEGIN/END) of src/pl_com.c: the rows
+ * load (symbols and numbers), a save rewrites only its region with the file's own line ends, the empty sets give the
+ * shipped file back byte for byte, and a file without the markers is refused */
+static void test_chain_and_from_rules(void)
+{
+    static const char *const lf =
+        "int a;\n"
+        "static const CHAIN_OFF_RULE chain_off_rules[] = {\n"
+        "\t/* CHAIN_RULES_BEGIN */\n"
+        "\t{ PL_KEN },\t/* Ken: chains off */\n"
+        "\t/* CHAIN_RULES_END */\n"
+        "\t{ 0xff },\n"
+        "} ;\n"
+        "static const NML_FROM_RULE nml_from_rules[] = {\n"
+        "\t/* NML_FROM_RULES_BEGIN */\n"
+        "\t{ PL_RYU, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_N | NML_DIR_B, 0x01 },\t/* Ryu 5HP from 5MP */\n"
+        "\t{ 0, 17, NML_DIR_ANY, 0x12 },\n"
+        "\t/* NML_FROM_RULES_END */\n"
+        "\t{ 0xff, 0, 0, 0 },\n"
+        "} ;\n";
+    static const char *const empty_lf =
+        "int a;\n"
+        "static const CHAIN_OFF_RULE chain_off_rules[] = {\n"
+        "\t/* CHAIN_RULES_BEGIN */\n"
+        "\t/* CHAIN_RULES_END */\n"
+        "\t{ 0xff },\n"
+        "} ;\n"
+        "static const NML_FROM_RULE nml_from_rules[] = {\n"
+        "\t/* NML_FROM_RULES_BEGIN */\n"
+        "\t/* NML_FROM_RULES_END */\n"
+        "\t{ 0xff, 0, 0, 0 },\n"
+        "} ;\n";
+    char *root = tmp_dir("chain_from");
+    ChainOffVec co = {0}, co2;
+    NmlFromVec fr = {0}, fr2;
+    char *text;
+
+    write_file(root, "src/pl_com.c", lf);
+    c_data_parse_chain_off_rules(root, &co);
+    CHECK_INT_EQ(co.n, 1);
+    if (co.n == 1) {
+        CHECK_INT_EQ(co.v[0].pl_type, 0x27);
+        CHECK_STR_EQ(co.v[0].comment, "Ken: chains off");
+    }
+    c_data_parse_nml_from_rules(root, &fr);
+    CHECK_INT_EQ(fr.n, 2);
+    if (fr.n == 2) {
+        CHECK_INT_EQ(fr.v[0].pl_type, 0);
+        CHECK_INT_EQ(fr.v[0].tgt, 2);
+        CHECK_INT_EQ(fr.v[0].dirs, 0x05);
+        CHECK_INT_EQ(fr.v[0].src, 1);
+        CHECK_STR_EQ(fr.v[0].comment, "Ryu 5HP from 5MP");
+        CHECK_INT_EQ(fr.v[1].tgt, 17);
+        CHECK_INT_EQ(fr.v[1].dirs, 0x1f);
+        CHECK_INT_EQ(fr.v[1].src, 0x12);
+        CHECK_STR_EQ(fr.v[1].comment, "");
+    }
+
+    /* copies are deep and equal */
+    co2 = c_data_chain_off_rules_copy(co.v, co.n);
+    fr2 = c_data_nml_from_rules_copy(fr.v, fr.n);
+    CHECK(co2.n == 1 && co2.v[0].comment != co.v[0].comment && !strcmp(co2.v[0].comment, co.v[0].comment));
+    CHECK(fr2.n == 2 && fr2.v[0].comment != fr.v[0].comment && fr2.v[1].src == 0x12);
+    c_data_chain_off_rules_free(&co2);
+    c_data_nml_from_rules_free(&fr2);
+
+    /* a save writes the rows in the shipped form; the other region and the rest stay as they were */
+    CHECK(c_data_save_nml_from_rules(root, fr.v, fr.n));
+    text = read_all(root, "src/pl_com.c");
+    CHECK(strstr(text, "\t{ PL_RYU, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_N | NML_DIR_B, 0x01 },\t/* Ryu 5HP from 5MP */\n") != NULL);
+    CHECK(strstr(text, "\t{ PL_RYU, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_ANY, 0x12 },\t/* Ryu: from limit */\n") != NULL);
+    CHECK(strstr(text, "\t{ PL_KEN },\t/* Ken: chains off */\n") != NULL);
+    CHECK(strchr(text, '\r') == NULL);
+    free(text);
+    fr2 = (NmlFromVec){0};
+    c_data_parse_nml_from_rules(root, &fr2);
+    CHECK(fr2.n == 2 && fr2.v[1].tgt == 17 && fr2.v[1].dirs == 0x1f && fr2.v[1].src == 0x12);
+    c_data_nml_from_rules_free(&fr2);
+
+    /* the empty sets give back the shipped (empty) file byte for byte */
+    CHECK(c_data_save_chain_off_rules(root, NULL, 0));
+    CHECK(c_data_save_nml_from_rules(root, NULL, 0));
+    text = read_all(root, "src/pl_com.c");
+    CHECK_STR_EQ(text, empty_lf);
+    free(text);
+
+    /* a CRLF file stays CRLF: a chains-off row for Ryu with the default comment */
+    {
+        StrBuf crlf;
+        sb_init(&crlf);
+        for (const char *p = empty_lf; *p; p++) {
+            if (*p == '\n') sb_putc(&crlf, '\r');
+            sb_putc(&crlf, *p);
+        }
+        write_file(root, "src/pl_com.c", crlf.s);
+        ChainOffRule ryu = {0, NULL};
+        CHECK(c_data_save_chain_off_rules(root, &ryu, 1));
+        text = read_all(root, "src/pl_com.c");
+        CHECK(strstr(text, "\t/* CHAIN_RULES_BEGIN */\r\n\t{ PL_RYU },\t/* Ryu: chains off */\r\n\t/* CHAIN_RULES_END */\r\n") != NULL);
+        free(text);
+        CHECK(c_data_save_chain_off_rules(root, NULL, 0));
+        text = read_all(root, "src/pl_com.c");
+        CHECK_STR_EQ(text, crlf.s);
+        free(text);
+        sb_free(&crlf);
+    }
+
+    /* no markers: nothing loads, a save is refused */
+    write_file(root, "src/pl_com.c", "int nothing;\n");
+    c_data_chain_off_rules_free(&co);
+    c_data_nml_from_rules_free(&fr);
+    c_data_parse_chain_off_rules(root, &co);
+    c_data_parse_nml_from_rules(root, &fr);
+    CHECK_INT_EQ(co.n, 0);
+    CHECK_INT_EQ(fr.n, 0);
+    CHECK(!c_data_save_chain_off_rules(root, NULL, 0));
+    CHECK(!c_data_save_nml_from_rules(root, NULL, 0));
+    free(root);
+}
+
 void suite_c_data(void)
 {
     test_eval_and_ints();
@@ -1197,6 +1331,7 @@ void suite_c_data(void)
     test_to_bytes_and_compile();
     test_editing_helpers();
     test_code_tables_and_savers();
+    test_chain_and_from_rules();
     test_snapshot_copy_helpers();
     test_all_59_characters_parse_and_compile();
     test_c_serializer_roundtrip();

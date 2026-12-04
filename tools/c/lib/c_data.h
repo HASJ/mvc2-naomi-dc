@@ -138,6 +138,21 @@ typedef struct {
 } RbeatRule;
 typedef VEC(RbeatRule) RbeatVec;
 
+/* a row of chain_off_rules[] (src/pl_com.c): the character's chains are off (its chain_tbl is never used) */
+typedef struct {
+    int64_t pl_type;
+    char *comment;
+} ChainOffRule;
+typedef VEC(ChainOffRule) ChainOffVec;
+
+/* a row of nml_from_rules[] (src/pl_com.c): the target normal tgt (NML_TGT), pressed with a stick class in dirs, may
+ * be cancelled into from src (an atck_no); a target with rows takes a cancel only from a listed source */
+typedef struct {
+    int64_t pl_type, tgt, dirs, src;
+    char *comment;
+} NmlFromRule;
+typedef VEC(NmlFromRule) NmlFromVec;
+
 typedef struct {
     int64_t group, anim_idx;
     char *seq_name;
@@ -290,6 +305,17 @@ int64_t c_data_parse_rbeat_default(const char *root); /* RBEAT_DEFAULT_PCT, -1 i
 bool c_data_save_rbeat_rules(const char *root, const RbeatRule *rules, size_t n);
 RbeatVec c_data_rbeat_rules_copy(const RbeatRule *v, size_t n);
 void c_data_rbeat_rules_free(RbeatVec *v);
+/* chain_off_rules[] between CHAIN_RULES_BEGIN and CHAIN_RULES_END, and nml_from_rules[] between NML_FROM_RULES_BEGIN
+ * and NML_FROM_RULES_END: read and saved as rbeat_rules[] are (the save rewrites its region only, with the file's line
+ * ends; false when the file or the markers are missing) */
+void c_data_parse_chain_off_rules(const char *root, ChainOffVec *out);
+bool c_data_save_chain_off_rules(const char *root, const ChainOffRule *rules, size_t n);
+ChainOffVec c_data_chain_off_rules_copy(const ChainOffRule *v, size_t n);
+void c_data_chain_off_rules_free(ChainOffVec *v);
+void c_data_parse_nml_from_rules(const char *root, NmlFromVec *out);
+bool c_data_save_nml_from_rules(const char *root, const NmlFromRule *rules, size_t n);
+NmlFromVec c_data_nml_from_rules_copy(const NmlFromRule *v, size_t n);
+void c_data_nml_from_rules_free(NmlFromVec *v);
 /* parse_chain_tables: name -> IntVec * (4 values), in insertion order. */
 void c_data_parse_chain_tables(const char *root, int64_t char_id, StrMap *out);
 void c_data_free_chain_tables(StrMap *m);

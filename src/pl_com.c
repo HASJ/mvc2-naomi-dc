@@ -524,6 +524,31 @@ Uint8 pl_rbeat_pct( const PLAYER_WORK *pl_w )
 	return RBEAT_DEFAULT_PCT ;
 }
 
+/* Chains on or off, per character: every character's chains are on. A row of chain_off_rules[] turns them off for
+   one character: its chain_tbl is then never used for a normal-into-normal cancel (pl_nml_atck_ck and rbeat_level,
+   pl_act.c), on the ground or in the air. Normal-cancel rules and reverse beat still work; a target combo that only
+   chain_tbl gave is lost. */
+typedef struct CHAIN_OFF_RULE {
+	Uint8 pl_type;
+} CHAIN_OFF_RULE;
+
+static const CHAIN_OFF_RULE chain_off_rules[] = {
+	/* CHAIN_RULES_BEGIN */
+	/* CHAIN_RULES_END */
+	{ 0xff },
+} ;
+
+/* 1 if the character's chain_tbl may be used (no row of chain_off_rules[] names it), 0 if its chains are off */
+Uint8 pl_chain_on( const PLAYER_WORK *pl_w )
+{
+	const CHAIN_OFF_RULE *r ;
+
+	for( r = chain_off_rules ; r->pl_type != 0xff ; r ++ ){
+		if( r->pl_type == pl_w->pl_type ) return 0 ;
+	}
+	return 1 ;
+}
+
 /* The characters' ground command normals in a reverse-beat string: the stick classes (NML_DIR_) in which a button
    gives a move of its own, not the plain normal (the character's atck_set picks it from atck_lever). A plain normal
    leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it, and a
@@ -631,6 +656,39 @@ Sint8 pl_nml_rule_level( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 
 		}
 	}
 	return -1 ;
+}
+
+/* "From" limits of the normal cancels, per character: the other direction of nml_cancel_rules[]. A target normal
+   (NML_TGT, pressed with a stick class in dirs) with at least one row here can be cancelled into only from the
+   listed sources (src, an atck_no): on every cancel path of pl_nml_atck_ck (pl_act.c): chain_tbl, reverse beat and
+   the normal-cancel rules. A start from neutral is never limited. A command normal is its plain NML_TGT with the
+   stick classes that give it, as in nml_cancel_rules[]. The empty table changes nothing. */
+typedef struct NML_FROM_RULE {
+	Uint8 pl_type;
+	Uint8 tgt;	/* NML_TGT of the target */
+	Uint8 dirs;	/* the NML_DIR_ keys of the target this row limits */
+	Uint8 src;	/* an atck_no the target may be cancelled into from */
+} NML_FROM_RULE;
+
+static const NML_FROM_RULE nml_from_rules[] = {
+	/* NML_FROM_RULES_BEGIN */
+	/* NML_FROM_RULES_END */
+	{ 0xff, 0, 0, 0 },
+} ;
+
+/* 1 if the normal in progress (atck_no) may be cancelled into the target (stance, P or K, strength, stick class as
+   nml_dir_cls gives it): the target has no from-row for that class, or one of them lists atck_no; 0 if refused */
+Uint8 pl_nml_from_ck( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 lv, Uint8 dircls )
+{
+	Uint8 src = ( Uint8 )( pl_w->atck_no & ATCK_NO_MASK ), tgt = ( Uint8 )NML_TGT( stance, pk, lv ), limited = 0 ;
+	const NML_FROM_RULE *r ;
+
+	for( r = nml_from_rules ; r->pl_type != 0xff ; r ++ ){
+		if( r->pl_type != pl_w->pl_type || r->tgt != tgt || !( r->dirs >> dircls & 1 ) ) continue ;
+		if( r->src == src ) return 1 ;
+		limited = 1 ;
+	}
+	return !limited ;
 }
 
 Uint8 pl_cancel_jump_ck( PLAYER_WORK *pl_w )

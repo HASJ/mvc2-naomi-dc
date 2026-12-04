@@ -215,6 +215,14 @@ from trying the characters in training mode):
     override rows (a percent, or 0 for off); it is empty, so every character uses the default. The editor's Gauge,
     Cancels & Other tab shows whether the character uses the default or an override and edits the override (Use
     Default, Reverse Beat, Damage after one).
+  - [x] Chains on or off per character, set through the move editor (Chains switch on the same tab): a row of
+    `chain_off_rules[]` in `src/pl_com.c` turns the character's chain tables off, on the ground and in the air, so
+    only reverse beat and the normal-cancel rules link its normals; a target combo that only the chain table gave is
+    lost. The table is empty, so every character keeps its chains.
+  - [x] "From" limits in the normal-cancel rules: a row of `nml_from_rules[]` in `src/pl_com.c` lets a target normal be
+    cancelled into only from the listed source moves, on every cancel path (chains, reverse beat, normal-cancel rules);
+    a start from neutral is never limited. The editor's tab lists the selected normal's from limits and adds or removes
+    a source (Add From, Remove From). The table is empty.
   - [ ] Per-character fine tuning (which characters keep it, which normals, the penalty): deferred to the open beta.
   - Builds on v0.6's per-move normal cancel rules (the Cancels section of the editor's Gauge, Cancels & Other tab), which track the normals already used in a string
 - [x] Super Hop

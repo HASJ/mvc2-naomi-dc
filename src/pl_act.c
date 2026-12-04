@@ -177,7 +177,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 {
 	Uint16 sw, bit ;
 	Sint8 no ;
-	Sint8 *tbl ;
+	Sint8 *tbl, *chain ;
 	PLAYER_WORK *em ;
 	Uint8 rule_src, id, rb_pct = 0, rb_beat = 0, rb_from = 0, rb_air = 0 ;
 
@@ -193,7 +193,8 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		rb_air = rbeat_air_ck( pl_w ) ;	/* a ground command normal that has left the ground: the press gives an air normal */
 		if( !rule_src && ( pl_w->pl_stance != STANCE_AIR || rb_air ) ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
 		if( rb_pct ) rb_from = pl_w->rb_no ;	/* as the normal started: Guile's back LK and HK rewrite nml_no */
-		if( !rule_src && !rb_pct && !pl_w->chain_tbl ) return 0 ;
+		chain = pl_chain_on( pl_w ) ? pl_w->chain_tbl : 0 ;	/* chain_off_rules (pl_com.c): a character with its chains off never uses chain_tbl */
+		if( !rule_src && !rb_pct && !chain ) return 0 ;
 		/* a command normal in a reverse-beat string ignores its no-cancel frames (rb_cmd); it still needs a hit or a block */
 		if( ( pl_w->cg_atck_flag & CG_ATCK_NG && !( rb_pct && pl_w->rb_cmd ) ) || !pl_w->hit_flag ){
 #ifdef HOST_PORT
@@ -223,12 +224,19 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 				pl_air_set( pl_w ) ;
 			}
 		} else {
-			tbl = pl_w->chain_tbl ;
+			tbl = chain ;
 			if( bit == KEY_LP ) no = tbl[0] ;
 			if( bit == KEY_LK ) no = tbl[2] ;
 			if( bit == KEY_HP ) no = tbl[1] ;
 			if( bit == KEY_HK ) no = tbl[3] ;
 			if( no == -1 ) return 0 ;
+		}
+		/* nml_from_rules (pl_com.c): a target with from-rows takes a cancel only from a listed source */
+		if( !pl_nml_from_ck( pl_w, nml_stance_pred( pl_w ), ( bit & KEY_PUNCH ) ? 0 : 1, ( Uint8 )no, nml_dir_cls( pl_w ) ) ){
+#ifdef HOST_PORT
+			rbeat_refuse_log( pl_w, "from" ) ;
+#endif
+			return 0 ;
 		}
 		if( pl_w->hit_flag ){ }
 		pl_w->jump_atk_cnt |= JATK_ONE ;
@@ -291,7 +299,7 @@ static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
 	Sint8 lv = 2 ;
 
 	if( bit & KEY_LIGHT ){
-		lv = pl_w->chain_tbl ? pl_w->chain_tbl[( bit == KEY_LP ) ? 0 : 2] : -1 ;
+		lv = ( pl_w->chain_tbl && pl_chain_on( pl_w ) ) ? pl_w->chain_tbl[( bit == KEY_LP ) ? 0 : 2] : -1 ;
 		if( st == STANCE_AIR ) lv = 0 ;	/* out of a hop (rbeat_air_ck): the hop's chain table is the ground's */
 		else if( lv < 0 || lv > 1 ){
 			lv = 0 ;
@@ -307,7 +315,8 @@ static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
 
 #ifdef HOST_PORT
 /* MVC2_RBEAT_TRACE=1: a press a reverse-beat string refused, and why: no_cancel (the move's frame forbids a
-   cancel, CG_ATCK_NG), no_hit (it has not hit or been blocked yet) or used (that normal is in the string) */
+   cancel, CG_ATCK_NG), no_hit (it has not hit or been blocked yet) or used (that normal is in the string); and on
+   any cancel path, from (the target has from-rows in nml_from_rules, pl_com.c, and none lists this source) */
 static void rbeat_refuse_log( const PLAYER_WORK *pl_w, const char *why )
 {
 	static int on = -1 ;

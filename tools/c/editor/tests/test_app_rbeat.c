@@ -207,8 +207,133 @@ static void test_reverse_beat_default_override_and_save(void)
     app_test_shared_end();
 }
 
+/* Chains on or off (chain_off_rules[], CHAIN_RULES_BEGIN/END) and the "from" limits of the selected normal
+ * (nml_from_rules[], NML_FROM_RULES_BEGIN/END) on the same tab: the switch and the Add/Remove From buttons write or
+ * remove rows, undo walks back to the loaded state, and the saves rewrite their region only, into a copy of the real
+ * src/pl_com.c that is then read back. */
+static void test_chains_and_from_limits(void)
+{
+    App *app = app_test_shared_get(0);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    int64_t keep_atck = app->current_atck_no;
+    bool keep_no_hit = app->no_active_hit_data;
+
+    char *repo_file = util_path_join(app->repo_root, "src/pl_com.c");
+    char *orig = read_raw(repo_file);
+    free(repo_file);
+    REQUIRE(orig != NULL);
+    const char *tmp = getenv("TEMP");
+    char *root = util_path_join(tmp ? tmp : ".", "mvc2_chain_from_test");
+    char *src_dir = util_path_join(root, "src");
+    char *file = util_path_join(src_dir, "pl_com.c");
+    util_mkdirs(src_dir);
+    REQUIRE(util_write_bytes(file, orig, strlen(orig)));
+
+    /* load: both tables ship empty */
+    CHECK_INT_EQ(app->chain_off_rules.n, 0);
+    CHECK_INT_EQ(app->from_rules.n, 0);
+    app->no_active_hit_data = false;
+    app->current_atck_no = 0x02; /* Ryu's 5HP */
+    app_sync_cancel_to_ui(app);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_chains_on), 1);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_from_status), "From limits of 5HP: none (any normal may cancel into it)");
+    size_t undo_base = app->undo_stack.n;
+
+    /* chains off: a row for Ryu; on again: no row */
+    tkc_var_set_int(tk, app->var_chains_on, 0);
+    app_on_chains_changed(app);
+    REQUIRE(app->chain_off_rules.n == 1);
+    CHECK_INT_EQ(app->chain_off_rules.v[0].pl_type, 0);
+    CHECK_STR_EQ(app->chain_off_rules.v[0].comment, "Ryu chains off");
+    CHECK(app->chain_dirty);
+    REQUIRE(c_data_save_chain_off_rules(root, app->chain_off_rules.v, app->chain_off_rules.n));
+    char *saved = read_raw(file);
+    REQUIRE(saved != NULL);
+    size_t head0, head1;
+    const char *tail0, *tail1;
+    REQUIRE(outside_markers(orig, "/* CHAIN_RULES_BEGIN */", "/* CHAIN_RULES_END */", &head0, &tail0) &&
+            outside_markers(saved, "/* CHAIN_RULES_BEGIN */", "/* CHAIN_RULES_END */", &head1, &tail1));
+    CHECK_INT_EQ(head1, head0);
+    CHECK(!memcmp(saved, orig, head0));
+    CHECK_STR_EQ(tail1, tail0);
+    CHECK(strstr(saved, "\t{ PL_RYU },\t/* Ryu chains off */\n") != NULL);
+    free(saved);
+    ChainOffVec co = {0};
+    c_data_parse_chain_off_rules(root, &co);
+    CHECK(co.n == 1 && co.v[0].pl_type == 0);
+    c_data_chain_off_rules_free(&co);
+
+    /* from limits of 5HP: 5MP, then 2MP; 5HP is the neutral and back classes (forward is Ryu's 6HP) */
+    tkc_var_set(tk, app->var_from_src, "5MP");
+    app_on_from_add(app);
+    tkc_var_set(tk, app->var_from_src, "2MP");
+    app_on_from_add(app);
+    app_on_from_add(app); /* already there: no row, no undo step */
+    REQUIRE(app->from_rules.n == 2);
+    CHECK(app->from_rules.v[0].pl_type == 0 && app->from_rules.v[0].tgt == 2 && app->from_rules.v[0].dirs == 0x05 &&
+          app->from_rules.v[0].src == 0x01);
+    CHECK_INT_EQ(app->from_rules.v[1].src, 0x07);
+    CHECK_STR_EQ(app->from_rules.v[0].comment, "Ryu 5HP from 5MP");
+    CHECK(app->from_dirty);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_from_status), "From limits of 5HP: only from 5MP, 2MP");
+    tkc_var_set(tk, app->var_from_src, "5MP");
+    app_on_from_remove(app);
+    REQUIRE(app->from_rules.n == 1);
+    CHECK_INT_EQ(app->from_rules.v[0].src, 0x07);
+    CHECK_STR_EQ(tkc_var_get(tk, app->var_from_status), "From limits of 5HP: only from 2MP");
+
+    /* the second hit of 6HP selects the command normal: its row is the stand HP target in the forward class */
+    app->current_atck_no = 0x13;
+    tkc_var_set(tk, app->var_from_src, "5MP");
+    app_on_from_add(app);
+    REQUIRE(app->from_rules.n == 2);
+    CHECK(app->from_rules.v[1].tgt == 2 && app->from_rules.v[1].dirs == 0x02 && app->from_rules.v[1].src == 0x01);
+
+    /* the save writes both rows in the region only; read back they are the editor's rows */
+    REQUIRE(c_data_save_nml_from_rules(root, app->from_rules.v, app->from_rules.n));
+    saved = read_raw(file);
+    REQUIRE(saved != NULL);
+    REQUIRE(outside_markers(saved, "/* NML_FROM_RULES_BEGIN */", "/* NML_FROM_RULES_END */", &head1, &tail1));
+    CHECK(strstr(saved, "\t{ PL_RYU, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_N | NML_DIR_B, 0x07 },\t/* Ryu 5HP from 2MP */\n") != NULL);
+    CHECK(strstr(saved, "NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F, 0x01 },") != NULL);
+    CHECK((strchr(saved, '\r') != NULL) == (strchr(orig, '\r') != NULL));
+    free(saved);
+    NmlFromVec fr = {0};
+    c_data_parse_nml_from_rules(root, &fr);
+    CHECK(fr.n == 2 && fr.v[0].src == 0x07 && fr.v[0].dirs == 0x05 && fr.v[1].dirs == 0x02);
+    c_data_nml_from_rules_free(&fr);
+
+    /* undo walks back to the loaded state, clean: chains off, two adds, a remove, an add */
+    CHECK_INT_EQ(app->undo_stack.n - undo_base, 5);
+    while (app->undo_stack.n > undo_base) app_undo(app);
+    CHECK_INT_EQ(app->chain_off_rules.n, 0);
+    CHECK_INT_EQ(app->from_rules.n, 0);
+    CHECK(!app->chain_dirty && !app->from_dirty);
+    CHECK_INT_EQ(tkc_var_get_bool(tk, app->var_chains_on), 1);
+
+    /* the empty tables give back the original file, byte for byte */
+    REQUIRE(c_data_save_chain_off_rules(root, NULL, 0) && c_data_save_nml_from_rules(root, NULL, 0));
+    saved = read_raw(file);
+    CHECK(saved && !strcmp(saved, orig));
+    free(saved);
+
+    app->current_atck_no = keep_atck;
+    app->no_active_hit_data = keep_no_hit;
+    DeleteFileA(file);
+    RemoveDirectoryA(src_dir);
+    RemoveDirectoryA(root);
+    free(file);
+    free(src_dir);
+    free(root);
+    free(orig);
+    app_test_shared_end();
+}
+
 void suite_app_rbeat(void)
 {
     test_reverse_beat_default_override_and_save();
+    test_chains_and_from_limits();
     app_test_shared_close();
 }

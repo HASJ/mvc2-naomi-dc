@@ -513,6 +513,15 @@ depends on the actual contact, frame's cancel flags, current attack number, tabl
 cancel. The total duration of a target combo cannot be obtained by adding the complete durations of its component
 normals: a successful cancel interrupts the preceding attack before its ordinary recovery ends.
 
+Chains can be turned off per character (mod). `pl_chain_on` (`src/pl_com.c`) is 1 unless `chain_off_rules[]`
+(between `CHAIN_RULES_BEGIN` and `CHAIN_RULES_END`: `{ pl_type }` rows) names the character. With chains off,
+`pl_nml_atck_ck` and `rbeat_level` (`src/pl_act.c`) never read the character's `chain_tbl`: no chain in the air, no
+chain on the ground when its reverse beat is off, and no chain-table strength in a reverse-beat string (that string's
+own light-or-medium choice still works). Normal-cancel rules and reverse beat are not affected; a target combo that only
+`chain_tbl` gave is lost. The table ships empty. The move editor's Gauge, Cancels & Other tab has a **Chains** switch per
+character: off writes the row, on removes it, and a save rewrites only that region of `src/pl_com.c`, keeping its line
+ends.
+
 **Per-move normal cancel rules (mod).** `pl_nml_atck_ck` (`src/pl_act.c`) is the one place a normal cancels into
 another normal; the attack routines call it each frame (`act_nml_atck` in `pl_main.c`). It runs only while the fighter
 is in `N_NML_ATCK`, has hit or been blocked (`hit_flag`), and the current animation frame does not carry `CG_ATCK_NG`.
@@ -536,6 +545,16 @@ source with no row keeps its vanilla chain. The table ships empty, so nothing ch
 when a rule allows `M` and `L` otherwise (so a source that allows both `L` and `M` on one button never reaches `L`; the
 editor warns). The chain table has the same shape: the medium comes from a second light press, never from a fresh one.
 
+The other direction is a **from limit**: `nml_from_rules[]` (between `NML_FROM_RULES_BEGIN` and `NML_FROM_RULES_END`,
+also tool-owned) has rows `{ pl_type, tgt, dirs, src }`. A target (`tgt` and a stick class in `dirs`, a command normal
+being its plain `NML_TGT` with the classes that give it, as above) with at least one row can be cancelled into only from
+a listed source (`src`, an `atck_no`). `pl_nml_atck_ck` asks `pl_nml_from_ck` once the cancel's strength is chosen, on
+every cancel path (chain table, reverse beat and the rules above), and refuses the press otherwise; a start from neutral
+is never limited. With `MVC2_RBEAT_TRACE=1` a refused press logs `RBEAT ... refuse ... why=from`. The table ships
+empty. The move editor's Gauge, Cancels & Other tab lists the from limits of the selected normal (the normal whose
+records hold the selected hit's `atck_no`); **Add From** writes a row for each record of the source picked in the
+box beside it, **Remove From** drops them, and a save rewrites only that region, keeping the file's line ends.
+
 Jump, special and hyper cancel overrides in `cancel_rules[]` are shared across a special's versions by default, and
 the C Move Editor's **Separate per strength** option lets the host port apply them to individual versions. The editor's
 save rewrites only the region between `CANCEL_RULES_BEGIN` and `CANCEL_RULES_END` (`c_data_save_cancel_rules`), with
@@ -549,7 +568,9 @@ mask whenever the fighter is not staying in `N_NML_ATCK` (any other action, incl
 single reset point. Ordinary chains are not checked against the mask, except ground strings under reverse beat (below), which is every
 character's unless a row turns it off. Akuma's
 `fwd_hk_cancel_used` is a related one-off that lasts a whole combo: it is cleared by `combo_reset` and gated by
-`combo_cnt`, while the mask lasts one string.
+`combo_cnt`, while the mask lasts one string. A press refused by a from limit (`nml_from_rules[]`, above) starts
+nothing, so it marks nothing; with a character's chains off (`chain_off_rules[]`), its air strings come only from the
+normal-cancel rules.
 
 **Reverse beat (mod, every character).** Every character may cancel any of its ground normals into any other not yet in
 the string, heavier into lighter too. `pl_rbeat_pct` (`src/pl_com.c`) gives the character's damage percent:
@@ -562,7 +583,8 @@ character with no `chain_tbl` gets these strings too. `rbeat_level` (`src/pl_act
 picks the strength:
 
 - a heavy button gives the heavy;
-- a light button gives what `chain_tbl` gives when it gives anything, so every chain of the game is kept; otherwise the
+- a light button gives what `chain_tbl` gives when it gives anything and the character's chains are on
+  (`pl_chain_on`), so every chain of the game is kept; otherwise the
   medium if a light of that kind (punch or kick, either stance, any direction) is in `nml_used`, else the light; if that
   one is used, the other of the two;
 - the press is refused when the normal it gives is already in `nml_used`.
@@ -606,10 +628,12 @@ into a lower strength than the normal it cancels (`rb_no`) on hit (not guarded) 
 `rb_pen` (`PLAYER_WORK` 0x57c) on `target_w`, the fighter taking the combo, to `pct`, if that fighter has taken a hit of
 the combo (`dm_hit_cnt`). `dm_calc` multiplies the damage by `rb_pen / 100` after every other rate (at least 1) while
 `dm_hit_cnt` is non-zero, so partners' and shots' hits in the same combo are scaled too. `combo_reset` clears `rb_pen`
-with `dm_hit_cnt` when the fighter is free again. Air chains keep `chain_tbl`. `MVC2_RBEAT_TRACE=1` logs every normal
+with `dm_hit_cnt` when the fighter is free again. Air chains keep `chain_tbl` (none when the character's chains are
+off). `MVC2_RBEAT_TRACE=1` logs every normal
 started (`RBEAT ... start`, with the strength it cancelled from and the penalty) and every hit's damage before and
 after the penalty (`RBEAT ... hit`), and every press a reverse-beat string refused, with why: `no_cancel`
-(`CG_ATCK_NG`, never for a command normal with `rb_cmd`), `no_hit` (the normal has not hit or been blocked yet) or `used` (`RBEAT ... refuse ... why=`). The move
+(`CG_ATCK_NG`, never for a command normal with `rb_cmd`), `no_hit` (the normal has not hit or been blocked yet) or `used` (`RBEAT ... refuse ... why=`), and,
+on any cancel path, `from` (a from limit of the target, `nml_from_rules[]`). The move
 editor's Gauge, Cancels & Other tab shows, per character, whether it uses the default or an override, and edits the
 override row (Use Default, Reverse Beat, Damage after one): an edit writes the row, Use Default removes it, and a save
 rewrites only the marked region of `src/pl_com.c`, keeping its line ends.

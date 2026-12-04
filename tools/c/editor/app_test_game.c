@@ -290,6 +290,10 @@ static void build_sources(Prep *p)
         util_die("Could not write temporary cancel rules");
     if (app->rbeat_dirty && !c_data_save_rbeat_rules(p->prepared.mirror, app->rbeat_rules.v, app->rbeat_rules.n))
         util_die("Could not write temporary reverse beat rules");
+    if (app->chain_dirty && !c_data_save_chain_off_rules(p->prepared.mirror, app->chain_off_rules.v, app->chain_off_rules.n))
+        util_die("Could not write temporary chain rules");
+    if (app->from_dirty && !c_data_save_nml_from_rules(p->prepared.mirror, app->from_rules.v, app->from_rules.n))
+        util_die("Could not write temporary from rules");
     if (app->normal_whiff_dirty && !c_data_save_atck_gauge_tbl(p->prepared.mirror, app->atck_gauge_tbl.v, app->atck_gauge_tbl.n))
         util_die("Could not write temporary gauge table");
     for (size_t i = 0; i < app->edited_whiffs.n; i++) {

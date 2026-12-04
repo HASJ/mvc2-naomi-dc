@@ -683,6 +683,9 @@ void app_on_cancel_changed(App *app);         /* _on_cancel_changed (4345) */
 void app_on_cancel_separate_changed(App *app);
 void app_on_rbeat_changed(App *app);           /* reverse beat on/off or percent: the character's override row */
 void app_on_rbeat_default_changed(App *app);   /* reverse beat "Use Default": removes or writes the override row */
+void app_on_chains_changed(App *app);          /* "Chains": writes or removes the character's row of chain_off_rules[] */
+void app_on_from_add(App *app);                /* "Add From": the selected normal may be cancelled into from the source */
+void app_on_from_remove(App *app);             /* "Remove From": drops the selected normal's rows for the source */
 void app_apply_normal_whiff_table(App *app);  /* _apply_normal_whiff_table (4377); also the Gauge workspace (1948) */
 void app_apply_special_whiff(App *app);       /* _apply_special_whiff (4386) */
 

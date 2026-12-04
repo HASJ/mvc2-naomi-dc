@@ -602,6 +602,23 @@ static const TooltipPair FIELD_TOOLTIPS[] = {
         "Read by: src/pl_com.c:pl_rbeat_pct, src/pl_dmg.c:dm_calc",
     },
     {
+        "chains_on",
+        "Chains for this character: on, its normals cancel into each other through their chain tables (chain_tbl), "
+        "the game's chain combos and target combos. Off writes this character's row of src/pl_com.c "
+        "chain_off_rules[]: its chain tables are never used, on the ground or in the air. Normal-cancel rules and "
+        "reverse beat still work.\n"
+        "Read by: src/pl_com.c:pl_chain_on, src/pl_act.c:pl_nml_atck_ck",
+    },
+    {
+        "from_src",
+        "From limits of the selected normal (the target). With no row, any normal may cancel into it. Add From "
+        "writes a row of src/pl_com.c nml_from_rules[] for the source picked here (one per record it runs): from "
+        "then on, a cancel into the selected normal is taken only from a listed source, on every cancel path "
+        "(chains, reverse beat, normal-cancel rules). A start from neutral is never limited. Remove From drops the "
+        "source's rows.\n"
+        "Read by: src/pl_com.c:pl_nml_from_ck, src/pl_act.c:pl_nml_atck_ck",
+    },
+    {
         "hd_mark",
         "Visual hit spark graphic ID (0=Small, 1=Medium, 2=Heavy, 4/5=Slash, 128/255=None).\n"
         "Read by: src/pl_dmg.c:dm_hitmark_set (negative = none, else hitmark_set)",
@@ -1267,7 +1284,7 @@ const char *const TOOLTIP_FIELD_KEYS[] = {
     "hd_jug", "hd_abyss_jug", "hd_kd_preset", "hd_dm_no", "hd_black_combo", "hd_aerial_fin", "hd_fly_screen",
     "hd_no_vec", "hd_no_zu", "hd_no_weight", "hd_power", "hd_vector", "hd_bounce_prop", "hd_bounce_air",
     "hd_bounce_nofly", "hd_bounce_height", "cancel_jump", "cancel_special", "cancel_hyper", "cancel_separate", "rbeat_default",
-    "rbeat_on", "rbeat_pct",
+    "rbeat_on", "rbeat_pct", "chains_on", "from_src",
     "hd_mark", "hd_se",
     "hd_score", "hd_range", "hd_cpu_ans", "hd_rbox1", "hd_rbox2", "hd_unk13", "hd_unk15", "hd_unk1a0", "hd_unk1a1",
     "assist_panel", "ml_table", "override_panel", "ov_traits", "ov_name", "ov_properties", "ov_input", "ov_distance",

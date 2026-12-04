@@ -36,6 +36,9 @@ static void cancel_changed(void *ctx) { app_on_cancel_changed(ctx); }
 static void cancel_separate_changed(void *ctx) { app_on_cancel_separate_changed(ctx); }
 static void rbeat_changed(void *ctx) { app_on_rbeat_changed(ctx); }
 static void rbeat_default_changed(void *ctx) { app_on_rbeat_default_changed(ctx); }
+static void chains_changed(void *ctx) { app_on_chains_changed(ctx); }
+static void from_add(void *ctx) { app_on_from_add(ctx); }
+static void from_remove(void *ctx) { app_on_from_remove(ctx); }
 static void apply_preset(void *ctx) { app_apply_kd_preset(ctx); }
 static void apply_whiff(void *ctx) { app_apply_special_whiff(ctx); }
 
@@ -374,6 +377,18 @@ static void cancel_cell(App *app, const char *cell)
     app_wire(app, pct, app->var_rbeat_pct, rbeat_changed, app, true, 1, 100, "Damage after one", false, true);
     tip(app, lbl, "rbeat_pct");
     tip(app, pct, "rbeat_pct");
+    /* chains on or off: the character's row of chain_off_rules[] (src/pl_com.c) */
+    r = row(tk, box, "3 0");
+    check(app, r, "Chains", app->var_chains_on, chains_changed, "chains_on", "2");
+    /* "from" limits of the selected normal as a target: rows of nml_from_rules[] (src/pl_com.c) */
+    readout(tk, box, app->var_from_status, "InfoDark.TLabel", "Consolas 8", "6 0");
+    r = row(tk, box, "3 0");
+    lbl = label(tk, r, "Source:", "2 2");
+    tip(app, lbl, "from_src");
+    app->cmb_from_src = combo(app, r, app->var_from_src, "10", NULL, 0, "from_src", NULL);
+    TKC(tk, "pack", app->cmb_from_src, "-side", "left", "-padx", "2 4");
+    button(app, r, "Add From", from_add, "4");
+    button(app, r, "Remove From", from_remove, "4");
 }
 
 static void other_cell(App *app, const char *cell)

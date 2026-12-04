@@ -87,6 +87,9 @@ static void init_state(App *app)
     c_data_parse_cancel_rules(app->repo_root, &app->cancel_rules);
     c_data_parse_rbeat_rules(app->repo_root, &app->rbeat_rules);
     app->rbeat_default = c_data_parse_rbeat_default(app->repo_root);
+    c_data_parse_chain_off_rules(app->repo_root, &app->chain_off_rules);
+    c_data_parse_nml_from_rules(app->repo_root, &app->from_rules);
+    app->from_normals_char = -1;
     smap_init(&app->chain_tables);
     c_data_parse_atck_gauge_tbl(app->repo_root, &app->atck_gauge_tbl);
 
@@ -251,6 +254,9 @@ static void init_vars(App *app)
         {&app->var_rbeat_on, "rbeat_on", "1"},
         {&app->var_rbeat_pct, "rbeat_pct", "80"},
         {&app->var_rbeat_status, "rbeat_status", "Reverse beat: -"},
+        {&app->var_chains_on, "chains_on", "1"},
+        {&app->var_from_status, "from_status", "From limits: -"},
+        {&app->var_from_src, "from_src", ""},
         /* presentation and AI */
         {&app->var_hd_mark, "hd_mark", "0"},
         {&app->var_hd_se, "hd_se", "0"},
@@ -342,6 +348,9 @@ void app_vars_free(App *app)
     c_data_bounce_rules_free(&app->bounce_rules);
     c_data_cancel_rules_free(&app->cancel_rules);
     c_data_rbeat_rules_free(&app->rbeat_rules);
+    c_data_chain_off_rules_free(&app->chain_off_rules);
+    c_data_nml_from_rules_free(&app->from_rules);
+    nml_cancels_normals_free(&app->from_normals);
     c_data_free_chain_tables(&app->chain_tables);
     VEC_FREE(&app->plain_redirect);
     VEC_FREE(&app->atck_gauge_tbl);

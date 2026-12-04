@@ -16,6 +16,10 @@
     CancelVec cancel_rules;           /* parse_cancel_rules(repo_root) */
     RbeatVec rbeat_rules;             /* parse_rbeat_rules(repo_root): reverse beat override rows */
     int64_t rbeat_default;            /* RBEAT_DEFAULT_PCT, -1 if missing */
+    ChainOffVec chain_off_rules;      /* parse_chain_off_rules(repo_root): characters with their chains off */
+    NmlFromVec from_rules;            /* parse_nml_from_rules(repo_root): "from" limits of the normal cancels */
+    NmlNormalVec from_normals;        /* nml_cancels_normals of from_normals_char (owned), for the from-limit controls */
+    int64_t from_normals_char;        /* the character from_normals is for, -1: none */
     StrMap chain_tables;              /* name -> IntVec * (c_data_parse_chain_tables): owned */
     AppPlainRedirects plain_redirect; /* owned */
     IntVec atck_gauge_tbl;            /* parse_atck_gauge_tbl(repo_root)[0] */
@@ -59,6 +63,8 @@
     bool bounce_dirty;
     bool cancel_dirty;
     bool rbeat_dirty;
+    bool chain_dirty;
+    bool from_dirty;
     bool normal_whiff_dirty;
     AppSnapshots undo_stack;           /* owned (app_snapshot_free) */
     AppSnapshots redo_stack;           /* owned (app_snapshot_free) */
@@ -153,6 +159,8 @@
     const char *var_cancel_status, *var_cancel_jump, *var_cancel_special, *var_cancel_hyper, *var_cancel_separate;
     const char *chk_cancel_separate;
     const char *var_rbeat_default, *var_rbeat_on, *var_rbeat_pct, *var_rbeat_status; /* reverse beat (Gauge, Cancels & Other) */
+    const char *var_chains_on;                     /* chains on or off (Gauge, Cancels & Other) */
+    const char *var_from_status, *var_from_src, *cmb_from_src; /* "from" limits of the selected normal */
     char *cancel_separate_move_key; /* Explicit opt-in while this move is selected. */
     /* presentation and AI */
     const char *var_hd_mark, *var_hd_se, *var_hd_score, *var_hd_range, *var_hd_cpu_ans, *var_hd_rbox1, *var_hd_rbox2;
