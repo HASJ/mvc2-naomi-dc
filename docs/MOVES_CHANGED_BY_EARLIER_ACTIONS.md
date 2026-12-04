@@ -118,8 +118,13 @@ The preview shows one of them (user ruling, 2026-12-03). In a shot's code the fr
 | Psylocke (08) | Psy-Blast, all four | the spark, `src/pls08_01.c:57,61` | random number | how each spark looks |
 | Cable (17) | Electrap | the trap's sparks, `src/shl17_01.c:421-426` | random number | each spark's angle and which of two animations it shows |
 | Captain Commando (38) | Captain Corridor (LP), (HP) and as an assist | `shl38_00_mark_main`, `src/shl38_00.c:332` | random number (the fighter's own `Rnd()`, in `pl38_char_rnd_set_3`, `src/s_pl38.c:2180-2190`) | which stand pose he takes after the move; the mark frees itself when his pose changes |
+| Shuma-Gorath (2d) | Hyper Mystic Smash | `shl2d_01_init`, `src/shl2d_01.c:63` | random number (`Rnd() & 3`) | which of four kinds each of the ten eyes is; the preview shows all ten as kind 1, and the other kinds light up on other frames |
 
 A shot that reads the counter only to pick its look (a blink, a palette, one of two sprites with the same boxes) follows the same counter and is not listed.
+
+### The opponent's body
+
+A shot can also read who the opponent is. Each eye of Shuma-Gorath's Hyper Mystic Smash checks whether it is inside the body of a fighter of the opponent's team (`shl2d_01_body_ck`, `src/shl2d_01.c:192-215`, on `size_top` and `size_bottom`), and lights up when it is. The preview's opponent is Ryu (user ruling, 2026-12-03): the point of the team has Ryu's sizes (`pl_size_tbl`, `src/chrdef.c:49`) and its two partners are off the screen. Against a taller or shorter opponent an eye lights up on another frame. The code is `still_rival` and `rrv_pl_work_elem` in `tools/c/lib/routine_run_value.c`.
 
 An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) fires a beam whose screen check (`shl06_01_in_view`, `src/shl06_01.c:581`) reads the camera, and the camera's height at the catch follows from when in the two jumps he catches the opponent (`scr_y_normal`, `src/scr.c:461-467,873-890`). The preview shows the pair of jumps its throw scenario plays (`rr_ground_throw_start`, `tools/c/lib/routine_run_throw.c`).
 
