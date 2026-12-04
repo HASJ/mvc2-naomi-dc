@@ -181,10 +181,24 @@ typedef struct RrTailFall {
     } f[5];
     RrTailX xs;
 } RrTailFall;
+/* The fighter's animation frame in a flight's N_FLY (routine_run_tail.c, flight_end): on frames 0 .. until - 1 the row
+ * pl_char_set and pl_char_move reach (row on frame cur_k, ctr its cg_ctr left), loaded like rr_load_row; unknown from
+ * until on. f holds what the fighter had in the frame fields before the tail, old_cur its row. */
+typedef struct RrTailPose {
+    bool on;
+    int32_t until, cur_k, old_cur;
+    int64_t row, ctr;
+    struct {
+        CalcSym s;
+        bool had, was_poisoned;
+        CalcVal old;
+    } f[8];
+} RrTailPose;
 typedef struct RrTail {
     size_t n;
     RrTailField f[18];
     RrTailFall fall;
+    RrTailPose pose;
 } RrTail;
 void rr_tail_begin(RrMachine *m, RrTail *t);
 void rr_tail_frame(RrMachine *m, RrTail *t, int32_t k);

@@ -12,7 +12,8 @@
  *
  * The ground end calls (rr_c_end, routine_run_engine.c, sets end_ground). pl_stop_stand_ret clears the speeds and
  * goes on into pl_stand_ret (src/pl_act.c:142-149). pl_stand_ret (src/pl_act.c:47-85) with nothing pressed:
- *   - in a flight it starts N_FLY (:54-57): not modelled, every field unknown;
+ *   - in a flight it starts N_FLY (:54-57): flight_end gives its first frame, and Iron Man's hover to the end of his
+ *     flight's timer (the fall after it is not modelled);
  *   - pl_turn_ck (:59, :553-565) turns the fighter if it has gone past the opponent by DOT_X( 14 ): with the fighter's
  *     pos.x, its pl_dir and the still opponent's x held, a turn starts N_TURN, or N_CROUCH_TURN from a crouch, and
  *     flips pl_dir and disp_dir (pl_dir_set, :570-579; turn_end gives the frames after), and no turn goes on into the
@@ -904,6 +905,178 @@ static void turn_end(RrMachine *m, RrTailField *fs, int64_t dir, int64_t stance)
     dirs_main(m, fs);
 }
 
+/* pl_stand_ret in a flight (fly_flag 1 at the end call): N_FLY (src/pl_act.c:54-57). False when fly_flag is not held at
+ * 1 (ground_end then gives the rest).
+ * Frame 0: pl_stand_ret leaves pl_dir and disp_dir before the flight's return (:58), and pl_act_set (:1291-1311) sets
+ * act_st through act_st_set (act_set_first; N_FLY is none of N_SPECIAL, N_SUPER, 30 to 32, :1219-1225), routine_1..3 0
+ * and runs act_fly (:1477-1488): STANCE_AIR, spd and acc 0, jump_dir 0 and pl_char_set( Char_Fly, 1 ).
+ * Each frame after it, with nothing pressed, pl_fly (src/pl_fly.c:53-73, the action's routine through act_fly,
+ * src/pl_main.c:1234-1237) faces the opponent (pl_dir_set, src/pl_act.c:570-579: the same test as a turn, against the
+ * still opponent's x), starts nothing (pl_nml_atck_ck, pl_guard_req_ck and pl_air_dash_sw_ck need a button, the stick
+ * held away or a dash command, src/pl_act.c:167-178,800-832, src/pl_com.c:231-253), sets fly_lever 0 and with
+ * routine_2 0 only steps the pose (pl_char_move, which keeps char_no, src/pl_char.c:97-111) and returns: nothing moves
+ * the fighter (fly_pos_move only with the stick held, src/pl_fly.c:75-95); like the stand of ground_end, pl_wall_ck
+ * and pl_push are not modelled, the fighter and the still opponent not moving. The flight goes on until the
+ * character's own code ends it. Iron Man's main counts fly_timer down each frame of the flight in PL_NORM, before the
+ * action (src/s_pl2e.c:284-291, TBL_MAIN at :58, src/pl_main.c:257), and when it reaches 0 outside N_SPECIAL runs
+ * fly_end (src/s_pl2e.c:1858-1867): fly_flag 0, the speeds 0, acc.y -DOT_Y( 0.375f ), pl_jump_ret, whose fall
+ * (pl_jump_ret2's N_JUMP_AIR, src/pl_act.c:99-137) is not modelled here: every field but fly_flag is unknown from that
+ * frame T on, and fly_flag stays 0 (only a flight's own routine sets it, start_flag). pos.x and pos.y are given on
+ * frame T too: act_jump_air's pl_jump_move adds the spd.y fly_end cleared before it changes it, and an spd.x of 0
+ * within Iron Man's jump_limit_tbl bounds (src/pl_main.c:548-567, src/pl_sub.c:889-920, src/chrmove.c:257-275), and
+ * pos.y is well above ground_y (the take-off's spd.y DOT_Y( 6 ), src/s_pl2e.c:1834-1848), so pl_land_ck finds no
+ * landing. Nothing else ends his flight with nothing pressed and no hit (the jump attack of src/s_pl2e.c:552-556 and
+ * the flight special's second use, :1821-1824, are the player's). The run holds fly_timer at the end call (the move's
+ * frames after fly_init ran the main); another flier's flight length is that character's own code (s_pl0f.c:295-297,
+ * s_pl26.c:394, s_pl2c.c:296-297, Storm's s_pl2a.c), not modelled: unknown from frame 1.
+ * The animation frame's fields (cg_type and the rest that pl_char_set and pl_char_move copy from the row,
+ * src/pl_char.c:105,121; Iron Man's flames read cg_type, src/pls2e_00.c:334-339) are given frame by frame from
+ * Char_Fly 1's rows to the flight's end (pose_step), unknown after. What would make this false: a flight that something
+ * other than the timer ends with nothing pressed, or a main that writes more in the flight. */
+static void fall_plan(RrTailFall *fl, size_t i, int32_t set_from, int32_t set_until, int32_t lose_from, const char *why);
+/* The animation frame's fields rr_load_row sets (routine_run_machine.c), in its order: pose_step reads cg_ctr at 2. */
+static const char *const pose_names[8] = {"cg_prm", "cg_type", "cg_ctr", "cg_end_flag",
+                                          "cg_flag1", "cg_flag2", "cg_atck_flag", "cg_rival"};
+static bool flight_end(RrMachine *m, RrTail *t)
+{
+    enum { A_FLY = 24, CHAR_FLY = 26 }; /* include/pl_def.h:92,131 */
+    static const char after_why[] = "the fall after the flight's end (fly_end and pl_jump_ret, src/s_pl2e.c:1858-1867, "
+                                    "src/pl_act.c:88-137) is not modelled";
+    static const char other_why[] = "the flight's length after the end call is the character's own code, modelled for "
+                                    "Iron Man only (src/pl_act.c:54-57)";
+    RrWork *f = m->fighter;
+    RrTailField *fs = t->f;
+    RrTailFall *fl = &t->fall;
+    int64_t fly, dir, disp, hs, timer = 0, row;
+    int32_t end = 1, n = 0, pos_until;
+    float x = 0.0f, y = 0.0f;
+    bool has_x, has_y, has_dir, has_disp;
+    const char *later = other_why;
+    CalcVal tv = calc_none();
+
+    if (!start_flag(m, f, "fly_flag", &fly) || fly != 1) return false;
+    /* act_fly's pl_char_set( Char_Fly, 1 ): its first row, past the rows with cg_ctr 0 (src/pl_char.c:116-131). */
+    if (!frame_data_map_get(&m->data->start, frame_data_ga_key(CHAR_FLY, 1), &row) || row < 0 ||
+        row >= (int64_t)m->data->rows.n)
+        return false;
+    while (!(m->data->rows.v[row].ctr & 255))
+        if ((row = next_row(m->data, row)) < 0 || ++n > 512) return false;
+    /* Iron Man's flight ends on frame fly_timer (src/s_pl2e.c:288-290); the run holds it after the end call's main. */
+    if (m->data->char_id == 0x2e && calc_map_get(f->local, calc_sym("fly_timer"), &tv) && tv.kind == CV_INT &&
+        !calc_set_has(f->poisoned, calc_sym("fly_timer")) && tv.u.i >= 1 && tv.u.i <= 0xffff) {
+        timer = tv.u.i;
+        end = timer < RRX_TAIL_LIMIT ? (int32_t)timer : RRX_TAIL_LIMIT;
+        later = after_why;
+    }
+
+    act_set_first(f, fs);
+    for (size_t i = 5; i <= 7; i++)
+        if (fs[i].known_until > 0) fs[i].known_until = end, fs[i].later_why = later;
+    set_char(fs, end, (CHAR_FLY << 8) | 1, NULL);
+    field_set(&fs[4], end, A_FLY, NULL);
+    field_set(&fs[8], end, 0, NULL);
+    field_set(&fs[9], end, 0, NULL);
+    field_set(&fs[10], end, 0, NULL);
+    field_set(&fs[11], end, ST_AIR, NULL);
+    for (size_t i = 0; i < 12; i++) fs[i].later_why = later;
+    /* cancel_timer counts down while above 0, outside hit stop (src/pl_main.c:259-268,293). */
+    if (fs[7].known_until > 1 && (int8_t)fs[7].val > 0) {
+        if (!rrv_get_int(f, "hit_stop", &hs) || hs) {
+            fs[7].known_until = 1;
+            fs[7].later_why = "cancel_timer counts down outside hit stop, and hit_stop is not held at 0 (src/pl_main.c:259,293)";
+        } else
+            fs[7].count_down = true;
+    }
+    /* fly_flag: 1 to the flight's end, then 0 (fly_end). */
+    if (timer) {
+        field_set(&fs[F_FLY], RRX_TAIL_LIMIT, 1, NULL);
+        if (end < RRX_TAIL_LIMIT) field_then(&fs[F_FLY], end, 0);
+    } else
+        field_set(&fs[F_FLY], 1, 1, other_why);
+    fs[F_FLY].later_why = other_why;
+    /* pl_dir and disp_dir: the move's on frame 0, pl_dir_set's from frame 1 (src/pl_fly.c:62, src/pl_act.c:570-579). */
+    has_x = rrv_get_float(m, f, "pos.x", &x);
+    has_y = rrv_get_float(m, f, "pos.y", &y);
+    has_dir = rrv_get_int(f, "pl_dir", &dir);
+    has_disp = rrv_get_int(f, "disp_dir", &disp);
+    fs[F_DIR].keep = fs[F_DISP_DIR].keep = false;
+    if (has_dir) field_set(&fs[F_DIR], 1, dir, NULL);
+    else field_set(&fs[F_DIR], 0, 0, "pl_dir is unknown at the end call");
+    if (has_disp) field_set(&fs[F_DISP_DIR], 1, disp, NULL);
+    else field_set(&fs[F_DISP_DIR], 0, 0, "disp_dir is unknown at the end call");
+    if (end > 1) {
+        if (has_dir && has_x && m->preview_cam_x_ok) {
+            int64_t d1 = past_rival(m, x, dir) ? dir ^ 1 : dir;
+            for (size_t i = F_DIR; i <= F_DISP_DIR; i++) {
+                if (fs[i].known_until < 1) known_from(&fs[i], 1, d1);
+                else field_then(&fs[i], 1, d1);
+                fs[i].known_until = end;
+                fs[i].later_why = after_why;
+            }
+        } else {
+            for (size_t i = F_DIR; i <= F_DISP_DIR; i++)
+                fs[i].later_why = "the flight's pl_dir_set needs the fighter's pos.x and pl_dir (src/pl_fly.c:62, "
+                                  "src/pl_act.c:570-579)";
+        }
+    } else
+        fs[F_DIR].later_why = fs[F_DISP_DIR].later_why = later;
+    /* pos, spd and acc: the hover keeps pos; spd and acc are 0 (src/s_pl2e.c:1847-1848, act_fly). pos is given on the
+     * flight's last frame too (see above); a pos the run does not hold is left as it is to then and unknown after. */
+    pos_until = timer && end < RRX_TAIL_LIMIT ? end + 1 : end;
+    fl->on = true;
+    fl->y = y;
+    fl->v = fl->a = 0.0f;
+    fl->xs.x = x;
+    fl->xs.sx = 0.0f;
+    fall_plan(fl, 0, 0, has_y ? pos_until : 0, pos_until, later);
+    fall_plan(fl, 1, 0, end, end, later);
+    fall_plan(fl, 2, 0, end, end, later);
+    fall_plan(fl, 3, 0, has_x ? pos_until : 0, pos_until, later);
+    fall_plan(fl, 4, 0, end, end, later);
+    /* The animation frame: Char_Fly 1 from frame 0, stepped by pl_fly's pl_char_move (pose_step). */
+    t->pose.on = true;
+    t->pose.until = end;
+    t->pose.row = row;
+    t->pose.ctr = m->data->rows.v[row].ctr & 255;
+    t->pose.cur_k = 0;
+    t->pose.old_cur = f->cur;
+    for (size_t i = 0; i < 8; i++) {
+        t->pose.f[i].s = calc_sym(pose_names[i]);
+        t->pose.f[i].had = calc_map_get(f->fields, t->pose.f[i].s, &t->pose.f[i].old);
+        t->pose.f[i].was_poisoned = calc_set_has(f->poisoned, t->pose.f[i].s);
+    }
+    return true;
+}
+
+/* Before the tail's pass k (in order): the flight's animation frame (flight_end). pl_char_move counts cg_ctr down and
+ * at 0 goes on over the rows with cg_ctr 0 (src/pl_char.c:97-111, next_row); the row's fields are loaded as
+ * rr_load_row does, with the cg_ctr left. Unknown from until on, or when the rows run outside the data. */
+static void pose_step(RrMachine *m, RrTailPose *p, int32_t k)
+{
+    RrWork *f = m->fighter;
+    if (k < p->until && k >= p->cur_k) {
+        while (p->row >= 0 && p->cur_k < k) {
+            p->cur_k++;
+            if ((p->ctr = (p->ctr - 1) & 255)) continue;
+            for (int n = 0; !p->ctr; n++) {
+                if ((p->row = next_row(m->data, p->row)) < 0 || n > 512) {
+                    p->row = -1;
+                    break;
+                }
+                p->ctr = m->data->rows.v[p->row].ctr & 255;
+            }
+        }
+        if (p->row >= 0 && p->cur_k == k && rr_load_row(m, f, (int32_t)p->row) == RS_OK) {
+            calc_map_set(f->fields, p->f[2].s, calc_int(routine_run_wrap(p->ctr, 8, true)));
+            for (size_t i = 0; i < 8; i++) calc_set_discard(f->poisoned, p->f[i].s);
+            return;
+        }
+    }
+    p->row = -1;
+    f->cur = -1; /* no longer a row the run holds */
+    for (size_t i = 0; i < 8; i++) calc_set_add(f->poisoned, p->f[i].s);
+}
+
 /* The ground end call (see the top). */
 static void ground_end(RrMachine *m, RrTailField *fs)
 {
@@ -917,7 +1090,8 @@ static void ground_end(RrMachine *m, RrTailField *fs)
     const char *later_why = NULL, *char_why = NULL;
     int id = m->data->char_id;
 
-    /* src/pl_act.c:54-57: a flight's N_FLY is not modelled. pl_stand_ret leaves pl_dir and disp_dir before it
+    /* src/pl_act.c:54-57: a flight's N_FLY is flight_end's; here fly_flag is unknown, or the flight's pose is outside
+     * the character's data, and N_FLY is not modelled. pl_stand_ret leaves pl_dir and disp_dir before it
      * (:58), act_fly does not write them (src/pl_act.c:1477-1488), and the flight's pl_dir_set may from the next frame
      * (src/pl_fly.c:62). */
     if (!start_flag(m, f, "fly_flag", &fly) || fly) {
@@ -2074,7 +2248,7 @@ void rr_tail_begin(RrMachine *m, RrTail *t)
         return;
     }
     if (m->end_ground && !m->preview_assist) {
-        ground_end(m, t->f);
+        if (!flight_end(m, t)) ground_end(m, t->f);
         return;
     }
     if (m->end_land && !m->preview_assist) {
@@ -2318,6 +2492,7 @@ void rr_tail_frame(RrMachine *m, RrTail *t, int32_t k)
         }
     }
     fall_frame(m, &t->fall, k);
+    if (t->pose.on) pose_step(m, &t->pose, k);
 }
 
 /* Puts back what the fighter held before the tail. */
@@ -2331,6 +2506,15 @@ void rr_tail_end(RrMachine *m, RrTail *t)
         else calc_map_del(f->fields, fs->s);
         if (fs->was_poisoned) calc_set_add(f->poisoned, fs->s);
         else calc_set_discard(f->poisoned, fs->s);
+    }
+    if (t->pose.on) {
+        f->cur = t->pose.old_cur;
+        for (size_t i = 0; i < 8; i++) {
+            if (t->pose.f[i].had) calc_map_set(f->fields, t->pose.f[i].s, t->pose.f[i].old);
+            else calc_map_del(f->fields, t->pose.f[i].s);
+            if (t->pose.f[i].was_poisoned) calc_set_add(f->poisoned, t->pose.f[i].s);
+            else calc_set_discard(f->poisoned, t->pose.f[i].s);
+        }
     }
     if (!t->fall.on) return;
     for (size_t i = 0; i < 5; i++) {

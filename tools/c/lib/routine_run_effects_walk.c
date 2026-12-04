@@ -1078,7 +1078,8 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * the run does not step: pl_act.c:47-109 picks the fighter's next action by its stance, flight, facing and
      * stick, and pl_act_set (pl_act.c:1291-1306, act_st_set at :1215-1225) sets act_st, old_act_st, team_type,
      * cancel_timer and routine_1..3 and its action's char_set the char_no. A flight goes on in the character's
-     * own main, which ends it on a timer (s_pl2e.c:283-290, pl_fly.c:103-108) the tail does not run either. With no
+     * own main, which ends it on a timer (s_pl2e.c:283-290, pl_fly.c:103-108) the tail does not run either
+     * (routine_run_tail.c's flight_end gives Iron Man's from the timer the run holds). With no
      * input after the move those fields are what routine_run_tail.c works out from the game's code, frame by frame;
      * where that depends on something the run does not hold they are unknown to a shot in the tail, and a shot that
      * reads them is lost there, with the cause added to its reason.

@@ -447,38 +447,15 @@ static void test_psycho_explosion_scale(const StRows *g)
     move_preview_free(&p);
 }
 
-/* No track of stem_prefix in the move lives to the tail limit (RR_SHOT_CUT) on a value the game changes: the fighter's
- * state after the move's end call (src/pl_act.c:47-109,1291-1306), or a lost work it reads through a pointer. Each such
- * track is lost instead, and its reason names why_part. */
-static void test_not_cut(const StRows *g, const char *category, const char *label, const char *stem_prefix,
-                         const char *why_part)
-{
-    const EdMove *m = rows_find(g, category, label);
-    CHECK(m != NULL);
-    if (!m) return;
-    MovePreview p = {0};
-    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
-    size_t lost = 0;
-    for (size_t i = 0; i < p.shots.n; i++) {
-        const MovePreviewShot *s = &p.shots.v[i];
-        if (!s->stem || strncmp(s->stem, stem_prefix, strlen(stem_prefix))) continue;
-        if (s->end == RR_SHOT_CUT) {
-            fprintf(stderr, "shot_tracks: %s %s: %s lives to the tail limit\n", category, label, s->stem);
-            CHECK(false);
-        }
-        if (s->end == RR_SHOT_LOST && s->why && strstr(s->why, why_part)) lost++;
-    }
-    if (!lost) fprintf(stderr, "shot_tracks: %s %s: no %s track lost on %s\n", category, label, stem_prefix, why_part);
-    CHECK(lost > 0);
-    move_preview_free(&p);
-}
+static void test_all_freed(const StRows *g, const char *category, const char *label, const char *stem_prefix,
+                           size_t min_n);
 
-/* War Machine's flight (pls2e_00) is lost, not kept for 600 passes, after the move's end call starts N_FLY, which the
- * run does not model (src/pl_act.c:54-57); War Destroyer's column is in test_tail_ground_2e. The flight picture's own
- * state is a struct over spd (src/pls2e_00.c:10-14,298). */
+/* Iron Man's flight (pls2e_00) is followed through the N_FLY the move's end call starts (src/pl_act.c:54-57) to its
+ * free when his flight's timer runs out (routine_run_tail.c, flight_end; test_brook_flight_2e); War Destroyer's column
+ * is in test_tail_ground_2e. The flight picture's own state is a struct over spd (src/pls2e_00.c:10-14,298). */
 static void test_war_destroyer(const StRows *g)
 {
-    test_not_cut(g, "Specials", "Flight", "pls2e_00", "pl_w->fly_flag");
+    test_all_freed(g, "Specials", "Flight", "pls2e_00", 2);
     static const char *const anim[] = {"struct_view->anim_no", NULL};
     test_followed(g, "Normals", "Crouch HP", "pls2e_00", anim);
 }
@@ -1782,6 +1759,46 @@ static void test_tarn_item_pickup_1d(const StRows *g)
 {
     tarn_item_pickup(g);
 }
+/* Brook: Iron Man's Flight ends in pl_stand_ret with fly_flag set, which starts N_FLY (src/pl_act.c:54-57); with
+ * nothing pressed he hovers where the move left him (pl_fly, src/pl_fly.c:53-73) until his main's fly_timer, 480 from
+ * fly_init on the move's first tick (src/s_pl2e.c:288-290,1829-1830), ends the flight (fly_end, :1858-1867). The move
+ * keeps its 13 frames; its two flames (pls2e_00_fly and pls2e_00_fly_ground, src/pls2e_00.c:290-320,479-498) start on
+ * the end call's tick and follow his x on every tick, and are freed when they see fly_flag 0: the flame hides on the
+ * flight's last tick 480 and the ground flame one tick later. */
+static void test_brook_flight_2e(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Specials", "Flight");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(p.total, 13);
+    CHECK(p.fighter_pos.n >= 1);
+    const MovePreviewPos *fp = p.fighter_pos.n ? &p.fighter_pos.v[p.fighter_pos.n - 1] : NULL;
+    size_t n = 0;
+    int32_t lo = -1, hi = -1;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "pls2e_00")) continue;
+        n++;
+        if (s->end != RR_SHOT_FREED)
+            fprintf(stderr, "shot_tracks: Flight: pls2e_00 ends %d: %s\n", (int)s->end, s->why ? s->why : "-");
+        CHECK_INT_EQ(s->end, RR_SHOT_FREED);
+        CHECK_INT_EQ(s->first_tick, 13);
+        if (lo < 0 || s->last_tick < lo) lo = s->last_tick;
+        if (s->last_tick > hi) hi = s->last_tick;
+        CHECK_INT_EQ((long long)s->ticks.n, (long long)(s->last_tick - s->first_tick + 1));
+        for (size_t k = 0; k < s->ticks.n; k++) {
+            CHECK(s->ticks.v[k].x_known);
+            if (fp && fp->x_known && s->ticks.v[k].x_known) CHECK(fabsf(s->ticks.v[k].x - fp->x) <= 0.001f);
+        }
+    }
+    CHECK_INT_EQ((long long)n, 2);
+    CHECK_INT_EQ(lo, 480);
+    CHECK_INT_EQ(hi, 481);
+    CHECK(p.tail >= hi - p.total + 1);
+    move_preview_free(&p);
+}
 
 void suite_shot_tracks(void)
 {
@@ -2117,5 +2134,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x1c)) test_tarn_item_pickup_1c(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x1d)) test_tarn_item_pickup_1d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2e)) test_brook_flight_2e(&p2);
     rows_close(&p2);
 }
