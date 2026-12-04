@@ -573,48 +573,64 @@ nothing, so it marks nothing; with a character's chains off (`chain_off_rules[]`
 normal-cancel rules.
 
 **Reverse beat (mod, every character).** Every character may cancel any of its ground normals into any other not yet in
-the string, heavier into lighter too. `pl_rbeat_pct` (`src/pl_com.c`) gives the character's damage percent:
+the string, heavier into lighter too, and any of its air normals into any other air normal not yet in the string, in
+every kind of jump (normal jump, super jump, flight, air dash). `pl_rbeat_pct` (`src/pl_com.c`) gives the character's damage percent:
 `RBEAT_DEFAULT_PCT` (80) unless `rbeat_rules[]` (between `REVERSE_BEAT_BEGIN` and `REVERSE_BEAT_END`:
 `{ pl_type, pct }`) has a row for it, which overrides it: 1 to 100, or 0 to turn reverse beat off for that character
-(its strings are then the game's chains). The table is empty: per-character tuning waits for the open beta. In
-`pl_nml_atck_ck`, a ground source with no normal-cancel rule takes this path instead of its `chain_tbl` (the gate
-before it, `hit_flag` and no `CG_ATCK_NG`, is the same, so it works on hit or block at the usual chain timing); a
-character with no `chain_tbl` gets these strings too. `rbeat_level` (`src/pl_act.c`)
+(its strings are then the game's chains, on the ground and in the air). The table is empty: per-character tuning
+waits for the open beta. In `pl_nml_atck_ck`, a source with no normal-cancel rule takes this path instead of its
+`chain_tbl` (the gate before it, `hit_flag` and no `CG_ATCK_NG`, is the same, so it works on hit or block at the usual
+chain timing); a character with no `chain_tbl` gets these strings too. The source is a ground normal on the ground or
+a jump attack (`atck_type` 1 or 2) still in `STANCE_AIR` (`air_src`); an air normal that lands inside its own move
+(Zangief's `j.8MP`) keeps its `chain_tbl`, so no ground normal follows it in a reverse-beat string. `rbeat_level` (`src/pl_act.c`)
 picks the strength:
 
 - a heavy button gives the heavy;
 - a light button gives what `chain_tbl` gives when it gives anything and the character's chains are on
   (`pl_chain_on`), so every chain of the game is kept; otherwise the
-  medium if a light of that kind (punch or kick, either stance, any direction) is in `nml_used`, else the light; if that
-  one is used, the other of the two;
+  medium if a light of that kind (punch or kick, any direction; on the ground in either stance, in the air an air one)
+  is in `nml_used`, else the light; if that one is used, the other of the two;
 - the press is refused when the normal it gives is already in `nml_used`.
 
-After the normal starts, `rbeat_mark` marks a plain normal (its `atck_no` equals its `NML_TGT`) used in all three ground
-stick classes, so forward or back does not make `5LP` a new normal, except a class in which the character has a ground
-command normal of its own: `rbeat_cmd_nmls[]` (`pl_rbeat_cmd_ck`, `src/pl_com.c`) lists them, and a command normal
-marks the bits of every input that gives the same move: `pl_rbeat_cmd_key` gives each listed input a number, its
-row's or, when the row has a non-zero `grp`, its group's, and `rbeat_mark` marks every ground input with the same
-number. So B.B. Hood's `6HP` and `4HP` (one row, `pl1f_at_fwd_hp`) are one use. Strider's `3HK` (`pl05_at_dfwd_hk`, his slide, the forward class of crouching HK) may follow
-his `2HK` and `2HK` may follow `3HK`, while neither can be used twice. The table lists every character's ground command
-normals (37 rows over 22 characters, Abyss left out): a row is the input (stance, button, strength) and the stick classes
+After the normal starts, `rbeat_mark` marks a plain normal used in every stick class (the three ground ones, or all
+five in the air), so forward or back does not make `5LP` a new normal, nor up or down `j.LP`, except a class in which
+the character has a command normal of its own: `rbeat_cmd_nmls[]` (`pl_rbeat_cmd_ck`, `src/pl_com.c`) lists them, and
+a command normal marks the bits of every input that gives the same move: `pl_rbeat_cmd_key` gives each listed input a
+number, its row's or, when the row has a non-zero `grp`, its group's, and `rbeat_mark` marks every input, ground or
+air, with the same number. On the ground a normal is plain when its `atck_no` equals its `NML_TGT`; in the air many
+plain normals have numbers of their own (Ryu's `j.MP`), so there it is plain when it is not a command normal
+(`rb_cmd` 0). So B.B. Hood's `6HP` and `4HP` (one row, `pl1f_at_fwd_hp`) are one use. Strider's `3HK` (`pl05_at_dfwd_hk`, his slide, the forward class of crouching HK) may follow
+his `2HK` and `2HK` may follow `3HK`, while neither can be used twice. The table lists every character's command
+normals, 97 rows, Abyss left out. 37 ground rows over 22 characters: a row is the input (stance, button, strength) and the stick classes
 in which the character's `atck_set` (`stand_punch`, `crouch_kick`, `nml_atck`... in `src/s_plXX.c`) gives a move of its
 own from `atck_lever`. Inputs that keep the plain normal's `atck_no` are not listed (Anakaris's `HK` forward or back
 slides the same kick, Omega Red's `2HK` only aims its shot, Rogue's `6HP` with Juggernaut's power only changes the
 animation, B.B. Hood's `1LK` and `1MK` are her `2LK` and `2MK`: only her `1HK` gives `0x14` and a shot), nor are B.B.
 Hood's dash attacks. `3HK` in a string goes through the normal path (`crouch_kick` picks the
 slide from `atck_lever`); the down-forward command attack of `cmd_atck_sw_tbl` (`N_CMD_ATCK`, Strider's `3HP` launcher)
-starts only from neutral, so it is not one.
+starts only from neutral, so it is not one. 60 air rows over 26 characters (`NML_AIR` stance, read from
+`jump_punch`, `jump_kick` or `jump_atck`) carry `atck`, the `atck_no` the command normal has, such as Ryu's `j.8HK`
+(`ATCK_JUMP_HK`), Cyclops's `j.2MP` to `j.2HK`, War Machine's and Iron Man's up and down `HP` and `HK`, Anakaris's
+`j.2K` and `j.6K` (one `grp` each, any kick). In the air `nml_dir_cls` reads up and down before forward and back,
+since most air command normals test `KEY_UP` or `KEY_DOWN` alone, so `j.3HK` is the down class. Not listed: air
+inputs that change only the picture (Guile's and Storm's up or down normals), Rogue's `j.2HK` (it keeps the plain
+number), Dhalsim's far air normals (they hang on the distance) and Captain America's shield moves (they hang on his
+state); and four diagonals whose move tests forward before down or up, so the class misses them: Zangief's `j.3HP`,
+Chun-Li's `j.9HK` and Colossus's `j.9HP` and `j.3HP` (each is used as the plain normal of its button).
 
 A command normal ignores its own `CG_ATCK_NG` in a reverse-beat string: as each normal starts, `pl_nml_atck_ck` sets
 `rb_cmd` (`PLAYER_WORK` 0x57d) when the input is a listed one and it gave a move of its own (`atck_no` is not the plain
-normal's: Hayato's `4HP` after a light or medium is his plain `5HP`, and its `rb_cmd` is 0). While `rb_cmd` is set,
+normal's: Hayato's `4HP` after a light or medium is his plain `5HP`, and its `rb_cmd` is 0). In the air the
+`atck_no` names it (`pl_rbeat_cmd_atck_key`): an air row whose `atck` equals the move's, so a dive pressed too low,
+which gives the plain normal, is not one. While `rb_cmd` is set,
 the gate before the reverse-beat path asks only for `hit_flag` (hit or block), so Strider's `2HK > 3HK > 5LP` works:
 the slide carries `CG_ATCK_NG` for its whole length. Plain normals keep their `CG_ATCK_NG`. `act_st_set` clears
 `rb_cmd` with `nml_used` when the string ends. `rb_no` (0x57e) keeps the strength the normal started with, which
 the reverse-beat path compares instead of `nml_no`, since Guile's `4LK` and `4HK` rewrite `nml_no` (0x61, 0x60).
 
-A command normal that has left the ground may be cancelled into an air normal. `rbeat_air_ck` is 1 while the
-normal under way has `rb_cmd` and the fighter is in `STANCE_AIR` or above `ground_y`. Guile's `4HK` (`lever_hk`) puts
+A ground command normal that has left the ground may be cancelled into an air normal. `rbeat_air_ck` is 1 while the
+normal under way is not a jump attack (`atck_type` not 1 or 2), has `rb_cmd`, and the fighter is in `STANCE_AIR` or
+above `ground_y`. Guile's `4HK` (`lever_hk`) puts
 him in `STANCE_AIR` with no vertical speed: he stays at ground height and moves back, and the hop is only in the
 pictures. His `4LK` (`lever_lk`) rises and falls with gravity but stays in `STANCE_STAND`, and it hits before it rises.
 While `rbeat_air_ck` holds, the reverse-beat path runs in the air too: `nml_stance_pred` and `nml_dir_cls` read the
@@ -622,14 +638,20 @@ press as an air input, `rbeat_level` gives the light for a light button (the med
 normal is refused. When the press is taken, `pl_air_set` makes the hop a jump (fresh jump attacks and counts), so
 `atck_type_set` starts a jump attack, which carries on the hop's speed and lands through `pl_land_ck`. The cancel needs
 the same `hit_flag`. It is a reverse beat when the air normal is lighter than the hop kick's `rb_no` on hit: `4HK > j.LK`
-takes the 80%. The air normal gets `rb_cmd` 0, so its own cancels are the jump's air chains (`chain_tbl`), and no ground
-normal can follow while he is in the air. Out of `4HK` the air normal plays at ground height, then lands. A cancel
+takes the 80%. The air normal is a jump attack, so its own cancels are air reverse beat (below), and no ground
+normal can follow while he is in the air. Out of `4HK` the air normal plays at ground height, then lands.
+
+Air strings: a jump attack's cancels take the same path, with every rule above read in the air (`STANCE_AIR` bits of
+`nml_used`). The jump attack count is left as it is: in a normal jump `jump_atck_ck` needs a punch and a kick left
+in `jump_atk_cnt` and each jump attack takes one, but every cancel refills it (`JATK_ONE`), so it limits only starting
+a string in a normal jump, and `nml_used` limits repeats inside one; super jump and flight are not counted. Every
+character (Abyss left out) has air chains in both jump tables (`j_*_tbl`, `sj_*_tbl`), so no jump that had none gets
+one. `act_st_set` clears the air marks with the ground ones when the string ends, landing included. A cancel
 into a lower strength than the normal it cancels (`rb_no`) on hit (not guarded) is a reverse beat: it sets
 `rb_pen` (`PLAYER_WORK` 0x57c) on `target_w`, the fighter taking the combo, to `pct`, if that fighter has taken a hit of
 the combo (`dm_hit_cnt`). `dm_calc` multiplies the damage by `rb_pen / 100` after every other rate (at least 1) while
 `dm_hit_cnt` is non-zero, so partners' and shots' hits in the same combo are scaled too. `combo_reset` clears `rb_pen`
-with `dm_hit_cnt` when the fighter is free again. Air chains keep `chain_tbl` (none when the character's chains are
-off). `MVC2_RBEAT_TRACE=1` logs every normal
+with `dm_hit_cnt` when the fighter is free again. `MVC2_RBEAT_TRACE=1` logs every normal
 started (`RBEAT ... start`, with the strength it cancelled from and the penalty) and every hit's damage before and
 after the penalty (`RBEAT ... hit`), and every press a reverse-beat string refused, with why: `no_cancel`
 (`CG_ATCK_NG`, never for a command normal with `rb_cmd`), `no_hit` (the normal has not hit or been blocked yet) or `used` (`RBEAT ... refuse ... why=`), and,

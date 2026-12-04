@@ -17,7 +17,7 @@ static Uint8 nml_id( Uint8 stance, Uint8 pk, Sint8 lv, Uint8 dircls );
 static Uint8 nml_used_ck( const PLAYER_WORK *pl_w, Uint8 id );
 static void nml_used_set( PLAYER_WORK *pl_w, Uint8 id );
 static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit );
-static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat );
+static void rbeat_mark( PLAYER_WORK *pl_w, Uint8 st, Sint8 no, Uint8 dc, Uint8 pct, Uint8 beat );
 static Uint8 rbeat_air_ck( const PLAYER_WORK *pl_w );
 #ifdef HOST_PORT
 extern void host_log( const char *fmt, ... ) ;
@@ -179,7 +179,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no ;
 	Sint8 *tbl, *chain ;
 	PLAYER_WORK *em ;
-	Uint8 rule_src, id, rb_pct = 0, rb_beat = 0, rb_from = 0, rb_air = 0 ;
+	Uint8 rule_src, air_src, id, st, dc, rb_pct = 0, rb_beat = 0, rb_from = 0, rb_air = 0 ;
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -191,7 +191,10 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		rule_src = pl_nml_rule_src_ck( pl_w ) ;
 		rb_from = pl_w->nml_no ;	/* the strength of the normal being cancelled */
 		rb_air = rbeat_air_ck( pl_w ) ;	/* a ground command normal that has left the ground: the press gives an air normal */
-		if( !rule_src && ( pl_w->pl_stance != STANCE_AIR || rb_air ) ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
+		/* reverse beat: strings without a rule, on the ground and in the air; an air normal that has landed
+		   (Zangief's j.8MP) keeps its chain table, so no ground normal follows it */
+		air_src = pl_w->atck_type == 1 || pl_w->atck_type == 2 ;	/* the normal under way is a jump attack */
+		if( !rule_src && ( air_src ? pl_w->pl_stance == STANCE_AIR : ( pl_w->pl_stance != STANCE_AIR || rb_air ) ) ) rb_pct = pl_rbeat_pct( pl_w ) ;
 		if( rb_pct ) rb_from = pl_w->rb_no ;	/* as the normal started: Guile's back LK and HK rewrite nml_no */
 		chain = pl_chain_on( pl_w ) ? pl_w->chain_tbl : 0 ;	/* chain_off_rules (pl_com.c): a character with its chains off never uses chain_tbl */
 		if( !rule_src && !rb_pct && !chain ) return 0 ;
@@ -261,18 +264,23 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		}
 	}
 	atck_type_set( pl_w ) ;
-	id = nml_id( pl_w->pl_stance, pl_w->atck_pk, no, nml_dir_cls( pl_w ) ) ;
+	st = pl_w->pl_stance ;	/* where the normal starts: an air normal may land in its atck_set (Zangief's j.8MP) */
+	dc = nml_dir_cls( pl_w ) ;
+	id = nml_id( st, pl_w->atck_pk, no, dc ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	pl_w->nml_chained = pl_w->act_st == N_NML_ATCK ; nml_atck_set( pl_w ) ;	/* nml_chained: the act before this normal is a normal, so it is a chain (or a rule's cancel) */
 	nml_used_set( pl_w, id ) ;
 	pl_w->rb_no = ( Uint8 )no ;
 	pl_w->rb_cmd = 0 ;
-	if( pl_w->pl_stance != STANCE_AIR && pl_rbeat_pct( pl_w ) ){
-		/* a listed input that gave the character's own move, not the plain normal (Hayato's 4HP after a light gives 5HP) */
-		pl_w->rb_cmd = pl_rbeat_cmd_ck( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, nml_dir_cls( pl_w ) )
-			&& ( pl_w->atck_no & ATCK_NO_MASK ) != ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ;
-		rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;
-	} else if( rb_air ) rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;	/* an air normal out of a hop: marked, and the penalty */
+	if( pl_rbeat_pct( pl_w ) ){
+		/* a listed input that gave the character's own move, not the plain normal (Hayato's 4HP after a light gives 5HP);
+		   in the air, the move's atck_no names it (a dive too low gives the plain normal) */
+		if( st != STANCE_AIR ){
+			pl_w->rb_cmd = pl_rbeat_cmd_ck( pl_w, st, pl_w->atck_pk, ( Uint8 )no, dc )
+				&& ( pl_w->atck_no & ATCK_NO_MASK ) != ( st * 2 + pl_w->atck_pk ) * 3 + no ;
+		} else pl_w->rb_cmd = pl_rbeat_cmd_atck_key( pl_w, pl_w->atck_pk, ( Uint8 )no, pl_w->atck_no & ATCK_NO_MASK ) != 0 ;
+		rbeat_mark( pl_w, st, no, dc, rb_pct, rb_beat ) ;
+	}
 #ifdef HOST_PORT
 	{	/* MVC2_RBEAT_TRACE=1: every normal started, and from what strength when it cancelled one */
 		static int on = -1 ;
@@ -291,8 +299,8 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 /* The strength a press gives in a reverse-beat string, -1 if that normal is used. A heavy button gives
    the heavy. A light button gives what the chain table gives when it gives something, so every chain
    of the game stays as it was; otherwise the medium once a light of that kind (punch or kick, any
-   stance) is in the string, else the light, as the game makes a medium from a repeated light. If that
-   one is used, the other of the two. */
+   ground stance on the ground, the air in the air) is in the string, else the light, as the game makes a
+   medium from a repeated light. If that one is used, the other of the two. */
 static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
 {
 	Uint8 st = nml_stance_pred( pl_w ), pk = ( bit & KEY_PUNCH ) ? 0 : 1, dc = nml_dir_cls( pl_w ), s, d ;
@@ -300,11 +308,11 @@ static Sint8 rbeat_level( const PLAYER_WORK *pl_w, Uint16 bit )
 
 	if( bit & KEY_LIGHT ){
 		lv = ( pl_w->chain_tbl && pl_chain_on( pl_w ) ) ? pl_w->chain_tbl[( bit == KEY_LP ) ? 0 : 2] : -1 ;
-		if( st == STANCE_AIR ) lv = 0 ;	/* out of a hop (rbeat_air_ck): the hop's chain table is the ground's */
-		else if( lv < 0 || lv > 1 ){
+		if( rbeat_air_ck( pl_w ) ) lv = -1 ;	/* out of a hop: the hop's chain table is the ground's */
+		if( lv < 0 || lv > 1 ){
 			lv = 0 ;
-			for( s = STANCE_STAND ; s <= STANCE_CROUCH ; s ++ ){
-				for( d = 0 ; d < 3 ; d ++ ) if( nml_used_ck( pl_w, nml_id( s, pk, 0, d ) ) ) lv = 1 ;
+			for( s = ( st == STANCE_AIR ? STANCE_AIR : STANCE_STAND ) ; s <= ( st == STANCE_AIR ? STANCE_AIR : STANCE_CROUCH ) ; s ++ ){
+				for( d = 0 ; d < ( st == STANCE_AIR ? 5 : 3 ) ; d ++ ) if( nml_used_ck( pl_w, nml_id( s, pk, 0, d ) ) ) lv = 1 ;
 			}
 		}
 		if( nml_used_ck( pl_w, nml_id( st, pk, lv, dc ) ) ) lv = 1 - lv ;
@@ -326,28 +334,33 @@ static void rbeat_refuse_log( const PLAYER_WORK *pl_w, const char *why )
 }
 #endif
 
-/* After a ground normal of a reverse-beat character has started: a plain normal is the same move
-   whether the stick is forward, back or neither, so all three are marked used, except a class in which
-   the character has a command normal of its own (pl_rbeat_cmd_ck, pl_com.c: Strider's 3HK), so that
-   one can still follow; a command normal keeps its own mark only, so the plain one can follow it. A
-   cancel into a lighter normal on hit (rb_beat) gives the fighter in the combo the penalty, which
-   dm_calc (pl_dmg.c) applies to every later hit of the combo. */
-static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat )
+/* After a normal of a reverse-beat character has started in stance st with stick class dc: a plain
+   normal is the same move whatever the stick (forward, back or neither on the ground, and up or down
+   too in the air), so every class is marked used, except a class in which the character has a command
+   normal of its own (pl_rbeat_cmd_ck, pl_com.c: Strider's 3HK, Ryu's j.8HK), so that one can still
+   follow; a command normal marks its own inputs only, so the plain one can follow it. On the ground a
+   plain normal is the one whose atck_no is the plain number; in the air many plain normals have numbers
+   of their own (Ryu's j.MP), so there it is any normal that is not a command normal (rb_cmd). A cancel
+   into a lighter normal on hit (rb_beat) gives the fighter in the combo the penalty, which dm_calc
+   (pl_dmg.c) applies to every later hit of the combo. */
+static void rbeat_mark( PLAYER_WORK *pl_w, Uint8 st, Sint8 no, Uint8 dc, Uint8 pct, Uint8 beat )
 {
 	PLAYER_WORK *em = pl_w->target_w ;
 	Uint8 d, s, pk, key ;
 	Sint8 lv ;
 
-	if( ( pl_w->atck_no & ATCK_NO_MASK ) == ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ){
-		for( d = 0 ; d < ( pl_w->pl_stance == STANCE_AIR ? 5 : 3 ) ; d ++ ){
-			if( !pl_rbeat_cmd_ck( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, d ) ) nml_used_set( pl_w, nml_id( pl_w->pl_stance, pl_w->atck_pk, no, d ) ) ;
+	if( st == STANCE_AIR ? !pl_w->rb_cmd : ( pl_w->atck_no & ATCK_NO_MASK ) == ( st * 2 + pl_w->atck_pk ) * 3 + no ){
+		for( d = 0 ; d < ( st == STANCE_AIR ? 5 : 3 ) ; d ++ ){
+			if( !pl_rbeat_cmd_ck( pl_w, st, pl_w->atck_pk, ( Uint8 )no, d ) ) nml_used_set( pl_w, nml_id( st, pl_w->atck_pk, no, d ) ) ;
 		}
-	} else if( pl_w->rb_cmd && ( key = pl_rbeat_cmd_key( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, nml_dir_cls( pl_w ) ) ) != 0 ){
-		/* a command normal: every input that gives the same move is used with it (B.B. Hood's 6HP and 4HP; rows of one grp) */
-		for( s = STANCE_STAND ; s <= STANCE_CROUCH ; s ++ ){
+	} else if( pl_w->rb_cmd && ( key = ( st == STANCE_AIR ? pl_rbeat_cmd_atck_key( pl_w, pl_w->atck_pk, ( Uint8 )no, pl_w->atck_no & ATCK_NO_MASK )
+		: pl_rbeat_cmd_key( pl_w, st, pl_w->atck_pk, ( Uint8 )no, dc ) ) ) != 0 ){
+		/* a command normal: every input that gives the same move is used with it (B.B. Hood's 6HP and 4HP; rows of
+		   one grp: Anakaris's j.2K with any kick) */
+		for( s = STANCE_STAND ; s <= STANCE_AIR ; s ++ ){
 			for( pk = 0 ; pk < 2 ; pk ++ ){
 				for( lv = 0 ; lv < 3 ; lv ++ ){
-					for( d = 0 ; d < 3 ; d ++ ) if( pl_rbeat_cmd_key( pl_w, s, pk, ( Uint8 )lv, d ) == key ) nml_used_set( pl_w, nml_id( s, pk, lv, d ) ) ;
+					for( d = 0 ; d < 5 ; d ++ ) if( pl_rbeat_cmd_key( pl_w, s, pk, ( Uint8 )lv, d ) == key ) nml_used_set( pl_w, nml_id( s, pk, lv, d ) ) ;
 				}
 			}
 		}
@@ -356,10 +369,12 @@ static void rbeat_mark( PLAYER_WORK *pl_w, Sint8 no, Uint8 pct, Uint8 beat )
 }
 
 /* 1 while a ground command normal of a reverse-beat string (rb_cmd) has left the ground: Guile's 4HK puts him in
-   STANCE_AIR at the ground's height, his 4LK rises and falls in STANCE_STAND. A press then gives an air normal. */
+   STANCE_AIR at the ground's height, his 4LK rises and falls in STANCE_STAND. A press then gives an air normal.
+   Not an air command normal (rb_cmd in a jump attack, atck_type 1 or 2): that one is in the air already. */
 static Uint8 rbeat_air_ck( const PLAYER_WORK *pl_w )
 {
-	return pl_w->act_st == N_NML_ATCK && pl_w->rb_cmd && ( pl_w->pl_stance == STANCE_AIR || pl_w->pos.y > pl_w->ground_y ) ;
+	return pl_w->act_st == N_NML_ATCK && pl_w->rb_cmd && pl_w->atck_type != 1 && pl_w->atck_type != 2
+		&& ( pl_w->pl_stance == STANCE_AIR || pl_w->pos.y > pl_w->ground_y ) ;
 }
 
 /*==============================================================*/
@@ -371,7 +386,7 @@ static Uint8 rbeat_air_ck( const PLAYER_WORK *pl_w )
    chain or came from a rule. act_st_set clears the mask whenever the fighter is not staying in
    N_NML_ATCK, which is the one place a string ends, so nml_used is only ever read inside a string.
    The normal-cancel rules ask nml_used_ck before they cancel (a rule never enters a normal twice).
-   A reverse-beat character (pl_rbeat_pct, pl_com.c) checks its ground chains here too: rbeat_level
+   A reverse-beat character (pl_rbeat_pct, pl_com.c) checks its ground and air strings here too: rbeat_level
    refuses a normal already in the mask, and rbeat_mark marks a plain normal in every stick class that
    gives it (not one of the character's command normals). */
 static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w )
@@ -380,17 +395,19 @@ static Uint8 nml_stance_pred( const PLAYER_WORK *pl_w )
 	return ( pl_w->pl_new_lvbt & KEY_DOWN ) ? STANCE_CROUCH : STANCE_STAND ;
 }
 
-/* The stick (as atck_lever will hold it): 0 neither forward nor back, 1 forward, 2 back; in the air 3 up, 4 down */
+/* The stick (as atck_lever will hold it): 0 neither forward nor back, 1 forward, 2 back; in the air 3 up and 4 down,
+   read before forward and back (j.3HK is 4) */
 static Uint8 nml_dir_cls( const PLAYER_WORK *pl_w )
 {
 	Uint16 lv = pl_w->pl_sw_new & KEY_LEVER ;
 
-	if( lv & KEY_FORWARD ) return 1 ;
-	if( lv & KEY_BACK ) return 2 ;
+	/* in the air, up and down first: most air command normals test KEY_DOWN or KEY_UP alone, so a diagonal gives them */
 	if( pl_w->pl_stance == STANCE_AIR || rbeat_air_ck( pl_w ) ){
 		if( lv & KEY_UP ) return 3 ;
 		if( lv & KEY_DOWN ) return 4 ;
 	}
+	if( lv & KEY_FORWARD ) return 1 ;
+	if( lv & KEY_BACK ) return 2 ;
 	return 0 ;
 }
 

@@ -481,8 +481,8 @@ static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w )
 #define NML_H			2
 #define NML_TGT( stance, pk, lv )	( ( ( ( stance ) * 2 + ( pk ) ) * 3 ) + ( lv ) )
 #define NML_DIR_N		0x01	/* neither forward nor back (and not up or down in the air) */
-#define NML_DIR_F		0x02
-#define NML_DIR_B		0x04
+#define NML_DIR_F		0x02	/* in the air, not up or down too (nml_dir_cls reads those first there) */
+#define NML_DIR_B		0x04	/* the same */
 #define NML_DIR_U		0x08	/* in the air only */
 #define NML_DIR_D		0x10	/* in the air only */
 #define NML_DIR_ANY		0x1f
@@ -554,24 +554,33 @@ Uint8 pl_chain_on( const PLAYER_WORK *pl_w )
 	return 1 ;
 }
 
-/* The characters' ground command normals in a reverse-beat string: the stick classes (NML_DIR_) in which a button
-   gives a move of its own, not the plain normal (the character's atck_set picks it from atck_lever). A plain normal
-   leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it, and a
-   command normal in a string may be cancelled on hit or block even where its frames say CG_ATCK_NG (rb_cmd,
+/* The characters' command normals in a reverse-beat string: the stick classes (NML_DIR_) in which a button gives a
+   move of its own, not the plain normal (the character's atck_set picks it from atck_lever). A plain normal leaves
+   these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it, and a command
+   normal in a string may be cancelled on hit or block even where its frames say CG_ATCK_NG (rb_cmd,
    pl_nml_atck_ck). One row per command normal, every character but Abyss: a move given by two stick classes is
    one row with both (B.B. Hood's 6HP and 4HP), and rows of one character with the same non-zero grp give the same
-   move (no row needs one yet); each move is used once per string, whichever of its inputs started it (rbeat_mark).
-   A command normal that leaves the ground (Guile's 4LK and 4HK) may be cancelled into an air normal (rbeat_air_ck,
-   pl_act.c). Left out: a stick class that keeps the plain normal's atck_no (Anakaris's HK forward or back
-   slides the same kick, Omega Red's 2HK aims its shot, Rogue's 6HP with Juggernaut's power changes only the
-   animation), the dash's own attacks (B.B. Hood's nml_atck_dash) and the air. The down-forward command attack
-   (cmd_atck_sw_tbl, N_CMD_ATCK) starts only from neutral and is not one: during a normal, down-forward and its
-   button give the normal path's move. */
+   move (Anakaris's air kicks); each move is used once per string, whichever of its inputs started it (rbeat_mark).
+   A ground command normal that leaves the ground (Guile's 4LK and 4HK) may be cancelled into an air normal
+   (rbeat_air_ck, pl_act.c). A ground row's move is told from the plain normal by its atck_no not being the plain
+   one; an air row (NML_AIR) names the atck_no its move has, since many plain air normals have numbers of their own
+   (Ryu's j.MP and j.HK) and a dive with a height limit gives the plain normal when too low (Wolverine's j.2HK). In
+   the air, nml_dir_cls (pl_act.c) reads up and down before forward and back, as most air command normals test
+   KEY_DOWN or KEY_UP, so j.1HK is a D input. Left out: a stick class that keeps the plain normal's atck_no
+   (Anakaris's HK forward or back slides the same kick, Omega Red's 2HK aims its shot, Rogue's 6HP with Juggernaut's
+   power changes only the animation; in the air Guile's and Storm's up or down normals change only the picture, and
+   Rogue's j.2HK dives with the plain j.HK's number), moves picked by distance or state, not the stick (Dhalsim's far
+   air normals, Captain America's shield), the dash's own attacks (B.B. Hood's nml_atck_dash), and a stick class whose
+   button tests forward before down (Zangief's j.3HP gives his j.6HP but counts as D; Chun-Li's j.9HK and Colossus's
+   j.9HP and j.3HP give the forward move but count as U or D). The down-forward command attack (cmd_atck_sw_tbl,
+   N_CMD_ATCK) starts only from neutral and is not one: during a normal, down-forward and its button give the normal
+   path's move. */
 typedef struct RBEAT_CMD_NML {
 	Uint8 pl_type;
 	Uint8 tgt;	/* NML_TGT of the plain normal it shares its button with */
 	Uint8 dirs;	/* the NML_DIR_ keys that give the command normal */
 	Uint8 grp;	/* 0, or a number the character's rows that give the same move share */
+	Uint8 atck;	/* an air row: the atck_no the command normal has; 0 on the ground */
 } RBEAT_CMD_NML;
 
 static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
@@ -612,7 +621,68 @@ static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
 	{ PL_JUGGERNAUT, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl29_at_fwd_hp */
 	{ PL_THANOS, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl36_at_back_hk */
 	{ PL_BONE_WOLVERINE, NML_TGT( NML_CROUCH, NML_P, NML_H ), NML_DIR_F },	/* 3HP: atck_no 0x12 (crouch_punch) */
-	{ 0xff, 0, 0, 0 },
+	/* the air (jump_punch, jump_kick, jump_atck): the atck_no each one has */
+	{ PL_RYU, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_U, 0, 0x18 },	/* j.8MK: pl00_at_jup_mk */
+	{ PL_RYU, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, ATCK_JUMP_HK },	/* j.8HK: ATCK_JUMP_HK (his plain j.HK is pl00_at_jump_hk_b) */
+	{ PL_ZANGIEF, NML_TGT( NML_AIR, NML_P, NML_L ), NML_DIR_D, 0, 0x15 },	/* j.2LP: pl01_at_jdown_lp, the dive */
+	{ PL_ZANGIEF, NML_TGT( NML_AIR, NML_P, NML_M ), NML_DIR_U, 0, 0x13 },	/* j.8MP: pl01_at_jup_mp */
+	{ PL_ZANGIEF, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_F, 0, 0x12 },	/* j.6HP: pl01_at_jfwd_hp */
+	{ PL_ZANGIEF, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x14 },	/* j.2HP: pl01_at_jdown_hp */
+	{ PL_ZANGIEF, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 0, 0x16 },	/* j.2LK: pl01_at_jdown_lk */
+	{ PL_MORRIGAN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HK: pl03_at_jdown_hk, stops the jump */
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 1, 0x14 },	/* j.2K, any kick: pl04_at_jdown_k, the drop */
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_D, 1, 0x14 },
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 1, 0x14 },
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 1, 0x15 },	/* j.1K or j.3K: pl04_at_jdiag_k, the same use as j.2K */
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_D, 1, 0x15 },
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 1, 0x15 },
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_F, 2, 0x19 },	/* j.6K, any kick, the stick forward only: pl04_at_jfwd_k, the dive */
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_F, 2, 0x19 },
+	{ PL_ANAKARIS, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_F, 2, 0x19 },
+	{ PL_CYCLOPS, NML_TGT( NML_AIR, NML_P, NML_M ), NML_DIR_D, 0, 0x12 },	/* j.2MP: pl06_at_jdown_mp */
+	{ PL_CYCLOPS, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HP: pl06_at_jdown_hp */
+	{ PL_CYCLOPS, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 0, 0x14 },	/* j.2LK: pl06_at_jdown_lk */
+	{ PL_CYCLOPS, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_D, 0, 0x15 },	/* j.2MK: pl06_at_jdown_mk */
+	{ PL_CYCLOPS, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x16 },	/* j.2HK: pl06_at_jdown_hk */
+	{ PL_WOLVERINE, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HK: atck_no 19, the dive, higher than 240 over the ground */
+	{ PL_PSYLOCKE, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, 0x12 },	/* j.8HK: pl08_at_jup_hk */
+	{ PL_ICEMAN, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x41 },	/* j.2HP: pl09_at_jdown_hp */
+	{ PL_ICEMAN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HK: pl09_at_jdown_hk */
+	{ PL_CAPTAIN_AMERICA, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x1e },	/* j.2HK: pl0b_at_jdown_hk */
+	{ PL_CAPTAIN_AMERICA, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, 0x1f },	/* j.8HK: pl0b_at_jup_hk */
+	{ PL_DOOM, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, ATCK_JUMP_HK },	/* j.2HK: ATCK_JUMP_HK, the dive, high enough (his plain j.HK is pl0f_at_air_hk) */
+	{ PL_HAYATO, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x14 },	/* j.2HK: pl12_at_jdown_hk, the dive */
+	{ PL_CHUN_LI, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HK: pl1b_at_jdown_hk, the stomp */
+	{ PL_CHUN_LI, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_F, 0, 0x14 },	/* j.6HK: pl1b_at_jfwd_hk */
+	{ PL_ROLL, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, 0x12 },	/* j.8HK: pl1d_at_jup_hk */
+	{ PL_AKUMA, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_U, 0, ATCK_JUMP_MK },	/* j.8MK: ATCK_JUMP_MK (his plain j.MK is pl1e_at_jump_mk) */
+	{ PL_AKUMA, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, ATCK_JUMP_HK },	/* j.8HK: ATCK_JUMP_HK (his plain j.HK is pl1e_at_jump_hk) */
+	{ PL_CHARLIE, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 0, 0x15 },	/* j.2LK: pl21_at_jdown_lk */
+	{ PL_DHALSIM, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HP: pl25_at_jdown_hp */
+	{ PL_DHALSIM, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 0, 0x13 },	/* j.2LK: pl25_at_jdown_lk, the drill */
+	{ PL_DHALSIM, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_D, 0, 0x14 },	/* j.2MK: pl25_at_jdown_mk, the drill */
+	{ PL_DHALSIM, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x15 },	/* j.2HK: pl25_at_jdown_hk, the drill */
+	{ PL_KEN, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_U, 0, ATCK_JUMP_MK },	/* j.8MK: ATCK_JUMP_MK (his plain j.MK is pl27_at_jump_mk2) */
+	{ PL_KEN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, ATCK_JUMP_HK },	/* j.8HK: ATCK_JUMP_HK (his plain j.HK is pl27_at_jump_hk2) */
+	{ PL_MAGNETO, NML_TGT( NML_AIR, NML_K, NML_L ), NML_DIR_D, 0, 0x12 },	/* j.2LK: pl2c_at_jdown_lk, the dive */
+	{ PL_SHUMA_GORATH, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_U, 0, 0x13 },	/* j.8HP: atck_no 19 */
+	{ PL_SHUMA_GORATH, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HK: atck_no 18, the dive, higher than 88 over the ground */
+	{ PL_WAR_MACHINE, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_U, 0, 0x12 },	/* j.8HP: pl2e_at_jup_hp */
+	{ PL_WAR_MACHINE, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HP: pl2e_at_jdown_hp */
+	{ PL_WAR_MACHINE, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, 0x14 },	/* j.8HK: pl2e_at_jup_hk */
+	{ PL_WAR_MACHINE, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x15 },	/* j.2HK: pl2e_at_jdown_hk, the dive, high enough */
+	{ PL_SPIRAL, NML_TGT( NML_AIR, NML_P, NML_M ), NML_DIR_D, 0, 0x12 },	/* j.2MP: pl31_at_jdown_mp */
+	{ PL_SPIRAL, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HP: pl31_at_jdown_hp */
+	{ PL_SPIRAL, NML_TGT( NML_AIR, NML_K, NML_M ), NML_DIR_U, 0, 0x14 },	/* j.8MK: pl31_at_jup_mk */
+	{ PL_COLOSSUS, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_F, 0, 0x12 },	/* j.6HP: pl32_at_jfwd_hp */
+	{ PL_IRON_MAN, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_U, 0, 0x12 },	/* j.8HP: pl33_at_jup_hp */
+	{ PL_IRON_MAN, NML_TGT( NML_AIR, NML_P, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HP: pl33_at_jdown_hp */
+	{ PL_IRON_MAN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_U, 0, 0x14 },	/* j.8HK: pl33_at_jup_hk */
+	{ PL_IRON_MAN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x15 },	/* j.2HK: pl33_at_jdown_hk, the dive, high enough */
+	{ PL_THANOS, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HK: pl36_at_jdown_hk, the stomp, high enough */
+	{ PL_JIN, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x12 },	/* j.2HK: pl37_at_jdown_hk, the dive, high enough */
+	{ PL_BONE_WOLVERINE, NML_TGT( NML_AIR, NML_K, NML_H ), NML_DIR_D, 0, 0x13 },	/* j.2HK: atck_no 19, the dive, higher than 240 over the ground */
+	{ 0xff, 0, 0, 0, 0 },
 } ;
 
 /* The command normal an input (stance, P or K, strength, stick class as nml_dir_cls gives it) gives: 0 if it is none
@@ -624,6 +694,19 @@ Uint8 pl_rbeat_cmd_key( const PLAYER_WORK *pl_w, Uint8 stance, Uint8 pk, Uint8 l
 
 	for( r = rbeat_cmd_nmls, i = 1 ; r->pl_type != 0xff ; r ++, i ++ ){
 		if( r->pl_type == pl_w->pl_type && r->tgt == NML_TGT( stance, pk, lv ) && ( r->dirs >> dircls & 1 ) ) return r->grp ? ( Uint8 )( 0x80 | r->grp ) : i ;
+	}
+	return 0 ;
+}
+
+/* The key of the air command normal (an NML_AIR row) of button P or K and strength lv whose atck_no is atck: 0 if none
+   (the plain air normal) */
+Uint8 pl_rbeat_cmd_atck_key( const PLAYER_WORK *pl_w, Uint8 pk, Uint8 lv, Uint8 atck )
+{
+	const RBEAT_CMD_NML *r ;
+	Uint8 i ;
+
+	for( r = rbeat_cmd_nmls, i = 1 ; r->pl_type != 0xff ; r ++, i ++ ){
+		if( r->pl_type == pl_w->pl_type && r->tgt == NML_TGT( NML_AIR, pk, lv ) && r->atck && r->atck == atck ) return r->grp ? ( Uint8 )( 0x80 | r->grp ) : i ;
 	}
 	return 0 ;
 }

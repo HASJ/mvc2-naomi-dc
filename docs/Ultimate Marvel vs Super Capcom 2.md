@@ -205,10 +205,18 @@ from trying the characters in training mode):
     the same move can share a group number (`grp`). A command normal that leaves the ground (Guile's 4HK, and his 4LK
     once it has risen) may, on hit or block, be cancelled into an air normal not yet used in the string (the user),
     with the 80% after it when it is lighter than the hop kick on hit: 5HK > 4HK > j.HK, and 4HK > j.LK takes the
-    penalty. No ground normal follows it while he is in the air. After that air normal, the jump's own air chains
-    apply. Guile's 4HK moves him back without rising (the hop is only in its pictures), so its air normal plays at
-    ground height and short ones miss after 5HK > 4HK. Air chains in an ordinary jump, specials, hypers and jump
-    cancels are unchanged.
+    penalty. No ground normal follows it while he is in the air. After that air normal, air reverse beat applies.
+    Guile's 4HK moves him back without rising (the hop is only in its pictures), so its air normal plays at
+    ground height and short ones miss after 5HK > 4HK. Specials, hypers and jump cancels are unchanged.
+  - [x] Air strings rebeat too (the user: "air chains should also rebeat"), in every jump (normal jump, super jump,
+    flight, air dashes): any unused air normal may follow on hit or block, heavier into lighter too, a lighter one on
+    hit gives the 80%, and an `rbeat_rules[]` row of 0 turns it off in the air as well. A light button gives what the
+    air chain table gives, then the medium once an air light of that kind is in the string. Up or down does not make a
+    plain air normal a new one; air command normals are their own (60 rows over 26 characters in `rbeat_cmd_nmls[]`,
+    matched by the move they give, such as Ryu's j.8HK, Cyclops's j.2 normals, Anakaris's j.2K and j.6K). The jump
+    attack count is unchanged: it still limits starting a string in a normal jump, while the used marks limit repeats
+    inside it; the marks end on landing. Every character already had air chains in both jumps, so no jump gets chains
+    it lacked. An air normal that lands inside its move (Zangief's j.8MP) keeps its chain table.
   - [x] Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes. A
     cancel into a lighter normal on hit makes every later hit of that combo do `RBEAT_DEFAULT_PCT` (80%) of its damage
     (after the game's own scaling), until the combo ends.

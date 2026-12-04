@@ -493,7 +493,7 @@ typedef struct PLAYER_WORK {
 	Float	dash_slide_spd;	/* 574: the slide carried through a new dash's start-up (spd.x stays the dash's own); 0 none */
 	Float	dash_slide_acc;	/* 578: and its brake */
 	Uint8	rb_pen;	/* 57c: reverse beat (pl_rbeat_pct): set on the fighter taking a combo once the attacker cancels into a lighter normal on hit, the percent of damage every later hit of the combo does (dm_calc); 0 none; cleared by combo_reset with dm_hit_cnt */
-	Uint8	rb_cmd;	/* 57d: reverse beat: 1 while the ground normal under way is one of the character's command normals (rbeat_cmd_nmls, pl_com.c), whose CG_ATCK_NG frames then do not stop a cancel out of it, and which may be cancelled into an air normal once it has left the ground (rbeat_air_ck, pl_act.c); written as each normal starts in pl_nml_atck_ck, cleared by act_st_set when the string ends */
+	Uint8	rb_cmd;	/* 57d: reverse beat: 1 while the normal under way is one of the character's command normals (rbeat_cmd_nmls, pl_com.c: on the ground by input, in the air by atck_no), whose CG_ATCK_NG frames then do not stop a cancel out of it; a ground one may be cancelled into an air normal once it has left the ground (rbeat_air_ck, pl_act.c); written as each normal starts in pl_nml_atck_ck, cleared by act_st_set when the string ends */
 	Uint8	rb_no;	/* 57e: reverse beat: the strength (0 L, 1 M, 2 H) pl_nml_atck_ck started the normal under way with (a move may rewrite nml_no: Guile's back LK and HK) */
 	Uint8	unk_57f[0x5a4 - 0x57f];
 } PLAYER_WORK;
