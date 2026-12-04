@@ -425,8 +425,10 @@ static unsigned rss_kb(int anon) {
     return (unsigned)((anon ? resident - shared : resident) * (unsigned long)sysconf(_SC_PAGESIZE) / 1024);
 }
 
-/* MVC2_FRAMELOG=file: each frame's parts in microseconds, the sound queue and the memory, for the MiSTer gate */
+/* MVC2_FRAMELOG=file: each frame's parts in microseconds, the sound queue and the memory, for the MiSTer gate; the
+   GL lists' build and draw and its uploads, and with MVC2_LOAD_TIMES the texture loads, unpacks and decompression */
 static FILE* frame_file;
+static FRAME_LOG fl_last;       /* the frame's, kept as slow_frame starts the next */
 
 static void frame_log(void) {
     FILE* f;
@@ -449,7 +451,8 @@ static void frame_log(void) {
             for (i = 0; i < T_SPANS; i++) {
                 fprintf(f, " %s", span_names[i]);
             }
-            fprintf(f, " queued dry dropped rss_kb anon_kb heap_kb\n");
+            fprintf(f, " queued dry dropped rss_kb anon_kb heap_kb gl_build gl_draw uploads upload_kb loads unpacks"
+                       " load_us unpack_us lz_us lz_n\n");
         }
     }
     f = frame_file;
@@ -466,7 +469,13 @@ static void frame_log(void) {
     for (i = 0; i < T_SPANS; i++) {
         fprintf(f, " %u", (unsigned)spans[i].last);
     }
-    fprintf(f, " %u %u %u %u %u %u\n", mister_audio_queued, mister_audio_dry, mister_audio_dropped, rss, anon, heap);
+    fprintf(f, " %u %u %u %u %u %u", mister_audio_queued, mister_audio_dry, mister_audio_dropped, rss, anon, heap);
+    {
+        const RD_GL1_STATS* g = mister_gl_stats();
+        fprintf(f, " %u %u %d %u %u %u %u %u %u %u\n", g->us_build, g->us_draw, g->uploads, g->upload_bytes / 1024,
+                fl_last.tex_calls, fl_last.tex_conv, (unsigned)(fl_last.tex_ns / 1000),
+                (unsigned)(fl_last.conv_ns / 1000), (unsigned)(fl_last.lz_ns / 1000), fl_last.lz_calls);
+    }
 }
 
 static RD_GL1_STATS gl_sum;     /* the frames' since the last log */
@@ -490,6 +499,7 @@ static void memory_line(void) {
 static void slow_frame(uint64_t took, long major, long minor) {
     const RD_GL1_STATS* g = mister_gl_stats();
     FRAME_LOG f = fl;
+    fl_last = fl;
     memset(&fl, 0, sizeof fl);
     if (took < 50000 || stat_every == 0) {
         return;

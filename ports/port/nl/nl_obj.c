@@ -1053,15 +1053,23 @@ static void draw(const int* obj, const float* model, const float* toscreen, floa
         group_on = prof_groups > 0 && ++group_seq % prof_groups == 0;
         t0 = GROUP_NOW();
 #endif
-        if (sphere(g.xf.m, p + 16, scale, &limit) == SPHERE_OUT) {
-            p = end;
-            continue;
-        }
-        cache_start(prim);
         if (trnsl < 1.0f) {
             pcw = (pcw | 0x02000000) & ~0x04000000u;
             tsp = ((tsp | 0x001000C0) & 0x03FFFFFF) | (uint32_t)((0xFC ^ trnsl_blend) & 0xFC) << 24;
         }
+        if (sphere(g.xf.m, p + 16, scale, &limit) == SPHERE_OUT) {
+            /* poly_skip_fade: one out of sight still sends its face colour, unless it is the model's last */
+            if ((pcw >> 4 & 3) == 2 && word(end) != 0) {
+                float* f = last_face[pcw >> 24 & 7];
+                f[0] = flt(p + 44) * trnsl;
+                f[1] = flt(p + 48) * nl_fade_r;
+                f[2] = flt(p + 52) * nl_fade_g;
+                f[3] = flt(p + 56) * nl_fade_b;
+            }
+            p = end;
+            continue;
+        }
+        cache_start(prim);
         pvr_state(&g.state, pcw, isp, tsp, tcw, group_texture(pcw, tcw, texno));
         if (obj_log) {
             host_log("  group pcw %08X isp %08X tsp %08X tcw %08X tex %d mode %d", pcw, isp, tsp, tcw, texno, mode);
