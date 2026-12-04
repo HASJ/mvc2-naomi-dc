@@ -1,6 +1,6 @@
 # Move editor: a move's projectiles shown with the move
 
-Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03. Stages 1, 1b and 4 are built (`v0.6.50.53.0` to `v0.6.50.57.1`); the results of 1 and 1b are at the end. Goal 5 and part 5 were added on 2026-12-03 from the user's report and are not yet approved in this wording.
+Design for bead `mvc2-naomi-dc-2pp`. Agreed with the user on 2026-12-03. Status: approved by the user on 2026-12-03; built. Stages 1, 1b and 4 in `v0.6.50.53.0` to `v0.6.50.57.1` (the results of 1 and 1b are at the end), part 5 and the shot coverage in `v0.6.50.58.0` to `v0.6.70.44.0`, stage 2 in `v0.6.70.46.0`, stage 3 in `v0.6.70.45.0` and `v0.6.70.49.0`. Built differently from the text below: the dummy run is a second run, used only when it plays the same move as the ordinary one; ground throws take no dummy. Goal 5 and part 5 were added on 2026-12-03 from the user's report and are not yet approved in this wording.
 
 Words used here: a **shot** is a work that a move spawns through an `shlXX_YY_set` or `plsXX_YY_set` routine (a fireball, a beam, a helper effect). The **runner** is `tools/c/lib/routine_run*`. The **preview** is the "Preview whole move" window (`tools/c/editor/app_move_preview.c`).
 
