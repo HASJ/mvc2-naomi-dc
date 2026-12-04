@@ -9,6 +9,7 @@
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
 #include "training.h"
+#include "training_keys.h"
 #include "training_play.h"
 #include "training_rec.h"
 #include "ggpo_glue.h"
@@ -1198,6 +1199,37 @@ int training_dummy_query_char_state(int side, int kind, int* out_a, int* out_b) 
     return api->get_char_state(side, kind, out_a, out_b) ? 1 : 0;
 }
 
+/* 1 when a character that has this state is on either team (the game's HAS_CHAR, by its pl_type ids); 1 for every state
+   when the game cannot say (an older patch), so no row is hidden then */
+int training_dummy_char_state_eligible(int kind) {
+    static const struct { int kind, id0, id1; } who[] = {
+        { MVC2_CS_RUBY_BUFF, 0x13, 0x15 },              /* Ruby Heart, Amingo */
+        { MVC2_CS_SENTINEL_UNFLY, 0x34, -1 },           /* Sentinel */
+        { MVC2_CS_ROGUE_BUFF, 0x0a, -1 },               /* Rogue */
+        { MVC2_CS_STRIDER_OUROBOROS, 0x05, -1 },        /* Strider */
+        { MVC2_CS_WOLVERINE_CHARGE, 0x07, 0x39 },       /* Wolverine, Bone Wolverine */
+        { MVC2_CS_JUGGERNAUT_POWERUP, 0x29, -1 },       /* Juggernaut */
+        { MVC2_CS_SILVER_SAMURAI_INSTALL, 0x2f, -1 },   /* Silver Samurai */
+        { MVC2_CS_ZANGIEF_MECH, 0x01, -1 },             /* Zangief */
+        { MVC2_CS_COLOSSUS_ARMOR, 0x32, -1 },           /* Colossus */
+        { MVC2_CS_SPIRAL_INSTALL, 0x31, -1 },           /* Spiral */
+        { MVC2_CS_MORRIGAN_MIRROR, 0x03, -1 },          /* Morrigan */
+    };
+    const MVC2_TRAINING_API* api = training_api();
+    size_t i;
+    if (api == NULL || api->menu_native == NULL) {
+        return 1;
+    }
+    for (i = 0; i < sizeof who / sizeof who[0]; i++) {
+        if (who[i].kind != kind) {
+            continue;
+        }
+        return api->menu_native(MVC2_TR_NM_HAS_CHAR, who[i].id0, -1) > 0 ||
+               (who[i].id1 >= 0 && api->menu_native(MVC2_TR_NM_HAS_CHAR, who[i].id1, -1) > 0);
+    }
+    return 0;
+}
+
 const char* training_dummy_char_state_name(int kind) {
     if (kind < 0 || (size_t)kind >= sizeof td_cs_names / sizeof td_cs_names[0]) {
         return "UNKNOWN";
@@ -1313,11 +1345,11 @@ int training_dummy_key(int scancode, int ctrl_held, int repeat) {
     if (repeat || !ctrl_held || isolated_session() || training_state() != MVC2_TRAINING_FIGHT) {
         return 0;
     }
-    if (scancode == SDL_SCANCODE_R) {
+    if (scancode == TRK_REC) {
         training_dummy_rec_toggle_record();
         return 1;
     }
-    if (scancode == SDL_SCANCODE_P) {
+    if (scancode == TRK_PLAY) {
         TDRecState was = training_dummy_rec_state();
         TDRecState now = (TDRecState)training_dummy_rec_toggle_play();
         if (now == TDREC_PLAYING) {
@@ -1334,17 +1366,17 @@ int training_dummy_key(int scancode, int ctrl_held, int repeat) {
         }
         return 1;
     }
-    if (scancode == SDL_SCANCODE_LEFTBRACKET) {
+    if (scancode == TRK_DSLOT_PREV) {
         training_dummy_rec_cycle_opt(TDREC_OPT_SLOT, -1);
         toast_slot(tdrec_cfg.active_slot);
         return 1;
     }
-    if (scancode == SDL_SCANCODE_RIGHTBRACKET) {
+    if (scancode == TRK_DSLOT_NEXT) {
         training_dummy_rec_cycle_opt(TDREC_OPT_SLOT, 1);
         toast_slot(tdrec_cfg.active_slot);
         return 1;
     }
-    if (scancode == SDL_SCANCODE_G) {
+    if (scancode == TRK_DGUARD) {
         toggle_guard_hotkey();
         return 1;
     }
@@ -1356,19 +1388,19 @@ int training_dummy_action(const char* name) {
         return 0;
     }
     if (strcmp(name, "drec") == 0) {
-        return training_dummy_key(SDL_SCANCODE_R, 1, 0);
+        return training_dummy_key(TRK_REC, 1, 0);
     }
     if (strcmp(name, "dplay") == 0) {
-        return training_dummy_key(SDL_SCANCODE_P, 1, 0);
+        return training_dummy_key(TRK_PLAY, 1, 0);
     }
     if (strcmp(name, "dslot-") == 0 || strcmp(name, "dslotprev") == 0) {
-        return training_dummy_key(SDL_SCANCODE_LEFTBRACKET, 1, 0);
+        return training_dummy_key(TRK_DSLOT_PREV, 1, 0);
     }
     if (strcmp(name, "dslot+") == 0 || strcmp(name, "dslotnext") == 0) {
-        return training_dummy_key(SDL_SCANCODE_RIGHTBRACKET, 1, 0);
+        return training_dummy_key(TRK_DSLOT_NEXT, 1, 0);
     }
     if (strcmp(name, "dguard") == 0) {
-        return training_dummy_key(SDL_SCANCODE_G, 1, 0);
+        return training_dummy_key(TRK_DGUARD, 1, 0);
     }
     if (strcmp(name, "dstop") == 0) {
         training_dummy_rec_stop();

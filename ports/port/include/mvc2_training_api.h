@@ -177,9 +177,9 @@ typedef struct MVC2_TRAINING_API {
        one game tick. Cleared whenever the game is not in a training fight; no other code sets it. */
     void (*set_turbo_bypass)(int on);
 
-    /* ABI 7: the training menu's page of the port's training options (src/pl_sw.c training_menu_5, opened with right
-       on its first page). menu_page returns what was up since the last call (0 nothing, 1 the menu's first page, 2
-       the page), the page's tab and row, and the MVC2_TR_MENU_* keys pressed on the row, then clears them;
+    /* ABI 7: the training menu's page of the port's training options (src/pl_sw.c training_menu_5, which TRAINING MENU
+       opens when the port has given its tabs). menu_page returns what was up since the last call (0 nothing, 2 the
+       page), the page's tab and row, and the MVC2_TR_MENU_* keys pressed on the row, then clears them;
        menu_page_set gives each tab's rows (row 0, the tab row, included; no tabs keeps the page shut) and, with
        back, has the page close. Called each frame by ports/port/sdl/menu_sdl.c (menu_game_poll). */
     int  (*menu_page)(int* tab, int* row, int* keys);
@@ -188,8 +188,41 @@ typedef struct MVC2_TRAINING_API {
     /* ABI 8: live training rules. A negative input leaves that option alone.
        Returns gauge mode in bits 0..1, limitless in bit 2, or -1 outside training. */
     int (*fight_rules)(int gauge, int limitless);
+
+    /* ABI 9: the native side of the training menu's tabbed page (src/pl_sw.c, training_menu_native_host), which opens
+       straight from TRAINING MENU. op MVC2_TR_NM_GET: the native setting a (MVC2_TR_NF_*), as the game keeps it. op
+       MVC2_TR_NM_STEP: step it by b (1, -1; 0 puts the default back) as the native page does, and give the new value.
+       op MVC2_TR_NM_CMD: a (MVC2_TR_CMD_*) is done by the game's menu on its next frame, with the native fade; gives 1.
+       op MVC2_TR_NM_HAS_CHAR: 1 when character id a (pl_type) is on either team (b: 0 or 1 asks one side only, -1
+       both), 0 when not or when no fight is up. -1 for a bad op. */
+    int (*menu_native)(int op, int a, int b);
 } MVC2_TRAINING_API;
 
 enum { MVC2_TR_MENU_LEFT = 1, MVC2_TR_MENU_RIGHT = 2, MVC2_TR_MENU_ENTER = 4 };
+
+/* ABI 9: menu_native's ops, the native settings it reads and steps (training_work's fields) and the commands */
+enum { MVC2_TR_NM_GET = 1, MVC2_TR_NM_STEP = 2, MVC2_TR_NM_CMD = 3, MVC2_TR_NM_HAS_CHAR = 4 };
+enum {
+    MVC2_TR_NF_DUMMY_MODE = 0,   /* who plays the other side: 0 the dummy, 1 the computer, 2 a second player (read only: a command sets it) */
+    MVC2_TR_NF_STANCE,           /* the dummy's stance: 0 stand, 1 crouch, 2 jump, 3 super jump */
+    MVC2_TR_NF_GUARD,            /* 0 off, 1 after the first hit, 2 always */
+    MVC2_TR_NF_AIR_RECOVER,      /* 0 off, 1 on */
+    MVC2_TR_NF_DUMMY_CHANGE,     /* the dummy changes partner when its vital is low: 0 off, 1 on */
+    MVC2_TR_NF_DAMAGE_DISP,      /* 0 off, 1 on */
+    MVC2_TR_NF_MASH,             /* the computer's mashing, 0 to 7 */
+    MVC2_TR_NF_DAMAGE_LEVEL,     /* 0 to 3: the damage rate, 0.5, 1, 1.5, 2 times */
+    MVC2_TR_NF_GAME_SPEED,       /* 0 to 2 */
+    MVC2_TR_NF_DELAY_HYPER,      /* a player in the chain of delayed hyper combos may join it again: 0 off, 1 on */
+    MVC2_TR_NF_COUNT
+};
+enum {
+    MVC2_TR_CMD_RESUME = 1,      /* close the menu and go on with the fight */
+    MVC2_TR_CMD_RESTART,         /* the fight again from its start, the same teams */
+    MVC2_TR_CMD_CHARSEL,         /* back to the character select (the native restart), still in training */
+    MVC2_TR_CMD_EXIT,            /* the game's QUIT TRAINING? window */
+    MVC2_TR_CMD_DUMMY0,          /* who plays the other side: DUMMY0 + mode, which restarts at the select as the native page 1 */
+    MVC2_TR_CMD_DUMMY1,
+    MVC2_TR_CMD_DUMMY2
+};
 
 #endif

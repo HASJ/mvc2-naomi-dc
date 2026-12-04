@@ -427,17 +427,29 @@ cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`
 `coin`). `mvc2.cfg` keeps the controls (`p1 b1 = key:A, pad:x`; extra slots as `p1 l1 = key:Q, pad:leftshoulder` and
 `p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
 
-The game's own training pause menu has the same training options. On its first page (`TRAINING MENU`), Right opens
-a page (`training_menu_5` in `src/pl_sw.c`, port only) with five tabs on a strip: `DISPLAYS` (the four displays and
-the movelist), `FIGHT` (the training rules) and, grouped as `DUMMY`, `SCRIPTED`, `RECORDINGS`, `CHARACTERS` (page 3's sub-pages). Row 0 (the strip)
-picks the tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT,
-BACK) and HK goes back to the first page. The page is a glass panel over the dimmed fight: the chosen row sits on a
+The game's own training pause menu has the same training options, and `TRAINING MENU` opens them at once (no first
+page, no Right): a page (`training_menu_5` in `src/pl_sw.c`, port only) with seven tabs on a strip. `MENU` holds
+`RESUME`, `RESTART` (the fight again from its start, with `training_restart_host`), `CHARACTER CHANGE` (back to the
+character select, still in training, with the rules kept: the game's own restart, `training_restart`), `DUMMY CONTROL`
+(the native page 1: `DUMMY`, `COMPUTER` or `SECOND PLAYER`; Left/Right choose, LK applies and goes back to the select
+as the native page does) and `EXIT TRAINING` (the native `QUIT TRAINING?` window, which comes back to the page on NO).
+`DISPLAYS` is the four displays and the movelist; `FIGHT` is the gauge and limitless counter-tags, the native page 2
+(`DELAY HYPER FREE`, `DAMAGE DISPLAY`, `MASH LEVEL` 0 to 7, `DAMAGE LEVEL` 50% to 200%, `GAME SPEED` as the character
+select names it) and the native page 4 (the dummy's stance, guard, air recovery and partner change, greyed unless the
+other side is the dummy); grouped as `DUMMY` are `SCRIPTED`, `RECORDINGS` and `CHARACTERS` (page 3's sub-pages; only
+the states of characters on either team are listed, and a line says so when there are none, in F1's page too);
+`KEYBINDS` lists the training hotkeys with their keys as they are now (save and load state, slot, reset, freeze, step,
+speed, record and play the dummy, the displays, the movelist, the note, the replay takeover, player 1's pause button
+and F1), from the key names in `port/training/training_keys.h`, which the code that takes the keys uses too. Row 0
+(the strip) picks the tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR,
+EXPORT, IMPORT) and HK closes the menu and goes on with the fight. The page is a glass panel over the dimmed fight: the chosen row sits on a
 tinted bar, its value shows as pips (one per choice), an ON/OFF switch or a bar (a wide number), a greyed row does
 nothing now, and the chosen row's one-line description is under the rows (`draw_game_page` in `port/sdl/menu_sdl.c`,
 whose head says how a row is described). REC and PLAY start only in a live fight (`training_dummy_rec_start`,
 `training_dummy_rec_play`), and the pause holds it: on this page they answer with a message, and `Ctrl+R` /
 `Ctrl+P` or F1 start them. The game keeps the tab and row and reads the pad; the host acts through the same
-row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` in
+row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` and ABI 9's
+`menu_native` (the native settings, the commands, whether a character is on a team) in
 `port/include/mvc2_training_api.h`, so the two menus show and set the same values. F1's Delete (put the default back)
 has no in-game key. The character states are read and set while the game is paused too (`tr_fight_or_held` in
 `src/dc/training_api.c`), on both menus.

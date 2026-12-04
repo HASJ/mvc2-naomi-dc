@@ -16,6 +16,7 @@
 #include "training_play.h"
 #include "training_rec.h"
 #include "training.h"
+#include "training_keys.h"
 #include "training_displays.h"
 #include "training_archive.h"
 #include "playback.h"
@@ -343,7 +344,7 @@ int trplay_key(int scancode) {
 
 /* the keys a takeover keeps: leave or switch it, start it again, keep it */
 static int takeover_key(int scancode) {
-    return scancode == SDL_SCANCODE_F5 || scancode == SDL_SCANCODE_F6 || scancode == SDL_SCANCODE_F7 ||
+    return scancode == TRK_TAKE1 || scancode == TRK_TAKE2 || scancode == TRK_TAKE_RESET ||
            scancode == SDL_SCANCODE_HOME;
 }
 
@@ -380,9 +381,9 @@ static int play_key(int scancode) {
         pb_set_rate(100);
         play_on();
         return 1;
-    case SDL_SCANCODE_F5:
-    case SDL_SCANCODE_F6:
-        m = scancode == SDL_SCANCODE_F5 ? 0 : 1;
+    case TRK_TAKE1:
+    case TRK_TAKE2:
+        m = scancode == TRK_TAKE1 ? 0 : 1;
         was = pb_takeover();
         take_hint_until = (uint64_t)SDL_GetTicks() + 3000u;
         if (was == m) {
@@ -396,7 +397,7 @@ static int play_key(int scancode) {
             pb_enter_takeover(m);
         }
         return 1;
-    case SDL_SCANCODE_F7:
+    case TRK_TAKE_RESET:
         if (pb_reset_takeover() && take_rec) {
             take_rec_start();       /* back where it began: the recording too */
         }

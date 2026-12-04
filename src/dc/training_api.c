@@ -26,6 +26,7 @@ extern void scr_target_x_set( int no, int spd ) ;
 extern void scr_edge_set( void ) ;
 extern void sys_set_load( void ) ;
 extern void training_rule_set_host( void ) ;
+extern int training_menu_native_host( int op, int a, int b ) ;
 extern Uint8 dm_hit_rate_tbl[][20] ;
 extern int pl_team_active_tag_lockout_get( int work_no ) ;
 extern int pl_team_counter_tag_used_get( int work_no ) ;
@@ -1496,6 +1497,25 @@ static int dc_training_fight_rules( int gauge, int limitless )
 	return training_work.auto_gauge | ( training_work.limit_counter_tags ? 0 : 4 ) ;
 }
 
+/* ABI 9: the native side of the training menu's tabbed page. A setting, a command for the menu's next frame (pl_sw.c,
+   training_menu_native_host), or whether a character is on either team: the fighters the pause holds count, so the
+   page can list only the states of the characters in the fight */
+static int dc_training_menu_native( int op, int a, int b )
+{
+	int side, i ;
+
+	if( op != MVC2_TR_NM_HAS_CHAR ) return training_menu_native_host( op, a, b ) ;
+	if( !tr_fight_or_held() ) return 0 ;
+	for( side = 0 ; side < 2 ; side ++ ){
+		if( b >= 0 && b != side ) continue ;
+		for( i = 0 ; i < 3 ; i ++ ){
+			PLAYER_WORK *w = vs_sys_work.team_w[side][i] ;
+			if( w != NULL && w->pl_type == a ) return 1 ;
+		}
+	}
+	return 0 ;
+}
+
 const MVC2_TRAINING_API dc_training_api = {
 	dc_training_state,
 	dc_training_get_points,
@@ -1515,6 +1535,7 @@ const MVC2_TRAINING_API dc_training_api = {
 	dc_training_menu_page,
 	dc_training_menu_page_set,
 	dc_training_fight_rules,
+	dc_training_menu_native,
 } ;
 #endif
 #endif

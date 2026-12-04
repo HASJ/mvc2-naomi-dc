@@ -29,17 +29,21 @@ extern void pause_win_set( void ) ;
 extern void pause_cursor_set( void ) ;
 
 #ifdef HOST_PORT
-/* The port's page of its training options (F1's TRAINING DISPLAYS and TRAINING DUMMY), opened with right on the
-   first page once the port has said its rows. The page keeps its tab in cursor2 and its line in cursor3 and reads
-   the pad; the port reads them through the training API (src/dc/training_api.c, menu_page), draws the page and
-   changes the options with the same calls as F1 (ports/port/sdl/menu_sdl.c, menu_game_*), so both menus show one
-   value. */
+/* The port's page of the training options: TRAINING MENU opens it at once, in place of the native first page, once the
+   port has said its rows (without them the native pages run as on the Dreamcast). Its first tab is the menu itself
+   (resume, restart, character change, who plays the dummy, exit); the others are F1's TRAINING DISPLAYS and TRAINING
+   DUMMY and the native settings. The page keeps its tab in cursor2 and its line in cursor3 and reads the pad; the
+   port reads them through the training API (src/dc/training_api.c, menu_page), draws the page and changes the options
+   with the same calls as F1 (ports/port/sdl/menu_sdl.c, menu_game_*), so both menus show one value. What only the game
+   can do (the native settings, the resume, the restarts, the exit) comes back through the API's menu_native
+   (training_menu_native_host) and is done here, on the page's next frame, with the native fade. */
+#include "mvc2_training_api.h"
 #define TRAINING_PORT_PAGE	5	/* its page, a routine of training_menu */
 #define TRAINING_PORT_DISP	6	/* its menu_disp: none of the game's windows */
 extern int tr_menu_tabs( void ) ;				/* 0 until the port says them */
 extern int tr_menu_rows( int tab ) ;
-extern void tr_menu_shown( int what, int keys ) ;	/* 1 the first page, 2 the port's page, and its line's keys */
-extern int tr_menu_back( void ) ;				/* 1 once when the port's BACK line was chosen */
+extern void tr_menu_shown( int what, int keys ) ;	/* 2 the port's page is up, and its line's keys */
+extern int tr_menu_back( void ) ;				/* 1 once when the port asks the page to close */
 #define TR_MENU_LEFT	1
 #define TR_MENU_RIGHT	2
 #define TR_MENU_ENTER	4
@@ -625,6 +629,12 @@ static void pause_menu_training( PAUSE_WORK *w, int side )
 			training_work.page = 0 ;
 			training_work.cursor = 0 ;
 			training_work.cursor2 = 0 ;
+#ifdef TRAINING_PORT_PAGE
+			if( tr_menu_tabs() ){	/* the port's tabbed page, at its first tab */
+				training_work.page = TRAINING_PORT_PAGE ;
+				training_work.cursor3 = 0 ;
+			}
+#endif
 			w->stop_keep = vs_sys_work.game_stop ;
 			vs_sys_work.game_stop = 0 ;
 			break ;
@@ -1015,6 +1025,55 @@ void training_restart_host( void )
 	se_all_off() ;
 	load_stop() ;
 }
+
+/* ABI 9, the port's page asking the game (training_api.c, menu_native): the native settings by the field it names, and
+   the commands, which wait here for the page's next frame (training_menu_5) */
+static int port_cmd ;			/* a MVC2_TR_CMD_*, 0 none */
+static int port_exit_ask ;		/* the yes/no window was opened from the port's page */
+static Sint8 port_back_tab, port_back_row ;	/* where the page was then */
+
+/* a native setting, and how many values it has (the native page 2 and page 4 wrap at the same counts) */
+static Sint8 *training_field( int f, int *max, int *def )
+{
+	TRAINING_WORK *tw = &training_work ;
+
+	*def = 0 ;
+	switch( f ){
+	case MVC2_TR_NF_DUMMY_MODE :	*max = 3 ;	return &tw->dummy_mode ;
+	case MVC2_TR_NF_STANCE :	*max = 4 ;	return &tw->stance ;
+	case MVC2_TR_NF_GUARD :		*max = 3 ;	return &tw->dummy_guard ;
+	case MVC2_TR_NF_AIR_RECOVER :	*max = 2 ;	return &tw->dummy_air_recover ;
+	case MVC2_TR_NF_DUMMY_CHANGE :	*max = 2 ;	return &tw->dummy_change ;
+	case MVC2_TR_NF_DAMAGE_DISP :	*max = 2 ;	return &tw->damage_disp ;
+	case MVC2_TR_NF_MASH :		*max = 8 ;	*def = 1 ;	return &tw->renda_level ;
+	case MVC2_TR_NF_DAMAGE_LEVEL :	*max = 4 ;	*def = 1 ;	return &tw->damage_level ;
+	case MVC2_TR_NF_GAME_SPEED :	*max = 3 ;	*def = 1 ;	return &tw->game_speed ;
+	case MVC2_TR_NF_DELAY_HYPER :	*max = 2 ;	return &tw->delay_hyper_free ;
+	}
+	return NULL ;
+}
+
+int training_menu_native_host( int op, int a, int b )
+{
+	Sint8 *item ;
+	int max, def ;
+
+	switch( op ){
+	case MVC2_TR_NM_GET :
+	case MVC2_TR_NM_STEP :
+		if( !( item = training_field( a, &max, &def ) ) ) return -1 ;
+		if( op == MVC2_TR_NM_STEP && a != MVC2_TR_NF_DUMMY_MODE ){
+			if( b ) *item = ( Sint8 )( ( *item + ( b < 0 ? -1 : 1 ) + max ) % max ) ;
+			else *item = ( Sint8 )def ;
+		}
+		return *item ;
+	case MVC2_TR_NM_CMD :
+		if( a < MVC2_TR_CMD_RESUME || a > MVC2_TR_CMD_DUMMY2 ) return -1 ;
+		port_cmd = a ;
+		return 1 ;
+	}
+	return -1 ;
+}
 #endif
 
 /*==============================================================*/
@@ -1048,28 +1107,11 @@ static void training_menu_0( TRAINING_WORK *tw, int side )
 			training_rule_set( tw ) ;
 			tw->step[0] = tw->step[1] = 0 ;
 			na_req( 3 ) ;
-#ifdef TRAINING_PORT_PAGE
-		} else if( ( sw_work[side].on & KEY_RIGHT ) && tr_menu_tabs() ){
-			tw->step[0] ++ ;
-			tw->step[1] = TRAINING_PORT_PAGE ;
-			na_req( 2 ) ;
-			fade_set( 0xff000000, 10, 1 ) ;
-#endif
 		}
-#ifdef TRAINING_PORT_PAGE
-		if( tw->step[0] == 2 && tr_menu_tabs() ) tr_menu_shown( 1, 0 ) ;	/* the port's hint to its page */
-#endif
 		break ;
 	case 3 :
 		if( fade_cnt() ) break ;
 		switch( tw->step[1] ){
-#ifdef TRAINING_PORT_PAGE
-		case TRAINING_PORT_PAGE :
-			tw->menu_disp = TRAINING_PORT_DISP ;
-			tw->page = TRAINING_PORT_PAGE ;
-			tw->cursor2 = tw->cursor3 = 0 ;
-			break ;
-#endif
 		case 0 :
 			tw->menu_disp = 0 ;
 			training_rule_set( tw ) ;
@@ -1341,7 +1383,17 @@ static void training_menu_3( TRAINING_WORK *tw, int side )
 				Sys->quit_flag = 1 ;
 				soft_reset( 0 ) ;
 				Sys->ended_mode = Sys->home_mode ;
-			} else {
+			}
+#ifdef TRAINING_PORT_PAGE
+			else if( port_exit_ask ){	/* NO: back to the port's page, on its EXIT line */
+				port_exit_ask = 0 ;
+				tw->page = TRAINING_PORT_PAGE ;
+				tw->menu_disp = TRAINING_PORT_DISP ;
+				tw->cursor2 = port_back_tab ;
+				tw->cursor3 = port_back_row ;
+			}
+#endif
+			else {
 				tw->page = 0 ;
 				tw->menu_disp = 1 ;
 			}
@@ -1439,12 +1491,29 @@ static void training_menu_4( TRAINING_WORK *tw, int side )
 
 #ifdef TRAINING_PORT_PAGE
 /*==============================================================*/
-/*			The port's page: F1's training options				*/
+/*			The port's page: the menu and the training options	*/
 /*==============================================================*/
+/* who plays the other side, as the native second page sets it: the dummy's behaviour back to its start, and the game
+   back to the select, which asks the sides to choose again */
+static void training_dummy_mode_set( TRAINING_WORK *tw, int side, int mode )
+{
+	tw->dummy_mode = ( Sint8 )mode ;
+	tw->side = mode == 0 ? ( Sint8 )( 1 << side ) : ( mode == 1 ? -1 : 0 ) ;
+	tw->stance = 0 ;
+	tw->dummy_guard = 0 ;
+	tw->dummy_air_recover = 0 ;
+	tw->dummy_change = 0 ;
+	Sys->entry_side = mode == 2 ? 3 : 1 << side ;
+	Sys->play_side = 0 ;
+	Sys->new_side = Sys->entry_side ;
+	Sys->join_side = Sys->entry_side ;
+	training_restart() ;
+}
+
 static void training_menu_5( TRAINING_WORK *tw, int side )
 {
 	Sint8 old ;
-	int rows, tabs, keys ;
+	int rows, tabs, keys, cmd ;
 
 	keys = 0 ;
 	tabs = tr_menu_tabs() ;
@@ -1457,10 +1526,14 @@ static void training_menu_5( TRAINING_WORK *tw, int side )
 		if( !fade_cnt() ) tw->step[0] ++ ;
 		break ;
 	case 2 :
-		if( tr_menu_back() || !tabs || ( sw_work[side].on & KEY_HK ) ){
-			tw->step[0] ++ ;	/* HK, or the port's BACK line */
-			fade_set( 0xff000000, 10, 1 ) ;
-			na_req( 3 ) ;
+		cmd = port_cmd ;
+		port_cmd = 0 ;
+		if( !cmd && ( tr_menu_back() || !tabs || ( sw_work[side].on & KEY_HK ) ) ) cmd = MVC2_TR_CMD_RESUME ;	/* HK too */
+		if( cmd ){
+			tw->step[0] ++ ;
+			tw->step[1] = ( Sint8 )cmd ;
+			if( cmd != MVC2_TR_CMD_RESUME && cmd != MVC2_TR_CMD_RESTART ) fade_set( 0xff000000, 10, 1 ) ;	/* those two go on in the fight: no fade out, as the native resume */
+			na_req( cmd == MVC2_TR_CMD_RESUME ? 3 : 2 ) ;
 			break ;
 		}
 		tw->cursor2 = ( tw->cursor2 + tabs ) % tabs ;
@@ -1482,11 +1555,48 @@ static void training_menu_5( TRAINING_WORK *tw, int side )
 		na_req( ( keys & TR_MENU_ENTER ) ? 2 : 4 ) ;
 		break ;
 	case 3 :
-		if( !fade_cnt() ){
+		if( fade_cnt() ) return ;
+		switch( tw->step[1] ){
+		case MVC2_TR_CMD_RESUME :	/* the fight goes on: the native resume's, and CONTINUE's */
+			tw->menu_disp = 0 ;
 			tw->page = 0 ;
-			tw->menu_disp = 1 ;
-			tw->step[0] = tw->step[1] = 0 ;
+			training_rule_set( tw ) ;
+			vs_sys_work.game_stop = pause_work.stop_keep ;
+			pause_end( &pause_work ) ;
+			break ;
+		case MVC2_TR_CMD_RESTART :	/* the same fight from its start (the host's reset, which also ends the pause) */
+			tw->menu_disp = 0 ;
+			tw->page = 0 ;
+			training_restart_host() ;
+			break ;
+		case MVC2_TR_CMD_CHARSEL :	/* the native restart: back to the select, the training's rules kept */
+			Sys->play_side = 0 ;
+			Sys->new_side = Sys->entry_side ;
+			Sys->join_side = Sys->entry_side ;
+			tw->menu_disp = 0 ;
+			tw->page = 0 ;
+			training_restart() ;
+			break ;
+		case MVC2_TR_CMD_EXIT :	/* the native QUIT TRAINING? window; NO comes back here */
+			port_exit_ask = 1 ;
+			port_back_tab = tw->cursor2 ;
+			port_back_row = tw->cursor3 ;
+			tw->page = 3 ;
+			tw->cursor2 = 1 ;
+			tw->cursor3 = 0 ;
+			tw->menu_disp = 5 ;
+			pause_yn_win_set() ;
+			pause_yn_cursor_set() ;
+			break ;
+		case MVC2_TR_CMD_DUMMY0 :
+		case MVC2_TR_CMD_DUMMY1 :
+		case MVC2_TR_CMD_DUMMY2 :
+			tw->menu_disp = 0 ;
+			tw->page = 0 ;
+			training_dummy_mode_set( tw, side, tw->step[1] - MVC2_TR_CMD_DUMMY0 ) ;
+			break ;
 		}
+		tw->step[0] = tw->step[1] = 0 ;
 		return ;
 	}
 	tr_menu_shown( 2, keys ) ;
@@ -1542,6 +1652,12 @@ void pause_main( void )
 			tw->step[0] = tw->step[1] = 0 ;
 			break ;
 		case 1 :
+#ifdef TRAINING_PORT_PAGE
+			if( tw->page == TRAINING_PORT_PAGE ){	/* none of the game's windows */
+				tw->menu_disp = TRAINING_PORT_DISP ;
+				break ;
+			}
+#endif
 			tw->menu_disp = 2 ;
 			pause_win_set() ;
 			pause_cursor_set() ;

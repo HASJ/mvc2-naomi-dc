@@ -2,6 +2,7 @@
  * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen, the sound's output and mode, netplay (netmenu_sdl.c), and exit, over the paused game
  */
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 #include "training_movelist.h"
 #include "training_dummy.h"
 #include "training_dummy_rec.h"
+#include "training_keys.h"
 #include "utf8.h"
 #include "unifont.h"
 #include "menu_font.h"
@@ -468,10 +470,9 @@ enum {
 
 enum {
     DUMMY_C_SUBPAGE = 0,
-    DUMMY_C_SIDE,
-    DUMMY_C_CS0,
-    DUMMY_C_BACK = DUMMY_C_CS0 + 11,
-    DUMMY_C_ROWS
+    DUMMY_C_SIDE,       /* the side whose point character the rows change; with no state to change, the line that says so */
+    DUMMY_C_CS0,        /* then a row for each character state a team's character has (cs_count), then BACK */
+    CS_KINDS = 11       /* the character states there are (MVC2_CS_RUBY_BUFF to MVC2_CS_MORRIGAN_MIRROR) */
 };
 
 enum {
@@ -749,7 +750,7 @@ static const char* const dummy_sub_labels[DUMMY_SUBPAGES] = {
     "SCRIPTED (1/3)", "RECORDINGS (2/3)", "CHARACTERS (3/3)"
 };
 
-static const char* const dummy_cs_labels[DUMMY_C_BACK - DUMMY_C_CS0] = {
+static const char* const dummy_cs_labels[CS_KINDS] = {
     "RUBY BUFF",
     "SENTINEL UNFLY",
     "ROGUE BUFF",
@@ -764,6 +765,31 @@ static const char* const dummy_cs_labels[DUMMY_C_BACK - DUMMY_C_CS0] = {
 };
 
 static const int rogue_presets[8] = { 0, 1, 2, 3, 4, 7, 8, 9 };
+
+/* the character states a team has the character of (training_dummy_char_state_eligible): how many, and the kind
+   (MVC2_CS_*) of the i-th, in order; 0 past the last */
+static int cs_count(void) {
+    int k, n = 0;
+    for (k = 1; k <= CS_KINDS; k++) {
+        n += training_dummy_char_state_eligible(k) != 0;
+    }
+    return n;
+}
+
+static int cs_kind_at(int i) {
+    int k, n = 0;
+    for (k = 1; k <= CS_KINDS; k++) {
+        if (training_dummy_char_state_eligible(k) && n++ == i) {
+            return k;
+        }
+    }
+    return 0;
+}
+
+/* the row of BACK on page 3's characters subpage */
+static int dummy_c_back(void) {
+    return DUMMY_C_CS0 + cs_count();
+}
 
 static const char* char_state_value_label(int kind, int a) {
     static char buf[24];
@@ -818,12 +844,16 @@ static const char* char_state_value_label(int kind, int a) {
     return buf;
 }
 
-/* the game's training menu's page of these options (menu_game_*): its tabs, F1's page 2 and page 3's three
-   subpages, chosen on its row 0 */
-enum { GAME_TAB_DISPLAYS = 0, GAME_TAB_FIGHT, GAME_TAB_DUMMY0, GAME_TABS = GAME_TAB_DUMMY0 + DUMMY_SUBPAGES };
+/* the game's training menu's page (menu_game_*): its tabs, chosen on its row 0. MENU is the menu itself, DISPLAYS
+   F1's page 2, FIGHT the rules (F1's page 4 and the game's own settings), the three after it page 3's subpages, and
+   KEYBINDS the training hotkeys, read only */
+enum {
+    GAME_TAB_MENU = 0, GAME_TAB_DISPLAYS, GAME_TAB_FIGHT, GAME_TAB_DUMMY0,
+    GAME_TAB_KEYS = GAME_TAB_DUMMY0 + DUMMY_SUBPAGES, GAME_TABS
+};
 
 static const char* const game_tab_labels[GAME_TABS] = {
-    "TRAINING DISPLAYS", "FIGHT", "DUMMY: SCRIPTED", "DUMMY: RECORDINGS", "DUMMY: CHARACTERS"
+    "MENU", "TRAINING DISPLAYS", "FIGHT", "DUMMY: SCRIPTED", "DUMMY: RECORDINGS", "DUMMY: CHARACTERS", "KEYBINDS"
 };
 
 static void draw_game_tab_row(int tab, int on) {
@@ -964,16 +994,21 @@ static void draw_dummy_rows(int dummy_subpage, int row, int game) {
         draw_text(0, row_line(DUMMY_B_BACK), "BACK", row == DUMMY_B_BACK ? YELLOW : WHITE);
         rows = DUMMY_B_ROWS;
     } else {
-        draw_text(0, row_line(DUMMY_C_SIDE), "TARGET SIDE", row == DUMMY_C_SIDE ? YELLOW : WHITE);
-        draw_text(23, row_line(DUMMY_C_SIDE), dummy_char_side == 0 ? "< P1 >" : "< P2 >",
-                  row == DUMMY_C_SIDE ? YELLOW : WHITE);
-        for (i = 0; i < DUMMY_C_BACK - DUMMY_C_CS0; i++) {
-            int kind = i + 1;
+        int n = cs_count();
+        if (n == 0) {
+            draw_text(0, row_line(DUMMY_C_SIDE), "NO CHARACTER WITH A STATE ON EITHER TEAM", GREY);
+        } else {
+            draw_text(0, row_line(DUMMY_C_SIDE), "TARGET SIDE", row == DUMMY_C_SIDE ? YELLOW : WHITE);
+            draw_text(23, row_line(DUMMY_C_SIDE), dummy_char_side == 0 ? "< P1 >" : "< P2 >",
+                      row == DUMMY_C_SIDE ? YELLOW : WHITE);
+        }
+        for (i = 0; i < n; i++) {
+            int kind = cs_kind_at(i);
             int r = DUMMY_C_CS0 + i;
             int a = 0, b = 0;
             int avail = training_dummy_query_char_state(dummy_char_side, kind, &a, &b);
             uint32_t col = row == r ? YELLOW : WHITE;
-            draw_text(0, row_line(r), dummy_cs_labels[i], col);
+            draw_text(0, row_line(r), dummy_cs_labels[kind - 1], col);
             if (!avail) {
                 draw_text(23, row_line(r), "[N/A]", row == r ? YELLOW : GREY);
             } else {
@@ -981,8 +1016,8 @@ static void draw_dummy_rows(int dummy_subpage, int row, int game) {
                 draw_text(23, row_line(r), line, col);
             }
         }
-        draw_text(0, row_line(DUMMY_C_BACK), "BACK", row == DUMMY_C_BACK ? YELLOW : WHITE);
-        rows = DUMMY_C_ROWS;
+        draw_text(0, row_line(DUMMY_C_CS0 + n), "BACK", row == DUMMY_C_CS0 + n ? YELLOW : WHITE);
+        rows = DUMMY_C_CS0 + n + 1;
     }
 
     if (game) {
@@ -1235,7 +1270,7 @@ static void take(const BINDING* b) {
 
 static int dummy_sub_rows(int sub) {
     if (sub == DUMMY_SUB_CHARS) {
-        return DUMMY_C_ROWS;
+        return dummy_c_back() + 1;
     }
     if (sub == DUMMY_SUB_RECORDINGS) {
         return DUMMY_B_ROWS;
@@ -1394,11 +1429,11 @@ static int dummy_row_act(int dummy_subpage, int row, int left, int right, int en
     }
 
     /* DUMMY_SUB_CHARS */
-    if (row == DUMMY_C_SIDE && (left || right || enter)) {
+    if (row == DUMMY_C_SIDE && cs_count() > 0 && (left || right || enter)) {
         dummy_char_side ^= 1;
         dummy_msg[0] = 0;
-    } else if (row >= DUMMY_C_CS0 && row < DUMMY_C_BACK) {
-        int kind = (row - DUMMY_C_CS0) + 1;
+    } else if (row >= DUMMY_C_CS0 && row < dummy_c_back()) {
+        int kind = cs_kind_at(row - DUMMY_C_CS0);
         int cur_a = 0, cur_b = 0;
         if (!training_dummy_query_char_state(dummy_char_side, kind, &cur_a, &cur_b)) {
             if (left || right || enter || reset) {
@@ -1434,7 +1469,7 @@ static int dummy_row_act(int dummy_subpage, int row, int left, int right, int en
                 dummy_msg[0] = 0;
             }
         }
-    } else if (enter && row == DUMMY_C_BACK) {
+    } else if (enter && row == dummy_c_back()) {
         return 1;
     }
     return 0;
@@ -1754,18 +1789,116 @@ int menu_headless_action(const char* name) {
 /* The game's training menu's page of F1's training options (src/pl_sw.c, training_menu_5): the game keeps its tab
    and row (training_work) and reads the pad; these rows draw and change the options through the same calls as F1's
    pages 2 and 3, so the two menus show one value. */
-static int game_tab = -2, game_row;     /* what the game showed last: -2 nothing, -1 its first page */
+static int game_tab = -2, game_row;     /* what the game showed last: -2 nothing, else its tab */
 static unsigned game_frame;             /* and on which frame */
 
+/* the rows of the MENU tab, and of the FIGHT tab: F1's gauge and limitless counter-tags, then the game's own
+   settings (the native pages 2 and 4), which the training API reads and steps (menu_native, ABI 9) */
+enum { GMR_RESUME = 1, GMR_RESTART, GMR_CHARSEL, GMR_DUMMY, GMR_EXIT, GMR_ROWS };
+enum {
+    GFR_GAUGE = 1, GFR_LIMITLESS, GFR_DELAY_HYPER, GFR_DAMAGE_DISP, GFR_MASH, GFR_DAMAGE_LEVEL, GFR_SPEED,
+    GFR_STANCE, GFR_GUARD, GFR_AIR_RECOVER, GFR_CHANGE, GFR_DEFAULTS, GFR_ROWS
+};
+
+static int nat_get(int field) {
+    const MVC2_TRAINING_API* api = training_api();
+    return api != NULL && api->menu_native != NULL ? api->menu_native(MVC2_TR_NM_GET, field, 0) : -1;
+}
+
+static int nat_step(int field, int delta) {       /* delta 0: the default */
+    const MVC2_TRAINING_API* api = training_api();
+    return api != NULL && api->menu_native != NULL ? api->menu_native(MVC2_TR_NM_STEP, field, delta) : -1;
+}
+
+static void nat_cmd(int cmd) {
+    const MVC2_TRAINING_API* api = training_api();
+    if (api != NULL && api->menu_native != NULL) {
+        api->menu_native(MVC2_TR_NM_CMD, cmd, 0);
+    }
+}
+
+static int game_dummy_pend = -1;    /* the DUMMY CONTROL row's choice before LK applies it; -1: the game's own */
+
+static int game_menu_act(int r, int left, int right, int enter) {
+    int cur, pend;
+    if (r == GMR_DUMMY) {
+        cur = nat_get(MVC2_TR_NF_DUMMY_MODE);
+        if (cur < 0) {
+            return 0;
+        }
+        pend = game_dummy_pend < 0 ? cur : game_dummy_pend;
+        if (left || right) {
+            game_dummy_pend = (pend + (left ? 2 : 1)) % 3;
+        } else if (enter && pend != cur) {
+            nat_cmd(MVC2_TR_CMD_DUMMY0 + pend);
+            game_dummy_pend = -1;
+        }
+        return 0;
+    }
+    if (enter) {
+        nat_cmd(r == GMR_RESUME ? MVC2_TR_CMD_RESUME : (r == GMR_RESTART ? MVC2_TR_CMD_RESTART :
+                (r == GMR_CHARSEL ? MVC2_TR_CMD_CHARSEL : MVC2_TR_CMD_EXIT)));
+    }
+    return 0;
+}
+
+static int game_fight_act(int r, int left, int right, int enter) {
+    static const int natives[] = {      /* the rows from GFR_DELAY_HYPER on, in order */
+        MVC2_TR_NF_DELAY_HYPER, MVC2_TR_NF_DAMAGE_DISP, MVC2_TR_NF_MASH, MVC2_TR_NF_DAMAGE_LEVEL,
+        MVC2_TR_NF_GAME_SPEED, MVC2_TR_NF_STANCE, MVC2_TR_NF_GUARD, MVC2_TR_NF_AIR_RECOVER, MVC2_TR_NF_DUMMY_CHANGE
+    };
+    int i;
+    if (!left && !right && !enter) {
+        return 0;
+    }
+    if (r == GFR_GAUGE || r == GFR_LIMITLESS) {
+        return fight_row_act(r == GFR_GAUGE ? FIGHT_ROW_GAUGE : FIGHT_ROW_LIMITLESS, left, right, enter, 0);
+    }
+    if (r == GFR_DEFAULTS) {
+        if (enter) {
+            fight_row_act(FIGHT_ROW_DEFAULTS, 0, 0, 1, 0);
+            for (i = 0; i < (int)(sizeof natives / sizeof natives[0]); i++) {
+                nat_step(natives[i], 0);
+            }
+        }
+        return 0;
+    }
+    if (r >= GFR_DELAY_HYPER && r < GFR_DEFAULTS) {
+        if (r >= GFR_STANCE && nat_get(MVC2_TR_NF_DUMMY_MODE) != 0) {
+            return 0;       /* the dummy's behaviour: only while the other side is the dummy */
+        }
+        nat_step(natives[r - GFR_DELAY_HYPER], left ? -1 : 1);
+    }
+    return 0;
+}
+
+/* the keybinds tab's rows (game_keys_row) */
+enum {
+    GKB_SAVE, GKB_LOAD, GKB_SLOT, GKB_RESET, GKB_FREEZE, GKB_STEP, GKB_SPEED, GKB_REC, GKB_PLAY, GKB_DSLOT, GKB_DGUARD,
+    GKB_BOXES, GKB_METER, GKB_INPUTS, GKB_READOUTS, GKB_MOVELIST, GKB_NOTE, GKB_TAKE, GKB_PAUSE, GKB_OPTIONS, GKB_COUNT
+};
+
 static int menu_game_rows(int tab) {
+    if (tab == GAME_TAB_MENU) {
+        return GMR_ROWS;
+    }
     if (tab == GAME_TAB_DISPLAYS) {
-        return 1 + DISP_ROWS;
+        return DISP_ROWS;           /* row 0 and the rows but BACK, which the page has no use for */
     }
     if (tab == GAME_TAB_FIGHT) {
-        return FIGHT_ROWS;
+        return GFR_ROWS;
     }
-    if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
-        return dummy_sub_rows(tab - GAME_TAB_DUMMY0);
+    if (tab == GAME_TAB_DUMMY0 + DUMMY_SUB_SCRIPTED) {
+        return DUMMY_A_ROWS - 1;
+    }
+    if (tab == GAME_TAB_DUMMY0 + DUMMY_SUB_RECORDINGS) {
+        return DUMMY_B_ROWS - 1;
+    }
+    if (tab == GAME_TAB_DUMMY0 + DUMMY_SUB_CHARS) {
+        return dummy_c_back();      /* what BACK's row would be: the rows without it */
+    }
+    if (tab == GAME_TAB_KEYS) {
+        return 1 + GKB_COUNT;
     }
     return 1;
 }
@@ -1774,13 +1907,16 @@ static int menu_game_act(int tab, int r, int left, int right, int enter) {
     if (r <= 0) {
         return 0;
     }
+    if (tab == GAME_TAB_MENU) {
+        return game_menu_act(r, left, right, enter);
+    }
     if (tab == GAME_TAB_DISPLAYS) {
         return displays_row_act(r - 1, left, right, enter, 0);
     }
     if (tab == GAME_TAB_FIGHT) {
-        return fight_row_act(r, left, right, enter, 0);
+        return game_fight_act(r, left, right, enter);
     }
-    if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TABS) {
+    if (tab >= GAME_TAB_DUMMY0 && tab < GAME_TAB_KEYS) {
         return dummy_row_act(tab - GAME_TAB_DUMMY0, r, left, right, enter, 0);
     }
     return 0;
@@ -1802,13 +1938,14 @@ void menu_game_poll(void) {
     if (api == NULL || api->menu_page == NULL || api->menu_page_set == NULL) {
         return;
     }
+    if (!menu_game_shown()) {
+        game_dummy_pend = -1;
+    }
     for (t = 0; t < GAME_TABS; t++) {
         rows[t] = menu_game_rows(t);
     }
     what = api->menu_page(&tab, &r, &keys);
-    if (what == 1) {
-        menu_game_show(-1, 0);
-    } else if (what == 2 && tab >= 0 && tab < GAME_TABS) {
+    if (what == 2 && tab >= 0 && tab < GAME_TABS) {
         if (keys != 0) {
             back = menu_game_act(tab, r, (keys & MVC2_TR_MENU_LEFT) != 0, (keys & MVC2_TR_MENU_RIGHT) != 0,
                                  (keys & MVC2_TR_MENU_ENTER) != 0);
@@ -2030,7 +2167,7 @@ typedef struct {
     int cur, count, lo, hi;     /* a choice: its place of count; a number: its value in lo to hi; a switch: cur 0 or 1 */
     unsigned slots;             /* GK_SLOTS: the filled ones, a bit each; cur is the active one */
     int ext_lit;                /* the ext text in the accent (something is going on) */
-    char label[40], val[40], ext[40], key[16], desc[100];
+    char label[40], val[44], ext[40], key[44], desc[110];
 } GROW;
 
 static void g_begin(GROW* g, int kind, const char* label, const char* desc) {
@@ -2117,9 +2254,183 @@ static int char_state_choices(int kind, int a, int* cur) {
     return 2;
 }
 
+/* one more key on a keycap's text: its name in capitals, with CTRL+ before it when the key is taken with Ctrl held */
+static void key_add(GROW* g, const char* sep, int ctrl, int scancode) {
+    char name[24], *p;
+    size_t n = strlen(g->key);
+    const char* sdl_name = SDL_GetScancodeName((SDL_Scancode)scancode);
+    snprintf(name, sizeof name, "%s", sdl_name != NULL && sdl_name[0] != 0 ? sdl_name : "?");
+    for (p = name; *p != 0; p++) {
+        *p = (char)toupper((unsigned char)*p);
+    }
+    snprintf(g->key + n, sizeof g->key - n, "%s%s%s", n > 0 ? sep : "", ctrl ? "CTRL+" : "", name);
+}
+
+/* the keycap text of player 1's pause button: each key or button bound to it (the "start" action) */
+static void key_add_start(GROW* g) {
+    char one[60], *p;
+    int a, i;
+    for (a = 0; a < ACTIONS; a++) {
+        if (strcmp(input_actions[a].name, "start") != 0) {
+            continue;
+        }
+        for (i = 0; i < MAX_BINDINGS && bindings[0][a][i].type != BIND_NONE; i++) {
+            size_t n = strlen(g->key);
+            shown(&bindings[0][a][i], one, sizeof one);
+            for (p = one; *p != 0; p++) {
+                *p = (char)toupper((unsigned char)*p);
+            }
+            snprintf(g->key + n, sizeof g->key - n, "%s%s", n > 0 ? " / " : "", one);
+        }
+    }
+    if (g->key[0] == 0) {
+        snprintf(g->key, sizeof g->key, "NOT BOUND");
+    }
+}
+
+/* the keybinds tab's row k: the training hotkeys, from the same names the code that takes them uses (training_keys.h) */
+static void game_keys_row(int k, GROW* g) {
+    static const char* const slash = " / ";
+    switch (k) {
+    case GKB_SAVE:
+        g_begin(g, GK_TEXT, "SAVE STATE", "SAVES THE FIGHT TO THE CHOSEN SLOT");
+        key_add(g, slash, 0, TRK_SAVE);
+        break;
+    case GKB_LOAD:
+        g_begin(g, GK_TEXT, "LOAD STATE", "LOADS THE CHOSEN SLOT");
+        key_add(g, slash, 0, TRK_LOAD);
+        break;
+    case GKB_SLOT:
+        g_begin(g, GK_TEXT, "STATE SLOT", "CHOOSES THE PREVIOUS OR THE NEXT SLOT");
+        key_add(g, slash, 0, TRK_SLOT_PREV);
+        key_add(g, slash, 0, TRK_SLOT_NEXT);
+        break;
+    case GKB_RESET:
+        g_begin(g, GK_TEXT, "RESET POSITIONS", "THE LAST PLACE; WITH P1 LEFT, RIGHT OR DOWN HELD: LEFT, RIGHT, MIDDLE. PAD: HOLD START");
+        key_add(g, slash, 0, TRK_RESET);
+        break;
+    case GKB_FREEZE:
+        g_begin(g, GK_TEXT, "FREEZE TIME", "STOPS THE FIGHT, AND GOES ON WITH IT");
+        key_add(g, slash, 0, TRK_PAUSE);
+        g->flags |= GF_GAP;
+        break;
+    case GKB_STEP:
+        g_begin(g, GK_TEXT, "STEP A FRAME", "ADVANCES THE FROZEN FIGHT ONE FRAME");
+        key_add(g, slash, 0, TRK_STEP);
+        break;
+    case GKB_SPEED:
+        g_begin(g, GK_TEXT, "FIGHT SPEED", "SLOWER, FASTER, AND BACK TO FULL SPEED");
+        key_add(g, slash, 0, TRK_SLOWER);
+        key_add(g, slash, 0, TRK_FASTER);
+        key_add(g, slash, 0, TRK_SPEED_NORMAL);
+        break;
+    case GKB_REC:
+        g_begin(g, GK_TEXT, "RECORD DUMMY", "STARTS OR STOPS RECORDING INTO THE ACTIVE RECORDING SLOT");
+        key_add(g, slash, 1, TRK_REC);
+        g->flags |= GF_GAP;
+        break;
+    case GKB_PLAY:
+        g_begin(g, GK_TEXT, "PLAY RECORDING", "PLAYS THE ACTIVE RECORDING SLOT, OR STOPS IT");
+        key_add(g, slash, 1, TRK_PLAY);
+        break;
+    case GKB_DSLOT:
+        g_begin(g, GK_TEXT, "RECORDING SLOT", "CHOOSES THE PREVIOUS OR THE NEXT RECORDING SLOT");
+        key_add(g, slash, 1, TRK_DSLOT_PREV);
+        key_add(g, slash, 1, TRK_DSLOT_NEXT);
+        break;
+    case GKB_DGUARD:
+        g_begin(g, GK_TEXT, "DUMMY GUARD", "TURNS THE SCRIPTED DUMMY'S GUARD ON OR OFF");
+        key_add(g, slash, 1, TRK_DGUARD);
+        break;
+    case GKB_BOXES:
+        g_begin(g, GK_TEXT, "HITBOXES", "SHOWS OR HIDES THE HIT, HURT AND PUSH BOXES");
+        key_add(g, slash, 0, TRK_DISP_BOXES_F);
+        key_add(g, slash, 1, TRK_DISP_BOXES);
+        g->flags |= GF_GAP;
+        break;
+    case GKB_METER:
+        g_begin(g, GK_TEXT, "FRAME METER", "SHOWS OR HIDES THE STARTUP, ACTIVE AND RECOVERY OF THE LAST MOVES");
+        key_add(g, slash, 1, TRK_DISP_METER);
+        break;
+    case GKB_INPUTS:
+        g_begin(g, GK_TEXT, "INPUT HISTORY", "SHOWS OR HIDES WHAT EACH PLAYER PRESSED");
+        key_add(g, slash, 1, TRK_DISP_INPUTS);
+        break;
+    case GKB_READOUTS:
+        g_begin(g, GK_TEXT, "READOUTS", "SHOWS OR HIDES THE DAMAGE, COMBO AND RULE COUNTERS");
+        key_add(g, slash, 1, TRK_DISP_READOUTS);
+        break;
+    case GKB_MOVELIST:
+        g_begin(g, GK_TEXT, "MOVELIST", "OPENS OR CLOSES THE POINT CHARACTER'S MOVES");
+        key_add(g, slash, 1, TRK_MOVELIST);
+        key_add(g, slash, 1, TRK_MOVELIST_ALT);
+        break;
+    case GKB_NOTE:
+        g_begin(g, GK_TEXT, "SESSION NOTE", "WHILE A SESSION IS BEING RECORDED: A NOTE AND A SCREENSHOT AT THIS MOMENT");
+        key_add(g, slash, 0, TRK_NOTE);
+        g->flags |= GF_GAP;
+        break;
+    case GKB_TAKE:
+        g_begin(g, GK_TEXT, "TAKE OVER A REPLAY", "IN A REPLAYED SESSION: PLAY P1 OR P2 YOURSELF, OR START THE TAKEOVER AGAIN");
+        key_add(g, slash, 0, TRK_TAKE1);
+        key_add(g, slash, 0, TRK_TAKE2);
+        key_add(g, slash, 0, TRK_TAKE_RESET);
+        break;
+    case GKB_PAUSE:
+        g_begin(g, GK_TEXT, "TRAINING MENU", "PLAYER 1'S START BUTTON, TAPPED IN THE FIGHT, OPENS THIS MENU");
+        key_add_start(g);
+        g->flags |= GF_GAP;
+        break;
+    default:
+        g_begin(g, GK_TEXT, "CONTROLS", "THE CONTROLS SCREEN: EVERY PLAYER'S KEYS AND BUTTONS, AND THE SYSTEM OPTIONS");
+        key_add(g, slash, 0, TRK_OPTIONS);
+        break;
+    }
+    g->flags |= GF_NOARROW;
+}
+
 /* the tab's row r (1 and up; row 0 is the tab line) as the page shows it; 0 when the tab has no such row */
 static int game_describe(int tab, int r, GROW* g) {
     char buf[32];
+    if (tab == GAME_TAB_MENU) {
+        static const char* const modes[] = { "DUMMY", "COMPUTER", "SECOND PLAYER" };
+        int cur, pend;
+        switch (r) {
+        case GMR_RESUME:
+            g_act(g, "RESUME", "CLOSES THE MENU AND GOES ON WITH THE FIGHT");
+            break;
+        case GMR_RESTART:
+            g_act(g, "RESTART", "THE FIGHT AGAIN FROM ITS START, WITH THE SAME TEAMS");
+            break;
+        case GMR_CHARSEL:
+            g_act(g, "CHARACTER CHANGE", "BACK TO THE CHARACTER SELECT, STILL IN TRAINING WITH ITS RULES");
+            break;
+        case GMR_DUMMY:
+            cur = nat_get(MVC2_TR_NF_DUMMY_MODE);
+            pend = game_dummy_pend < 0 ? cur : game_dummy_pend;
+            if (cur < 0 || cur > 2 || pend > 2) {
+                g_begin(g, GK_TEXT, "DUMMY CONTROL", "WHO PLAYS THE OTHER SIDE");
+                snprintf(g->val, sizeof g->val, "--");
+                g->flags |= GF_OFF | GF_NOARROW;
+                break;
+            }
+            g_enum(g, "DUMMY CONTROL", modes[pend], pend, 3,
+                   pend != cur ? "LK SWITCHES TO THIS: BACK AT THE CHARACTER SELECT"
+                               : (cur == 0 ? "WHO PLAYS THE OTHER SIDE. THE DUMMY'S BEHAVIOUR IS ON THE FIGHT TAB"
+                                           : "WHO PLAYS THE OTHER SIDE; LEFT AND RIGHT CHOOSE, LK SWITCHES"));
+            break;
+        case GMR_EXIT:
+            g_act(g, "EXIT TRAINING", "ASKS FIRST, THEN LEAVES TRAINING FOR THE MODE SELECT");
+            g->flags |= GF_GAP;
+            break;
+        default:
+            return 0;
+        }
+        return 1;
+    }
+    if (tab == GAME_TAB_KEYS) {
+        return r >= 1 && r <= GKB_COUNT && (game_keys_row(r - 1, g), 1);
+    }
     if (tab == GAME_TAB_DISPLAYS) {
         static const char* const keys[] = { "F12", "CTRL+2", "CTRL+3", "CTRL+4" };
         static const char* const descs[] = {
@@ -2136,8 +2447,6 @@ static int game_describe(int tab, int r, GROW* g) {
         } else if (a == DISP_ROW_DEFAULTS) {
             g_act(g, "SET TO DEFAULT", "PUTS EVERY DISPLAY BACK TO ITS DEFAULT");
             g->flags |= GF_GAP;
-        } else if (a == DISP_ROW_BACK) {
-            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
         } else {
             return 0;
         }
@@ -2145,17 +2454,59 @@ static int game_describe(int tab, int r, GROW* g) {
     }
     if (tab == GAME_TAB_FIGHT) {
         static const char* const gauges[] = { "NORMAL", "REFILL", "INFINITE" };
-        if (r == FIGHT_ROW_GAUGE) {
+        static const char* const damage[] = { "50%", "100%", "150%", "200%" };
+        static const char* const speeds[] = { "NORMAL 0", "TURBO 1", "TURBO 2" };
+        static const char* const stances[] = { "STAND", "CROUCH", "JUMP", "SUPER JUMP" };
+        static const char* const guards[] = { "OFF", "AFTER 1ST HIT", "ALWAYS" };
+        int v;
+        if (r == GFR_GAUGE) {
             g_enum(g, "GAUGE", gauges[training_fight_gauge()], training_fight_gauge(), 3,
                    "NORMAL: SPENT AS IN A MATCH. REFILL: FILLS BACK UP. INFINITE: NEVER DROPS");
-        } else if (r == FIGHT_ROW_LIMITLESS) {
+        } else if (r == GFR_LIMITLESS) {
             g_sw(g, "LIMITLESS C-TAGS", training_fight_limitless(),
                  "ON: NO LIMIT OF ONE COUNTER-TAG FOR EACH TEAM MEMBER");
-        } else if (r == FIGHT_ROW_DEFAULTS) {
-            g_act(g, "SET TO DEFAULT", "GAUGE NORMAL, LIMITLESS COUNTER-TAGS ON");
+        } else if (r == GFR_DELAY_HYPER) {
+            g_sw(g, "DELAY HYPER FREE", nat_get(MVC2_TR_NF_DELAY_HYPER) > 0,
+                 "ON: DELAYED HYPER COMBOS ARE FREE OF THEIR USUAL LIMIT");
             g->flags |= GF_GAP;
-        } else if (r == FIGHT_ROW_BACK) {
-            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
+        } else if (r == GFR_DAMAGE_DISP) {
+            g_sw(g, "DAMAGE DISPLAY", nat_get(MVC2_TR_NF_DAMAGE_DISP) > 0, "ON: THE DAMAGE AND THE COMBO ARE SHOWN");
+        } else if (r == GFR_MASH) {
+            v = nat_get(MVC2_TR_NF_MASH);
+            snprintf(buf, sizeof buf, "%d", v);
+            g_enum(g, "MASH LEVEL", buf, v < 0 ? 0 : v, 8, "HOW HARD THE COMPUTER MASHES BUTTONS, 0 TO 7");
+        } else if (r == GFR_DAMAGE_LEVEL) {
+            v = nat_get(MVC2_TR_NF_DAMAGE_LEVEL);
+            g_enum(g, "DAMAGE LEVEL", damage[v < 0 || v > 3 ? 1 : v], v < 0 || v > 3 ? 1 : v, 4,
+                   "HOW MUCH DAMAGE HITS DO, AGAINST THE NORMAL AMOUNT");
+        } else if (r == GFR_SPEED) {
+            v = nat_get(MVC2_TR_NF_GAME_SPEED);
+            g_enum(g, "GAME SPEED", speeds[v < 0 || v > 2 ? 1 : v], v < 0 || v > 2 ? 1 : v, 3,
+                   "THE GAME'S SPEED, AS THE CHARACTER SELECT'S");
+        } else if (r >= GFR_STANCE && r <= GFR_CHANGE) {
+            int mode = nat_get(MVC2_TR_NF_DUMMY_MODE);
+            if (r == GFR_STANCE) {
+                v = nat_get(MVC2_TR_NF_STANCE);
+                g_enum(g, "DUMMY STANCE", stances[v < 0 || v > 3 ? 0 : v], v < 0 || v > 3 ? 0 : v, 4,
+                       "WHAT THE DUMMY DOES ON ITS OWN: STANDS, CROUCHES, JUMPS");
+                g->flags |= GF_GAP;
+            } else if (r == GFR_GUARD) {
+                v = nat_get(MVC2_TR_NF_GUARD);
+                g_enum(g, "DUMMY GUARD", guards[v < 0 || v > 2 ? 0 : v], v < 0 || v > 2 ? 0 : v, 3,
+                       "WHEN THE DUMMY BLOCKS: NEVER, AFTER THE FIRST HIT, OR ALWAYS");
+            } else if (r == GFR_AIR_RECOVER) {
+                g_sw(g, "AIR RECOVERY", nat_get(MVC2_TR_NF_AIR_RECOVER) > 0, "ON: THE DUMMY RECOVERS IN THE AIR BY ITSELF");
+            } else {
+                g_sw(g, "DUMMY CHANGE", nat_get(MVC2_TR_NF_DUMMY_CHANGE) > 0,
+                     "ON: THE DUMMY CHANGES PARTNER WHEN ITS VITAL IS LOW");
+            }
+            if (mode != 0) {
+                g->flags |= GF_OFF;
+                snprintf(g->desc, sizeof g->desc, "ONLY WHEN THE OTHER SIDE IS THE DUMMY (MENU TAB: DUMMY CONTROL)");
+            }
+        } else if (r == GFR_DEFAULTS) {
+            g_act(g, "SET TO DEFAULT", "THE RULES AND THE DUMMY'S BEHAVIOUR BACK TO THEIR START");
+            g->flags |= GF_GAP;
         } else {
             return 0;
         }
@@ -2171,8 +2522,6 @@ static int game_describe(int tab, int r, GROW* g) {
         } else if (r == DUMMY_A_DEFAULTS) {
             g_act(g, "SET TO DEFAULT", "TURNS THE WHOLE SCRIPTED DUMMY OFF");
             g->flags |= GF_GAP;
-        } else if (r == DUMMY_A_BACK) {
-            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
         } else {
             return 0;
         }
@@ -2240,21 +2589,21 @@ static int game_describe(int tab, int r, GROW* g) {
             snprintf(g->val, sizeof g->val, "RECORDINGS/SLOT_%d.MVC2D", slot + 1);
             g->flags |= (r == DUMMY_B_EXPORT ? GF_GAP : 0) | GF_NOARROW;
             break;
-        case DUMMY_B_BACK:
-            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
-            g->flags |= GF_GAP;
-            break;
         default:
             return 0;
         }
         return 1;
     }
     if (tab == GAME_TAB_DUMMY0 + DUMMY_SUB_CHARS) {
-        if (r == DUMMY_C_SIDE) {
+        if (r == DUMMY_C_SIDE && cs_count() == 0) {
+            g_begin(g, GK_TEXT, "NO STATES", "NO CHARACTER ON EITHER TEAM HAS A STATE TO SET");
+            snprintf(g->val, sizeof g->val, "NO CHARACTER ON EITHER TEAM HAS ONE");
+            g->flags |= GF_OFF | GF_NOARROW;
+        } else if (r == DUMMY_C_SIDE) {
             g_enum(g, "TARGET SIDE", dummy_char_side == 0 ? "P1" : "P2", dummy_char_side, 2,
                    "WHOSE POINT CHARACTER THE ROWS BELOW CHANGE");
-        } else if (r >= DUMMY_C_CS0 && r < DUMMY_C_BACK) {
-            int kind = r - DUMMY_C_CS0 + 1, a = 0, b = 0, cur, count;
+        } else if (r >= DUMMY_C_CS0 && r < dummy_c_back()) {
+            int kind = cs_kind_at(r - DUMMY_C_CS0), a = 0, b = 0, cur, count;
             if (!training_dummy_query_char_state(dummy_char_side, kind, &a, &b)) {
                 g_begin(g, GK_TEXT, dummy_cs_labels[kind - 1], "THE POINT CHARACTER ON THIS SIDE HAS NO SUCH STATE");
                 snprintf(g->val, sizeof g->val, "--");
@@ -2265,9 +2614,6 @@ static int game_describe(int tab, int r, GROW* g) {
                        "THE STATE OF THIS CHARACTER, SET NOW");
             }
             g->flags |= r == DUMMY_C_CS0 ? GF_GAP : 0;
-        } else if (r == DUMMY_C_BACK) {
-            g_act(g, "BACK", "RETURNS TO THE TRAINING MENU");
-            g->flags |= GF_GAP;
         } else {
             return 0;
         }
@@ -2281,11 +2627,13 @@ static const struct {
     const char *label, *sub;
     int dummy;
 } game_tab_info[GAME_TABS] = {
+    [GAME_TAB_MENU] = { "MENU", "THE FIGHT IS PAUSED. HK RESUMES IT", 0 },
     [GAME_TAB_DISPLAYS] = { "DISPLAYS", "WORK IN TRAINING MODE AND REPLAYS", 0 },
-    [GAME_TAB_FIGHT] = { "FIGHT", "RULES OF THE TRAINING FIGHT, FOR BOTH TEAMS", 0 },
+    [GAME_TAB_FIGHT] = { "FIGHT", "RULES OF THE TRAINING FIGHT, AND HOW THE DUMMY BEHAVES", 0 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_SCRIPTED] = { "SCRIPTED", "WHAT THE DUMMY DOES BY ITSELF IN A TRAINING FIGHT", 1 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_RECORDINGS] = { "RECORDINGS", "EIGHT SLOTS OF RECORDED DUMMY INPUTS", 1 },
     [GAME_TAB_DUMMY0 + DUMMY_SUB_CHARS] = { "CHARACTERS", "STATES OF THE POINT CHARACTER, SET WHILE THE FIGHT IS PAUSED", 1 },
+    [GAME_TAB_KEYS] = { "KEYBINDS", "THE TRAINING KEYS AS THEY ARE NOW, PRESSED IN THE FIGHT", 0 },
 };
 
 /* the tab strip, with focus while the page's cursor is on its tab line */
@@ -2302,7 +2650,7 @@ static void draw_game_tabs(int tab, int focus) {
     keycap(PX0 + PW - 8 - capw, TAB_Y + 4, "", KC_RIGHT, focus, 1);
 #endif
     for (i = 0; i < GAME_TABS; i++) {
-        widths[i] = gwidth(game_tab_info[i].label, 1, SP) + 14;
+        widths[i] = gwidth(game_tab_info[i].label, 1, SP) + 12;
         total += widths[i];
         gaps += i > 0 ? (game_tab_info[i].dummy && game_tab_info[i - 1].dummy ? 4 : 6) : 0;
     }
@@ -2342,7 +2690,9 @@ static uint32_t row_ink(int sel, int off) {
 }
 
 static void draw_game_row(const GROW* g, int y, int h, int sel) {
-    int off = (g->flags & GF_OFF) != 0, ty = y + (h - 14) / 2, sy = y + (h - 7) / 2, i;
+    int sc = h < 18 ? 1 : 2;        /* a crowded tab (many rows in little height) draws its text small */
+    int sp = sc == 1 ? 1 : 0;
+    int off = (g->flags & GF_OFF) != 0, ty = y + (h - 7 * sc) / 2, sy = y + (h - 7) / 2, i;
     uint32_t ink = row_ink(sel, off), lit = sel ? GC_ACC : GC_TEXT;
     int lx = LABX + ((g->flags & GF_CHILD) ? 16 : 0), ext_r = EXTR;
 
@@ -2357,7 +2707,7 @@ static void draw_game_row(const GROW* g, int y, int h, int sel) {
         fillr(LABX + 3, y - 4, 1, h / 2 + 4, GC_CAP);
         fillr(LABX + 3, y + h / 2, 8, 1, GC_CAP);
     }
-    gtext(lx, ty, g->label, ink, 2, 0, ARLX, 1);
+    gtext(lx, ty, g->label, ink, sc, sp, ARLX, 1);
     if (g->kind != GK_ACT && !(g->flags & GF_NOARROW) && sel) {
         tri(ARLX, y + h / 2, -1, 5, 5, ink);
         tri(ARRX + 5, y + h / 2, 1, 5, 5, ink);
@@ -2372,12 +2722,12 @@ static void draw_game_row(const GROW* g, int y, int h, int sel) {
         int cy = y + (h - 12) / 2;
         rrect(VALX, cy, 26, 12, 6, C_ALL, g->cur ? lit : GC_FAINT, 0);
         rrect(VALX + (g->cur ? 16 : 2), cy + 2, 8, 8, 4, C_ALL, g->cur ? 0xFF10142Eu : 0xFFCFD5F5u, 0);
-        gtext(VALX + 36, ty, g->val, ink, 2, 0, VALX + VALW, 1);
+        gtext(VALX + 36, ty, g->val, ink, sc, sp, VALX + VALW, 1);
         break;
     }
     case GK_ENUM:
     case GK_NUM:
-        gtext(VALX, ty, g->val, ink, 2, 0, VALX + VALW, 1);
+        gtext(VALX, ty, g->val, ink, sc, sp, VALX + VALW, 1);
         if (g->kind == GK_ENUM && g->count > 1 && g->count <= GP_PIPS_MAX) {
             int pw = g->count * 10 - 4 <= EXTR - EXTL ? 6 : 5, gap = pw == 6 ? 4 : 3;
             int px = ext_r - (g->count * (pw + gap) - gap);
@@ -2421,7 +2771,7 @@ static void draw_game_page(int tab, int sel_row) {
         int kind;
         const char *cap, *label;
     } keys[] = { { KC_UPDOWN, "", "CHOOSE" }, { KC_LEFTRIGHT, "", "CHANGE" }, { KC_TEXT, "LK", "SELECT" },
-                 { KC_TEXT, "HK", "BACK" } };
+                 { KC_TEXT, "HK", "RESUME" } };
     GROW* selg = NULL;
     int n = menu_game_rows(tab) - 1, i, k, gaps = 0, pitch = ROW_H, y, fx, focus = sel_row <= 0;
     int desc_y = PY0 + PH - FOOT_H - DESC_H, foot_y = PY0 + PH - FOOT_H + (FOOT_H - 13) / 2;
@@ -2432,7 +2782,9 @@ static void draw_game_page(int tab, int sel_row) {
     rrect(PX0, PY0, PW, PH, 10, C_ALL, GC_PANEL, GC_EDGE);
     fillr(PX0 + 14, PY0 + 8, 8, 16, GC_ACC);
     gtext(PX0 + 32, PY0 + 9, "TRAINING OPTIONS", GC_TEXT, 2, 0, -1, 1);
-    gtext(PX0 + PW - 14 - gwidth("ALSO IN F1", 1, 1), PY0 + 13, "ALSO IN F1", GC_DIM, 1, 1, -1, 1);
+    if (tab == GAME_TAB_DISPLAYS || (tab >= GAME_TAB_DUMMY0 && tab < GAME_TAB_KEYS)) {
+        gtext(PX0 + PW - 14 - gwidth("ALSO IN F1", 1, 1), PY0 + 13, "ALSO IN F1", GC_DIM, 1, 1, -1, 1);
+    }
     draw_game_tabs(tab, focus);
     gtext(PX0 + 14, PY0 + HEAD_H + TABS_H + 6, game_tab_info[tab].sub, GC_DIM, 1, 1, PX0 + PW - 14, 1);
 
@@ -2456,7 +2808,7 @@ static void draw_game_page(int tab, int sel_row) {
     }
 
     /* the chosen row's line (an action's message while there is one), and the footer's keys */
-    desc = dummy_msg[0] != 0 ? dummy_msg : (selg != NULL ? selg->desc : "LEFT AND RIGHT CHANGE THE PAGE");
+    desc = dummy_msg[0] != 0 ? dummy_msg : (selg != NULL ? selg->desc : "LEFT AND RIGHT CHANGE THE TAB");
     fillr(PX0 + 14, desc_y, PW - 28, 1, GC_LINE);
     gtext(PX0 + 14, desc_y + 9, desc, dummy_msg[0] != 0 ? GC_ACC : GC_SOFT, 1, 1, PX0 + PW - 14, 1);
     rrect(PX0 + 1, PY0 + PH - FOOT_H, PW - 2, FOOT_H - 1, 9, C_BL | C_BR, 0x0FFFFFFFu, 0);
@@ -2473,19 +2825,6 @@ static void draw_game_page(int tab, int sel_row) {
 
 void menu_game_draw(uint32_t* argb, int w, int h) {
     if (argb == NULL || !menu_game_shown()) {
-        return;
-    }
-    if (game_tab == -1) {
-        static const char hint[] = "RIGHT: MORE TRAINING OPTIONS";
-        int tw = menu_text_width(hint, 1), x = (w - tw) / 2, y = h - 22, yy, xx;
-        for (yy = y - 3; yy < y + 10 && yy < h; yy++) {
-            for (xx = x - 6; xx < x + tw + 6 && xx < w; xx++) {
-                if (yy >= 0 && xx >= 0) {
-                    argb[yy * w + xx] = 0xC0000000u;
-                }
-            }
-        }
-        menu_text(argb, w, h, x, y, hint, YELLOW, 1);
         return;
     }
     dst = argb, dst_w = w, dst_h = h;

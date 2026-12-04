@@ -37,8 +37,8 @@ Escape goes back; SAVE & EXIT keeps them for the next game.
 - F1: the controls screen (or Back with the right shoulder held). Enter sets a control from the next key
   or button, Delete puts it back, Escape closes. It also sets the renderer, the picture, the sprites, the HUD,
   `TRAINING DISPLAYS >`, and `TRAINING DUMMY >`. Its `SYSTEM >` page sets full screen, the sound's output and
-  mode, opens Netplay, and exits the game. In training, the game's own pause menu has these two pages too:
-  on its `TRAINING MENU` page press Right (see "Training Dummy" below).
+  mode, opens Netplay, and exits the game. In training, the game's own pause menu has these two pages too,
+  in `TRAINING MENU` (see "Training Dummy" below).
 - F3: frame times.
 - F9: switch between the arcade and the Dreamcast, in a build with `-DMVC2_ARCADE=ON` that found both versions' data.
 - F10: scaling (aspect, integer, stretch). F11 or Alt+Enter: full screen.
@@ -307,9 +307,15 @@ arcade build keeps its settings and book-keeping in `eeprom.bin` and `backup.bin
 
 In Dreamcast training mode (`--training` or Training from the game menu), `F1 -> TRAINING DUMMY >` has three
 sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row). The game's own pause menu has the same options: pause with
-Start, open `TRAINING MENU`, and press Right. Its tab strip (the top row) picks `DISPLAYS`, `FIGHT`,
-`SCRIPTED`, `RECORDINGS` or `CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
-and HK goes back. A change made there shows in F1 and the other way round. Recording and playback cannot start
+Start, and open `TRAINING MENU`. Its tab strip (the top row) picks `MENU`, `DISPLAYS`, `FIGHT`,
+`SCRIPTED`, `RECORDINGS`, `CHARACTERS` or `KEYBINDS` with Left/Right; Up/Down choose a row, Left/Right change it, LK
+selects and HK closes the menu and goes on with the fight. `MENU` has `RESUME`, `RESTART` (the fight again from its start),
+`CHARACTER CHANGE` (back to the character select, still in training), `DUMMY CONTROL` (who plays the other side;
+choosing another asks LK and goes back to the select) and `EXIT TRAINING` (asks first). `FIGHT` also has the game's own
+rules (delayed hypers, the damage display, the computer's mashing, the damage level, the game speed) and how the dummy
+behaves. `CHARACTERS` lists only the states of characters on either team. `KEYBINDS` shows the training keys
+(save and load state, record and replay, the displays and the rest) as they are now. A change made there shows in F1
+and the other way round. Recording and playback cannot start
 while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
 
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work

@@ -13,6 +13,7 @@
 #include "rd.h"
 #include "menu_sdl.h"
 #include "training.h"
+#include "training_keys.h"
 #include "training_play.h"
 #include "playback.h"
 #include "replay.h"
@@ -226,24 +227,24 @@ int training_displays_key(int scancode, int ctrl_held, int repeat) {
     if (repeat || netplay_session_active()) {
         return 0;
     }
-    if (scancode == SDL_SCANCODE_F12) {
+    if (scancode == TRK_DISP_BOXES_F) {
         training_displays_toggle(TD_BOXES);
         return 1;
     }
     if (ctrl_held) {
-        if (scancode == SDL_SCANCODE_1) {
+        if (scancode == TRK_DISP_BOXES) {
             training_displays_toggle(TD_BOXES);
             return 1;
         }
-        if (scancode == SDL_SCANCODE_2) {
+        if (scancode == TRK_DISP_METER) {
             training_displays_toggle(TD_METER);
             return 1;
         }
-        if (scancode == SDL_SCANCODE_3) {
+        if (scancode == TRK_DISP_INPUTS) {
             training_displays_toggle(TD_INPUTS);
             return 1;
         }
-        if (scancode == SDL_SCANCODE_4) {
+        if (scancode == TRK_DISP_READOUTS) {
             training_displays_toggle(TD_READOUTS);
             return 1;
         }
@@ -687,7 +688,6 @@ void training_displays_draw_hud(uint32_t* argb, int w, int h) {
         return;
     }
     draw_displays_hud(argb, w, h);
-    menu_game_draw(argb, w, h);         /* on the game's first page, the hint to it */
 }
 
 static void draw_displays_hud(uint32_t* argb, int w, int h) {

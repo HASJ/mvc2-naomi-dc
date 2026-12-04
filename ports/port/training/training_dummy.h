@@ -162,6 +162,7 @@ void training_dummy_apply_p2_input(HOST_INPUT* in);
 int  training_dummy_apply_char_state(int side, int kind, int a, int b);
 int  training_dummy_query_char_state(int side, int kind, int* out_a, int* out_b);
 const char* training_dummy_char_state_name(int kind);
+int  training_dummy_char_state_eligible(int kind);   /* 1 when a character with that state is on either team */
 
 /* Option inspection / mutation helpers for UI & CLI tests. */
 int         training_dummy_get_opt(TDummyOpt opt);

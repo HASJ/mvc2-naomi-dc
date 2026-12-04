@@ -18,6 +18,7 @@
 #include "rd.h"
 #include "menu_sdl.h"
 #include "training.h"
+#include "training_keys.h"
 #include "training_dummy.h"
 #include "training_play.h"
 #include "training_rec.h"
@@ -551,7 +552,7 @@ int training_movelist_key(int scancode, int ctrl_held, int repeat) {
     if (netplay_session_active()) {
         return 0;
     }
-    if (ctrl_held && (scancode == SDL_SCANCODE_5 || scancode == SDL_SCANCODE_M)) {
+    if (ctrl_held && (scancode == TRK_MOVELIST || scancode == TRK_MOVELIST_ALT)) {
         if (!ml_open && !ml_allowed()) {
             return 0;
         }

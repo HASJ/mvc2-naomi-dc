@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "training.h"
+#include "training_keys.h"
 #include "training_displays.h"
 #include "training_movelist.h"
 #include "training_dummy.h"
@@ -642,7 +643,7 @@ int training_key(int scancode, uint32_t p1_bits) {
         return TR_KEY_NONE;
     }
     switch (scancode) {
-    case SDL_SCANCODE_INSERT:
+    case TRK_SAVE:
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
         }
@@ -653,7 +654,7 @@ int training_key(int scancode, uint32_t p1_bits) {
         }
         set_toast("SAVE FAILED");
         return TR_KEY_DONE;
-    case SDL_SCANCODE_HOME: {
+    case TRK_LOAD: {
         int rc;
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
@@ -675,17 +676,17 @@ int training_key(int scancode, uint32_t p1_bits) {
         set_toast(msg);
         return TR_KEY_DONE;
     }
-    case SDL_SCANCODE_PAGEUP:
+    case TRK_SLOT_PREV:
         training_select_slot(-1);
         snprintf(msg, sizeof msg, "SLOT %d", tr_selected_slot + 1);
         set_toast(msg);
         return TR_KEY_DONE;
-    case SDL_SCANCODE_PAGEDOWN:
+    case TRK_SLOT_NEXT:
         training_select_slot(1);
         snprintf(msg, sizeof msg, "SLOT %d", tr_selected_slot + 1);
         set_toast(msg);
         return TR_KEY_DONE;
-    case SDL_SCANCODE_DELETE: {
+    case TRK_RESET: {
         int place;
         if (tr_state != MVC2_TRAINING_FIGHT) {
             return TR_KEY_NONE;
@@ -696,21 +697,21 @@ int training_key(int scancode, uint32_t p1_bits) {
         begin_reset(place, TR_HOLD_KEY, 0);
         return TR_KEY_DONE;
     }
-    case SDL_SCANCODE_F6:
+    case TRK_NOTE:
         return training_note_begin() ? TR_KEY_DONE : TR_KEY_NONE;
-    case SDL_SCANCODE_P:
+    case TRK_PAUSE:
         training_toggle_pause();
         return TR_KEY_DONE;
-    case SDL_SCANCODE_PERIOD:
+    case TRK_STEP:
         training_step();
         return TR_KEY_DONE;
-    case SDL_SCANCODE_MINUS:
+    case TRK_SLOWER:
         training_set_speed(training_speed() - 10);
         return TR_KEY_DONE;
-    case SDL_SCANCODE_EQUALS:
+    case TRK_FASTER:
         training_set_speed(training_speed() + 10);
         return TR_KEY_DONE;
-    case SDL_SCANCODE_0:
+    case TRK_SPEED_NORMAL:
         training_set_speed(100);
         return TR_KEY_DONE;
     default:
@@ -724,20 +725,20 @@ void training_inject_keys(unsigned display_tick) {
         int scancode;
         uint32_t bits;
     } map[] = {
-        { "save", SDL_SCANCODE_INSERT, 0u },
-        { "load", SDL_SCANCODE_HOME, 0u },
-        { "slotprev", SDL_SCANCODE_PAGEUP, 0u },
-        { "slotnext", SDL_SCANCODE_PAGEDOWN, 0u },
-        { "reset", SDL_SCANCODE_DELETE, 0u },
-        { "resetleft", SDL_SCANCODE_DELETE, JVS_LEFT },
-        { "resetright", SDL_SCANCODE_DELETE, JVS_RIGHT },
-        { "resetcenter", SDL_SCANCODE_DELETE, JVS_DOWN },
-        { "pause", SDL_SCANCODE_P, 0u },
-        { "step", SDL_SCANCODE_PERIOD, 0u },
-        { "slower", SDL_SCANCODE_MINUS, 0u },
-        { "faster", SDL_SCANCODE_EQUALS, 0u },
-        { "speed100", SDL_SCANCODE_0, 0u },
-        { "note", SDL_SCANCODE_F6, 0u },
+        { "save", TRK_SAVE, 0u },
+        { "load", TRK_LOAD, 0u },
+        { "slotprev", TRK_SLOT_PREV, 0u },
+        { "slotnext", TRK_SLOT_NEXT, 0u },
+        { "reset", TRK_RESET, 0u },
+        { "resetleft", TRK_RESET, JVS_LEFT },
+        { "resetright", TRK_RESET, JVS_RIGHT },
+        { "resetcenter", TRK_RESET, JVS_DOWN },
+        { "pause", TRK_PAUSE, 0u },
+        { "step", TRK_STEP, 0u },
+        { "slower", TRK_SLOWER, 0u },
+        { "faster", TRK_FASTER, 0u },
+        { "speed100", TRK_SPEED_NORMAL, 0u },
+        { "note", TRK_NOTE, 0u },
     };
     const char* p;
 
@@ -755,7 +756,7 @@ void training_inject_keys(unsigned display_tick) {
                 for (i = 0; i < sizeof map / sizeof map[0]; i++) {
                     if (strcmp(name, map[i].name) == 0) {
                         training_key(map[i].scancode, map[i].bits);
-                        if (map[i].scancode == SDL_SCANCODE_F6 && tr_note_active) {
+                        if (map[i].scancode == TRK_NOTE && tr_note_active) {
                             const char* text = getenv("MVC2_TRAINING_NOTE");
                             training_note_text(text != NULL ? text : "");
                             tr_note_commit_pending = 1;
