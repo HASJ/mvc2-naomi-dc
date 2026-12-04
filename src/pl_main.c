@@ -1832,7 +1832,10 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_w->sjump_flag = 0 ;
 		pl_w->hop_stop_cnt = 0 ;
-		pl_land_ef_set( pl_w ) ;
+		pl_w->spd.x = 0.0f ;	/* the ground dash ends */
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
 		pl_stop_stand_ret( pl_w ) ;
 	} else if( pos_kind == 1 ){
 		if( pl_w->pos.y <= pl_w->ground_y + DOT_Y( 16.0f ) ) pl_w->pos.y = pl_w->ground_y + DOT_Y( 128.0f ) ;

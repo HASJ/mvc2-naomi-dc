@@ -140,9 +140,11 @@ Items that belong to no version yet are under Unscheduled.
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
-  - [x] On activation, the game's colors are inverted and return to normal once the tagged partner is controllable
+  - [x] On activation, the whole game freezes for 10 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
+  - [x] The tagged partner comes in from the screen edge behind the point character and is controllable 20 frames after the freeze ends
+  - [x] The team cannot counter-tag again for 180 frames after the partner is controllable
   - [x] Characters can come from three positions:
-    - Ground (DownBack + Tag)
+    - Ground (DownBack + Tag): a dash in along the ground
     - Incoming height (Back + Tag)
     - Superjump height (UpBack + Tag)
 - [] Pushblock

@@ -8,13 +8,17 @@ extern void pl_work_move( void );
 extern void stage_frame( void );
 extern void pl_hit_work_set( void );
 extern void bg_move( void );
+extern void pl_counter_tag_frame( void );
 
 static Uint8 game_stop_ck( void );
 
 /****************************************************************/
 void all_work_move( void )
 {
-	vs_sys_work.game_stop = game_stop_ck() ;
+	Uint8 hyper_stop ;
+
+	vs_sys_work.game_stop = hyper_stop = game_stop_ck() ;
+	pl_counter_tag_frame() ;	/* the counter-tag freeze adds both sides' bits */
 	pl_work_move() ;
 	if( !vs_sys_work.game_stop ){
 		bright_set( 1.0f ) ;
@@ -25,7 +29,7 @@ void all_work_move( void )
 			Work_move( CHAIN_SHL_ST ) ;
 		}
 	} else {
-		bright_set( 0.5f ) ;
+		bright_set( hyper_stop ? 0.5f : 1.0f ) ;	/* the counter-tag freeze does not dim the screen */
 		if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) ){
 			Work_move( CHAIN_PLS_ST ) ;
 			Work_move( CHAIN_SHL_ST ) ;

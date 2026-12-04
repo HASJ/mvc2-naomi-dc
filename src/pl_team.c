@@ -21,9 +21,19 @@ static Uint8 counter_tag_pos_req[2] ;	/* 0 ground, 1 incoming height, 2 superjum
 static Uint8 counter_tag_used[6] ;	/* set on work_no once that member has counter-tagged in this match */
 static Uint8 counter_tag_out_pending[6] ;	/* set on outgoing point work_no until it leaves */
 static Uint8 counter_tag_in_pos[6] ;	/* entry height kind for act_change_counter_tag */
+static Uint8 counter_tag_freeze ;	/* frames of the whole-game freeze left after a counter-tag */
+static Uint8 counter_tag_frozen_now ;	/* set on the frames the freeze holds the game (screen colours inverted) */
+static Sint16 counter_tag_wait[2] ;	/* per side: frames until it may counter-tag again, counted on the frames the game runs */
+
+#define COUNTER_TAG_FREEZE	10	/* frames the game stands still, colours inverted */
+#define COUNTER_TAG_ENTRY	20	/* frames the partner dashes in after the freeze, before it has control */
+#define COUNTER_TAG_WAIT	180	/* frames after the partner has control before that side can counter-tag again */
 
 void pl_counter_tag_reset_all( void )
 {
+	counter_tag_freeze = 0 ;
+	counter_tag_frozen_now = 0 ;
+	counter_tag_wait[0] = counter_tag_wait[1] = 0 ;
 	memset( counter_tag_req, 0, sizeof( counter_tag_req ) ) ;
 	memset( counter_tag_pos_req, 0, sizeof( counter_tag_pos_req ) ) ;
 	memset( counter_tag_used, 0, sizeof( counter_tag_used ) ) ;
@@ -58,18 +68,36 @@ Uint8 pl_counter_tag_in_pos_get( const PLAYER_WORK *pl_w )
 	return counter_tag_in_pos[pl_w->work_no] ;
 }
 
+/* The colours are inverted exactly on the frames of the counter-tag freeze. */
 int pl_counter_tag_invert_ck( void )
 {
-	int i ;
+	return vs_sys_work.vs_st == VS_FIGHT && counter_tag_frozen_now ;
+}
 
-	if( vs_sys_work.vs_st != VS_FIGHT ) return 0 ;
-	for( i = 0 ; i < 6 ; i ++ ){
-		if( pl_work[i].be_flag && pl_work[i].routine_1 == PL_NORM
-		 && pl_work[i].act_st == N_CHANGE && pl_work[i].change_type == 12 ){
-			return 1 ;
-		}
+/* Nonzero while the side cannot counter-tag (the freeze, the entry and the 180 frames after it). */
+int pl_counter_tag_wait_ck( Uint8 pl_no )
+{
+	return pl_no < 2 && counter_tag_wait[pl_no] > 0 ;
+}
+
+/* Run first in every game frame, once vs_sys_work.game_stop holds the hyper combos' stop: stops the whole
+   game while the counter-tag freeze lasts, otherwise counts the sides' waits down. */
+void pl_counter_tag_frame( void )
+{
+	counter_tag_frozen_now = 0 ;
+	if( vs_sys_work.vs_st != VS_FIGHT ){
+		counter_tag_freeze = 0 ;
+		return ;
 	}
-	return 0 ;
+	if( vs_sys_work.game_stop ) return ;	/* a hyper combo's stop: neither the freeze nor the wait goes on */
+	if( counter_tag_freeze ){
+		counter_tag_freeze -- ;
+		counter_tag_frozen_now = 1 ;
+		vs_sys_work.game_stop |= 3 ;
+		return ;
+	}
+	if( counter_tag_wait[0] > 0 ) counter_tag_wait[0] -- ;
+	if( counter_tag_wait[1] > 0 ) counter_tag_wait[1] -- ;
 }
 
 void pl_assist_extra_set( Uint8 pl_no, Uint8 team_idx, Sint8 assist_type )
@@ -354,6 +382,9 @@ static void team_change_ck( void )
 		active_tag_req[0] = active_tag_req[1] = 0 ;
 		counter_tag_req[0] = counter_tag_req[1] = 0 ;
 		counter_tag_pos_req[0] = counter_tag_pos_req[1] = 0 ;
+		counter_tag_freeze = 0 ;
+		counter_tag_frozen_now = 0 ;
+		counter_tag_wait[0] = counter_tag_wait[1] = 0 ;
 		for( i = 0 ; i < 6 ; i ++ ){
 			active_tag_out_pending[i] = 0 ;
 			was_actively_tagged_out[i] = 0 ;
@@ -555,10 +586,12 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	Uint8 from_left ;
 
 	if( pl_w->team_no || pl_w->vital_new <= 0 || pl_w->ko_flag || pl_w->routine_1 != PL_DAMAGE ) return ;
-	if( nw->be_flag || nw->vital_new <= 0 || !pl_counter_tag_ok_ck( nw ) ) return ;
+	if( nw->be_flag || nw->vital_new <= 0 || !pl_counter_tag_ok_ck( nw ) || pl_counter_tag_wait_ck( pl_no ) ) return ;
 	if( !pl_gauge_pay( pl_w, 360 ) ) return ;
 
 	counter_tag_used[nw->work_no] = 1 ;
+	counter_tag_freeze = COUNTER_TAG_FREEZE ;
+	counter_tag_wait[pl_no] = COUNTER_TAG_ENTRY + COUNTER_TAG_WAIT ;
 	double_assist_pending[pl_no] &= (Uint8)~( 1 << idx ) ;
 	if( assist_saved_personal[nw->work_no] >= 0 ){
 		nw->pl_personal = assist_saved_personal[nw->work_no] ;
@@ -659,11 +692,12 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	nw->acc.x = 0.0f ;
 	nw->pos.z = pl_w->pos.z ;
 	if( pos_kind == 0 ){
-		nw->pos.y = nw->ground_y + DOT_Y( 24.0f ) ;
-		nw->acc.y = -DOT_Y( 0.5f ) ;
-		nw->spd.y = ( nw->ground_y - nw->pos.y ) / 15.0f - nw->acc.y * 14.0f / 2.0f ;
-		nw->pl_stance = STANCE_AIR ;
-		pl_char_set( nw, Char_Jump, 1 ) ;
+		/* a ground dash in from the edge */
+		nw->pos.y = nw->ground_y ;
+		nw->acc.y = 0.0f ;
+		nw->spd.y = 0.0f ;
+		nw->pl_stance = STANCE_STAND ;
+		pl_char_set( nw, Char_Dash, 0 ) ;
 	} else if( pos_kind == 1 ){
 		nw->pos.y = nw->ground_y + DOT_Y( 192.0f ) ;
 		nw->spd.y = -DOT_Y( 1.0f ) ;
@@ -678,7 +712,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 		nw->sjump_flag = 2 ;
 		pl_char_set( nw, Char_Jump, 7 ) ;
 	}
-	nw->timer0 = 15 ;
+	nw->timer0 = COUNTER_TAG_ENTRY ;
 	pl_color_set( nw, 1 ) ;
 	pl_voice_req( nw, 43 ) ;
 	pl_sw_set( nw ) ;
