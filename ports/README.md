@@ -411,10 +411,13 @@ cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`
 `p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
 
 The game's own training pause menu has the same training options. On its first page (`TRAINING MENU`), Right opens
-a page (`training_menu_5` in `src/pl_sw.c`, port only) with four tabs: `TRAINING DISPLAYS` (the four displays and
-the movelist) and `DUMMY: SCRIPTED`, `DUMMY: RECORDINGS`, `DUMMY: CHARACTERS` (page 3's sub-pages). Row 0 picks the
-tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT, BACK)
-and HK goes back to the first page. REC and PLAY start only in a live fight (`training_dummy_rec_start`,
+a page (`training_menu_5` in `src/pl_sw.c`, port only) with four tabs on a strip: `DISPLAYS` (the four displays and
+the movelist) and, grouped as `DUMMY`, `SCRIPTED`, `RECORDINGS`, `CHARACTERS` (page 3's sub-pages). Row 0 (the strip)
+picks the tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT,
+BACK) and HK goes back to the first page. The page is a glass panel over the dimmed fight: the chosen row sits on a
+tinted bar, its value shows as pips (one per choice), an ON/OFF switch or a bar (a wide number), a greyed row does
+nothing now, and the chosen row's one-line description is under the rows (`draw_game_page` in `port/sdl/menu_sdl.c`,
+whose head says how a row is described). REC and PLAY start only in a live fight (`training_dummy_rec_start`,
 `training_dummy_rec_play`), and the pause holds it: on this page they answer with a message, and `Ctrl+R` /
 `Ctrl+P` or F1 start them. The game keeps the tab and row and reads the pad; the host acts through the same
 row code as F1 and draws the page on the training HUD layer, through ABI 7's `menu_page` / `menu_page_set` in

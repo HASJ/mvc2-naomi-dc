@@ -1,0 +1,313 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Training options mockup</title>
+<style>
+  .wrap { max-width: 640px; margin: 0 auto; }
+  .fit { position: relative; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius); outline: none; }
+  .fit:focus-visible { box-shadow: 0 0 0 2px var(--ring); }
+
+  /* ---- the 640x480 game screen ---- */
+  .stage {
+    --acc: #ffc83a; --ink: #1a1200; --panel-a: .84;
+    position: absolute; left: 0; top: 0; width: 640px; height: 480px; transform-origin: 0 0;
+    background: linear-gradient(#31427c 0%, #5b4688 52%, #2a2140 53%, #100d1c 100%);
+    font: 700 15px/1 Consolas, "Cascadia Mono", "Courier New", monospace; letter-spacing: 2.2px;
+    color: #f2f4ff; text-transform: uppercase; user-select: none; cursor: default;
+  }
+  .hud { position: absolute; top: 2px; height: 6px; width: 250px; background: #e8d44a; border: 1px solid #fff; }
+  .hud.l { left: 22px; } .hud.r { right: 22px; }
+  .fig { position: absolute; bottom: 150px; width: 70px; height: 150px; border-radius: 30px 30px 8px 8px; background: #0c0a18; opacity: .8; }
+  .fig.l { left: 150px; } .fig.r { right: 150px; height: 170px; }
+  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+
+  .panel {
+    position: absolute; left: 40px; top: 12px; width: 560px; height: 456px; box-sizing: border-box;
+    display: flex; flex-direction: column;
+    background: rgba(10, 14, 40, var(--panel-a)); border: 1px solid rgba(140, 160, 255, .6); border-radius: 10px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 6px 0 rgba(0, 0, 0, .25);
+  }
+  .head { height: 32px; display: flex; align-items: center; padding: 0 14px; gap: 10px; flex: none; }
+  .head .mark { width: 8px; height: 16px; background: var(--acc); }
+  .head .title { font-size: 17px; }
+  .head .also { margin-left: auto; font-size: 10px; letter-spacing: 1px; color: #8d97c9; }
+
+  .tabs { height: 30px; display: flex; align-items: flex-end; padding: 0 8px; gap: 6px; flex: none; border-bottom: 1px solid rgba(140, 160, 255, .35); }
+  .cap {
+    display: inline-block; min-width: 12px; height: 13px; line-height: 13px; padding: 0 3px; text-align: center;
+    font-size: 10px; letter-spacing: .5px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 3px; color: #dfe4ff;
+  }
+  .tabs > .cap { margin-bottom: 6px; }
+  .grp { position: relative; display: flex; flex: 4 1 auto; gap: 4px; padding-top: 7px; border-top: 1px solid rgba(140, 160, 255, .35); }
+  .grp::before {
+    content: "DUMMY"; position: absolute; top: -5px; left: 8px; padding: 0 5px; font-size: 9px; letter-spacing: 1px;
+    color: #8d97c9; background: #0d1230;
+  }
+  .tab {
+    flex: 1 1 auto; padding: 0 5px; height: 22px; line-height: 22px; text-align: center; font-size: 11px; letter-spacing: 1px; color: #a7b0de;
+    border-radius: 5px 5px 0 0; background: rgba(255, 255, 255, .05); cursor: pointer;
+  }
+  .tab.solo { margin-top: 7px; }
+  .tab.on { color: var(--ink); background: var(--acc); }
+
+  .sub { height: 20px; line-height: 20px; padding: 0 14px; font-size: 10px; letter-spacing: 1px; color: #8d97c9; flex: none; }
+
+  .rows { flex: 1; padding: 0 4px; }
+  .row { height: 21px; display: flex; align-items: center; padding: 0 10px; border-radius: 4px; cursor: pointer; }
+  .row.gap { margin-top: 6px; position: relative; }
+  .row.gap::before { content: ""; position: absolute; left: 10px; right: 10px; top: -4px; height: 1px; background: rgba(140, 160, 255, .25); }
+  .lab { width: 212px; white-space: nowrap; box-sizing: border-box; }
+  .row.child .lab { padding-left: 16px; position: relative; }
+  .row.child .lab::before { content: ""; position: absolute; left: 3px; top: -4px; width: 7px; height: 11px; border-left: 1px solid currentColor; border-bottom: 1px solid currentColor; opacity: .55; }
+  .new { font-style: normal; font-size: 9px; letter-spacing: .5px; padding: 1px 3px; margin-left: 4px; border: 1px solid var(--acc); color: var(--acc); border-radius: 3px; vertical-align: 2px; }
+  .ar { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; visibility: hidden; flex: none; }
+  .ar.l { border-right: 7px solid currentColor; margin-right: 7px; }
+  .ar.r { border-left: 7px solid currentColor; margin-left: 7px; }
+  .val { width: 180px; white-space: nowrap; display: flex; align-items: center; }
+  .val.small, .ext { font-size: 10px; letter-spacing: .8px; color: #8d97c9; }
+  .ext { flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 4px; white-space: nowrap; }
+  .pip { width: 6px; height: 6px; background: rgba(255, 255, 255, .22); }
+  .pip.on { background: #f2f4ff; }
+  .bar { width: 104px; height: 6px; background: rgba(255, 255, 255, .22); position: relative; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #f2f4ff; }
+  .sw { width: 26px; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, .22); position: relative; margin-right: 10px; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 8px; height: 8px; border-radius: 4px; background: #cfd5f5; }
+  .sw.on { background: #f2f4ff; } .sw.on::after { left: 16px; background: #10142e; }
+  .slot { width: 18px; height: 14px; margin-right: 4px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .3); font-size: 9px; letter-spacing: 0; line-height: 12px; text-align: center; color: #8d97c9; }
+  .slot.full { background: rgba(255, 255, 255, .22); color: #f2f4ff; }
+  .slot.cur { border: 2px solid var(--acc); line-height: 10px; color: var(--acc); }
+  .row.off .lab, .row.off .val { color: #6d76a6; }
+
+  /* selected row: tinted bar */
+  .row.sel { background: color-mix(in srgb, var(--acc) 20%, transparent); box-shadow: inset 3px 0 0 var(--acc); color: var(--acc); }
+  .row.sel .ar { visibility: visible; }
+  .row.sel.noar .ar { visibility: hidden; }
+  .row.sel .pip.on, .row.sel .sw.on, .row.sel .bar i { background: var(--acc); }
+  .row.sel.off .lab, .row.sel.off .val { color: color-mix(in srgb, var(--acc) 60%, #6d76a6); }
+  /* selected row: solid bar */
+  .solid .row.sel { background: var(--acc); box-shadow: none; color: var(--ink); }
+  .solid .row.sel .pip, .solid .row.sel .bar { background: rgba(0, 0, 0, .25); }
+  .solid .row.sel .bar i { background: var(--ink); }
+  .solid .row.sel .pip.on, .solid .row.sel .sw.on { background: var(--ink); }
+  .solid .row.sel .sw { background: rgba(0, 0, 0, .25); }
+  .solid .row.sel .sw.on::after { background: var(--acc); }
+  .solid .row.sel .ext, .solid .row.sel .val.small { color: var(--ink); }
+  .solid .row.sel .cap { border-color: var(--ink); color: var(--ink); }
+  .solid .row.sel .new { border-color: var(--ink); color: var(--ink); }
+  .solid .row.sel.off .lab, .solid .row.sel.off .val { color: rgba(0, 0, 0, .55); }
+  .nopips .pip, .nopips .bar { display: none; }
+
+  .desc { height: 24px; line-height: 24px; margin: 0 14px; border-top: 1px solid rgba(140, 160, 255, .35); font-size: 10.5px; letter-spacing: 1px; color: #c3cbf2; white-space: nowrap; overflow: hidden; flex: none; }
+  .foot { height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 14px; font-size: 10px; letter-spacing: 1px; color: #a7b0de; background: rgba(255, 255, 255, .06); border-radius: 0 0 9px 9px; flex: none; }
+  .foot .sp { width: 10px; }
+
+  /* ---- the tuning strip under the screen (page chrome, theme colours) ---- */
+  .knobs { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; font: 13px/1.2 var(--font-sans); color: var(--foreground); }
+  .knob { display: flex; align-items: center; gap: 8px; }
+  .knob b { font-weight: 600; color: var(--muted-foreground); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .seg button { font: inherit; color: var(--foreground); background: transparent; border: 0; padding: 5px 10px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--secondary); font-weight: 600; }
+  .note { margin-top: 10px; font: 12px/1.4 var(--font-sans); color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="fit" id="fit" tabindex="0" aria-label="Mockup of the training options page">
+    <div class="stage" id="stage">
+      <div class="hud l"></div><div class="hud r"></div>
+      <div class="fig l"></div><div class="fig r"></div>
+      <div class="dim"></div>
+      <div class="panel" id="panel">
+        <div class="head"><span class="mark"></span><span class="title">Training options</span><span class="also">Also in F1</span></div>
+        <div class="tabs" id="tabs"></div>
+        <div class="sub" id="sub"></div>
+        <div class="rows" id="rows"></div>
+        <div class="desc" id="desc"></div>
+        <div class="foot">
+          <span class="cap">&#9650;&#9660;</span>Choose<span class="sp"></span>
+          <span class="cap">&#9664;&#9654;</span>Change<span class="sp"></span>
+          <span class="cap">LK</span>Select<span class="sp"></span>
+          <span class="cap">HK</span>Back<span class="sp"></span>
+          <span class="cap">A1</span><span class="cap">A2</span>Page
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="knobs" id="knobs">
+    <div class="knob"><b>Accent</b><span class="seg" data-k="acc">
+      <button data-v="amber" class="on">Amber</button><button data-v="cyan">Cyan</button><button data-v="green">Green</button></span></div>
+    <div class="knob"><b>Selected row</b><span class="seg" data-k="sel">
+      <button data-v="tint" class="on">Tinted bar</button><button data-v="solid">Solid bar</button></span></div>
+    <div class="knob"><b>Values</b><span class="seg" data-k="pips">
+      <button data-v="pips" class="on">Pips</button><button data-v="text">Text only</button></span></div>
+    <div class="knob"><b>Panel</b><span class="seg" data-k="panel">
+      <button data-v="glass" class="on">Glass</button><button data-v="solid">Opaque</button></span></div>
+  </div>
+  <div class="note">Click a tab or a row; click a selected row's arrows to change it. After a click the arrow keys and Q / E work too (Shift + arrow moves Delay by 10).</div>
+</div>
+
+<script>
+(function () {
+  var OFFA = ['OFF', 'A1', 'A2', 'RANDOM'];
+  var T = [
+    { label: 'Displays', sub: 'Work in training mode and replays', rows: [
+      { t: 'sw', n: 'Hitboxes', v: 1, k: 'F12', d: 'Hit, hurt and push boxes on both teams' },
+      { t: 'sw', n: 'Frame meter', v: 1, k: 'Ctrl+2', d: 'Startup, active and recovery of the last moves' },
+      { t: 'sw', n: 'Input display', v: 0, k: 'Ctrl+3', d: 'What each player pressed, newest first' },
+      { t: 'sw', n: 'Combat readouts', v: 0, k: 'Ctrl+4', d: 'Damage, combo and the mod\'s rule counters' },
+      { t: 'sw', n: 'Movelist', v: 0, k: 'Ctrl+M', d: 'The point character\'s moves' },
+      { t: 'act', n: 'Set to default', gap: 1, d: 'Puts every display back to its default' },
+      { t: 'act', n: 'Back', d: 'Returns to the training menu' } ] },
+    { label: 'Fight', sub: 'Rules of the training fight, for both teams', rows: [
+      { t: 'en', n: 'Gauge', nw: 1, v: 0, o: ['NORMAL', 'REFILL', 'INFINITE'], d: 'Normal: spent as in a match. Refill: fills back up. Infinite: never drops' },
+      { t: 'sw', n: 'Limitless c-tags', nw: 1, v: 1, d: 'On: no limit of one counter-tag for each team member' },
+      { t: 'act', n: 'Set to default', gap: 1, d: 'Gauge normal, limitless counter-tags on' },
+      { t: 'act', n: 'Back', d: 'Returns to the training menu' } ] },
+    { label: 'Scripted', sub: 'What the dummy does by itself in a training fight', rows: [
+      { t: 'en', n: 'Guard', v: 1, o: ['OFF', 'STAND', 'CROUCH', 'AUTO', 'AFTER HIT STAND', 'AFTER HIT CROUCH'], d: 'How the dummy blocks' },
+      { t: 'en', n: 'Pushblock', v: 0, o: ['OFF', 'INSTANT', 'LATE', 'RANDOM'], d: 'When the dummy pushes you away from a blocked hit' },
+      { t: 'en', n: 'Air tech', v: 2, o: ['OFF', 'FORWARD', 'BACK', 'RANDOM'], d: 'Which way the dummy recovers in the air' },
+      { t: 'en', n: 'Ground tech', v: 0, o: ['OFF', 'ROLL', 'RANDOM'], d: 'What the dummy does after a knockdown' },
+      { t: 'en', n: 'Incoming', v: 0, o: ['OFF', 'BLOCK', 'ROLL', 'ATTACK'], d: 'What the next character does as it comes in' },
+      { t: 'en', n: 'Var counter', v: 0, o: OFFA, d: 'The dummy counters out of guard with this partner' },
+      { t: 'en', n: 'Counter-tag', nw: 1, ct: 1, v: 1, o: ['OFF', 'GROUND', 'INCOMING', 'SUPERJUMP', 'RANDOM'], d: 'The dummy counter-tags out of your combo from here (costs it 250% gauge)' },
+      { t: 'en', n: 'Partner', nw: 1, dep: 1, v: 0, o: ['RANDOM', 'A1', 'A2'], d: 'Counter-tag: which partner comes in' },
+      { t: 'en', n: 'On hit', nw: 1, dep: 1, v: 2, o: ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH', 'RANDOM'], d: 'Counter-tag: the hit of your combo that sets it off' },
+      { t: 'num', n: 'Delay', nw: 1, dep: 1, v: 12, lo: 0, hi: 200, bar: 1, unit: ' frames', d: 'Counter-tag: frames the dummy waits after that hit, 0 to 200' },
+      { t: 'en', n: 'Assist call', v: 1, o: OFFA, d: 'Which assist the dummy calls' },
+      { t: 'en', n: 'Assist type', v: 0, o: ['DEFAULT', 'ALPHA', 'BETA', 'GAMMA'], d: 'The type that assist uses' },
+      { t: 'en', n: 'Assist trig', v: 1, o: ['ALWAYS', 'ON BLOCK', 'ON HIT', 'RANDOM'], d: 'When the dummy calls it' },
+      { t: 'act', n: 'Set to default', gap: 1, d: 'Turns the whole scripted dummy off' },
+      { t: 'act', n: 'Back', d: 'Returns to the training menu' } ] },
+    { label: 'Recordings', sub: 'Eight slots of recorded dummy inputs', rows: [
+      { t: 'slot', n: 'Active slot', v: 0, f: [214, 0, 96, 0, 0, 0, 0, 0], d: 'The slot that Record and Play use' },
+      { t: 'act', n: 'Record', off: 1, x: 'Ctrl+R', d: 'Starts only in a live fight: close the menu, then Ctrl+R' },
+      { t: 'act', n: 'Play', off: 1, x: 'Ctrl+P', d: 'Starts only in a live fight: close the menu, then Ctrl+P' },
+      { t: 'act', n: 'Clear slot', d: 'Empties the active slot' },
+      { t: 'en', n: 'Play mode', gap: 1, v: 1, o: ['ONCE', 'LOOP', 'RANDOM', 'WEIGHTED'], d: 'How playback goes through the slots' },
+      { t: 'en', n: 'Timing', v: 0, o: ['AS RECORDED', 'INSTANT'], d: 'Whether playback keeps the wait before the first input' },
+      { t: 'en', n: 'Trigger', v: 1, o: ['MANUAL', 'ON BLOCK', 'ON HIT', 'ON WAKEUP', 'ON TECH'], d: 'What starts the playback' },
+      { t: 'num', n: 'Slot weight', v: 1, lo: 1, hi: 9, d: 'How often Weighted mode picks the active slot' },
+      { t: 'act', n: 'Export (.mvc2d)', gap: 1, file: 1, d: 'Writes the active slot to a file' },
+      { t: 'act', n: 'Import (.mvc2d)', file: 1, d: 'Reads the active slot from that file' },
+      { t: 'act', n: 'Back', gap: 1, d: 'Returns to the training menu' } ] },
+    { label: 'Characters', sub: 'States of the point character, set while the fight is paused', rows: [
+      { t: 'en', n: 'Target side', v: 0, o: ['P1', 'P2'], d: 'Whose point character the rows below change' },
+      { t: 'en', n: 'Ruby buff', gap: 1, v: 1, o: ['OFF', 'ATK UP', 'DEF UP', 'SPD UP', 'ARMOR'], d: 'The buff that is active on this character' },
+      { t: 'na', n: 'Sentinel unfly' }, { t: 'na', n: 'Rogue buff' }, { t: 'na', n: 'Strider Ouroboros' },
+      { t: 'na', n: 'Wolverine charge' }, { t: 'na', n: 'Juggernaut powerup' }, { t: 'na', n: 'S.Samurai install' },
+      { t: 'na', n: 'Zangief mech' }, { t: 'na', n: 'Colossus armor' }, { t: 'na', n: 'Spiral install' },
+      { t: 'na', n: 'Morrigan mirror' },
+      { t: 'act', n: 'Back', gap: 1, d: 'Returns to the training menu' } ] }
+  ];
+  var ACC = { amber: ['#ffc83a', '#1a1200'], cyan: ['#55e0ff', '#00161c'], green: ['#8fe85a', '#0a1a00'] };
+  var tab = 2, sel = [0, 0, 6, 0, 1], SOLO = 2, REC = 3;
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), fit = $('fit'), panel = $('panel');
+
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (txt != null) { e.textContent = txt; }
+    return e;
+  }
+  function change(r, dir, big) {
+    if (r.t === 'sw') { r.v = r.v ? 0 : 1; }
+    else if (r.t === 'en') { r.v = (r.v + dir + r.o.length) % r.o.length; }
+    else if (r.t === 'slot') { r.v = (r.v + dir + 8) % 8; }
+    else if (r.t === 'num') { r.v = Math.max(r.lo, Math.min(r.hi, r.v + dir * (big ? 10 : 1))); }
+  }
+  function draw() {
+    var tabs = $('tabs'), rows = $('rows'), cur = T[tab], grp = el('div', 'grp');
+    tabs.innerHTML = ''; rows.innerHTML = '';
+    tabs.appendChild(el('span', 'cap', 'A1'));
+    T.forEach(function (t, i) {
+      var b = el('div', 'tab' + (i < SOLO ? ' solo' : '') + (i === tab ? ' on' : ''), t.label);
+      b.onclick = function () { tab = i; draw(); };
+      (i < SOLO ? tabs : grp).appendChild(b);
+    });
+    tabs.appendChild(grp);
+    tabs.appendChild(el('span', 'cap', 'A2'));
+    $('sub').textContent = cur.sub;
+
+    var ct = cur.rows.filter(function (x) { return x.ct; })[0];
+    cur.rows.forEach(function (r, i) {
+      var on = i === sel[tab], na = r.t === 'na', dead = r.dep && ct && ct.v === 0;
+      var row = el('div', 'row' + (on ? ' sel' : '') + (r.gap ? ' gap' : '') + (na || r.off || dead ? ' off' : '') +
+                          (r.t === 'act' || na ? ' noar' : '') + (r.dep ? ' child' : ''));
+      var lab = el('span', 'lab', r.n), l = el('span', 'ar l'), val = el('span', 'val'), rr = el('span', 'ar r'), ext = el('span', 'ext');
+      if (r.nw) { lab.appendChild(el('i', 'new', 'NEW')); }
+      if (r.t === 'sw') {
+        val.appendChild(el('span', 'sw' + (r.v ? ' on' : '')));
+        val.appendChild(document.createTextNode(r.v ? 'ON' : 'OFF'));
+        if (r.k) { ext.appendChild(el('span', 'cap', r.k)); }
+      } else if (r.t === 'en') {
+        val.textContent = r.o[r.v];
+        r.o.forEach(function (_, k) { ext.appendChild(el('span', 'pip' + (k === r.v ? ' on' : ''))); });
+      } else if (r.t === 'num') {
+        val.textContent = r.v + (r.unit || '');
+        if (r.bar) {
+          var bar = el('span', 'bar'), fill = el('i');
+          fill.style.width = (100 * (r.v - r.lo) / (r.hi - r.lo)) + '%';
+          bar.appendChild(fill); ext.appendChild(bar);
+        }
+      } else if (r.t === 'slot') {
+        r.f.forEach(function (f, k) {
+          val.appendChild(el('span', 'slot' + (f ? ' full' : '') + (k === r.v ? ' cur' : ''), String(k + 1)));
+        });
+        ext.textContent = r.f[r.v] ? r.f[r.v] + ' frames' : 'Empty';
+      } else if (na) {
+        val.textContent = '--';
+      } else if (r.file) {
+        val.className = 'val small';
+        val.textContent = 'recordings/slot_' + (T[REC].rows[0].v + 1) + '.mvc2d';
+      } else if (r.x) {
+        val.className = 'val small';
+        val.textContent = 'Needs a live fight';
+        ext.appendChild(el('span', 'cap', r.x));
+      }
+      l.onclick = function (e) { if (on) { e.stopPropagation(); change(r, -1); draw(); } };
+      rr.onclick = function (e) { if (on) { e.stopPropagation(); change(r, 1); draw(); } };
+      row.onclick = function () { sel[tab] = i; draw(); };
+      row.appendChild(lab); row.appendChild(l); row.appendChild(val); row.appendChild(rr); row.appendChild(ext);
+      rows.appendChild(row);
+    });
+    var s = cur.rows[sel[tab]];
+    $('desc').textContent = s.t === 'na' ? 'The point character on this side has no such state' : (s.d || '');
+  }
+
+  fit.addEventListener('keydown', function (e) {
+    var n = T[tab].rows.length, k = e.key;
+    if (k === 'ArrowDown') { sel[tab] = (sel[tab] + 1) % n; }
+    else if (k === 'ArrowUp') { sel[tab] = (sel[tab] + n - 1) % n; }
+    else if (k === 'ArrowLeft') { change(T[tab].rows[sel[tab]], -1, e.shiftKey); }
+    else if (k === 'ArrowRight') { change(T[tab].rows[sel[tab]], 1, e.shiftKey); }
+    else if (k === 'q' || k === 'Q') { tab = (tab + T.length - 1) % T.length; }
+    else if (k === 'e' || k === 'E') { tab = (tab + 1) % T.length; }
+    else { return; }
+    e.preventDefault(); draw();
+  });
+
+  $('knobs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'), seg, k, v;
+    if (!b) { return; }
+    seg = b.parentNode; k = seg.getAttribute('data-k'); v = b.getAttribute('data-v');
+    Array.prototype.forEach.call(seg.children, function (c) { c.classList.toggle('on', c === b); });
+    if (k === 'acc') { stage.style.setProperty('--acc', ACC[v][0]); stage.style.setProperty('--ink', ACC[v][1]); }
+    if (k === 'sel') { panel.classList.toggle('solid', v === 'solid'); }
+    if (k === 'pips') { panel.classList.toggle('nopips', v === 'text'); }
+    if (k === 'panel') { stage.style.setProperty('--panel-a', v === 'solid' ? '.97' : '.84'); }
+  });
+
+  function scale() { stage.style.transform = 'scale(' + (fit.clientWidth / 640) + ')'; }
+  if (window.ResizeObserver) { new ResizeObserver(scale).observe(fit); }
+  window.addEventListener('resize', scale);
+  scale(); draw();
+})();
+</script>
+</body>
+</html>

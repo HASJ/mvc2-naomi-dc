@@ -100,8 +100,8 @@ arcade build keeps its settings and book-keeping in `eeprom.bin` and `backup.bin
 
 In Dreamcast training mode (`--training` or Training from the game menu), `F1 -> TRAINING DUMMY >` has three
 sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row). The game's own pause menu has the same options: pause with
-Start, open `TRAINING MENU`, and press Right. Its `PAGE` row picks `TRAINING DISPLAYS`, `DUMMY: SCRIPTED`,
-`DUMMY: RECORDINGS` or `DUMMY: CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
+Start, open `TRAINING MENU`, and press Right. Its tab strip (the top row) picks `DISPLAYS`, `SCRIPTED`,
+`RECORDINGS` or `CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
 and HK goes back. A change made there shows in F1 and the other way round. Recording and playback cannot start
 while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
 
