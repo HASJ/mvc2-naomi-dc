@@ -171,6 +171,8 @@ void rrx_unlink(RrxFx *fx, RrWork *w);
 void rrx_mark_lost_neighbours(RrxFx *fx, RrWork *w);
 void rrx_alive(const RrxFx *fx, RrxWorkVec *out);
 bool rrx_stopped(const RrMachine *m);
+/* The shot tail (rrx_shot_tail) is running: the move's end call has passed and the fighter is not stepped. */
+bool rrx_in_tail(const RrMachine *m);
 /* Sys->game_timer0 as a preview's shot code reads it (src/sys_task.c:239-243 counts it once each frame of the game):
  * 0 on the move's first frame, plus every frame the game has run since (the passes, the hyper freeze frames the run
  * keeps in freeze_ticks, and the tail). The preview's chosen version (user ruling, 2026-12-03), not the only one. */

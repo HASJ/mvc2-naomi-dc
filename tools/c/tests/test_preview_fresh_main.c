@@ -48,8 +48,9 @@ static const struct {
     {0x14,"Specials","Giant HP (uppercut)",33,8,22,{{52,0}},1},
     {0x14,"Specials","Giant Rush (K)",104,36,22,{{33,0},{41,8},{37,72}},3},
     {0x14,"Hypers","En'Ou (giant monkey)",300,9,22,{{54,0},{63,67},{67,285},{61,286}},4},
-    /* shl28_00.c: the shower's real master flag controls the Royal Flush transition. */
-    {0x28,"Hypers","Royal Flush",333,47,22,{{0,0},{1,147}},2},
+    /* shl28_00.c: the shower's real master flag controls the Royal Flush transition; t9_stay cuts the fighter's hold
+     * to cg_ctr 8 (src/shl28_00.c:926-928), so the move is the round-start x run's 215 (move_preview.c, anchor_shots). */
+    {0x28,"Hypers","Royal Flush",215,47,22,{{0,0},{1,147}},2},
 };
 
 static void test_inventory_context_guards(void)

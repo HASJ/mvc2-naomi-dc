@@ -1192,8 +1192,11 @@ static void ground_end(RrMachine *m, RrTailField *fs)
         all = 1;
         later_why = "pl_fall_ck needs pos.y equal to ground_y (src/pl_main.c:399,647, src/pl_act.c:966-971)";
     } else if (flt && next_act == A_STAND) {
-        all = 1;
-        later_why = "a hovering stand (float_flag, src/pl_main.c:385-397) is not modelled";
+        /* The hovering stand, entered at pos.y == ground_y (the test above): act_stand's set routine sets float_y to
+         * pos.y (src/pl_act.c:1319-1323), stand_bob moves pos.y by at most 6 dots from it (bob_tbl, src/pl_main.c:
+         * 347-351,452-462), below ground_y + 16 dots, so act_stand puts float_y back for pl_fall_ck, which then finds
+         * pos.y == ground_y and does not fall (src/pl_main.c:385-394, src/pl_act.c:966-971). The bob and the fall check
+         * change pos.y alone, none of these fields: they are the plain stand's. False if float_y were not ground_y. */
     } else if (next_act == A_STAND_UP && !d) {
         all = 1;
         later_why = "N_STAND_UP's animation (Char_Crouch 2) has no end within the tail in the character's data "

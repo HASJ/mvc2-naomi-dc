@@ -13,6 +13,7 @@
 #include "routine_run_bee.h"
 #include "routine_run_grav.h"
 #include "routine_run_float.h"
+#include "routine_run_effects.h"
 
 /* ---- statuses ---- */
 
@@ -660,14 +661,28 @@ static void rr_note_countdown(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
     VEC_PUSH(&m->countdowns, c);
 }
 
+/* A shot's code changes its fighter's animation in the game: shl2a_01.c:114 and shl38_02.c:258 write pl_w->cg_ctr,
+ * shl28_00.c:927 ew->master_w->cg_ctr, pls2d_00.c:389 calls pl_char_move( pl_w ) (the user's ruling of 2026-12-04:
+ * the preview does what the game does). The game runs the fighters first and the shot lists after
+ * (all_work_move, src/all_move.c:18-25: pl_work_move, then W_PLS, W_PLS_ST, W_SHL, W_SHL_ST), as the run steps the
+ * fighter before the shots, so the fighter's own pl_char_move meets the changed counter or pose on its next frame.
+ * After the move's end call the fighter is not stepped and the tail models its pose from the fighter's code alone
+ * (routine_run_tail.c): there such a shot is lost. m->shot_anim tells move_preview.c (anchor_shots) that this run
+ * followed a shot that changed the fighter's own result. */
+RrStatus rr_shot_anim_of_fighter(RrMachine *m, const RrWork *w, const char *what)
+{
+    if (!m->preview || w != m->fighter || !m->fx || !m->fx_ops || !m->fx_ops->in_effect(m)) return RS_OK;
+    if (rrx_in_tail(m))
+        return rr_unknown("a shot's %s of the fighter (after the end call: the tail models the fighter's pose from "
+                          "its own code, src/pl_act.c:47-109)", what);
+    m->shot_anim = true;
+    return RS_OK;
+}
+
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
-    /* A shot that cuts its fighter's animation counter (shl38_02.c:258 pl_w->cg_ctr = 2, shl2a_01.c:114 from Rnd())
-     * would move the end of the fighter's own timeline, which a preview reports from the fighter's code alone: the
-     * shot is lost at that write and the fighter keeps its counter. */
-    if (m->preview && w == m->fighter && !strcmp(name, "cg_ctr") && m->fx && m->fx_ops && m->fx_ops->in_effect(m))
-        return rr_unknown("a shot's write of the fighter's animation counter (cg_ctr), which the preview keeps to "
-                          "the fighter's code");
+    RrStatus st;
+    if (!strcmp(name, "cg_ctr") && (st = rr_shot_anim_of_fighter(m, w, "write of cg_ctr")) != RS_OK) return st;
     rr_note_countdown(m, w, name, v);
     if (w->ops && w->ops->set) return w->ops->set(m, w, name, v);
     if (m->preview_throw_target && w == m->preview_throw_target && m->preview_throw_released) {

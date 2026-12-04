@@ -223,6 +223,23 @@ static void anchor_shots(const FdPlDatCharData *data, const GenState *states, si
         /* The runner did not move the fighter: this run is the ordinary one. */
         out->shots_anchor_why = calc_sym(second.start_anchor == RR_ANCHOR_NO_FACING ? "no facing" :
                                          second.start_anchor == RR_ANCHOR_X_POISONED ? "x unknowable" : "x held");
+    } else if (second.shot_anim && !run->shot_anim &&
+               (second.total != run->total || !same_states(&second.states, &run->states) ||
+                !same_ticks(&second.ticks, &run->ticks) || !same_ticks(&second.freeze_ticks, &run->freeze_ticks))) {
+        /* The anchored run followed a shot that changes the fighter's own animation (RrRoutineRun.shot_anim,
+         * rr_shot_anim_of_fighter), which the ordinary run, not knowing where the fighter stands, lost: its fighter
+         * kept a counter the game's shot changes (Royal Flush's shower cuts the fighter's 127-frame hold to 8 at
+         * src/shl28_00.c:926-928). The round-start x is the preview's premise, so the whole preview is the anchored
+         * run's: the fighter, the shots and the tail. */
+        if (!move_preview_from_run(data, &second, opts->freeze, &tmp)) {
+            why = "anchored preview failed";
+        } else {
+            move_preview_free(out);
+            *out = tmp;
+            tmp = (MovePreview){0};
+            out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
+            out->shots_anchor_why = calc_sym("a shot sets the fighter's animation");
+        }
     } else if (second.total != run->total) {
         why = "total differs";
     } else if (!same_states(&second.states, &run->states)) {

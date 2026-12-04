@@ -212,6 +212,7 @@ typedef struct RrRoutineRun {
     RrHitRecVec shot_hits;
     RrMovedVec moved;
     RrStepperVec steppers;
+    bool shot_anim; /* preview: a shot changed the fighter's animation (RrMachine.shot_anim) */
     RrIntVec hit_reads;
     /* Preview-only omitted hyper freeze frames, in display order. Each tick is the owning flash's call number.
      * Insert after that call's regular tick. A stop window already present in ticks is not repeated here. */
@@ -413,6 +414,9 @@ CalcVal routine_run_work_get(const RrWork *w, CalcSym name);
 /* Work.engine_read and Work.set, through w->ops when the work has its own. */
 RrStatus routine_run_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out);
 RrStatus routine_run_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v);
+/* A preview's shot that writes the fighter's cg_ctr or calls pl_char_set, pl_char_set2 or pl_char_move on it (what):
+ * unknown after the end call, else noted in m->shot_anim. RS_OK for anything else. */
+RrStatus rr_shot_anim_of_fighter(RrMachine *m, const RrWork *w, const char *what);
 /* The base class's methods, for an ops table that calls super(). Added beyond Part 8's list. */
 RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out);
 void routine_run_work_base_set(RrWork *w, CalcSym name, CalcVal v);
@@ -615,6 +619,7 @@ struct RrMachine {
     RrRunTickVec ticks;
     RrRunTickVec freeze_ticks;
     RrStepperVec steppers; /* (tick, routine) of each pl_char_move of the fighter by its move's routines */
+    bool shot_anim;        /* a shot wrote the fighter's cg_ctr or set or stepped its animation (rr_shot_anim_of_fighter) */
     RrIntVec hit_reads;    /* the ticks on which a routine reads the fighter's hit_flag */
     bool has_guard;        /* guard: (hit tick, hit stop) of the guarded pass; has_guard false is None */
     int32_t guard_tick, guard_stop;

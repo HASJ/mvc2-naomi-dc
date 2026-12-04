@@ -1507,6 +1507,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
     for (size_t i = 0; i < m->spawns.n; i++) VEC_PUSH(&out->spawns, m->spawns.v[i]);
     for (size_t i = 0; i < m->trace.n; i++) VEC_PUSH(&out->trace, m->trace.v[i]);
     for (size_t i = 0; i < m->steppers.n; i++) VEC_PUSH(&out->steppers, m->steppers.v[i]);
+    out->shot_anim = m->shot_anim;
     for (size_t i = 0; i < m->hit_reads.n; i++) VEC_PUSH(&out->hit_reads, m->hit_reads.v[i]);
     for (size_t i = 0; i < m->freeze_ticks.n; i++) VEC_PUSH(&out->freeze_ticks, m->freeze_ticks.v[i]);
     for (size_t i = 0; i < m->countdowns.n; i++) VEC_PUSH(&out->countdowns, m->countdowns.v[i]);

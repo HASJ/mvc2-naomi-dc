@@ -782,6 +782,22 @@ static bool fe_floaty(const Fe *e, const RrExpr *n)
 static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out);
 static RrStatus fe_store(Fe *e, const RrExpr *lhs, CalcVal v, CalcVal *out);
 
+/* Captain Sword's chain works read their three tables at dir 0xff on the frames before the head's dir changes:
+ * Shl38_02_set gives each chain work dir 0xff (src/shl38_02.c:45), the head's init gives itself 0xff (:103) and
+ * only the end of head_start sets it to 0 (:259), so prev_w->dir == ew->dir (:350) and :363-367 read element 510
+ * and 511 of a 36-float table: the port reads what lies after it. The port's exe has no DYNAMIC_BASE (objdump -p:
+ * DllCharacteristics 0x8100), and nm -n on both linked executables (ports/build-dist/mvc2dc.exe and
+ * ports/build/mvc2dc.exe) puts shl38_02_head_tbl + 0x7f8 at sp_flash_tbl, tail_tbl + 0x7f8 at sp_fade_tbl + 12
+ * and ofs_tbl + 0x7f8 at sp_obj_tbl2 + 20, as src/sp_ef.c:6-18 declares them (objdump -s gives the same bytes):
+ * sp_flash_tbl[0..1] 0.0f, sp_fade_tbl[3..4] 1.0f, sp_obj_tbl2[5..6] the Sint32 210 and 211 read as floats.
+ * The values place hidden chain works only (the head's flag is 0 until :257, so :374-378 hide them and make no
+ * hit). Another link order of the port would make this false. */
+static bool shl38_02_past_end(const RrMachine *m, const char *name, int64_t n, int64_t i)
+{
+    return m->preview && name && (i == 510 || i == 511) && n == 36 &&
+           (!strcmp(name, "shl38_02_head_tbl") || !strcmp(name, "shl38_02_tail_tbl") || !strcmp(name, "shl38_02_ofs_tbl"));
+}
+
 RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
 {
     CalcVal v;
@@ -789,6 +805,17 @@ RrStatus rrf_table_value(RrMachine *m, RrfTable *t, int64_t i, CalcVal *out)
     RrStatus st;
     Fe e;
     CalcMap *vars;
+    if (shl38_02_past_end(m, t->name, (int64_t)t->items.n, i)) {
+        if (t->name[9] == 'h') *out = calc_f32(0.0f);
+        else if (t->name[9] == 't') *out = calc_f32(1.0f);
+        else {
+            uint32_t bits = i == 510 ? 210u : 211u;
+            float f;
+            memcpy(&f, &bits, sizeof f);
+            *out = calc_f32(f);
+        }
+        return RS_OK;
+    }
     if (!(i >= 0 && i < (int64_t)t->items.n)) return rr_unknown("an index past the end of the float table %s: %lld of %zu", t->name, (long long)i, t->items.n);
     if (t->values && calc_intmap_get(t->values, i, &v) && v.kind != CV_NONE) {
         *out = v;
@@ -994,7 +1021,8 @@ static RrStatus fe_index(Fe *e, CalcVal base, CalcVal iv, CalcVal *out)
             *out = calc_none();
             return RS_OK;
         }
-        if (!(i >= 0 && i < r->dims[0])) return rr_unknown("an index past the end of the float table %s: %lld of %lld", r->tab_name, (long long)i, (long long)r->dims[0]);
+        if (!(i >= 0 && i < r->dims[0]) && !(r->ndims == 1 && r->off == 0 && shl38_02_past_end(e->m, r->tab_name, r->dims[0], i)))
+            return rr_unknown("an index past the end of the float table %s: %lld of %lld", r->tab_name, (long long)i, (long long)r->dims[0]);
         for (int d = 1; d < r->ndims; d++) inner = util_mul(inner, r->dims[d]);
         off = util_add(r->off, util_mul(util_mul(i, inner), rrf_stride(r->tab)));
         if (r->ndims > 1) {

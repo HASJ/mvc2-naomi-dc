@@ -786,13 +786,6 @@ static void test_records_2d(const StRows *g)
     test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a write through a pointer the run does not hold");
     test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "a frame past the end of animation");
 }
-/* Captain Commando's Captain Sword: the first chain work reads shl38_02_head_tbl at dir 0xff, both its and the head's
- * dir from their init (src/shl38_02.c:45,103,350,363), past the table's 36 values. */
-static void test_stays_lost_38(const StRows *g)
-{
-    test_lost_names(g, "Hypers", "Captain Sword", "shl38_02",
-                    "an index past the end of the float table shl38_02_head_tbl: 510 of 36");
-}
 /* The round start (routine_run_round.c): the fighter's own state a first action of the round reads. PL35_LOCAL_W.shot_no
  * is 0 (src/pl_sub.c:408,433-436; src/shl35_04.c:1887), speed_up_flag is 0 (src/pl_sub.c:354, src/pl_main.c:285-288;
  * src/shl09_00.c:188) and PL13_LOCAL_W.mille_shot_flag is 0 (src/shl13_00.c:646,790). */
@@ -1994,6 +1987,55 @@ static void test_heath_viper_beam_17(const StRows *g)
     move_preview_free(&p);
 }
 
+/* Marsh: a shot's code that sets its fighter's own animation runs, as the game runs it after the fighter's own code
+ * (src/all_move.c:18-25: pl_work_move, then the shot lists; rr_shot_anim_of_fighter). The preview's total follows. */
+static void test_marsh_total(const StRows *g, const char *category, const char *label, int total)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(p.total, total);
+    CHECK_INT_EQ(p.shots_anchor, MOVE_PREVIEW_SHOTS_ANCHORED);
+    move_preview_free(&p);
+}
+/* Storm's Double Typhoon: shl2a_01_init cuts her hold to cg_ctr = (Rnd() & 3) + 1 (src/shl2a_01.c:114; the preview's
+ * fixed Rnd() gives 2), and the two whirlwinds and the four works they set are followed to their free. Measured
+ * sp_dtyphoon 73 1 1 13 is 86 frames, the preview's total; she stands hovering after it (src/pl_act.c:1319-1323). */
+static void test_marsh_typhoon_2a(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Double Typhoon", "shl2a_01", 6);
+    test_all_freed(g, "Assists", "Double Typhoon (H)", "shl2a_01", 6);
+    test_marsh_total(g, "Specials", "Double Typhoon", 86);
+    test_marsh_total(g, "Assists", "Double Typhoon (H)", 86);
+}
+/* Gambit's Royal Flush: shl28_00_t9_stay cuts royal_end's 127-frame hold to cg_ctr 8 (src/shl28_00.c:926-928,
+ * src/s_pl28.c:1672-1760). The run at the round-start x follows it, so the preview is that run's: 215 frames, 46 of
+ * them the flash; measured sp_royal 5 1 1 164 is 169. */
+static void test_marsh_royal_flush_28(const StRows *g)
+{
+    static const char *const gone[] = {"cg_ctr", NULL};
+    test_followed(g, "Hypers", "Royal Flush", "shl28_00", gone);
+    test_marsh_total(g, "Hypers", "Royal Flush", 215);
+}
+/* Shuma-Gorath's Chaos Dimension: pls2d_00_t5_move steps his animation with pl_char_move (src/pls2d_00.c:389), after
+ * his own chaos_move (src/s_pl2d.c:1610-1637). 74 frames, 46 of them the flash; measured sp_chaos 8 13 13 8 is 28. */
+static void test_marsh_chaos_2d(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Chaos Dimension", "pls2d_00", 1);
+    test_marsh_total(g, "Hypers", "Chaos Dimension", 74);
+}
+/* Captain Commando's Captain Sword: the head sets his cg_ctr (src/shl38_02.c:258); the first chain work reads its
+ * tables at dir 0xff (src/shl38_02.c:45,103,350,363), past their 36 values, into what the build links next
+ * (routine_run_float_eval.c, shl38_02_past_end). The head and its seven chain works are freed; 137 frames, 46 of them
+ * the flash; measured sp_sword 22 1 1 69 is 91. */
+static void test_marsh_sword_38(const StRows *g)
+{
+    test_all_freed(g, "Hypers", "Captain Sword", "shl38_02", 8);
+    test_marsh_total(g, "Hypers", "Captain Sword", 137);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2038,8 +2080,6 @@ void suite_shot_tracks(void)
     test_screen_06_14();
     test_floats_g4();
     if (rows_open(&p2, 0x2d)) test_records_2d(&p2);
-    rows_close(&p2);
-    if (rows_open(&p2, 0x38)) test_stays_lost_38(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_round_start_35(&p2);
     rows_close(&p2);
@@ -2342,5 +2382,13 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2d)) test_heath_mystic_smash_2d(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x17)) test_heath_viper_beam_17(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2a)) test_marsh_typhoon_2a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x28)) test_marsh_royal_flush_28(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2d)) test_marsh_chaos_2d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_marsh_sword_38(&p2);
     rows_close(&p2);
 }

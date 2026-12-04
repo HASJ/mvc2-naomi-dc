@@ -2103,6 +2103,11 @@ bool rrx_stopped(const RrMachine *m)
     return m->fx != NULL && m->fx->fx_stop;
 }
 
+bool rrx_in_tail(const RrMachine *m)
+{
+    return m->fx != NULL && m->fx->tail != NULL;
+}
+
 /* src/sys_task.c:239-243: the game counts game_timer0 on every frame, whatever is stopped (the hit stop and the hyper
  * flash included; System_Main skips the task only on Sys->task_stop, which only sys_mode.c:191 and sys_task.c:211
  * clear). A pass of the run is one frame (the hit stop's passes too), so the move's call t is frame t - 1. A flash
