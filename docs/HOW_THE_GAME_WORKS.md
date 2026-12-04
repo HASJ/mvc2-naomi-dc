@@ -1215,8 +1215,8 @@ the score attack go into the arcade's own game with their rules set, and come ba
   `training_work`: how the dummy guards, whether it recovers in the air or changes partner, the speed, and gauges
   that fill by themselves. They reach the fight through `Sys`, as `Sys->dummy_guard` and the rest. The menu's
   pages are `training_menu_0..4` in `src/pl_sw.c`. On the PC port a sixth, `training_menu_5` (under `HOST_PORT`,
-  `menu_disp` 6), opens with Right on the first page and shows the controls screen's training options (its pages 2
-  and 3: the displays and the dummy's three sub-pages) as four tabs. The game keeps the tab and row in
+  `menu_disp` 6), opens with Right on the first page and shows the controls screen's training options (its pages 2,
+  4 and 3: the displays, the fight rules and the dummy's three sub-pages) as five tabs. The game keeps the tab and row in
   `training_work.cursor2`/`cursor3` and reads the pad. The host reads them each frame through the training API's
   `menu_page` (`src/dc/training_api.c`), acts through the same row code as F1 (`menu_game_poll` in
   `ports/port/sdl/menu_sdl.c`), draws the page on the training HUD layer, and hands back the row counts and a

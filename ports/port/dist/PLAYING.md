@@ -100,15 +100,18 @@ arcade build keeps its settings and book-keeping in `eeprom.bin` and `backup.bin
 
 In Dreamcast training mode (`--training` or Training from the game menu), `F1 -> TRAINING DUMMY >` has three
 sub-pages (switch with `L1`/`R1` or the `SUBPAGE` row). The game's own pause menu has the same options: pause with
-Start, open `TRAINING MENU`, and press Right. Its tab strip (the top row) picks `DISPLAYS`, `SCRIPTED`,
-`RECORDINGS` or `CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
+Start, open `TRAINING MENU`, and press Right. Its tab strip (the top row) picks `DISPLAYS`, `FIGHT`,
+`SCRIPTED`, `RECORDINGS` or `CHARACTERS` with Left/Right; Up/Down choose a row, Left/Right change it, LK selects
 and HK goes back. A change made there shows in F1 and the other way round. Recording and playback cannot start
 while the game is paused: start them with `Ctrl+R` / `Ctrl+P`, or from F1.
 
 - **Scripted (`SCRIPTED (1/3)`):** drives Player 2 through real controller inputs so crossups and unblockables work
   authentically: `GUARD` (`OFF`, `STAND`, `CROUCH`, `AUTO`, `AFTER HIT STAND`, `AFTER HIT CROUCH`), `PUSHBLOCK`
   (`OFF`, `INSTANT`, `LATE`, `RANDOM`), `AIR TECH` (`OFF`, `FORWARD`, `BACK`, `RANDOM`), `GROUND TECH` (`OFF`, `ROLL`,
-  `RANDOM`), `INCOMING` (`OFF`, `BLOCK`, `ROLL`, `ATTACK`), `VAR COUNTER` (`OFF`, `A1`, `A2`, `RANDOM`), and `ASSIST
+  `RANDOM`), `INCOMING` (`OFF`, `BLOCK`, `ROLL`, `ATTACK`), `VAR COUNTER` (`OFF`, `A1`, `A2`, `RANDOM`), `COUNTER-TAG` (`OFF`, `GROUND`, `INCOMING`, `SUPERJUMP`,
+  `RANDOM`: the dummy counter-tags out of your combo with a down-back, back or up-back entry when it can pay the
+  250% gauge) with `PARTNER` (`RANDOM`, `A1`, `A2`), `ON HIT` (`1ST` to `10TH`, `RANDOM`) and `DELAY` (0 to 200
+  frames after that hit) under it, and `ASSIST
   CALL` / `ASSIST TYPE` / `ASSIST TRIG` (`A1`/`A2`/`RANDOM`, `DEFAULT`/`ALPHA`/`BETA`/`GAMMA`,
   `ALWAYS`/`ON BLOCK`/`ON HIT`/`RANDOM`).
 - **Recordings (`RECORDINGS (2/3)`):** 8 facing-normalized recording slots (`Ctrl+[` / `Ctrl+]`), single-controller

@@ -394,8 +394,12 @@ On the controls screen, Enter sets a control from the next key or button, Delete
 Escape closes; it also switches the renderer and the picture quality, opens `TRAINING DISPLAYS >` (where each of the
 four displays — `HITBOXES`, `FRAME METER`, `INPUT DISPLAY`, `COMBAT READOUTS` — can be toggled by keyboard or gamepad
 and persisted in `mvc2.cfg` as `tr_disp_boxes`, `tr_disp_meter`, `tr_disp_inputs`, `tr_disp_readouts`), opens
+`FIGHT >` (training rules for both teams: `GAUGE` `NORMAL`/`REFILL`/`INFINITE` and `LIMITLESS C-TAGS`, on by
+default, which lifts the one counter-tag per team member while the 250% cost stays; `training_gauge` and
+`training_limitless_ctags` in `mvc2.cfg`, handed to the game through ABI 8 `fight_rules`; the native `AUTO GAUGE`
+row reads ON for `REFILL` or `INFINITE`), opens
 `TRAINING DUMMY >` (Page 3 in `port/sdl/menu_sdl.c`, with three sub-pages switched by `L1`/`R1` or `SUBPAGE`: `SCRIPTED (1/3)` in `port/training/training_dummy.c/.h` for
-guard/pushblock/air & ground tech/incoming/variable counter/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
+guard/pushblock/air & ground tech/incoming/variable counter/counter-tag (`COUNTER-TAG` `OFF`/`GROUND`/`INCOMING`/`SUPERJUMP`/`RANDOM`, with `PARTNER`, `ON HIT` 1st to 10th or random and `DELAY` 0 to 200 frames under it)/assist calls persisted as `td_*`; `RECORDINGS (2/3)` in `port/training/training_dummy_rec.c/.h`
 for 8 facing-normalized slots, `ONCE`/`LOOP`/`RANDOM`/`WEIGHTED` playback, `AS RECORDED`/`INSTANT` timing,
 `MANUAL`/`ON BLOCK`/`ON HIT`/`ON WAKEUP`/`ON TECH` reversal triggers, per-slot weights `0..10` as `td_rec_*`, and
 `.mvc2d` export/import in `recordings/slot_1.mvc2d`..`slot_8.mvc2d`; and `CHARACTERS (3/3)` for the 11
@@ -411,8 +415,8 @@ cycles each of `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `select` through `none`, `lp`
 `p1 l1 action = up+a1`), and the settings, the scaling and the window's size.
 
 The game's own training pause menu has the same training options. On its first page (`TRAINING MENU`), Right opens
-a page (`training_menu_5` in `src/pl_sw.c`, port only) with four tabs on a strip: `DISPLAYS` (the four displays and
-the movelist) and, grouped as `DUMMY`, `SCRIPTED`, `RECORDINGS`, `CHARACTERS` (page 3's sub-pages). Row 0 (the strip)
+a page (`training_menu_5` in `src/pl_sw.c`, port only) with five tabs on a strip: `DISPLAYS` (the four displays and
+the movelist), `FIGHT` (the training rules) and, grouped as `DUMMY`, `SCRIPTED`, `RECORDINGS`, `CHARACTERS` (page 3's sub-pages). Row 0 (the strip)
 picks the tab with Left/Right; Up/Down choose a row, Left/Right change it, LK selects (REC, PLAY, CLEAR, EXPORT, IMPORT,
 BACK) and HK goes back to the first page. The page is a glass panel over the dimmed fight: the chosen row sits on a
 tinted bar, its value shows as pips (one per choice), an ON/OFF switch or a bar (a wide number), a greyed row does
