@@ -135,6 +135,16 @@ A shot can also read who the opponent is. Each eye of Shuma-Gorath's Hyper Mysti
 
 An air throw is shown for one pair of jumps too. Cyclops's Air Beam Throw (06) fires a beam whose screen check (`shl06_01_in_view`, `src/shl06_01.c:581`) reads the camera, and the camera's height at the catch follows from when in the two jumps he catches the opponent (`scr_y_normal`, `src/scr.c:461-467,873-890`). The preview shows the pair of jumps its throw scenario plays (`rr_ground_throw_start`, `tools/c/lib/routine_run_throw.c`).
 
+### Reads past the game's own data
+
+In a few shots the game's code reads past the end of one of its own tables. What it gets is whatever the build placed after the table, so the result belongs to the build, not to the move. The preview shows what the PC port's build reads (user ruling, 2026-12-04); another layout of the port's data would change it, and the comment on each rule in `tools/c/lib` names the object that follows and how it was checked.
+
+| Character | Move | Routine | Reads past | The preview reads |
+|---|---|---|---|---|
+| Iceman (09) | Ice Avalanche (LK, HK, the beta assist) | `shl09_02_trail_init`, `src/shl09_02.c:178,184` | `shl09_02_trail_ofs`: 17 trail pieces index a table for 16 (`:32`) | the first pair of `shl09_02_shard_ofs`, which follows it: the last piece is placed at -30, -10 |
+| Ruby Heart (13) | Flammeile | `ef_flammeile_move`, `src/shl13_00.c:2546` | `ef_flammeile_jmp`, a table of one, with `routine_1` 1 after the flame's animation ends (`:2565`) | the functions of `ef_mille_jmp`, which follows it; both flames last until she leaves the super |
+| Hayato (12) | Rasetsu Zan | `ef06_init`, `src/shl12_00.c:289` | `shl12_00_pos`: 8 parts index a table of 7 (`:273`) | the first word of `shl12_00_jmp`, an address inside the game's DLL, which as a number is close to 0: the eighth part is at the first part's height |
+
 ## Not shown yet
 
 Nothing at the moment: every shot that was listed here is now shown in its round-start version, in the tables above.
