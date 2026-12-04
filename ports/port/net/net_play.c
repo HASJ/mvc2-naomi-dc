@@ -44,7 +44,7 @@
 #include "game_id.h"
 
 #define INPUT_SIZE 4
-#define PROTO 12
+#define PROTO 13            /* 13: an input carries the dash and super jump buttons */
 #define LATE_MOST 512
 #define HELLO_FIELDS 35       /* then a tag (the room code's key's), and the joining side's public key */
 #define HELLO_BODY 75
@@ -69,7 +69,7 @@
 #define START_MOST 60000        /* ms: a session not started by then is over (the other side may unpack first), */
 #define SILENT_MOST 10000       /* and one that shows no frame for this long */
 #define PLAYER_BITS (JVS_START | JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | \
-                     JVS_B5 | JVS_B6)
+                     JVS_B5 | JVS_B6 | HOST_DASH | HOST_SJUMP)
 
 enum { OFF, HOST, JOIN, STRESS };
 enum { M_HELLO = 1, M_WELCOME, M_REFUSE, M_READY = 6, M_GO, M_DATA, M_FIND, M_HERE, M_PUNCH };
@@ -1311,10 +1311,12 @@ static int start_session(void) {
     return 1;
 }
 
+/* an input: the JVS bits in bytes 0 and 1 as net_pack_input packs them (the dash and super jump buttons in byte 0's
+   low bits, which the JVS leaves unused), then the coin and a zero */
 static void pack(unsigned char* b, uint32_t jvs, int coin) {
-    jvs &= PLAYER_BITS;
-    b[0] = (unsigned char)jvs;
-    b[1] = (unsigned char)(jvs >> 8);
+    uint16_t v = net_pack_input(jvs & PLAYER_BITS);
+    b[0] = (unsigned char)v;
+    b[1] = (unsigned char)(v >> 8);
     b[2] = (unsigned char)(coin != 0);
     b[3] = 0;
 }
@@ -1443,8 +1445,8 @@ int net_frame(HOST_INPUT* in, int test_run) {
             const unsigned char* p = e->data.adv.inputs;
             int again = e->data.adv.rolling_back || e->data.adv.running_ahead;
             unsigned f = (unsigned)e->data.adv.frame;
-            in->player[0] = (p[0] | (uint32_t)p[1] << 8) & PLAYER_BITS;
-            in->player[1] = (p[INPUT_SIZE] | (uint32_t)p[INPUT_SIZE + 1] << 8) & PLAYER_BITS;
+            in->player[0] = net_unpack_input((uint16_t)(p[0] | p[1] << 8)) & PLAYER_BITS;
+            in->player[1] = net_unpack_input((uint16_t)(p[INPUT_SIZE] | p[INPUT_SIZE + 1] << 8)) & PLAYER_BITS;
             in->coin = (p[2] | p[INPUT_SIZE + 2]) & 1;
             in->test = 0;
             if (test_desync > 0 && f >= (unsigned)test_desync && f < (unsigned)test_desync + 30) {

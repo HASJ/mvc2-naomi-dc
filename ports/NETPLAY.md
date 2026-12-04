@@ -47,7 +47,11 @@ On a LAN, `--join lan` finds the host by broadcast, with no code. A host can als
 | Checksum | every 16th frame | part of the state each frame, compared every 16th |
 
 The two sides agree on the lower of their settings: if either can't roll back, both play delay-based. They also
-need the same release and the same game data.
+need the same release, the same game data and the same protocol (`PROTO` in `net_play.c`, now 13).
+
+A player's input is 4 bytes in both modes: the JVS buttons as `net_pack_input` (`port/include/naomi_input.h`) packs
+them into 16 bits, low byte first, with the dash and super jump buttons in the low bits the JVS leaves unused (bit 0
+dash, bit 1 super jump); then the coin (0 or 1) and a zero.
 
 Both sides must run every frame the same way. So denormals are flushed to zero (as on the arcade's CPU), there are
 no fused multiply-adds, and the checksum treats pointers the same way on every machine.
