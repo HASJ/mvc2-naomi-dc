@@ -386,7 +386,8 @@ static Uint8 cancel_rule_flags( const PLAYER_WORK *pl_w )
 		if( r->act_kind == 1 ){
 			if( pl_w->act_st == N_SPECIAL && r->move_id == pl_w->pl_sp_type ) out |= r->flags ;
 		} else {
-			if( r->move_id == atck_no ) out |= r->flags ;
+			/* only while the normal is out: atck_no keeps its value after the move ends, until the next attack */
+			if( ( pl_w->act_st == N_NML_ATCK || pl_w->act_st == N_CMD_ATCK ) && r->move_id == atck_no ) out |= r->flags ;
 		}
 	}
 	return out ;
