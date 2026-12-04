@@ -25,4 +25,4 @@ RES	29	sp_punch:LP	OK	14	12	12	40	KD	-26
 RES	29	sp_punch:HP	OK	23	9	9	62	KD	-48	st_from_hit,contact_cut,keep_act,keep_rec
 RES	29	sp_press:LK	OK	11	24	24	46	KD	-18	
 RES	29	sp_press:HK	OK	15	31	31	59	KD	-25	far_whiff
-RES	29	sp_headcrush:*	OK	6	39	39	44	HKD	-46	st_from_hit,contact_cut,keep_act,keep_rec
+RES	29	sp_headcrush:*	OK	6	39	39	44	HKD	-46	st_from_hit,contact_cut,contact_move

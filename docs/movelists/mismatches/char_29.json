@@ -231,16 +231,17 @@
     },
     "measured": {
       "st": "6",
-      "act": "6",
-      "rec": "-",
+      "act": "39",
+      "rec": "44",
       "hit": "HKD",
       "blk": "-46"
     },
     "deltas": {
+      "act": 33,
       "hit": null,
       "blk": null
     },
-    "note": "st_from_hit,contact_cut,keep_act,keep_rec",
+    "note": "st_from_hit,contact_cut,contact_move",
     "code_timers": [
       "headcrush_init:839 timer1 {'LP': 0, 'HP': 0}",
       "headcrush_start:871 timer0 {'LP': 0, 'HP': 0}",

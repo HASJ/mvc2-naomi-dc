@@ -62,10 +62,6 @@ Hypers
 ------
   Move                 | Input  | St | Act | Rec | Hit | Blk | Src | Properties
   ---------------------+--------+----+-----+-----+-----+-----+-----+-----------
-  Juggernaut Headcrush | 236+PP | 6  | 6   | -   | HKD | -46 | [M] | Calc:Act
+  Juggernaut Headcrush | 236+PP | 6  | 39  | 44  | HKD | -46 | [M] |
 
 [M] = measured in game, [C] = computed from the character data, [-] = no frame data
-
-Notes
------
-  * Juggernaut Headcrush: recovery continues in a later state, so it is not listed

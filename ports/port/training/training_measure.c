@@ -1888,12 +1888,30 @@ static int tm_air_dummy_chain(const TM_JOB* job, TM_RESULT* res) {
     return 1;
 }
 
+/* The setup token `contact_move`: the move runs until it reaches P2 (Juggernaut's Headcrush charges until it has hit 3 to 7
+   times, src/s_pl29.c headcrush_rush; only a wall before the first hit or 80 ticks stop it sooner), so it touches P2 from every
+   gap and no pass whiffs it (contact_cut). The contact pass, from the job's own gap, is then the move as it is used: its own clock
+   (hitstop and a super freeze do not count) gives the startup, the active span from the first box to the last box (the charge's
+   travel and the finishing hit, so it holds for that gap and the fewest hits) and the recovery after the last box. The recovery is
+   taken only when the move's clock reads the same one in the first whiff pass, the widest-gap pass and the contact pass: the gap
+   changes the travel, never what follows the last box. Returns 0 (the generator keeps its computed active and recovery) when the
+   token is absent or the three disagree. */
+static int tm_contact_move(const TM_JOB* job, const TM_PASS* whiff, const TM_PASS* hit, int apart_rec) {
+    int rec;
+    if (!tm_setup_has(job->setup, "contact_move") || hit->move_first_box <= 0 || !hit->chain_ok || whiff->move_first_box <= 0 || apart_rec < 0) {
+        return 0;
+    }
+    rec = hit->move_frames - hit->move_last_box;
+    return rec > 0 && whiff->move_frames - whiff->move_last_box == rec && apart_rec == rec;
+}
+
 static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
     TM_PASS whiff, hit, blk;
     const TM_PASS* src;
     const char* tag;
     int do_block, chain, use_whiff, any_started, chain_whiffed = 0;
     int far_whiff = 0, far_clock = 0, contact_cut = 0, pass_timeout;
+    int apart_rec = -1; /* the widest-gap pass's recovery on the move's own clock (tm_contact_move), -1 when that pass was not run */
     int hyper = strcmp(job->sec, "HYPER") == 0;
     const TM_PASS* checked[3]; /* the passes whose range proof stands for this job (tm_range_fail) */
     int nchecked = 0;
@@ -1966,6 +1984,9 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
         TM_PASS apart;
         int same;
         tm_run_pass(job, TDUMMY_GUARD_OFF, TM_FAR_APART, &apart);
+        if (apart.move_first_box > 0) {
+            apart_rec = apart.move_frames - apart.move_last_box;
+        }
         /* The pass counts only if it played the move: its first attacking animation is the one of the 427 pass, the test
            tm_early_pass makes of its own extra pass. From the widest gap a motion command can come out as the plain normal of its
            button (Magneto's Disruptor read as the 3/3/3/9 of his 5LP); one way the game drops a motion there is lever_clear
@@ -2099,7 +2120,10 @@ static void tm_measure_job_passes(const TM_JOB* job, TM_RESULT* res) {
         if (src->rec == 0) {
             strncat(res->note, ",keep_rec", sizeof res->note - strlen(res->note) - 1);
         }
-        if (contact_cut) {
+        if (contact_cut && tm_contact_move(job, &whiff, &hit, apart_rec)) {
+            /* a move that runs until it reaches P2 has no whiff to time: the contact pass's own clock is the move (tm_contact_move) */
+            strncat(res->note, ",contact_cut,contact_move", sizeof res->note - strlen(res->note) - 1);
+        } else if (contact_cut) {
             /* the move's body touched P2 from the widest gap too: the contact's hitstop cut the active frames, and the recovery may be a hit
                branch's, so neither is the whiffed move's (the generator keeps its computed values) */
             strncat(res->note, ",contact_cut", sizeof res->note - strlen(res->note) - 1);

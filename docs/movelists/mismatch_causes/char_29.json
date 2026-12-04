@@ -4,6 +4,11 @@
   "source": "ports/port/training/training_measure.c:979-980,1438-1439,592-628; PL29_DAT.BIN animation 8:1 rows t6 (box 37, 8 ticks) and t14 (box 38)",
   "kind": "situational"
  },
+ "29:sp_headcrush:*": {
+  "cause": "The model's 6 active frames are not the whole charge. The charge runs until it has hit three times (up to seven with presses), a wall stops it before the first hit, or 80 ticks pass, then the finishing hit plays; it reaches P2 from every gap, so the harness reads the contact pass on the move's own clock (setup token contact_move): first box at 6, last box at 44 from the close gap with no extra presses (39 active), and 44 frames after the last box, the same from all three gaps. The active span grows with the gap and with each extra hit.",
+  "source": "src/s_pl29.c:837,881,885-938; ports/port/training/training_measure.c:1891-1906",
+  "kind": "situational"
+ },
  "29:sp_punch:HP": {
   "cause": "The model puts the block on the first boxed tick of animation 21:10. In the close pass the box appears at trace tick 41 and the block starts at tick 46. The five later ticks reduce Juggernaut's remaining move time by five, giving -48 instead of -53.",
   "source": "src/s_pl29.c:1040-1075; src/hit.c:230; tools/move_editor/frame_data.py:1154-1171; .superpowers/sdd/2026-11-24-movelist-mismatch-fixes/traces-9d/trace-29.txt:2187,2207,2291,2339",

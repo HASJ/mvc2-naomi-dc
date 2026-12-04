@@ -1,6 +1,6 @@
 # Mismatch triage
 
-316 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.
+317 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
@@ -12,18 +12,18 @@
 | proj-spawn | 15 | 9 | 6 |
 | proj-hyper | 29 | 21 | 8 |
 | proj-special | 33 | 21 | 12 |
-| open-hyper | 6 | 6 | 0 |
+| open-hyper | 7 | 7 | 0 |
 | open-special | 56 | 56 | 0 |
 | startup | 6 | 6 | 0 |
 | recovery | 23 | 23 | 0 |
 | mixed | 14 | 12 | 2 |
-| total | 316 | 236 | 80 |
+| total | 317 | 237 | 80 |
 
 | Tag | Rows |
 |-----|-----:|
 | st-1 | 10 |
 | air | 34 |
-| timers | 220 |
+| timers | 221 |
 
 ## Characters
 
@@ -67,7 +67,7 @@
 | [M. Bison (26)](char_26.md) | 8 | 4 | 4 |
 | [Ken (27)](char_27.md) | 7 | 3 | 4 |
 | [Gambit (28)](char_28.md) | 9 | 2 | 7 |
-| [Juggernaut (29)](char_29.md) | 5 | 5 | 0 |
+| [Juggernaut (29)](char_29.md) | 6 | 6 | 0 |
 | [Storm (2a)](char_2a.md) | 3 | 3 | 0 |
 | [Sabretooth (2b)](char_2b.md) | 2 | 2 | 0 |
 | [Magneto (2c)](char_2c.md) | 5 | 5 | 0 |

@@ -105,12 +105,12 @@ Input `236+PP`, status OK.
 | Field | Computed | Measured | Delta |
 |-------|---------:|---------:|------:|
 | st | 6 | 6 |  |
-| act | 6 | 6 |  |
-| rec | - | - |  |
+| act | 6 | 39 | +33 |
+| rec | - | 44 |  |
 | hit | KD | HKD |  |
 | blk | - | -46 |  |
 
-Harness note: st_from_hit,contact_cut,keep_act,keep_rec
+Harness note: st_from_hit,contact_cut,contact_move
 - code timer: `headcrush_init:839 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `headcrush_start:871 timer0 {'LP': 0, 'HP': 0}`
 - code timer: `headcrush_rush:900 timer0 {'LP': 8, 'HP': 8}`
