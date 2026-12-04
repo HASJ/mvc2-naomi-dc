@@ -230,6 +230,7 @@ Main purpose: balance tuning for the mod. Learning tools for players come later.
     - Deferred 2026-11-21: uploads have no sign-in, so anyone could attach replays to anyone's ID, and waiting for
       the owner to confirm could leave a replay never saved. To be decided later
   - [x] Replays check the game's own state, the same on any build of the exe
+    - Fixed 2026-12-04: drawing a frame wrote the training menu's tab and row counts into the checked state, so versus replays failed their checks from frame 764; the menu now writes them only in training
   - [x] Replays open at the first match's fight, not at the select
   - [-] Older replays play on newer builds of the mod
     - Deferred 2026-11-22 until v0.9: v0.7 and v0.8 change every character and assist, so recordings go out of date

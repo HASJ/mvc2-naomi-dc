@@ -1995,6 +1995,10 @@ void menu_game_poll(void) {
     if (!menu_game_shown()) {
         game_dummy_pend = -1;
     }
+    /* A rendered versus frame must leave the game's training menu state alone. */
+    if (api->state() == MVC2_TRAINING_OFF) {
+        return;
+    }
     for (t = 0; t < GAME_TABS; t++) {
         rows[t] = menu_game_rows(t);
     }
