@@ -855,6 +855,7 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
     int p2_point, partner, saw_second = 0, sent = 0, swapped = 0, spent = 0;
     int f, punches = 0, max_hits = 0;
     uint32_t prior_input = 0u;
+    int control_step = 0;
 
     if (!api->get_snapshot(&snap)) {
         return dc_fail("counter_tag", "fight snapshot unavailable");
@@ -903,7 +904,6 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
                 info.fighters[partner].change_type != 12 || !snap.fighters[partner].counter_tag_used) {
                 return dc_fail("counter_tag", "input did not swap point with the selected counter-tag partner");
             }
-            height = snap.fighters[partner].y - snap.fighters[p2_point].y;
             spent = before_gauge - check_gauge_points(&snap, 1);
             swapped = 1;
             break;
@@ -925,6 +925,21 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
         int expected_cost = gauge_mode == TR_GAUGE_INFINITE ? 0 : 360;
         int fill_allowance = gauge_mode == TR_GAUGE_REFILL ? 8 : 0;
         int after_spend = check_gauge_points(&snap, 1);
+        /* The partner is away, then walks in without full control (act N_CHANGE, 28): the entry height is read on the frame
+           it gets control (50 game frames after the activation, which took about 40 steps of this loop when measured:
+           a step is not always one game frame). */
+        for (f = 0; f < 100; f++) {
+            step_dummy(0u, 0u, NULL);
+            api->get_snapshot(&snap);
+            if (snap.fighters[partner].act_st != 28) {
+                control_step = f + 1;
+                break;
+            }
+        }
+        if (control_step == 0) {
+            return dc_fail("counter_tag", "partner never got control");
+        }
+        height = snap.fighters[partner].y - snap.fighters[snap.sides[0].point_work_no].y;
         if ((mode == TDUMMY_CT_GROUND && height >= 130.0f) ||
             (mode == TDUMMY_CT_INCOMING && (height < 250.0f || height >= 550.0f)) ||
             (mode == TDUMMY_CT_SUPERJUMP && height < 550.0f)) {
@@ -941,8 +956,8 @@ static int check_counter_tag_combo(const MVC2_TRAINING_API* api, int must_tag, i
             (gauge_mode != TR_GAUGE_NORMAL && check_gauge_points(&snap, 0) != 720)) {
             return dc_fail("counter_tag", "gauge did not behave as configured after payment");
         }
-        host_log("DUMMY_CHECK PASS counter_tag mode=%d delay=%u height=%.1f spent=%d gauge=%d,%d",
-                 mode, (unsigned)(fired_frame - second_hit), height, spent,
+        host_log("DUMMY_CHECK PASS counter_tag mode=%d delay=%u height=%.1f control_step=%d spent=%d gauge=%d,%d",
+                 mode, (unsigned)(fired_frame - second_hit), height, control_step, spent,
                  check_gauge_points(&snap, 0), check_gauge_points(&snap, 1));
     } else {
         for (f = 0; f < 90; f++) {
