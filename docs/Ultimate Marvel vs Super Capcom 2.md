@@ -29,7 +29,7 @@ Checklists marked with...
 | 0.6.70 | Speed and optimization research |
 | 0.7 | All characters modified |
 | 0.8 | All assists rebalanced |
-| 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C |
+| 0.9 | A hidden new assist type: custom, which allows players to set even jumping moves as assists; all remaining Python tools ported to C; netplay on GekkoNet alone |
 | 0.9.50 | An anti-infinite rule: same move proration |
 | 1.0 | The game's UI/UX completely redone, with the options, such as netplay and graphical options, integrated; gated on the Linux port |
 | 1.1 | Versus CPU improvements and survival mode |
@@ -361,7 +361,7 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
 
 - [] Rebalance the assists of every character (α/β/γ)
 
-# v0.9: Hidden custom assist type and remaining tools ported to C
+# v0.9: Hidden custom assist type, remaining tools ported to C and netplay on GekkoNet
 
 - [] A hidden new assist type: custom
   - Players can set any move as the assist, even jumping moves
@@ -373,6 +373,15 @@ Deferred from v0.6.50 on 2026-11-26: it came after the tools and the move editor
   - [] Character packing and ROM tools: `tools/{chrpack,mvc2rom}.py`
   - Use C11; preserve existing command-line interfaces, data formats, outputs and supported workflows. Port and run the tests, check output parity where applicable, and update build rules, launchers and documentation before deleting the obsolete Python implementations.
   - Completion requires no remaining tracked Python scripts or Python dependency in the repository's tool workflows; verify all affected native and cross-host build paths.
+- [] Netplay on GekkoNet alone: what the mod built on GGPO moves onto upstream's GekkoNet session (`ports/port/net/net_play.c`), then GGPO is removed
+  - Why (assessed 2026-12-04): GGPO's packets are neither encrypted nor checked against a hostile peer, it builds for Windows alone, and pond3r/ggpo is no longer maintained. GekkoNet came with upstream's netplay: encrypted, hardened against a hostile peer, built for Windows, Linux and the MiSTer, and kept up to date by upstream. Two sessions also mean two savestates to keep complete (bead 0ng fixed the same gap in both)
+  - [] Replays: one `.mvc2r` per match, recorded from the frames GekkoNet confirms (its advance event marks the inputs that are still predicted)
+  - [] Match series: the barrier between matches, each match its own session and seed, the players' IDs and names
+  - [] Spectating, on GekkoNet's spectator session
+  - [] The netplay screen (`net_ui.c`) and the `umvsc2://` links start a GekkoNet session, through room codes
+  - [] Tests: `net_match_check`, `test_netplay_match` and `test_netplay_e2e` run on GekkoNet, with `MVC2_NET_STRESS` in place of GGPO's synctest
+  - [] One savestate for rollback: `naomi_state.c` saves everything `savestate.c` saves for GGPO's rollback
+  - [] Remove `ports/third_party/ggpo`, `ggpo_glue.c`, GGPO's part of `net_transport.c` and its build rules; the callers of `ggpo_glue_is_active` use `netplay_session_active`
 
 # v0.9.50: Anti-infinite
 
@@ -428,7 +437,7 @@ other target the build stops (`ports/CMakeLists.txt`), `port/sys` has coroutines
 - [] Try the Windows build under Wine and Proton first: the division-by-zero handler and the savestates (`GetWriteWatch`) are the parts at risk
 - [] The plain game on 32-bit x86 Linux: coroutines on an `mmap` stack (after `coro_arm.c`), a SIGFPE division-by-zero handler (after `divzero_win32.c`), the build's Windows-only check lifted
 - [] Training mode and savestates: the Windows branches of `port/training` get a POSIX side; the RAM's changed pages tracked through `mprotect` and a signal, or the RAM copied whole, in place of `GetWriteWatch`
-- [] Netplay, replays and patches: POSIX sockets, GGPO built for Linux, libcurl in place of WinHTTP (`http_client.c`), a Unix socket and a `.desktop` handler for the `mvc2://` links (`uri_ipc.c`), `dlopen` and a `.so` for the patch loader (`patch_dll.c`), the patch signer built for the host
+- [] Netplay, replays and patches: GekkoNet's netplay already builds for Linux (GGPO goes in v0.9); libcurl in place of WinHTTP (`http_client.c`), a Unix socket and a `.desktop` handler for the `mvc2://` links (`uri_ipc.c`), `dlopen` and a `.so` for the patch loader (`patch_dll.c`), the patch signer built for the host
 - [] Packaging: an AppImage or a tarball that carries its own 32-bit SDL3
 - [] Cross-play with Windows players
   - The patch id hashes the compiled game, so a Linux build never matches a Windows one: the server's same-patch rule needs an id that does not depend on the platform
