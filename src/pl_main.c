@@ -268,7 +268,6 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	pl_hop_cool_ck( pl_w ) ;
 	if( pl_w->target_w->fly_screen_flag ) pl_stage_end_ck( pl_w ) ;
 	if( pl_w->change_req ) return ;
-	pl_counter_tag_partner_frame( pl_w ) ;
 	pl_w->pl_tbl[TBL_MAIN]( pl_w ) ;
 	pl_w->jump_move_flag = 0 ;
 	pl_renda_ck( pl_w ) ;
@@ -330,7 +329,6 @@ armor :
 	if( pl_w->hit_ng_timer ) pl_w->atck_flag = 0 ;
 	pl_w->dm_flag = -128 ;
 	if( pl_w->catch_ng_timer || pl_w->routine_1 == PL_CATCH || pl_w->routine_1 == PL_CAUGHT && !pl_w->catch_type ) pl_w->dm_flag = 0 ;
-	if( pl_counter_tag_invuln_ck( pl_w ) ) pl_w->dm_flag = 0 ;	/* a counter-tag partner not yet 40 frames in */
 }
 
 /*==============================================================*/
@@ -1816,49 +1814,31 @@ static void act_change_assist_end( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			A counter-tag partner before it has full control:	*/
-/*			away off screen, then walking in from the screen	*/
-/*			edge (its dash animation at its walking speed).		*/
-/*			While walking in it may block, jump and super jump	*/
-/*			(counter_tag_escape); until the control it may not	*/
-/*			attack, use specials, throw or call partners (the	*/
-/*			locks pl_counter_tag_partner_frame keeps), and		*/
-/*			until COUNTER_TAG_INVULN it cannot be hit. The		*/
-/*			control comes when pl_counter_tag_left_get is 0		*/
+/*			A counter-tag partner before it has control: away	*/
+/*			off screen, then walking in from the screen edge	*/
+/*			(its dash animation at its walking speed), and		*/
+/*			the control when timer0 runs out					*/
 /*==============================================================*/
 #define COUNTER_TAG_STOP_X	64.0f	/* dots from the opponent's point where the walk-in stops */
 #define COUNTER_TAG_JUMP_END	140.0f	/* height (dots) at the control, from the incoming height 192 */
 #define COUNTER_TAG_SJUMP_END	270.0f	/* the same from the super jump's 320 */
 
-/* What the player may start during the walk-in, in the order the standing player's checks run: a super jump, a
-   block (the game's own guard request: back held while the opponent has an attack out; in the air an air guard),
-   a jump (on the ground only). The walk-in is over once one starts. */
-static int counter_tag_escape( PLAYER_WORK *pl_w )
-{
-	int air = pl_w->pl_stance == STANCE_AIR ;
-
-	if( !air && pl_sjump_set( pl_w ) ) return 1 ;
-	if( pl_guard_req_ck( pl_w ) ) return 1 ;
-	if( !air && pl_jump_ck( pl_w ) ) return 1 ;
-	return 0 ;
-}
-
 static void act_change_counter_tag( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em = vs_sys_work.team_w[pl_w->pl_no ^ 1][0] ;
 	Uint8 pos_kind = pl_counter_tag_in_pos_get( pl_w ) ;
-	Sint16 left = pl_counter_tag_left_get( pl_w ) ;
 	Float from, to, dx ;
 
-	if( left > 0 ){
-		/* the screen edge does not hold it while it is outside the screen; not hit or thrown until COUNTER_TAG_INVULN
-		   (pl_main sets dm_flag from pl_counter_tag_invuln_ck; the throw timers say the same to the throw checks) */
+	if( -- pl_w->timer0 > 0 ){
+		/* out of play: not hit, thrown or pushed */
+		pl_w->catch_ng_timer = 2 ;
+		pl_w->nml_catch_ng_timer = 2 ;
 		pl_w->wall_ng_timer = 2 ;
-		pl_w->catch_ng_timer = pl_w->nml_catch_ng_timer = pl_counter_tag_invuln_ck( pl_w ) ? 2 : 0 ;
+		pl_w->push_ng_timer = 2 ;
 		pl_w->atck_flag = 0 ;
-		if( left > COUNTER_TAG_WALK ){
+		pl_w->dm_flag = 0 ;
+		if( pl_w->timer0 > COUNTER_TAG_WALK ){
 			/* away: off screen behind the point, hidden (the camera moves: stay off screen) */
-			pl_w->dm_flag = 0 ;
 			pl_w->disp_flag = 0 ;
 			pl_w->pos.x = pl_counter_tag_x_get( pl_w, 0 ) ;
 			pl_w->pos.y = pl_w->ground_y ;
@@ -1867,7 +1847,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 		pl_w->disp_flag = 1 ;
 		from = DOT_Y( pos_kind == 0 ? 0.0f : pos_kind == 1 ? 192.0f : 320.0f ) ;
 		to = DOT_Y( pos_kind == 0 ? 0.0f : pos_kind == 1 ? COUNTER_TAG_JUMP_END : COUNTER_TAG_SJUMP_END ) ;
-		if( left == COUNTER_TAG_WALK ){
+		if( pl_w->timer0 == COUNTER_TAG_WALK ){
 			/* it comes into view just beyond the screen edge: a forward dash's animation, or the jump's pose */
 			pl_w->pos.x = pl_counter_tag_x_get( pl_w, 1 ) ;
 			pl_dir_set( pl_w ) ;
@@ -1877,17 +1857,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 				pl_w->pl_stance = STANCE_STAND ;
 				pl_char_set( pl_w, Char_Dash, 0 ) ;
 			} else {
-				/* in the air, ready for an air guard: the jump's state as at the control */
 				pl_w->pl_stance = STANCE_AIR ;
-				pl_w->sjump_flag = pos_kind == 1 ? 0 : 2 ;
-				pl_w->sjump_cnt = pos_kind == 1 ? 0 : 7 ;
-				pl_w->jump_hit_flag = 0 ;
-				pl_w->hop_stop_cnt = 0 ;
-				pl_w->jump_atk_cnt = JATK_ONE ;
-				pl_w->jump_com_cnt = 0 ;
-				pl_w->jump_dash_cnt = 0 ;
-				pl_w->air_jump_cnt = 0 ;
-				pl_w->jump_dir = 0 ;
 				pl_char_set( pl_w, Char_Jump, 10 ) ;
 			}
 		} else {
@@ -1901,13 +1871,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 			}
 		}
 		/* a jump comes down gently and in a straight line to its height at the control */
-		pl_w->pos.y = pl_w->ground_y + from + ( to - from ) * ( COUNTER_TAG_WALK - left ) / COUNTER_TAG_WALK ;
-		if( counter_tag_escape( pl_w ) ){
-			/* a block or a jump took over: it is an ordinary player now, still locked and unhittable by the counts in
-			   pl_counter_tag_partner_frame and pl_counter_tag_invuln_ck */
-			pl_w->change_type = 0 ;
-			pl_w->timer0 = 0 ;
-		}
+		pl_w->pos.y = pl_w->ground_y + from + ( to - from ) * ( COUNTER_TAG_WALK - pl_w->timer0 ) / COUNTER_TAG_WALK ;
 		return ;
 	}
 	/* control: standing on the ground, or the jump's or super jump's fall under the player's hands */

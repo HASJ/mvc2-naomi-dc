@@ -604,7 +604,6 @@ static int partner_ck( PLAYER_WORK *pl_w, Uint8 no )
 #ifdef TARGET_DC
 			if( Sys->partner_ng ) return 0 ;
 #endif
-			if( pl_w->team_ng_timer ) return 0 ;	/* a counter-tag partner before its full control may not tag */
 			if( pl_w->target_w->fly_screen_flag ) return 0 ;
 			if( pl_w->vital_new <= 0 || pl_w->routine_1 != PL_NORM
 			 || pl_w->act_st == N_DOWN || pl_w->act_st == N_DIZZY || pl_w->act_st == N_CHANGE ) return 0 ;

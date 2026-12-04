@@ -22,7 +22,6 @@ static Uint8 counter_tag_used[6] ;	/* set on work_no once that member has counte
 static Uint8 counter_tag_out_pending[6] ;	/* set on outgoing point work_no until it leaves */
 static Uint8 counter_tag_in_pos[6] ;	/* entry height kind for act_change_counter_tag */
 static Uint8 counter_tag_from_left[6] ;	/* the edge it enters from: 1 left, 0 right (chosen at the activation) */
-static Sint16 counter_tag_left[6] ;	/* per work_no: frames of play until the partner has full control; 0 when it has it or is not entering */
 static Uint8 counter_tag_freeze ;	/* frames of the whole-game freeze left after a counter-tag */
 static Uint8 counter_tag_frozen_now ;	/* set on the frames the freeze holds the game (screen colours inverted) */
 static Sint16 counter_tag_wait[2] ;	/* per side: frames until it may counter-tag again, counted on the frames the game runs */
@@ -49,7 +48,6 @@ void pl_counter_tag_reset_all( void )
 	memset( counter_tag_out_pending, 0, sizeof( counter_tag_out_pending ) ) ;
 	memset( counter_tag_in_pos, 0, sizeof( counter_tag_in_pos ) ) ;
 	memset( counter_tag_from_left, 0, sizeof( counter_tag_from_left ) ) ;
-	memset( counter_tag_left, 0, sizeof( counter_tag_left ) ) ;
 }
 
 int pl_counter_tag_ok_ck( PLAYER_WORK *nw )
@@ -99,49 +97,6 @@ int pl_counter_tag_invert_ck( void )
 int pl_counter_tag_wait_ck( Uint8 pl_no )
 {
 	return pl_no < 2 && counter_tag_wait[pl_no] > 0 ;
-}
-
-/* Frames of play until the counter-tag partner has full control (COUNTER_TAG_TOTAL frames after the activation); 0 once it has it. */
-Sint16 pl_counter_tag_left_get( const PLAYER_WORK *pl_w )
-{
-	return counter_tag_left[pl_w->work_no] ;
-}
-
-/* The partner cannot be hit or thrown until COUNTER_TAG_INVULN frames after the activation. Kept here and read where
-   pl_main sets dm_flag (0 = cannot be hit), not in catch_ng_timer: many acts rewrite that timer, so it would not survive
-   the partner blocking or jumping out of the walk-in. */
-int pl_counter_tag_invuln_ck( const PLAYER_WORK *pl_w )
-{
-	return counter_tag_left[pl_w->work_no] > COUNTER_TAG_TOTAL - COUNTER_TAG_INVULN ;
-}
-
-/* Run in the partner's frame before its move, from the activation until it has full control, whatever it is doing
-   (walking in, blocking, jumping): counts the frames, and until the control keeps attacks, specials and hypers, throws
-   and partner calls or tags locked with the game's own timers (re-set every frame, so a button kept from the freeze or
-   pressed during the walk-in comes out no sooner than frame COUNTER_TAG_TOTAL). It ends, and takes its locks away,
-   when the partner is hit or thrown (it is then in a damage state, not walking in) or leaves the point's place. */
-void pl_counter_tag_partner_frame( PLAYER_WORK *pl_w )
-{
-	Sint16 *left = &counter_tag_left[pl_w->work_no] ;
-	int done ;
-
-	if( *left <= 0 ) return ;
-	done = vs_sys_work.vs_st != VS_FIGHT || !pl_w->be_flag || pl_w->team_no || pl_w->routine_1 != PL_NORM ;
-	if( !done ) done = -- *left <= 0 ;
-	if( done ){
-		*left = 0 ;
-		/* what is left of the locks (1 or 2) is this function's; the game's own timers are longer */
-		if( pl_w->atck_ng_timer <= 2 ) pl_w->atck_ng_timer = 0 ;
-		if( pl_w->sp_ng_timer <= 2 ) pl_w->sp_ng_timer = 0 ;
-		if( pl_w->team_ng_timer <= 2 ) pl_w->team_ng_timer = 0 ;
-		return ;
-	}
-	pl_w->atck_ng_timer = 2 ;
-	pl_w->sp_ng_timer = 2 ;
-	pl_w->team_ng_timer = 2 ;
-	/* not pushed while it cannot be hit; the screen edge holds it only once it is inside the screen */
-	if( *left > COUNTER_TAG_TOTAL - COUNTER_TAG_INVULN ) pl_w->push_ng_timer = 2 ;
-	if( pl_w->pos.x < scr_work.scr_left || pl_w->pos.x > scr_work.scr_right ) pl_w->wall_ng_timer = 2 ;
 }
 
 /* True while the side's new point is still without control after a counter-tag (away, then walking in). */
@@ -514,7 +469,6 @@ static void team_change_ck( void )
 			active_tag_combo_assist_used[i] = 0 ;
 			counter_tag_out_pending[i] = 0 ;
 			counter_tag_in_pos[i] = 0 ;
-			counter_tag_left[i] = 0 ;
 		}
 	}
 	for( i = 0 ; i < 6 ; i ++ ) list[i] = &pl_work[i] ;
@@ -715,7 +669,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 
 	counter_tag_used[nw->work_no] = 1 ;
 	counter_tag_freeze = COUNTER_TAG_FREEZE ;
-	counter_tag_wait[pl_no] = COUNTER_TAG_RUN + COUNTER_TAG_WAIT ;
+	counter_tag_wait[pl_no] = COUNTER_TAG_AWAY + COUNTER_TAG_WALK + COUNTER_TAG_WAIT ;
 	double_assist_pending[pl_no] &= (Uint8)~( 1 << idx ) ;
 	if( assist_saved_personal[nw->work_no] >= 0 ){
 		nw->pl_personal = assist_saved_personal[nw->work_no] ;
@@ -815,8 +769,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	nw->acc.x = nw->acc.y = 0.0f ;
 	nw->pl_stance = STANCE_STAND ;
 	pl_char_set( nw, Char_Stand, 0 ) ;
-	nw->timer0 = 0 ;
-	counter_tag_left[nw->work_no] = COUNTER_TAG_RUN ;	/* counts down to the full control (pl_counter_tag_partner_frame) */
+	nw->timer0 = COUNTER_TAG_AWAY + COUNTER_TAG_WALK ;	/* counts down to the control */
 	pl_color_set( nw, 1 ) ;
 	pl_voice_req( nw, 43 ) ;
 	pl_sw_set( nw ) ;
