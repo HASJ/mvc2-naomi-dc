@@ -26,9 +26,9 @@ void vs_msg_set( int no )
 	PLAYER_WORK *ew ;
 
 	vs_msg_se( no ) ;
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = vs_msg_main ;
+		ew->jmp_addr = vs_msg_main ;
 		ew->obj = obj_dm00->obj[vs_msg_obj_tbl[no]] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y ;
 		ew->pos = vs_msg_pos_tbl[no * 3] ;
@@ -72,7 +72,7 @@ static void vs_msg_main( PLAYER_WORK *ew )
 		if( ew->type == 2 ){
 			if( vs_sys_w->winner_id < 0 ){
 				vs_res_set( 1 ) ;
-				work_free( ew ) ;
+				Push_work( ew ) ;
 				return ;
 			}
 			else na_req( 40 ) ;
@@ -115,7 +115,7 @@ static void vs_msg_main( PLAYER_WORK *ew )
 		ew->pos.x = p->x + ( q->x - p->x ) / 15.0f * ew->timer0 ;
 		ew->pos.z = p->z + ( q->z - p->z ) / 15.0f * ew->timer0 ;
 		if( ++ ew->timer0 >= 15 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 		}
 		break ;
 	}
@@ -128,9 +128,9 @@ static void vs_msg_ghost_set( PLAYER_WORK *mw )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = vs_msg_ghost_main ;
+		ew->jmp_addr = vs_msg_ghost_main ;
 		ew->obj = mw->obj ;
 		ew->obj_flag = mw->obj_flag | OBJ_TRNSL ;
 		ew->pos = mw->pos ;
@@ -144,7 +144,7 @@ static void vs_msg_ghost_main( PLAYER_WORK *ew )
 {
 	ew->fade.trnsl -= 0.1f ;
 	if( ew->fade.trnsl > 0.0f ) return ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

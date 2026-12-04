@@ -21,14 +21,14 @@ PLAYER_WORK *shl11_03_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	PLAYER_WORK *bw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl11_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl11_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->ef_no = 0x1103 ;
 	}
-	if( ( bw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		bw->work_func = shl11_03_main ;
+	if( ( bw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		bw->jmp_addr = shl11_03_main ;
 		bw->master_w = pl_w ;
 		bw->ef_w = ew ;
 		bw->type = 1 ;
@@ -746,7 +746,7 @@ static void shl11_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl11_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

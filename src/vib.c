@@ -74,7 +74,7 @@ void vsync_wait( void )
 /****************************************************************/
 /*			No vibration, and every pack free to vibrate		*/
 /****************************************************************/
-void vib_init( void )
+void Vib_init( void )
 {
 	int i ;
 
@@ -93,7 +93,7 @@ void vib_init( void )
 #ifdef TARGET_DC
 /* The home game's: the training shakes only the sides it is set to, the network game only this
    console's pad, and no side whose packs are switched off. */
-void vib_req( int pl_no, int no )
+void Vib_req( int pl_no, int no )
 {
 	if( !pause_work.pause_flag ){
 		if( Sys->home_mode == HOME_TRAINING ){
@@ -112,7 +112,7 @@ void vib_req( int pl_no, int no )
 	}
 }
 #else
-void vib_req( int pl_no, int no )
+void Vib_req( int pl_no, int no )
 {
 	if( !vib_w[pl_no].cnt || vib_w[pl_no].no >= no ){
 		vib_w[pl_no].cnt = -1 ;
@@ -124,7 +124,7 @@ void vib_req( int pl_no, int no )
 /****************************************************************/
 /*			Stop every pack										*/
 /****************************************************************/
-void vib_stop( void )
+void Vib_stop( void )
 {
 	int i, j ;
 
@@ -142,7 +142,7 @@ void vib_stop( void )
 /*			the vibrations asked for and stop the ones whose	*/
 /*			time is up											*/
 /****************************************************************/
-void vib_move( void )
+void Vib_execute( void )
 {
 	PDS_PERIPHERALINFO *info ;
 	int i, j ;
@@ -181,9 +181,9 @@ void vib_move( void )
 			vib_w[i].cnt = vib_tbl[no].time ;
 #endif
 #ifdef TARGET_DC
-			if( ( Sys->task_no == 2 && !pl_work[i].cpu_flag ) || Sys->task_no == 3 || pause_work.pause_flag ){
+			if( ( Sys->r_no_0 == 2 && !pl_work[i].cpu_flag ) || Sys->r_no_0 == 3 || pause_work.pause_flag ){
 #else
-			if( ( Sys->task_no == 2 && !pl_work[i].cpu_flag ) || Sys->task_no == 3 ){
+			if( ( Sys->r_no_0 == 2 && !pl_work[i].cpu_flag ) || Sys->r_no_0 == 3 ){
 #endif
 				for( j = 0 ; j < 2 ; j ++ ){
 					if( pdVibMxIsReady( vib_port[i][j] ) && vib_unit[i][j] && vib_ok[i] ){

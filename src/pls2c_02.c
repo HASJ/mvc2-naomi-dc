@@ -19,8 +19,8 @@ PLAYER_WORK *pls2c_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2c_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2c_02_main ;
 		ew->type = 0 ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w->catch_w ;
@@ -40,10 +40,10 @@ static void pls2c_02_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( pl_w->catch_w->pl_type != PL_MAGNETO ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
-	if( ew->routine_0 >= 2 ) work_free( ew ) ;
+	if( ew->routine_0 >= 2 ) Push_work( ew ) ;
 	else if( !ew->type ) pls2c_02_copy( ew, pl_w ) ;
 	else if( ew->type & 0x80 ) pls2c_02_chip( ew, pl_w ) ;
 	else pls2c_02_piece( ew, pl_w ) ;
@@ -77,8 +77,8 @@ static void pls2c_02_copy( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} else if( !pl_w->dm_elem ){
 		if( pl_w->routine_1 == PL_DAMAGE || pl_w->routine_1 == PL_CAUGHT ){
 			if( ew->timer1 ){
-				if( ( sp_w = work_get( 0, W_PLS, LIST_TOP ) ) ){
-					sp_w->work_func = pls2c_02_main ;
+				if( ( sp_w = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+					sp_w->jmp_addr = pls2c_02_main ;
 					sp_w->type = ( Sys->game_timer0 & 3 ) + 1 ;
 					sp_w->sub_type = 0 ;
 					sp_w->master_w = ew->master_w ;
@@ -89,8 +89,8 @@ static void pls2c_02_copy( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 				}
 				ew->timer1 -- ;
 			}
-		} else work_free( ew ) ;
-	} else work_free( ew ) ;
+		} else Push_work( ew ) ;
+	} else Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -136,8 +136,8 @@ static void pls2c_02_piece( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 				return ;
 			}
 			for( i = 0 ; i < 2 ; i ++ ){
-				if( ( sp_w = work_get( 0, W_PLS, LIST_TOP ) ) ){
-					sp_w->work_func = pls2c_02_main ;
+				if( ( sp_w = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+					sp_w->jmp_addr = pls2c_02_main ;
 					sp_w->type = ( Rnd() & 7 ) + 0x80 ;
 					sp_w->sub_type = 0 ;
 					sp_w->master_w = ew->master_w ;
@@ -154,7 +154,7 @@ static void pls2c_02_piece( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 				} else break ;
 			}
 		}
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -184,7 +184,7 @@ static void pls2c_02_chip( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->sub_prio = -1 ;
 	} else {
 		ew->prio = pl_w->prio ;
-		if( pl_w->dm_elem || --ew->timer0 < 0 ) work_free( ew ) ;
+		if( pl_w->dm_elem || --ew->timer0 < 0 ) Push_work( ew ) ;
 		else {
 			ew->disp_flag = 1 ;
 			ef_char_move( ew ) ;

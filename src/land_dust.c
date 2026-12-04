@@ -43,7 +43,7 @@ static void land_dust0_main( PLAYER_WORK *ew )
 		ew->fade.b -= 0.1f ;
 		break ;
 	}
-	if( ew->timer0 > 20 ) work_free( ew ) ;
+	if( ew->timer0 > 20 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -51,9 +51,9 @@ static void land_dust0_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_dust0_main ;
+		ew->jmp_addr = land_dust0_main ;
 		ew->obj = obj_efky->obj[62] ;
 		ew->pos = *pos ;
 		ew->scale = land_dust_scale ;
@@ -101,7 +101,7 @@ static void land_dust1_main( PLAYER_WORK *ew )
 	case 2:
 		break ;
 	}
-	if( ew->timer0 > 20 ) work_free( ew ) ;
+	if( ew->timer0 > 20 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -109,9 +109,9 @@ static void land_dust1_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_dust1_main ;
+		ew->jmp_addr = land_dust1_main ;
 		ew->obj = obj_efky->obj[63] ;
 		ew->pos = *pos ;
 		ew->scale = land_dust_scale ;
@@ -157,7 +157,7 @@ static void land_dust2_main( PLAYER_WORK *ew )
 		ew->fade.b += -0.33333334f ;
 		break ;
 	}
-	if( ew->timer0 > 20 ) work_free( ew ) ;
+	if( ew->timer0 > 20 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -165,9 +165,9 @@ static void land_dust2_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_dust2_main ;
+		ew->jmp_addr = land_dust2_main ;
 		ew->obj = obj_efky->obj[64] ;
 		ew->pos = *pos ;
 		ew->scale = land_dust_scale ;
@@ -208,7 +208,7 @@ static void land_dust3_main( PLAYER_WORK *ew )
 		ew->fade.b += -0.14285715f ;
 		break ;
 	}
-	if( ew->timer0 > 20 ) work_free( ew ) ;
+	if( ew->timer0 > 20 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -216,9 +216,9 @@ static void land_dust3_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_dust3_main ;
+		ew->jmp_addr = land_dust3_main ;
 		ew->obj = obj_efky->obj[65] ;
 		ew->pos = *pos ;
 		ew->scale = land_dust_scale ;
@@ -231,7 +231,7 @@ void land_dust_set( VEC3 *pos, int no )
 {
 	if( no >= 0 ){
 		vs_sys_work.land_flag = 1 ;
-		vib_req( no, 4 ) ;
+		Vib_req( no, 4 ) ;
 	}
 	land_dust0_set( pos ) ;
 	land_dust1_set( pos ) ;

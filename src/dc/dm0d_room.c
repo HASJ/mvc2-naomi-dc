@@ -119,7 +119,7 @@ void room_init( void )
 	room_r1 = 0 ;
 	room_r2 = 0 ;
 	room_r3 = 0 ;
-	work_list_kill( W_SYS ) ;
+	Work_chain_init( CHAIN_PIT ) ;
 }
 
 /****************************************************************/
@@ -270,8 +270,8 @@ void room_back_set( void )
 	PLAYER_WORK *w ;
 
 	win_pict_set( 0 ) ;
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
-		w->work_func = room_nop ;
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+		w->jmp_addr = room_nop ;
 		w->type = 0 ;
 		w->sub_type = 0 ;
 		w->disp_flag = 1 ;
@@ -283,8 +283,8 @@ void room_back_set( void )
 		w->obj_flag = room_parts[19].flag ;
 		w->obj = obj_dm0d->obj[room_parts[19].obj] ;
 	}
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
-		w->work_func = room_nop ;
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+		w->jmp_addr = room_nop ;
 		w->type = 0 ;
 		w->sub_type = 0 ;
 		w->disp_flag = 1 ;
@@ -306,8 +306,8 @@ void room_parts_set( Uint8 type, Uint8 sub_type )
 	PLAYER_WORK *w ;
 	ROOM_PARTS *p ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
-		w->work_func = room_obj_move ;
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+		w->jmp_addr = room_obj_move ;
 		w->type = type ;
 		w->sub_type = sub_type ;
 		p = &room_parts[w->sub_type] ;
@@ -329,8 +329,8 @@ void room_list_set( Uint8 type, Sint8 sub_type )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
-		w->work_func = room_obj_move ;
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+		w->jmp_addr = room_obj_move ;
 		w->type = type ;
 		w->sub_type = sub_type ;
 		w->disp_flag = 0 ;

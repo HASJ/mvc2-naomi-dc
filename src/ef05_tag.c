@@ -12,12 +12,12 @@ void ef05_tag_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->master_w = pl_w ;
 	ew->type = pl_w->pl_index ;
 	ew->sub_type = pl_w->timer1 ;
-	ew->work_func = ef05_tag_main ;
+	ew->jmp_addr = ef05_tag_main ;
 	ew->obj = obj_dm01->obj[ew->type + 4] ;
 	if( pl_w->pl_index ){
 		ew->pos.x = 146.0f ;
@@ -93,7 +93,7 @@ static void ef05_tag_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_tag_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

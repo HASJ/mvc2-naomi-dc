@@ -9,7 +9,7 @@ PLW = 0x5A4
 
 
 def select(team1, team2):
-    s = ["# power on to the attract", "wait sys_work+0x14 4 64", "frames 60",
+    s = ["# power on to the attract", "wait SystemWork+0x14 4 64", "frames 60",
          "coin", "frames 20", "coin", "frames 20",
          "hold 4 start -", "frames 30", "hold 4 - start",
          "# the select: the opening over",
@@ -28,8 +28,8 @@ def select(team1, team2):
     s += ["# speed, stage and the rest: tap until the fight is on",
           "until vs_sys_work+0 1 2 lp lp",
           "# the entrances: the same random numbers and counters from here in both, and no keys till the fight", "poke nl_random_next 4 0x2468ace1",
-          "poke rnd_hi 2 0x5501", "poke sys_work+0x1c 4 0x10000", "poke sys_work+0x80 1 0", "poke sys_work+0x20 4 0",
-          "poke sys_work+0x10 4 0", "poke sys_work+0x90 4 0", "wait vs_sys_work+0 1 4", "frames 40", "trace on"]
+          "poke Krnd0 2 0x5501", "poke SystemWork+0x1c 4 0x10000", "poke SystemWork+0x80 1 0", "poke SystemWork+0x20 4 0",
+          "poke SystemWork+0x10 4 0", "poke SystemWork+0x90 4 0", "wait vs_sys_work+0 1 4", "frames 40", "trace on"]
     return "\n".join(s) + "\n"
 
 

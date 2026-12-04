@@ -10042,10 +10042,10 @@
 8C031504 vs_record_disp
 8C031AAC vblank_func
 8C031ACA vsync_wait
-8C031B14 vib_init
-8C031B48 vib_req
-8C031BBA vib_stop
-8C031C74 vib_move
+8C031B14 Vib_init
+8C031B48 Vib_req
+8C031BBA Vib_stop
+8C031C74 Vib_execute
 8C031EF8 light_init
 8C031F10 light_dir_set
 8C031F24 light_amb_set
@@ -10082,7 +10082,7 @@
 8C032FAE obj_col_set
 8C032FBE sys_data_load
 8C033080 main
-8C033190 rnd_init
+8C033190 RndInit
 8C03319E Rnd
 8C0331D0 SortModeSet
 8C0331D8 get_2d_pos
@@ -10123,7 +10123,7 @@
 8C0353EE pl_color_trans
 8C03544C ef_color_set
 8C0354C0 lz_unpack
-8C03552A lz_unpack16
+8C03552A Meltw
 8C0355A8 fade_init
 8C0355B2 fade_set
 8C0355C2 fade_move
@@ -10165,16 +10165,16 @@
 8C036590 start_ck sys_mode
 8C036682 credit_disp sys_mode
 8C036686 coin_disp sys_mode
-8C0366FC task_game
-8C03673E game_init game
-8C0368F4 game_move game
-8C036994 game_start game
-8C036B14 game_select game
-8C036B1A game_play game
-8C036B20 game_cont game
-8C036B26 game_over game
-8C036B2C game_staff game
-8C036B32 game_end game
+8C0366FC MainGame
+8C03673E game_root_init game
+8C0368F4 game_root_main game
+8C036994 initialize game
+8C036B14 select_main game
+8C036B1A game_main game
+8C036B20 continue_main game
+8C036B26 game_over_main game
+8C036B2C ending_main game
+8C036B32 game_exit game
 8C036BD4 pl_sw_copy
 8C036CB8 pl_button_ck
 8C036CC6 adx_pause
@@ -10340,7 +10340,7 @@
 8C03D894 mode_stage_no_set sel_decide
 8C03D928 stage_decide
 8C03D92C tex_mem_disp
-8C03D988 game_main
+8C03D988 GameMainMove
 8C03D9A0 game_pl_set s_play
 8C03DC58 game_cpu_select s_play
 8C03DCA4 game_st_demo s_play
@@ -10570,17 +10570,17 @@
 8C044C94 gauge_auto_add pl_team
 8C044CCC hyper_bg_se_ck pl_team
 8C044D8C work_init
-8C044DCE work_buff_init hit_work
-8C044E56 work_list_kill
-8C044EF0 work_list_move
+8C044DCE Work_init hit_work
+8C044E56 Work_chain_init
+8C044EF0 Work_move
 8C044F12 work_get
-8C044F26 work_get2
-8C044FA2 work_set_top hit_work
-8C044FE0 work_set_end hit_work
-8C04503E work_set_before hit_work
-8C045066 work_set_behind hit_work
+8C044F26 Pull_work
+8C044FA2 Pull_work_top hit_work
+8C044FE0 Pull_work_end hit_work
+8C04503E Pull_work_prev hit_work
+8C045066 Pull_work_next hit_work
 8C04508E work_list_disp
-8C0450C0 work_free
+8C0450C0 Push_work
 8C04515E disp_prio_set
 8C045208 disp_prio_clr
 8C045234 hit_ck0
@@ -21625,8 +21625,8 @@
 8C2152A0 net_win_cnt2
 8C2152A2 net_lose_cnt2
 8C2152A6 button_cfg
-8C2152CC task_wait
-8C2152D0 vsync_count
+8C2152CC SystemSleep
+8C2152D0 OverIntFlag
 8C2152D4 vsync_flag
 8C2152D8 SortMode
 8C2152DC matrix_stack
@@ -21639,7 +21639,7 @@
 8C2681DC sw_work
 8C26822C vib_w
 8C26823C Sys
-8C268240 sys_work
+8C268240 SystemWork
 8C268340 pl_work
 8C26A518 scr_work
 8C26A688 fog_work
@@ -21685,14 +21685,14 @@
 8C26A9B4 unk_0C2D96FC
 8C26AA24 spr_set_tex_cnt
 8C26AA34 spr_set_size
-8C26AA54 work_buff
-8C287A54 free_top
-8C287A58 free_end
-8C287A5C work_top
-8C287A94 work_end
-8C287ACC work_cnt
+8C26AA54 Global_work
+8C287A54 Work_free_top
+8C287A58 Work_free_end
+8C287A5C Work_chain_top
+8C287A94 Work_chain_end
+8C287ACC Work_chain_ctr
 8C287AE8 work_rest_cnt
-8C287AEA free_cnt
+8C287AEA Work_free_ctr
 8C287AEC hit_work_w
 8C287DDC hit_work_cnt
 8C287DDE hit_work_old

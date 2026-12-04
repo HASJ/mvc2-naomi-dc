@@ -49,10 +49,10 @@ PLAYER_WORK *dm0f_port_sub_set( int type, int port, int obj, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return NULL ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return NULL ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_port_move ;
-	w->sub_no = obj ;
+	w->jmp_addr = dm0f_port_move ;
+	w->id = obj ;
 	w->type = type ;
 	w->sub_type = port ;
 	w->obj = obj_dm0f->obj[obj + 270] ;

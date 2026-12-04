@@ -21,9 +21,9 @@ void pause_yn_win_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_yn_win_move ;
+	w->jmp_addr = pause_yn_win_move ;
 	w->pos.x = 0.0f ;
 	w->pos.y = 0.0f ;
 	w->pos.z = 0.0f ;
@@ -37,9 +37,9 @@ void pause_yn_cursor_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_yn_cursor_move ;
+	w->jmp_addr = pause_yn_cursor_move ;
 	w->pos = pause_yn_pos[training_work.cursor2] ;
 	w->scale = pause_yn_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
@@ -50,14 +50,14 @@ void pause_yn_cursor_set( void )
 
 void pause_yn_win_move( PLAYER_WORK *w )
 {
-	if( training_work.menu_disp != 5 ) work_free( w ) ;
+	if( training_work.menu_disp != 5 ) Push_work( w ) ;
 }
 
 /* it follows the answer and glows */
 void pause_yn_cursor_move( PLAYER_WORK *w )
 {
 	if( training_work.menu_disp != 5 ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->pos = pause_yn_pos[training_work.cursor2] ;

@@ -12,8 +12,8 @@ void dm00_06_set( PLAYER_WORK *pl_w, PLAYER_WORK *w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_DM, LIST_TOP ) ) ){
-		ew->work_func = dm00_06_main ;
+	if( ( ew = work_get( 0, CHAIN_DM, LIST_TOP ) ) ){
+		ew->jmp_addr = dm00_06_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = w ;
 		ew->type = type ;
@@ -131,7 +131,7 @@ static void dm00_06_stop( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void dm00_06_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

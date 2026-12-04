@@ -99,9 +99,9 @@ void set02_03_wing_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_03_wing_main ;
+		ew->jmp_addr = set02_03_wing_main ;
 		ew->obj = obj_stg->obj[36] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_03_wing_pos ;
@@ -154,7 +154,7 @@ static void set02_03_fly_wing_flap( PLAYER_WORK *ew )
 static void set02_03_fly_wing_swing( PLAYER_WORK *ew )
 {
 	if( ew->master_w->routine_0 == 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 	ew->timer0 ++ ;
 	ew->rot[1] = DEG_ANG( ew->spd.y ) ;
@@ -170,9 +170,9 @@ void set02_03_fly_wing_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_03_fly_wing_main ;
+		ew->jmp_addr = set02_03_fly_wing_main ;
 		ew->obj = obj_stg->obj[36] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_03_wing_pos ;
@@ -563,7 +563,7 @@ static void set02_03_hop_move( PLAYER_WORK *ew )
 {
 	const VEC3 *home = set02_03_pos ;
 
-	home += ew->sub_no ;
+	home += ew->id ;
 
 	ew->spd.y += ew->acc.y ;
 	ew->pos.y = ew->spd.y ;
@@ -722,7 +722,7 @@ static void set02_03_end_act( PLAYER_WORK *ew )
 	} ;
 
 	set02_03_end_act_jmp[ew->routine_2]( ew ) ;
-	if( !ew->sub_no && ew->sub_type <= 12 ){
+	if( !ew->id && ew->sub_type <= 12 ){
 		if( !ew->dir ){
 			ew->sub_type ++ ;
 			set02_03_fly_make( ew ) ;
@@ -757,14 +757,14 @@ static void set02_03_fly_make( PLAYER_WORK *ew )
 	int i ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( fw = work_get( 0, W_SET, LIST_END ) ) ) return ;
-		fw->sub_no = i ;
+		if( !( fw = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
+		fw->id = i ;
 		fw->disp_flag = 1 ;
-		fw->work_func = set02_03_fly_main ;
+		fw->jmp_addr = set02_03_fly_main ;
 		fw->obj = obj_stg->obj[35] ;
 		fw->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		fw->disp_dir = 1 ;
-		fw->pos = set02_03_pos[fw->sub_no] ;
+		fw->pos = set02_03_pos[fw->id] ;
 		set02_03_fly_wing_set( fw ) ;
 	}
 }
@@ -805,7 +805,7 @@ static void set02_03_fly_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void set02_03_fly_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -815,14 +815,14 @@ static void set02_03_make( int no )
 	int i ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
-		ew->sub_no = i ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
+		ew->id = i ;
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_03_main ;
+		ew->jmp_addr = set02_03_main ;
 		ew->obj = obj_stg->obj[35] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->disp_dir = 1 ;
-		ew->pos = set02_03_pos[ew->sub_no] ;
+		ew->pos = set02_03_pos[ew->id] ;
 		set02_03_wing_set( ew ) ;
 	}
 }

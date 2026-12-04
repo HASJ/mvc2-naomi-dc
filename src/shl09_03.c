@@ -18,8 +18,8 @@ void *shl09_03_set( PLAYER_WORK *pl_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl09_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl09_03_main ;
 		ew->type = 0 ;
 		ew->sub_type = no ;
 		ew->master_w = pl_w ;
@@ -39,8 +39,8 @@ static void shl09_03_part_set( PLAYER_WORK *ew )
 	Uint8 no = 11 ;
 
 	for( i = 0 ; i < 11 ; i ++ ){
-		if( ( pw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			pw->work_func = shl09_03_main ;
+		if( ( pw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			pw->jmp_addr = shl09_03_main ;
 			pw->type = 1 ;
 			pw->sub_type = ew->sub_type ;
 			pw->routine_2 = no ;
@@ -60,8 +60,8 @@ static void shl09_03_cap_set( PLAYER_WORK *ew, Uint8 type )
 {
 	PLAYER_WORK *pw ;
 
-	if( ( pw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		pw->work_func = shl09_03_main ;
+	if( ( pw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		pw->jmp_addr = shl09_03_main ;
 		pw->type = type ;
 		pw->sub_type = ew->sub_type ;
 		pw->master_w = ew->master_w ;
@@ -196,7 +196,7 @@ static void shl09_03_beam_init( PLAYER_WORK *ew )
 	ew->scale = ew->master_w->scale ;
 	ew->prio = ew->master_w->prio ;
 	ew->disp_flag = 1 ;
-	ew->sub_no = 6 ;	/* the hits it can give */
+	ew->id = 6 ;	/* the hits it can give */
 	shl09_03_pos_set( ew ) ;
 	ew->prio = 11 ;
 	ew->atck_flag = 0 ;
@@ -327,8 +327,8 @@ static void shl09_03_part_move( PLAYER_WORK *ew )
 			}
 			if( ew->hit_flag && !ew->ef_w->routine_3 ){
 				ew->ef_w->routine_3 = ew->routine_2 ;
-				if( ew->ef_w->sub_no > 1 ){
-					ew->ef_w->sub_no -- ;
+				if( ew->ef_w->id > 1 ){
+					ew->ef_w->id -- ;
 					ew->atck_no = ew->sub_type + 52 ;
 					HIT_RESET( ew ) ;
 				}
@@ -340,7 +340,7 @@ static void shl09_03_part_move( PLAYER_WORK *ew )
 			shl09_03_part_char_set( ew ) ;
 			if( !ew->ef_w->routine_3 || ew->ef_w->routine_3 == ew->routine_2 ){
 				if( ew->ef_w->routine_2 >= ew->routine_2 ){
-					if( ew->ef_w->sub_no > 0 ){
+					if( ew->ef_w->id > 0 ){
 						hit_work_set( ew ) ;
 					}
 				}
@@ -378,7 +378,7 @@ static void shl09_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl09_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

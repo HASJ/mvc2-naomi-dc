@@ -12,8 +12,8 @@ PLAYER_WORK *dm00_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_DM, LIST_TOP ) ) ){
-		ew->work_func = dm00_02_main ;
+	if( ( ew = work_get( 0, CHAIN_DM, LIST_TOP ) ) ){
+		ew->jmp_addr = dm00_02_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x200 ;
 		pl_w->elem_ef_cnt ++ ;
@@ -95,7 +95,7 @@ static void dm00_02_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		if( --pl_w->elem_ef_cnt < 0 ) pl_w->elem_ef_cnt = 0 ;
 	}
 	pl_color_set( pl_w, 1 ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

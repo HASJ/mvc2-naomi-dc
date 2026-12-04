@@ -57,10 +57,10 @@ static void dash_spark_set( PLAYER_WORK *ew )
 	DASH_SPARK_W *lw ;
 	Sint32 *p ;
 
-	if( ( spark = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( spark = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		pl_w = ew->master_w ;
 		spark->disp_flag = 1 ;
-		spark->work_func = dash_spark_main ;
+		spark->jmp_addr = dash_spark_main ;
 		spark->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		spark->fade.r = 0.0f ;
 		spark->fade.g = 0.0f ;
@@ -127,8 +127,8 @@ static void dash_ef_init( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
-		ew->work_func = dash_ef_main ;
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
+		ew->jmp_addr = dash_ef_main ;
 		ew->master_w = pl_w ;
 		ew->timer0 = 8 ;
 		ew->timer1 = 120 ;
@@ -145,7 +145,7 @@ static void dash_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void dash_end( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /****************************************************************/

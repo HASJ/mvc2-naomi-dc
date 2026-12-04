@@ -23,9 +23,9 @@ void s_set08_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_wave_main ;
+		ew->jmp_addr = set08_wave_main ;
 		ew->obj = obj_stg->obj[47] ;
 		ew->obj_flag = OBJ_POS | OBJ_FADE | OBJ_BRIGHT ;
 		ew->pos = set08_wave_pos ;

@@ -9,9 +9,9 @@ void sys_mode_ef0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sys_mode_ef0_main ;
+		ew->jmp_addr = sys_mode_ef0_main ;
 		ew->obj = obj_dm09->obj[8] ;
 		ew->obj_flag = OBJ_BRIGHT ;
 	}

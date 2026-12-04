@@ -168,7 +168,7 @@ static void hit_mark_make( VEC3 *pos, Uint16 dir, int no, Uint8 b, Sint8 list )
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		vs_sys_work.hit_mark_cnt ++ ;
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_mark_main ;
+		ew->jmp_addr = hit_mark_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_X | OBJ_FACE_Y ;
 		hit_mark_flash_set( ew, list ) ;
@@ -183,7 +183,7 @@ static void hit_mark_make( VEC3 *pos, Uint16 dir, int no, Uint8 b, Sint8 list )
 static void hit_mark_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		vs_sys_work.hit_mark_cnt -- ;
 		return ;
 	}
@@ -199,7 +199,7 @@ static void hit_mark_flash_set( PLAYER_WORK *pl_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_flash_main ;
+		ew->jmp_addr = hit_mark_flash_main ;
 		ew->obj = obj_efky->obj[0x52] ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -210,7 +210,7 @@ static void hit_mark_flash_set( PLAYER_WORK *pl_w, Uint8 list )
 static void hit_mark_flash_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 3 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.r = get_motion( hit_mark_fade0_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -228,7 +228,7 @@ static void hit_mark_flash2_set( PLAYER_WORK *pl_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_flash2_main ;
+		ew->jmp_addr = hit_mark_flash2_main ;
 		ew->obj = obj_efky->obj[0x53] ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -239,7 +239,7 @@ static void hit_mark_flash2_set( PLAYER_WORK *pl_w, Uint8 list )
 static void hit_mark_flash2_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 8 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.r = get_motion( hit_mark_fade1_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -257,7 +257,7 @@ static void hit_mark_ring_set( PLAYER_WORK *pl_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_ring_main ;
+		ew->jmp_addr = hit_mark_ring_main ;
 		ew->obj = obj_efky->obj[0x54] ;
 		ew->scale = hit_mark_ring_scale ;
 		ew->obj_flag = OBJ_ROT_X | OBJ_SCALE | OBJ_FADE ;
@@ -269,7 +269,7 @@ static void hit_mark_ring_set( PLAYER_WORK *pl_w, Uint8 list )
 static void hit_mark_ring_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.y = get_motion( hit_mark_scale_y_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -290,7 +290,7 @@ static void hit_mark_star_set( PLAYER_WORK *pl_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_mark_star_main ;
+		ew->jmp_addr = hit_mark_star_main ;
 		ew->rot[2] = ( int )( ( nlRand() % 90 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ;
 		ew->obj_flag = OBJ_ROT_Z | OBJ_FADE ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -310,7 +310,7 @@ static void hit_mark_star_main( PLAYER_WORK *ew )
 		break ;
 	case 1:
 		if( ew->timer0 > 5 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		ew->obj = obj_efky->obj[hit_mark_star_obj_tbl[ew->timer0]] ;
@@ -359,7 +359,7 @@ static void hit_spark_set( VEC3 *pos, Float spd, Uint8 dir, Sint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_main ;
+		ew->jmp_addr = hit_spark_main ;
 		ew->obj = obj_efky->obj[96 + nlRand() % 3] ;
 		ew->pos = *pos ;
 		ew->spd.x = spd * ( nlRandom() + nlSin( HIT_ANG( dir ) ) * 0.5f - 0.5f ) ;
@@ -378,7 +378,7 @@ static void hit_spark_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 30 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	move_pos_spd( ew ) ;

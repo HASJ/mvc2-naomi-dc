@@ -25,9 +25,9 @@ void sel_door_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_door_main ;
+	ew->jmp_addr = sel_door_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
 	ew->type = pl_w->pl_index ;
@@ -51,9 +51,9 @@ void sel_door_speed_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_door_speed_main ;
+	ew->jmp_addr = sel_door_speed_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
 	ew->type = pl_w->pl_index ;
@@ -160,7 +160,7 @@ static void sel_door_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_door_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void sel_door_speed_ready( PLAYER_WORK *ew );
@@ -197,7 +197,7 @@ static void sel_door_speed_wait( PLAYER_WORK *ew )
 static void sel_door_speed_end( PLAYER_WORK *ew )
 {
 	sel_w.work_step[ew->type] = 5 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

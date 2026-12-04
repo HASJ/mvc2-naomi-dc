@@ -49,7 +49,7 @@ static void shock1_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= shock_a1_key[ew->routine_0 + 1].frame ) ew->routine_0 ++ ;
@@ -65,9 +65,9 @@ static void shock1_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock1_main ;
+		ew->jmp_addr = shock1_main ;
 		ew->obj = obj_efky->obj[66] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = *pos ;
@@ -84,7 +84,7 @@ static void shock2_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= shock_a2_key[ew->routine_0 + 1].frame ) ew->routine_0 ++ ;
@@ -100,9 +100,9 @@ static void shock2_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock2_main ;
+		ew->jmp_addr = shock2_main ;
 		ew->obj = obj_efky->obj[67] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = *pos ;
@@ -119,7 +119,7 @@ static void shock3_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= shock_a3_key[ew->routine_0 + 1].frame ) ew->routine_0 ++ ;
@@ -135,9 +135,9 @@ static void shock3_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock3_main ;
+		ew->jmp_addr = shock3_main ;
 		ew->obj = obj_efky->obj[68] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = *pos ;
@@ -154,7 +154,7 @@ static void shock4_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= shock_a4_key[ew->routine_0 + 1].frame ) ew->routine_0 ++ ;
@@ -170,9 +170,9 @@ static void shock4_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock4_main ;
+		ew->jmp_addr = shock4_main ;
 		ew->obj = obj_efky->obj[69] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = *pos ;
@@ -189,7 +189,7 @@ static void shock_spark_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 30 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	move_pos_spd( ew ) ;
@@ -201,9 +201,9 @@ static void shock_spark_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock_spark_main ;
+		ew->jmp_addr = shock_spark_main ;
 		ew->obj = obj_efky->obj[70] ;
 		ew->obj_flag = OBJ_POS | OBJ_TRNSL ;
 		ew->pos = *pos ;
@@ -247,7 +247,7 @@ static void shock_orb_main( PLAYER_WORK *ew )
 	ew->pos.y += 250.0f ;
 	ew->pos.z += nlCos( ( int )( ( ew->timer0 * 360 / 40 + ew->type * 90 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ) * 50.0f ;
 	ew->rot[1] += 0xccd ;
-	if( ++ ew->timer1 > 300 ) work_free( ew ) ;
+	if( ++ ew->timer1 > 300 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -255,9 +255,9 @@ static void shock_orb_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = shock_orb_main ;
+		ew->jmp_addr = shock_orb_main ;
 		ew->obj = obj_efky->obj[41] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y ;
 		ew->ef_w = pl_w ;

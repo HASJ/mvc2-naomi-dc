@@ -14,10 +14,10 @@ void sel_open_make( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
-	ew->work_func = sel_open_main ;
+	ew->jmp_addr = sel_open_main ;
 	ew->scale.x = 1.4f ;
 	ew->scale.y = 1.4f ;
 	ew->scale.z = 1.4f ;
@@ -54,11 +54,11 @@ static void sel_arc_set( PLAYER_WORK *pl_w )
 	Sint32 ang ;
 
 	if( Sys->stage_cnt == 7 ){
-		if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 			ew->disp_flag = 1 ;
 			ew->master_w = pl_w ;
 			ew->base_mtx = &pl_w->obj_mtx ;
-			ew->work_func = sel_arc_main ;
+			ew->jmp_addr = sel_arc_main ;
 			ew->type = 7 ;
 			ew->pos = sel_arc_pos_tbl[7] ;
 			ew->obj = obj_dm01->obj[97] ;
@@ -70,11 +70,11 @@ static void sel_arc_set( PLAYER_WORK *pl_w )
 	else{
 		ang = 0 ;
 		for( i = 0 ; i < 7 ; i ++, ang += 0xe39 ){
-			if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+			if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 			ew->disp_flag = 1 ;
 			ew->master_w = pl_w ;
 			ew->base_mtx = &pl_w->obj_mtx ;
-			ew->work_func = sel_arc_main ;
+			ew->jmp_addr = sel_arc_main ;
 			ew->type = i ;
 			ew->pos = sel_arc_pos_tbl[i] ;
 			ew->obj = obj_dm01->obj[i + 90] ;
@@ -112,9 +112,9 @@ static void sel_tri_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *tw ;
 	Sint8 i ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->master_w = pl_w ;
-	ew->work_func = sel_tri_main ;
+	ew->jmp_addr = sel_tri_main ;
 	ew->pos.x = 0.0f ;
 	ew->pos.y = 190.0f ;
 	ew->pos.z = 0.0f ;
@@ -125,12 +125,12 @@ static void sel_tri_set( PLAYER_WORK *pl_w )
 	ew->obj = obj_dm01->obj[130] ;
 	ew->disp_flag = 0 ;
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( tw = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( tw = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		tw->master_w = pl_w ;
 		tw->ef_w = ew ;
 		tw->base_mtx = &ew->obj_mtx ;
 		tw->disp_flag = 1 ;
-		tw->work_func = sel_piece_main ;
+		tw->jmp_addr = sel_piece_main ;
 		tw->type = i ;
 		tw->pos.x = sel_tri_pos_tbl[i][0] * 5.0f ;
 		if( i & 1 ) tw->pos.y = 0.0f ;
@@ -146,7 +146,7 @@ static void sel_tri_set( PLAYER_WORK *pl_w )
 		tw->obj = obj_dm01->obj[130] ;
 		tw->timer1 = 4 ;
 		tw->dir = 0 ;
-		tw->sub_no = 0 ;
+		tw->id = 0 ;
 		tw->scale.x = 1.0f ;
 		tw->scale.y = 1.0f ;
 		tw->scale.z = 1.0f ;
@@ -252,7 +252,7 @@ static void sel_open_fade( PLAYER_WORK *ew )
 static void sel_open_end( PLAYER_WORK *ew )
 {
 	sel_w.ready_flag = 2 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void sel_arc_off( PLAYER_WORK *ew );
@@ -313,7 +313,7 @@ static void sel_arc_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_arc_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -419,7 +419,7 @@ static void sel_piece_out( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_piece_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

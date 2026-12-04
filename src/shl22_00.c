@@ -38,8 +38,8 @@ PLAYER_WORK *shl22_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl22_00_main ;
 		ew->master_w = pl_w ;
 		ew->obj_flag = pl_w->char_no.w ;
 		ew->type = no ;
@@ -53,8 +53,8 @@ PLAYER_WORK *shl22_00_set_ex( PLAYER_WORK *pl_w, Uint8 no, Uint8 arg )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl22_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = arg ;
@@ -68,8 +68,8 @@ PLAYER_WORK *shl22_00_set2( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL_ST, LIST_TOP ) ) ){
-		ew->work_func = shl22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = shl22_00_main ;
 		ew->master_w = pl_w ;
 		ew->obj_flag = pl_w->char_no.w ;
 		ew->type = no ;
@@ -365,7 +365,7 @@ change :
 static void shl22_00_shot_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	SHL22_00_FLY( ew ) ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 static void shl22_00_fall_start( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -380,7 +380,7 @@ static void shl22_00_move_fall( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl22_00_fall_jmp[ew->routine_1]( ew, pl_w ) ;
@@ -427,7 +427,7 @@ static void shl22_00_move_bounce( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl22_00_bounce_jmp[ew->routine_1]( ew, pl_w ) ;
@@ -454,7 +454,7 @@ static void shl22_00_move_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.y = pl_w->pos.y ;
 	ew->prio = pl_w->prio ;
 	if( ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_1 ){
@@ -472,7 +472,7 @@ static void shl22_00_move_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	else {
 		if( pl_char_move( ew ) < 0 && --ew->timer1 <= 0 ){
 			pl_w->routine_2 ++ ;
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 	}
@@ -541,7 +541,7 @@ change :
 static void shl22_00_fire_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	SHL22_00_FLY( ew ) ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -554,7 +554,7 @@ static void shl22_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl22_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -25,8 +25,8 @@ PLAYER_WORK *shl2c_03_set( PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2c_03_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2c_03_main ;
 			ew->sub_type = i ;
 			ew->type = ew->work2 = ( Uint8 )i ;
 			ew->master_w = pl_w ;
@@ -109,7 +109,7 @@ static void shl2c_03_main( PLAYER_WORK *ew )
 		if( pl_char_move( ew ) >= 0 ) break ;
 	case 3 :
 	default :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

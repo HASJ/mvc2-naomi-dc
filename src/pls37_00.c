@@ -45,8 +45,8 @@ PLAYER_WORK *pls37_00_set( PLAYER_WORK *w, Uint8 type, Uint8 no )
 	PLAYER_WORK *ew ;
 	PLS37_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls37_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls37_00_main ;
 		ew->ef_no = 0x3700 ;
 		ew->master_w = w ;
 		ew->pl_type = w->pl_type ;
@@ -64,8 +64,8 @@ PLAYER_WORK *pls37_00_set2( PLAYER_WORK *w, Uint8 type, Uint8 no )
 	PLAYER_WORK *ew ;
 	PLS37_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls37_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls37_00_main ;
 		ew->ef_no = 0x3700 ;
 		ew->master_w = w ;
 		ew->pl_type = w->pl_type ;
@@ -802,7 +802,7 @@ static void pls37_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls37_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

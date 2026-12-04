@@ -2166,7 +2166,7 @@ static void midare_run( PLAYER_WORK *pl_w )
 			pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.25f ) : DOT_X( 0.25f ) ;
 			pl_char_set( pl_w, Char_Super, 2 ) ;
 		}
-	} else if( ( pl_w->hit_flag & HR_GUARD ) || pl_w->em_w->work_kind ){
+	} else if( ( pl_w->hit_flag & HR_GUARD ) || pl_w->em_w->chain_no ){
 		pl_w->routine_2 = 8 ;
 		pl_w->pl_stance = STANCE_AIR ;
 		pl_w->spd.x = DOT_X( 2.0f ) ;

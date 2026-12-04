@@ -32,8 +32,8 @@ PLAYER_WORK *pls30_00_set( PLAYER_WORK *pl_w, PLAYER_WORK *w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls30_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls30_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = w ;
 		ew->type = type ;
@@ -157,7 +157,7 @@ static void pls30_00_next( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls30_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -98,9 +98,9 @@ PLAYER_WORK *board_parts_set( int type, int sub_type, int obj, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return 0 ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return 0 ;
 	w->disp_flag = 1 ;
-	w->work_func = board_move ;
+	w->jmp_addr = board_move ;
 	w->obj = obj_dm0d->obj[obj] ;
 	w->pl_no = net_board_side ;
 	w->type = type ;
@@ -229,7 +229,7 @@ void board_cursor( PLAYER_WORK *w )
 			w->disp_flag = 0 ;
 		}
 	} else {
-		work_free( w ) ;
+		Push_work( w ) ;
 	}
 }
 

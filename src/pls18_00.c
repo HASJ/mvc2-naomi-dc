@@ -22,7 +22,7 @@ static PLS18_00_TBL pls18_00_tbl[] = {
 	{ 0, 0, 0, 47 }, { 0, 0, 0, 48 },
 } ;
 
-/* the places of the marks (types 15 and 20) on him, by their sub_no */
+/* the places of the marks (types 15 and 20) on him, by their id */
 static Sint16 pls18_00_pos_tbl[][2] = {
 	{ 16, 141 }, { 19, 107 }, { 16, 84 }, { -19, 31 }, { -24, 55 }, { 37, 25 }, { 25, 53 }, { -22, 73 },
 	{ 20, 76 }, { 0, 154 }, { 33, 115 }, { -43, 112 }, { -33, 133 }, { 5, 142 },
@@ -35,8 +35,8 @@ PLAYER_WORK *pls18_00_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls18_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls18_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 	}
@@ -48,8 +48,8 @@ PLAYER_WORK *pls18_00_pillar_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls18_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls18_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 	}
@@ -61,12 +61,12 @@ PLAYER_WORK *pls18_00_idle_set( PLAYER_WORK *pl_w, PLAYER_WORK *ef_w, Uint8 type
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls18_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls18_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = ef_w ;
 		ew->type = type ;
-		ew->sub_no = no ;
+		ew->id = no ;
 	}
 	return ew ;
 }
@@ -248,10 +248,10 @@ static void pls18_00_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->alpha <= 0.0f ){
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
-		if( ew->ef_w->work_kind == W_PLS && ew->ef_w->ef_no == 0x1802 ){
-			ew->ef_w->sub_no &= ~ew->sub_no ;
-			if( ew->type == 7 ) ew->ef_w->sub_no &= 0xfe ;
-			else if( ew->type == 8 ) ew->ef_w->sub_no &= 0xfe ;
+		if( ew->ef_w->chain_no == CHAIN_PLS && ew->ef_w->ef_no == 0x1802 ){
+			ew->ef_w->id &= ~ew->id ;
+			if( ew->type == 7 ) ew->ef_w->id &= 0xfe ;
+			else if( ew->type == 8 ) ew->ef_w->id &= 0xfe ;
 		}
 	}
 }
@@ -573,9 +573,9 @@ static void pls18_00_mark_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->routine_1 ++ ;
 	ew->disp_flag = 1 ;
 	ew->alpha = 1.0f ;
-	if( ew->disp_dir == 0 ) ew->pos.x = pl_w->pos.x + DOT_X( pls18_00_pos_tbl[ew->sub_no][0] ) ;
-	else ew->pos.x = pl_w->pos.x - pls18_00_pos_tbl[ew->sub_no][0] * 1.6666666f ;
-	ew->pos.y = pl_w->pos.y + DOT_Y( pls18_00_pos_tbl[ew->sub_no][1] ) ;
+	if( ew->disp_dir == 0 ) ew->pos.x = pl_w->pos.x + DOT_X( pls18_00_pos_tbl[ew->id][0] ) ;
+	else ew->pos.x = pl_w->pos.x - pls18_00_pos_tbl[ew->id][0] * 1.6666666f ;
+	ew->pos.y = pl_w->pos.y + DOT_Y( pls18_00_pos_tbl[ew->id][1] ) ;
 	pls18_00_mark_move( ew, pl_w ) ;
 }
 
@@ -621,8 +621,8 @@ static void pls18_00_punch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->routine_1 ++ ;
 	ew->rot[2] = 0x2600 ;
-	if( ( cw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-		cw->work_func = pls18_00_main ;
+	if( ( cw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+		cw->jmp_addr = pls18_00_main ;
 		cw->master_w = ew ;
 		cw->type = 18 ;
 	}
@@ -722,7 +722,7 @@ static void pls18_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls18_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

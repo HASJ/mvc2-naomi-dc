@@ -271,11 +271,11 @@ static void ef05_char_set( Sint32 no )
 #endif
 
 	if( no >= 24 && no <= 26 ) return ;
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	if( no >= 27 ) ew->type = no - 3 ;
 	else ew->type = no ;
 	ew->disp_flag = 1 ;
-	ew->work_func = ef05_main ;
+	ew->jmp_addr = ef05_main ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
 	ew->obj = obj_dm01->obj[ew->type + 10] ;
 	ew->sub_type = no ;
@@ -452,7 +452,7 @@ static void ef05_go( PLAYER_WORK *ew )
 	ew->pos.x = ef05_pos_tbl[ew->sub_type].x ;
 	if( ew->ef_no ) ef05_show( ew ) ;
 	else ef05_pic_sub( ew ) ;
-	if( Sys->exit_flag ){
+	if( Sys->r_no_7 ){
 		ew->routine_0 ++ ;
 		ew->fade.r = 1.0f ;
 		ew->fade.g = 1.0f ;
@@ -546,7 +546,7 @@ static void ef05_gone( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

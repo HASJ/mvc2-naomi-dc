@@ -20,11 +20,11 @@ PLAYER_WORK *pls22_00_set( PLAYER_WORK *pl_w, Uint8 no )
 	PLAYER_WORK *ew ;
 
 	if( no != 10 ){
-		if( !( ew = work_get( 0, W_PLS, LIST_TOP ) ) ) return 0 ;
+		if( !( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ) return 0 ;
 	}else{
-		if( !( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ) return 0 ;
+		if( !( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ) return 0 ;
 	}
-	ew->work_func = pls22_00_main ;
+	ew->jmp_addr = pls22_00_main ;
 	ew->type = no ;
 	ew->sub_type = 0 ;
 	ew->master_w = pl_w ;
@@ -41,8 +41,8 @@ static PLAYER_WORK *pls22_00_piece_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls22_00_main ;
 		ew->type = 1 ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w->master_w ;
@@ -60,16 +60,16 @@ PLAYER_WORK *pls22_00_set3( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls22_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2200 ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls22_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls22_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2200 ;
 		ew->pl_type = pl_w->pl_type ;
@@ -101,7 +101,7 @@ static void pls22_00_main( PLAYER_WORK *ew )
 		pls22_00_armor, pls22_00_t7, pls22_00_ashura, pls22_00_t9, pls22_00_t10,
 	} ;
 
-	if( ew->routine_0 >= 2 ) work_free( ew ) ;
+	if( ew->routine_0 >= 2 ) Push_work( ew ) ;
 	else pls22_00_jmp[ew->type]( ew, pl_w ) ;
 }
 
@@ -131,7 +131,7 @@ static void pls22_00_piece_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->disp_flag = 0 ;
 	}
 	if( ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( --ew->timer0 <= 0 ){
@@ -186,13 +186,13 @@ static void pls22_00_piece( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer1 = 11 ;
 	}else{
 		if( ew->obj_flag != pl_w->char_no.w ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		if( --ew->timer0 <= 0 ){
 			ew->timer0 = 16 ;
 			if( --ew->timer1 <= 0 ){
-				work_free( ew ) ;
+				Push_work( ew ) ;
 				return ;
 			}
 			pls22_00_char_set( ew, ew->timer1 ) ;
@@ -402,14 +402,14 @@ static void pls22_00_armor( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->prio = pl_w->prio ;
 		if( ( ( ew->obj_flag >> 8 ) & 31 ) != pl_w->char_no.b.grp ){
 			ew->routine_0 = 3 ;
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		if( !ew->routine_1 ){
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
 			if( PL22_LW( pl_w )->armor_end == 2 ){
-				work_free( ew ) ;
+				Push_work( ew ) ;
 				return ;
 			}
 			if( PL22_LW( pl_w )->armor_end == 1 ){
@@ -436,7 +436,7 @@ static void pls22_00_armor( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		}
 		ew->pos.x += ew->spd.x ;
 		ew->spd.x += ew->acc.x ;
-		if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+		if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 	}
 }
 
@@ -498,7 +498,7 @@ static void pls22_00_t9( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.x = pl_w->pos.x ;
 	ew->pos.y = pl_w->pos.y ;
 	if( HI_BYTE( pl_w->cg_rival ) == 5 || HI_BYTE( pl_w->cg_rival ) == 8 ) pl_char_move( ew ) ;
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -527,7 +527,7 @@ static void pls22_00_t10( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( pl_w->char_no.w != ew->obj_flag ) work_free( ew ) ;
+	if( pl_w->char_no.w != ew->obj_flag ) Push_work( ew ) ;
 	else {
 		ew->prio = pl_w->prio ;
 		ew->pos.x = pl_w->pos.x ;

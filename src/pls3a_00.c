@@ -12,8 +12,8 @@ void *pls3a_00_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls3a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls3a_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x3a00 ;
 		ew->type = no ;
@@ -103,7 +103,7 @@ static void pls3a_00_next( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls3a_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

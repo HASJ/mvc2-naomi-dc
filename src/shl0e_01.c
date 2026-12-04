@@ -14,10 +14,10 @@ int shl0e_01_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt <= 4 ) return 0 ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 			ew->ef_no = 0x0e01 ;
 			ew->type = i ;
-			ew->work_func = shl0e_01_main ;
+			ew->jmp_addr = shl0e_01_main ;
 			ew->master_w = pl_w ;
 		}
 	}
@@ -116,7 +116,7 @@ static void shl0e_01_back( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl0e_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static PLAYER_WORK *shl0e_01_catch_ck( PLAYER_WORK *ew );

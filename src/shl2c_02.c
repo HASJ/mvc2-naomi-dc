@@ -23,8 +23,8 @@ PLAYER_WORK *shl2c_02_set( PLAYER_WORK *pl_w, Uint8 type )
 	n = 3 ;
 	x = 0 ;
 	for( i = 0 ; i < n ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2c_02_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2c_02_main ;
 			ew->type = type ;
 			ew->sub_type = 0 ;
 			ew->master_w = pl_w ;
@@ -49,8 +49,8 @@ static PLAYER_WORK *shl2c_02_part_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2c_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2c_02_main ;
 		ew->type = type ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
@@ -66,8 +66,8 @@ PLAYER_WORK *shl2c_02_set2( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2c_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2c_02_main ;
 		ew->type = 3 ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -98,7 +98,7 @@ static void shl2c_02_main( PLAYER_WORK *ew )
 		if( ew->routine_0 == 2 ){
 			/* nothing is left in this test */
 		}
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -121,7 +121,7 @@ static void shl2c_02_shock( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		SHL2C_02_LW( ew )->y = ew->pos.y + -DOT_Y( 8.0f ) ;
 		ew->routine_2 = 1 ;
 		if( !scr_in_x_ck( ew ) ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		pl_char_set( ew, 22, 3 ) ;
@@ -211,7 +211,7 @@ static void shl2c_02_shock_part( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		end_flag = 0 ;
 	}
 	if( end_flag < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->sub_type != 12 ){
@@ -337,7 +337,7 @@ static void shl2c_02_field_part( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		end_flag = 0 ;
 	}
 	if( end_flag < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->sub_type ){

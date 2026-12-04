@@ -13,11 +13,11 @@ void *shl17_04_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 
 	if( pl_w->hit_flag ){
-		if( !( ew = work_get( 0, W_PLS, LIST_TOP ) ) ) return ;
-		ew->work_func = shl17_04_show_main ;
+		if( !( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ) return ;
+		ew->jmp_addr = shl17_04_show_main ;
 	} else {
-		if( !( ew = work_get( 0, W_SHL, LIST_TOP ) ) ) return ;
-		ew->work_func = shl17_04_main ;
+		if( !( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ) return ;
+		ew->jmp_addr = shl17_04_main ;
 	}
 	ew->master_w = pl_w ;
 	ew->ef_no = 0x1704 ;
@@ -99,7 +99,7 @@ static void shl17_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl17_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl17_04_show_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w );

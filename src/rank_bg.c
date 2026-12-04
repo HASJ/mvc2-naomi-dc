@@ -31,10 +31,10 @@ void rank_bg_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = rank_bg_main ;
+		ew->jmp_addr = rank_bg_main ;
 		RANK_BG_OBJ( ew ) = rank_bg_obj_tbl[no] ;
 		ew->obj = obj_dm06->obj[RANK_BG_OBJ( ew )] ;
 		ew->pos = rank_bg_pos_tbl[no] ;
@@ -73,7 +73,7 @@ static void rank_bg_main( PLAYER_WORK *ew )
 		rank_bg_turn0, rank_bg_turn1, rank_bg_fly,
 	} ;
 
-	if( Sys->scene_no >= 3 ){
+	if( Sys->r_no_2 >= 3 ){
 		if( ew->fade.r >= 0.5f ){
 			ew->fade.r -= 0.01f ;
 			ew->fade.g = ew->fade.r ;
@@ -129,7 +129,7 @@ static void rank_bg_fly( PLAYER_WORK *ew )
 		ew->timer0 = 64 ;
 		ew->pos = rank_bg_pos_tbl[ew->type] ;
 		if( -- ew->timer1 == 0 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 	}

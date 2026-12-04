@@ -23,10 +23,10 @@ int shl2d_02_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt <= 4 ) return 0 ;
 	for( type = 0 ; type < 4 ; type ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
 			ew->ef_no = 0x2d02 ;
 			ew->type = type ;
-			ew->work_func = shl2d_02_main ;
+			ew->jmp_addr = shl2d_02_main ;
 			ew->master_w = pl_w ;
 		}
 	}
@@ -117,7 +117,7 @@ static void shl2d_02_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl2d_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -160,7 +160,7 @@ static void shl2d_02_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		rec->char_no = pl_w->char_no.w ;
 		rec->flag = pl_w->cg_flag1 ;
 	} else {
-		prev_w = ew->before_w ;
+		prev_w = ew->work_prev ;
 		rec->x = prev_w->pos.x ;
 		rec->y = prev_w->pos.y ;
 		rec->char_no = prev_w->char_no.w ;

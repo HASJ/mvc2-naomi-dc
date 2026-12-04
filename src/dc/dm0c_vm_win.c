@@ -23,10 +23,10 @@ void dm0c_vm_win_set( int n )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = vm_win_move ;
-		w->sub_no = n ;
+		w->jmp_addr = vm_win_move ;
+		w->id = n ;
 		w->obj = obj_dm0c->obj[vm_win_obj[n]] ;
 		w->scale = vm_win_one ;
 		w->fade = vm_win_fade ;
@@ -39,7 +39,7 @@ void dm0c_vm_win_set( int n )
 /****************************************************************/
 void vm_win_move( PLAYER_WORK *w )
 {
-	vm_win_jmp[w->sub_no]( w ) ;
+	vm_win_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -61,7 +61,7 @@ void vm_win_wall( PLAYER_WORK *w )
 	case 1 :
 		if( ++ w->timer0 >= 2000 ) w->timer0 = 0 ;
 		if( ++ w->timer1 >= 2000 ) w->timer1 = 0 ;
-		obj_uv_begin( obj_dm0c->obj[vm_win_obj[w->sub_no + 1]], w->obj ) ;
+		obj_uv_begin( obj_dm0c->obj[vm_win_obj[w->id + 1]], w->obj ) ;
 		while( !obj_uv_next() ){
 			obj_uv_get( &u, &v ) ;
 			u += 1.0f - w->timer0 * 0.001f ;
@@ -81,7 +81,7 @@ void vm_win_wait( PLAYER_WORK *w )
 		vm_win_end( w ) ;
 		return ;
 	}
-	if( vms_work.vm_msg[1] != w->sub_no ){
+	if( vms_work.vm_msg[1] != w->id ){
 		w->routine_0 ++ ;
 		w->disp_flag = 0 ;
 	}
@@ -93,7 +93,7 @@ void vm_win_wait2( PLAYER_WORK *w )
 		vm_win_end( w ) ;
 		return ;
 	}
-	if( vms_work.vm_msg[1] != w->sub_no ){
+	if( vms_work.vm_msg[1] != w->id ){
 		w->routine_0 ++ ;
 		w->disp_flag = 0 ;
 	}
@@ -101,5 +101,5 @@ void vm_win_wait2( PLAYER_WORK *w )
 
 void vm_win_end( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

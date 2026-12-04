@@ -211,7 +211,7 @@ static void test_sw_get( SW_WORK *sw )
 void test_main( void )
 {
 	test_sw_get( &test_sw ) ;
-	switch( Sys->task_no ){
+	switch( Sys->r_no_0 ){
 	case 0 :
 		test_init() ;
 		break ;
@@ -225,14 +225,14 @@ void test_main( void )
 static void test_init( void )
 {
 	nlSetFontSize( 16, 16 ) ;
-	Sys->task_no = 1 ;
-	Sys->task_step = 0 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->timer0 = 0 ;
-	Sys->timer1 = 0 ;
-	Sys->timer2 = 0 ;
-	Sys->timer3 = 0 ;
+	Sys->r_no_0 = 1 ;
+	Sys->r_no_1 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->cnt_0 = 0 ;
+	Sys->cnt_1 = 0 ;
+	Sys->cnt_2 = 0 ;
+	Sys->cnt_3 = 0 ;
 	set_change = 0 ;
 	if( sys_set_ck( &sys_set ) ){
 		menu_mes[3].col = COL_RED ;
@@ -248,12 +248,12 @@ static void test_init( void )
 /*==============================================================*/
 static void test_menu( void )
 {
-	switch( Sys->task_step ){
+	switch( Sys->r_no_1 ){
 	case 0 :
 		menu_main() ;
 		break ;
 	case 1 :
-		switch( Sys->timer1 ){
+		switch( Sys->cnt_1 ){
 		case 0 :
 			input_test() ;
 			break ;
@@ -282,24 +282,24 @@ static void test_menu( void )
 static void menu_main( void )
 {
 	if( sw_work[0].on & KEY_UP ){
-		Sys->timer1 -- ;
-		if( Sys->timer1 < 0 ) Sys->timer1 = MENU_EXIT ;
+		Sys->cnt_1 -- ;
+		if( Sys->cnt_1 < 0 ) Sys->cnt_1 = MENU_EXIT ;
 	}
 	if( sw_work[0].on & KEY_DOWN ){
-		Sys->timer1 ++ ;
-		if( Sys->timer1 > MENU_EXIT ) Sys->timer1 = 0 ;
+		Sys->cnt_1 ++ ;
+		if( Sys->cnt_1 > MENU_EXIT ) Sys->cnt_1 = 0 ;
 	}
 	if( test_sw.on & TEST_SW_SERVICE ){
-		Sys->timer1 ++ ;
-		if( Sys->timer1 > MENU_EXIT ) Sys->timer1 = 0 ;
+		Sys->cnt_1 ++ ;
+		if( Sys->cnt_1 > MENU_EXIT ) Sys->cnt_1 = 0 ;
 	}
 	if( ( sw_work[0].on & KEY_LP ) || ( test_sw.on & TEST_SW_TEST ) ){
-		Sys->task_step = 1 ;
+		Sys->r_no_1 = 1 ;
 		cmd_end = 0 ;
 		cmd_cnt = 0 ;
 		sys_set_read( &set_work ) ;
 	}
-	switch( Sys->timer1 ){
+	switch( Sys->cnt_1 ){
 	case 0 :
 		mes_disp( &help_mes[11] ) ;
 		break ;
@@ -319,7 +319,7 @@ static void menu_main( void )
 		break ;
 	}
 	mes_disp( menu_mes ) ;
-	cursor_disp( menu_mes + 1 + Sys->timer1 ) ;
+	cursor_disp( menu_mes + 1 + Sys->cnt_1 ) ;
 }
 
 /*==============================================================*/
@@ -335,7 +335,7 @@ static void input_test( void )
 		exit_ck() ;
 		break ;
 	case 1 :
-		if( !Sys->scene_no ){
+		if( !Sys->r_no_2 ){
 			nlLocate( 12, 4 ) ;
 			nlPrintf( "1/2 JAMMA TEST" ) ;
 			jamma_disp() ;
@@ -346,7 +346,7 @@ static void input_test( void )
 		}
 		break ;
 	case 2 :
-		switch( Sys->scene_no ){
+		switch( Sys->r_no_2 ){
 		case 0 :
 			nlLocate( 12, 4 ) ;
 			nlPrintf( "1/3 JAMMA TEST" ) ;
@@ -568,8 +568,8 @@ static void exit_ck( void )
 	nlPrintf( "EXIT = 1P START & SHOT1" ) ;
 	if( ( ( sw_work[0].now & KEY_START ) && ( sw_work[0].on & KEY_LP ) )
 	 || ( ( test_sw.now & TEST_SW_SERVICE ) && ( test_sw.on & TEST_SW_TEST ) ) ){
-		Sys->task_step = 0 ;
-		Sys->scene_no = 0 ;
+		Sys->r_no_1 = 0 ;
+		Sys->r_no_2 = 0 ;
 	}
 }
 
@@ -582,7 +582,7 @@ static void next_ck( void )
 	nlPrintf( "NEXT = 1P START & SHOT1" ) ;
 	if( ( ( sw_work[0].now & KEY_START ) && ( sw_work[0].on & KEY_LP ) )
 	 || ( ( test_sw.now & TEST_SW_SERVICE ) && ( test_sw.on & TEST_SW_TEST ) ) ){
-		Sys->scene_no ++ ;
+		Sys->r_no_2 ++ ;
 	}
 }
 
@@ -593,10 +593,10 @@ static void game_data( void )
 {
 	BOOK_WORK *bk ;
 
-	if( sw_work[0].on & KEY_UP ) Sys->timer2 = 1 - Sys->timer2 ;
-	if( sw_work[0].on & KEY_DOWN ) Sys->timer2 = 1 - Sys->timer2 ;
-	if( test_sw.on & TEST_SW_SERVICE ) Sys->timer2 = 1 - Sys->timer2 ;
-	if( ( ( test_sw.on & TEST_SW_TEST ) || ( sw_work[0].on & KEY_LP ) ) && Sys->timer2 == 1 ) book_count_clear() ;
+	if( sw_work[0].on & KEY_UP ) Sys->cnt_2 = 1 - Sys->cnt_2 ;
+	if( sw_work[0].on & KEY_DOWN ) Sys->cnt_2 = 1 - Sys->cnt_2 ;
+	if( test_sw.on & TEST_SW_SERVICE ) Sys->cnt_2 = 1 - Sys->cnt_2 ;
+	if( ( ( test_sw.on & TEST_SW_TEST ) || ( sw_work[0].on & KEY_LP ) ) && Sys->cnt_2 == 1 ) book_count_clear() ;
 	bk = &book ;
 	nlLocate( 27, 6 ) ;
 	nlPrintf( " %d\n", bk->coin_all ) ;
@@ -607,12 +607,12 @@ static void game_data( void )
 	nlPrintf( " %d\n", bk->service ) ;
 	nlPrintf( " %d\n", bk->play ) ;
 	mes_disp( data_mes ) ;
-	if( Sys->timer2 == 0 ) cursor_disp( &data_mes[11] ) ;
+	if( Sys->cnt_2 == 0 ) cursor_disp( &data_mes[11] ) ;
 	else cursor_disp( &data_mes[10] ) ;
 	if( ( ( sw_work[0].now & KEY_START ) && ( sw_work[0].on & KEY_LP ) )
 	 || ( ( test_sw.now & TEST_SW_SERVICE ) && ( test_sw.on & TEST_SW_TEST ) ) ){
-		Sys->task_step = 0 ;
-		Sys->timer2 = 0 ;
+		Sys->r_no_1 = 0 ;
+		Sys->cnt_2 = 0 ;
 	}
 }
 
@@ -628,7 +628,7 @@ static void sound_mode_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 0 ){
+	if( Sys->cnt_2 == 0 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_UP( stereo, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( stereo, 1 )
@@ -659,7 +659,7 @@ static void demo_sound_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 1 ){
+	if( Sys->cnt_2 == 1 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_UP( demo_sound_half, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( demo_sound_half, 1 )
@@ -690,7 +690,7 @@ static void continue_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 2 ){
+	if( Sys->cnt_2 == 2 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_UP( cont_enable, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( cont_enable, 1 )
@@ -722,7 +722,7 @@ static void voice_type_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 3 ){
+	if( Sys->cnt_2 == 3 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_UP( voice_type, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( voice_type, 1 )
@@ -752,7 +752,7 @@ static void difficulty_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 4 ){
+	if( Sys->cnt_2 == 4 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( difficulty, 7 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( difficulty, 7 )
@@ -777,7 +777,7 @@ static void damage_level_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 5 ){
+	if( Sys->cnt_2 == 5 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( damage_level, 3 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( damage_level, 3 )
@@ -802,7 +802,7 @@ static void timer_speed_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 6 ){
+	if( Sys->cnt_2 == 6 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( time_speed, 3 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( time_speed, 3 )
@@ -826,7 +826,7 @@ static void vm_kit_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 7 ){
+	if( Sys->cnt_2 == 7 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( vms_mode, 2 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( vms_mode, 2 )
@@ -859,7 +859,7 @@ static void vm_write_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 8 ){
+	if( Sys->cnt_2 == 8 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( vm_write, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( vm_write, 1 )
@@ -889,7 +889,7 @@ static void game_speed_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 9 ){
+	if( Sys->cnt_2 == 9 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( speed_fix, 2 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( speed_fix, 2 )
@@ -922,7 +922,7 @@ static void event_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 10 ){
+	if( Sys->cnt_2 == 10 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( event_flag, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( event_flag, 1 )
@@ -952,7 +952,7 @@ static void join_in_set( void )
 	SYS_SET *set = &set_work ;
 	SYS_SET *now = &sys_set ;
 
-	if( Sys->timer2 == 11 ){
+	if( Sys->cnt_2 == 11 ){
 		mes_disp( &help_mes[0] ) ;
 		if( sw_work[0].on & KEY_LEFT ) SET_DOWN( no_challenge_flag, 1 )
 		if( test_sw.on & TEST_SW_TEST ) SET_UP( no_challenge_flag, 1 )
@@ -981,7 +981,7 @@ static void default_set( void )
 {
 	SYS_SET *set = &set_work ;
 
-	if( Sys->timer2 == 12 ){
+	if( Sys->cnt_2 == 12 ){
 		mes_disp( &help_mes[8] ) ;
 		if( ( ( sw_work[0].now & KEY_LP ) && ( sw_work[0].now & KEY_HP ) ) || ( test_sw.on & TEST_SW_TEST ) ){
 			sys_set_get( set ) ;
@@ -1000,7 +1000,7 @@ static int save_exit( void )
 	int mask ;
 	SYS_SET *set = &set_work ;
 
-	if( Sys->timer2 == 13 ){
+	if( Sys->cnt_2 == 13 ){
 		if( ( sw_work[0].on & KEY_LP ) || ( test_sw.on & TEST_SW_TEST ) ){
 			nlLocate( 5, 10 ) ;
 			nlPrintColor( COL_WHITE ) ;
@@ -1033,8 +1033,8 @@ static int save_exit( void )
 				set_imask( mask ) ;
 			}
 			nlSetIntrFunction( 1, VBlankInIrq ) ;
-			Sys->task_step = 0 ;
-			Sys->timer2 = 0 ;
+			Sys->r_no_1 = 0 ;
+			Sys->cnt_2 = 0 ;
 			return 1 ;
 		}
 		mes_disp( &help_mes[4] ) ;
@@ -1073,16 +1073,16 @@ static void game_config( void )
 	SYS_SET *set = &set_work ;
 
 	if( sw_work[0].on & KEY_UP ){
-		Sys->timer2 -- ;
-		if( Sys->timer2 < 0 ) Sys->timer2 = 13 ;
+		Sys->cnt_2 -- ;
+		if( Sys->cnt_2 < 0 ) Sys->cnt_2 = 13 ;
 	}
 	if( sw_work[0].on & KEY_DOWN ){
-		Sys->timer2 ++ ;
-		if( Sys->timer2 > 13 ) Sys->timer2 = 0 ;
+		Sys->cnt_2 ++ ;
+		if( Sys->cnt_2 > 13 ) Sys->cnt_2 = 0 ;
 	}
 	if( test_sw.on & TEST_SW_SERVICE ){
-		Sys->timer2 ++ ;
-		if( Sys->timer2 > 13 ) Sys->timer2 = 0 ;
+		Sys->cnt_2 ++ ;
+		if( Sys->cnt_2 > 13 ) Sys->cnt_2 = 0 ;
 	}
 	if( sys_set_ck( set ) ){
 		menu_mes[3].col = COL_RED ;
@@ -1096,29 +1096,29 @@ static void game_config( void )
 	if( sys_flag->Country ){
 		config_mes[8].col = 0 ;
 		config_mes[9].col = 0 ;
-		if( Sys->timer2 == 7 ){
-			if( sw_work[0].on & KEY_UP ) Sys->timer2 = 6 ;
-			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->timer2 = 9 ;
+		if( Sys->cnt_2 == 7 ){
+			if( sw_work[0].on & KEY_UP ) Sys->cnt_2 = 6 ;
+			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->cnt_2 = 9 ;
 		}
-		if( Sys->timer2 == 8 ){
-			if( sw_work[0].on & KEY_UP ) Sys->timer2 = 6 ;
-			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->timer2 = 9 ;
+		if( Sys->cnt_2 == 8 ){
+			if( sw_work[0].on & KEY_UP ) Sys->cnt_2 = 6 ;
+			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->cnt_2 = 9 ;
 		}
 	}
 	if( set_work.event_flag ){
-		if( Sys->timer2 == 2 ){
-			if( sw_work[0].on & KEY_UP ) Sys->timer2 = 1 ;
-			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->timer2 = 3 ;
+		if( Sys->cnt_2 == 2 ){
+			if( sw_work[0].on & KEY_UP ) Sys->cnt_2 = 1 ;
+			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->cnt_2 = 3 ;
 		}
 	}
 	if( sys_flag->Country != NLA_COUNTRY_KOREA ){
 		config_mes[4].col = 0 ;
-		if( Sys->timer2 == 3 ){
+		if( Sys->cnt_2 == 3 ){
 			if( sw_work[0].on & KEY_UP ){
-				if( set_work.event_flag ) Sys->timer2 = 1 ;
-				else Sys->timer2 = 2 ;
+				if( set_work.event_flag ) Sys->cnt_2 = 1 ;
+				else Sys->cnt_2 = 2 ;
 			}
-			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->timer2 = 4 ;
+			if( ( sw_work[0].on & KEY_DOWN ) || ( test_sw.on & TEST_SW_SERVICE ) ) Sys->cnt_2 = 4 ;
 		}
 	}
 	if( save_exit() ) return ;
@@ -1138,7 +1138,7 @@ static void game_config( void )
 	join_in_set() ;
 	default_set() ;
 	mes_disp( config_mes ) ;
-	cursor_disp( config_mes + 1 + Sys->timer2 ) ;
+	cursor_disp( config_mes + 1 + Sys->cnt_2 ) ;
 }
 
 /*==============================================================*/
@@ -1230,16 +1230,16 @@ static void rom_test( void )
 	int adrs ;
 	int n ;
 
-	switch( Sys->scene_no ){
+	switch( Sys->r_no_2 ){
 	case 0 :
-		Sys->scene_no += 1 ;
+		Sys->r_no_2 += 1 ;
 		for( no = 0 ; no < 16 ; no ++ ) rom_ck_flag[no] = 0 ;
 		mes_disp( rom_mes ) ;
 		nlWaitVSync() ;
 		n = 2000000 ;
 		while( n -- ) ;
 	case 1 :
-		Sys->scene_no += 1 ;
+		Sys->r_no_2 += 1 ;
 		for( cnt = 0, no = 0, adrs = 1 ; cnt < 14 ; cnt ++ ){
 			cache_inv( ( void * )ROM_BUFF, 0x800000 ) ;
 			nlaReadROMDMA( adrs * 0x800000, ( char * )ROM_BUFF, 0x800000, 0 ) ;

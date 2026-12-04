@@ -29,7 +29,7 @@ static void hyper_spark_main( PLAYER_WORK *ew )
 	ew->scale.y -= 0.033333335f ;
 	ew->scale.z -= 0.033333335f ;
 	if( Sys->join_flag || ew->timer0 >= 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -40,9 +40,9 @@ static void hyper_spark_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_spark_main ;
+		ew->jmp_addr = hyper_spark_main ;
 		ew->obj = obj_efky->obj[no + 44] ;
 		ew->obj_flag = OBJ_POS | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -74,11 +74,11 @@ static void hyper_ring_main( PLAYER_WORK *ew )
 	ew->fade.b -= 0.1f ;
 	if( Sys->join_flag ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -89,9 +89,9 @@ static void hyper_ring_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_ring_main ;
+		ew->jmp_addr = hyper_ring_main ;
 		ew->obj = obj_efky->obj[42] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -116,7 +116,7 @@ static void hyper_glow_main( PLAYER_WORK *ew )
 	ew->fade.g -= 0.05f ;
 	ew->fade.b -= 0.05f ;
 	if( ew->timer0 >= 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -127,9 +127,9 @@ static void hyper_glow_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_glow_main ;
+		ew->jmp_addr = hyper_glow_main ;
 		ew->obj = obj_efky->obj[43] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -149,7 +149,7 @@ static void hyper_flash_main( PLAYER_WORK *ew )
 
 	if( Sys->join_flag ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	switch( ew->routine_0 ){
@@ -166,7 +166,7 @@ static void hyper_flash_main( PLAYER_WORK *ew )
 		break ;
 	case 2:
 		hyper_glow_set( &ew->pos ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -176,9 +176,9 @@ void hyper_flash_set( VEC3 *pos, Sint16 dir, int a, int b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = hyper_flash_main ;
+		ew->jmp_addr = hyper_flash_main ;
 		ew->pos = *pos ;
 	}
 }

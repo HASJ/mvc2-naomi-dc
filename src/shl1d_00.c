@@ -28,8 +28,8 @@ void *shl1d_00_set( PLAYER_WORK *pl_w, Uint8 no )
 	PLAYER_WORK *ew ;
 	PL1D_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1d_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1d_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		lw = PL1D_LW( pl_w ) ;
@@ -187,7 +187,7 @@ static void shl1d_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1d_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

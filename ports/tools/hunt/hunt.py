@@ -12,15 +12,15 @@ EXE = os.environ.get("HUNT_EXE", os.path.join(ROOT, "build-pc", "mvc2.exe"))
 FC = os.environ.get("HUNT_FC", os.path.join(ROOT, "build", "fc"))
 ROM = os.path.join(DECOMP, "roms", "mvsc2.7z")
 NM = "C:/msys64/mingw32/bin/nm.exe"
-NAMES = ["pl_work", "vs_sys_work", "sw_work", "sys_work", "sel_w", "nl_random_next", "work_buff", "rnd_hi"]
-DUMP = [("pl_work", 0x5A4 * 6), ("vs_sys_work", 0xC0), ("sw_work", 0x28), ("sys_work", 0x100), ("rnd_hi", 4)]
+NAMES = ["pl_work", "vs_sys_work", "sw_work", "SystemWork", "sel_w", "nl_random_next", "Global_work", "Krnd0"]
+DUMP = [("pl_work", 0x5A4 * 6), ("vs_sys_work", 0xC0), ("sw_work", 0x28), ("SystemWork", 0x100), ("Krnd0", 4)]
 if os.environ.get("HUNT_WORKS"):
-    DUMP.append(("work_buff", 0x1D0 * 256))     # the effects' pool
+    DUMP.append(("Global_work", 0x1D0 * 256))     # the effects' pool
 PLW = 0x5A4
 
 
 def naomi_syms():
-    syms = {"rnd_hi": 0x0C283048}       # o_sub1.c's static, rnd_lo after it (from rnd_init's pool)
+    syms = {"Krnd0": 0x0C283048}       # o_sub1.c's static, Krnd1 after it (from RndInit's pool)
     for line in open(os.path.join(DECOMP, "build", "mvc2.map")):
         m = re.match(r"\s*_(\w+)\s+H'([0-9A-F]{8})\s+DAT", line)
         if m and m.group(1) in NAMES:
@@ -30,7 +30,7 @@ def naomi_syms():
 
 def port_syms(exe=None):
     """The arcade program's copies: the executable has the Dreamcast's too, told apart by their
-    distances from sys_work in arc.o."""
+    distances from SystemWork in arc.o."""
     def table(path):
         t = {}
         for line in subprocess.run([NM, path], capture_output=True, text=True).stdout.splitlines():
@@ -43,13 +43,13 @@ def port_syms(exe=None):
     if not os.path.exists(arc_o):
         arc_o = os.path.join(ROOT, "build-pc", "arc.o")
     arc, exe = table(arc_o), table(exe)
-    for base in exe["sys_work"]:
+    for base in exe["SystemWork"]:
         syms = {}
         for n in NAMES:
             if n not in arc and len(exe.get(n, [])) == 1:
                 syms[n] = exe[n][0]     # the library's, shared by both programs
                 continue
-            want = base + arc[n][0] - arc["sys_work"][0]
+            want = base + arc[n][0] - arc["SystemWork"][0]
             if want in exe.get(n, []):
                 syms[n] = want
         if len(syms) == len(NAMES):
@@ -210,7 +210,7 @@ def compare(out, limit=60, sub="port", quiet=False):
     SLIDE = run_slide(os.path.join(out, sub, "run.log"))
     if BASES is None:
         ps, ns = port_syms(), naomi_syms()
-        BASES = [(ps["pl_work"], ns["pl_work"], PLW * 6), (ps["work_buff"], ns["work_buff"], 0x1D0 * 256)]
+        BASES = [(ps["pl_work"], ns["pl_work"], PLW * 6), (ps["Global_work"], ns["Global_work"], 0x1D0 * 256)]
     fl = [f for f in fields() if f[2] not in IGNORE]
     seen, report = set(), []
     base = set()        # what already differs as the trace starts (values picked before both were in step)
@@ -220,12 +220,12 @@ def compare(out, limit=60, sub="port", quiet=False):
         if fa != fb and "fight_frame" not in seen:
             seen.add("fight_frame")
             report.append("t%d fight_frame port %d fc %d" % (i, fa, fb))
-        for p in range(6 + (256 if "work_buff" in a[i] else 0)):
+        for p in range(6 + (256 if "Global_work" in a[i] else 0)):
             if p < 6:
                 pa, pb = a[i]["pl_work"][p * PLW:(p + 1) * PLW], b[i]["pl_work"][p * PLW:(p + 1) * PLW]
             else:
                 q = (p - 6) * 0x1D0
-                pa, pb = a[i]["work_buff"][q:q + 0x1D0] + bytes(PLW), b[i]["work_buff"][q:q + 0x1D0] + bytes(PLW)
+                pa, pb = a[i]["Global_work"][q:q + 0x1D0] + bytes(PLW), b[i]["Global_work"][q:q + 0x1D0] + bytes(PLW)
             if pa[0] == 0 and pb[0] == 0:
                 continue
             for f in fl:

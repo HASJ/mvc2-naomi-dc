@@ -37,9 +37,9 @@ static void set03_05_part_set( int no, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_05_part_main ;
+		ew->jmp_addr = set03_05_part_main ;
 		ew->obj = obj_stg->obj[no * 2 + 4] ;
 		ew->pos = set03_05_part_pos_tbl[no] ;
 		ew->rot[1] = DEG_ANG( set03_05_rot_tbl[no].y ) ;
@@ -106,9 +106,9 @@ static void set03_05_make( )
 	PLAYER_WORK *ew ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_05_move ;
+		ew->jmp_addr = set03_05_move ;
 		ew->obj = obj_stg->obj[26] ;
 		ew->pos = set03_05_pos ;
 		ew->rot[0] = DEG_ANG( set03_05_rot.x ) ;

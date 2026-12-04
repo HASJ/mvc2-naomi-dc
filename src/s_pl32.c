@@ -389,7 +389,7 @@ static void hit_ck( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 	if( pl_w->cg_flag1 && pl_w->hit_flag ){
 		pl_w->cg_flag1 = 0 ;
 		em = pl_w->em_w ;
-		if( !em->work_kind ){
+		if( !em->chain_no ){
 			scr_work.quake_level = 3 ;
 			scr_work.quake_flag = 1 ;
 		}

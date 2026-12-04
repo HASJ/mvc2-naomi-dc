@@ -11,8 +11,8 @@ PLAYER_WORK *pls35_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls35_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls35_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -29,8 +29,8 @@ PLAYER_WORK *pls35_01_set2( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls35_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls35_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -39,8 +39,8 @@ PLAYER_WORK *pls35_01_set2( PLAYER_WORK *pl_w )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls35_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls35_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 1 ;
@@ -59,8 +59,8 @@ static PLAYER_WORK *pls35_01_clone( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls35_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls35_01_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = type ;
@@ -155,7 +155,7 @@ static void pls35_01_free( PLAYER_WORK *ew )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -64,7 +64,7 @@ Dreamcast's mode menu).
 ## How it reads the game
 
 Each game program (the arcade's and the Dreamcast's) is built with `port/game/fight.c`, which copies the fields above
-from its own `pl_work`, `vs_sys_work` and `sys_work`, compiled with that program's headers. The program hands it to
+from its own `pl_work`, `vs_sys_work` and `SystemWork`, compiled with that program's headers. The program hands it to
 the host in `HOST_PROGRAM`'s `fight`, and `port/sdl/osc.c` calls the running program's once a frame, after the game's
 frame, so an F9 switch is followed. On Linux and the MiSTer a thread of its own sends it, so the game never waits on
 the network. A bundle the network can't take is dropped. In a netplay game it reads the frame shown, which a late

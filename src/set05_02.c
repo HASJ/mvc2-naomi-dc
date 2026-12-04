@@ -14,9 +14,9 @@ void set05_02_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set05_02_main ;
+		ew->jmp_addr = set05_02_main ;
 		ew->obj = obj_stg->obj[5] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_BRIGHT ;
 		ew->pos = *pos ;
@@ -35,7 +35,7 @@ static void set05_02_main( PLAYER_WORK *ew )
 	case 1 :
 		ew->scale.x += 0.1f ;
 		ew->scale.z += 0.1f ;
-		if( ++ ew->timer0 >= ew->timer1 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= ew->timer1 ) Push_work( ew ) ;
 		break ;
 	}
 }

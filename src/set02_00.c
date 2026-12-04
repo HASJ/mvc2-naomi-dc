@@ -169,9 +169,9 @@ void set02_00_bob_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_bob_main ;
+		ew->jmp_addr = set02_00_bob_main ;
 		ew->obj = obj_stg->obj[26] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->pos = set02_00_bob_pos ;
@@ -265,9 +265,9 @@ void set02_00_sway_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_sway_main ;
+		ew->jmp_addr = set02_00_sway_main ;
 		ew->obj = obj_stg->obj[25] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->pos = set02_00_sway_pos ;
@@ -327,9 +327,9 @@ static void set02_00_part5_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part5_main ;
+		ew->jmp_addr = set02_00_part5_main ;
 		ew->obj = obj_stg->obj[5] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->pos = set02_00_p5_pos ;
@@ -460,9 +460,9 @@ static void set02_00_part6_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part6_main ;
+		ew->jmp_addr = set02_00_part6_main ;
 		ew->obj = obj_stg->obj[6] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_00_p6_pos[0] ;
@@ -561,9 +561,9 @@ static void set02_00_part4_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part4_main ;
+		ew->jmp_addr = set02_00_part4_main ;
 		ew->obj = obj_stg->obj[4] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_00_p4_pos ;
@@ -654,9 +654,9 @@ static void set02_00_part2_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part2_main ;
+		ew->jmp_addr = set02_00_part2_main ;
 		ew->obj = obj_stg->obj[2] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_00_p2_pos ;
@@ -759,9 +759,9 @@ static void set02_00_part3_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part3_main ;
+		ew->jmp_addr = set02_00_part3_main ;
 		ew->obj = obj_stg->obj[3] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_00_p3_pos ;
@@ -869,9 +869,9 @@ static void set02_00_part1_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_00_part1_main ;
+		ew->jmp_addr = set02_00_part1_main ;
 		ew->obj = obj_stg->obj[1] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_00_p1_pos ;

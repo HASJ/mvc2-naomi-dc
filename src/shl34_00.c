@@ -30,11 +30,11 @@ PLAYER_WORK *shl34_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl34_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl34_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		ew->dir = 0 ;
 		ew->ef_no = 0x3400 ;
 	}
@@ -46,11 +46,11 @@ PLAYER_WORK *shl34_00_set_1( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl34_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl34_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		ew->dir = 1 ;
 		ew->ef_no = 0x3400 ;
 	}
@@ -65,12 +65,12 @@ static PLAYER_WORK *shl34_00_trail_set( PLAYER_WORK *ew )
 	Sint16 n = 5 ;
 	int i ;
 
-	if( ( first = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		first->work_func = shl34_00_main ;
+	if( ( first = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		first->jmp_addr = shl34_00_main ;
 		first->master_w = ew->master_w ;
 		first->ef_w = ew ;
 		first->dir = ew->dir ;
-		first->sub_no = 0 ;
+		first->id = 0 ;
 		first->type = 1 ;
 		first->ef_no = 0x3400 ;
 		first->timer1 = n -- ;
@@ -81,12 +81,12 @@ static PLAYER_WORK *shl34_00_trail_set( PLAYER_WORK *ew )
 		elw->next = first ;
 	}
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			tw->work_func = shl34_00_main ;
+		if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			tw->jmp_addr = shl34_00_main ;
 			tw->master_w = ew->master_w ;
 			tw->ef_w = ew ;
 			tw->dir = ew->dir ;
-			tw->sub_no = 1 ;
+			tw->id = 1 ;
 			tw->type = 1 ;
 			tw->ef_no = 0x3400 ;
 			tw->timer1 = n -- ;
@@ -131,7 +131,7 @@ static void shl34_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 }
 
-/* where the fist rests from him, its speed out and its slowing, 16.16 each, by sub_no */
+/* where the fist rests from him, its speed out and its slowing, 16.16 each, by id */
 typedef struct SHL34_00_FIST {
 	Sint32	x, y, spd, acc;
 } SHL34_00_FIST;
@@ -162,7 +162,7 @@ static void shl34_00_punch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->col_cnt = pl_w->col_cnt ;
 	ew->scale = pl_w->scale ;
 	ew->prio = pl_w->prio ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 0:
 		ew->sub_type = 9 ;
 		if( pl_w->team_type == 3 ){
@@ -200,15 +200,15 @@ static void shl34_00_punch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		break ;
 	}
 	if( !pl_w->disp_dir ){
-		lw->ofs[0] = -( fist_tbl[ew->sub_no].x * 1.6666666f / 65536.0f ) ;
-		lw->ofs[1] = fist_tbl[ew->sub_no].y * 2.142857f / 65536.0f ;
-		ew->spd.x = -( fist_tbl[ew->sub_no].spd * 1.6666666f / 65536.0f ) ;
-		ew->acc.x = -( fist_tbl[ew->sub_no].acc * 1.6666666f / 65536.0f ) ;
+		lw->ofs[0] = -( fist_tbl[ew->id].x * 1.6666666f / 65536.0f ) ;
+		lw->ofs[1] = fist_tbl[ew->id].y * 2.142857f / 65536.0f ;
+		ew->spd.x = -( fist_tbl[ew->id].spd * 1.6666666f / 65536.0f ) ;
+		ew->acc.x = -( fist_tbl[ew->id].acc * 1.6666666f / 65536.0f ) ;
 	} else {
-		lw->ofs[0] = fist_tbl[ew->sub_no].x * 1.6666666f / 65536.0f ;
-		lw->ofs[1] = fist_tbl[ew->sub_no].y * 2.142857f / 65536.0f ;
-		ew->spd.x = fist_tbl[ew->sub_no].spd * 1.6666666f / 65536.0f ;
-		ew->acc.x = fist_tbl[ew->sub_no].acc * 1.6666666f / 65536.0f ;
+		lw->ofs[0] = fist_tbl[ew->id].x * 1.6666666f / 65536.0f ;
+		lw->ofs[1] = fist_tbl[ew->id].y * 2.142857f / 65536.0f ;
+		ew->spd.x = fist_tbl[ew->id].spd * 1.6666666f / 65536.0f ;
+		ew->acc.x = fist_tbl[ew->id].acc * 1.6666666f / 65536.0f ;
 	}
 	ew->pos.x = pl_w->pos.x + lw->ofs[0] ;
 	ew->pos.y = pl_w->pos.y + lw->ofs[1] ;
@@ -248,9 +248,9 @@ static void shl34_00_link_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = pl_w->prio ;
 	ew->disp_flag = 0 ;
 	ew->sub_prio = ef_w->sub_prio + 1 ;
-	if( ew == ef_w->behind_w ){
-		lw->ofs[0] = link_tbl[ef_w->sub_no].x * 1.6666666f / 256.0f ;
-		lw->ofs[1] = link_tbl[ef_w->sub_no].y * 2.142857f / 256.0f ;
+	if( ew == ef_w->work_next ){
+		lw->ofs[0] = link_tbl[ef_w->id].x * 1.6666666f / 256.0f ;
+		lw->ofs[1] = link_tbl[ef_w->id].y * 2.142857f / 256.0f ;
 		ew->spd.x = 0.0f ;
 		ew->spd.y = 0.0f ;
 		ew->acc.x = 0.0f ;
@@ -262,7 +262,7 @@ static void shl34_00_link_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			lw->ofs[0] = -lw->ofs[0] ;
 		}
 	}
-	switch( ef_w->sub_no ){
+	switch( ef_w->id ){
 	case 0:
 		ew->sub_type = 8 ;
 		break ;
@@ -311,7 +311,7 @@ static void shl34_00_catch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->col_cnt = pl_w->col_cnt ;
 	ew->scale = pl_w->scale ;
 	ew->prio = pl_w->prio ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 0:
 		ew->sub_type = 9 ;
 		break ;
@@ -332,15 +332,15 @@ static void shl34_00_catch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		break ;
 	}
 	if( !pl_w->disp_dir ){
-		lw->ofs[0] = -( fist_tbl[ew->sub_no].x * 1.6666666f / 65536.0f ) ;
-		lw->ofs[1] = fist_tbl[ew->sub_no].y * 2.142857f / 65536.0f ;
-		ew->spd.x = -( fist_tbl[ew->sub_no].spd * 1.6666666f / 65536.0f ) ;
-		ew->acc.x = -( fist_tbl[ew->sub_no].acc * 1.6666666f / 65536.0f ) ;
+		lw->ofs[0] = -( fist_tbl[ew->id].x * 1.6666666f / 65536.0f ) ;
+		lw->ofs[1] = fist_tbl[ew->id].y * 2.142857f / 65536.0f ;
+		ew->spd.x = -( fist_tbl[ew->id].spd * 1.6666666f / 65536.0f ) ;
+		ew->acc.x = -( fist_tbl[ew->id].acc * 1.6666666f / 65536.0f ) ;
 	} else {
-		lw->ofs[0] = fist_tbl[ew->sub_no].x * 1.6666666f / 65536.0f ;
-		lw->ofs[1] = fist_tbl[ew->sub_no].y * 2.142857f / 65536.0f ;
-		ew->spd.x = fist_tbl[ew->sub_no].spd * 1.6666666f / 65536.0f ;
-		ew->acc.x = fist_tbl[ew->sub_no].acc * 1.6666666f / 65536.0f ;
+		lw->ofs[0] = fist_tbl[ew->id].x * 1.6666666f / 65536.0f ;
+		lw->ofs[1] = fist_tbl[ew->id].y * 2.142857f / 65536.0f ;
+		ew->spd.x = fist_tbl[ew->id].spd * 1.6666666f / 65536.0f ;
+		ew->acc.x = fist_tbl[ew->id].acc * 1.6666666f / 65536.0f ;
 	}
 	ew->pos.x = pl_w->pos.x + lw->ofs[0] ;
 	ew->pos.y = pl_w->pos.y + lw->ofs[1] ;
@@ -372,7 +372,7 @@ static void shl34_00_punch_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer0 = 3 ;
 		ew->routine_1 ++ ;
 		shl34_00_follow( ew, pl_w ) ;
-		if( !em_w->work_kind ){
+		if( !em_w->chain_no ){
 			scr_work.quake_level = 1 ;
 			scr_work.quake_flag = 1 ;
 			pl_se_req( pl_w, 48 ) ;
@@ -395,8 +395,8 @@ static void shl34_00_punch_turn( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( !ew->timer0 -- ){
-		ew->spd.x = spd_tbl[ew->sub_no][0] * 1.6666666f / 65536.0f ;
-		ew->acc.x = spd_tbl[ew->sub_no][1] * 1.6666666f / 65536.0f ;
+		ew->spd.x = spd_tbl[ew->id][0] * 1.6666666f / 65536.0f ;
+		ew->acc.x = spd_tbl[ew->id][1] * 1.6666666f / 65536.0f ;
 		if( ew->disp_dir ){
 			ew->spd.x = -ew->spd.x ;
 			ew->acc.x = -ew->acc.x ;
@@ -490,8 +490,8 @@ static void shl34_00_catch_turn( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( !ew->timer0 -- ){
-		ew->spd.x = spd_tbl[ew->sub_no][0] * 1.6666666f / 65536.0f ;
-		ew->acc.x = spd_tbl[ew->sub_no][1] * 1.6666666f / 65536.0f ;
+		ew->spd.x = spd_tbl[ew->id][0] * 1.6666666f / 65536.0f ;
+		ew->acc.x = spd_tbl[ew->id][1] * 1.6666666f / 65536.0f ;
 		if( ew->disp_dir ){
 			ew->spd.x = -ew->spd.x ;
 			ew->acc.x = -ew->acc.x ;
@@ -603,7 +603,7 @@ static void shl34_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl34_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -714,7 +714,7 @@ static void shl34_00_trail_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		em_w = pl_w->catch_w ;
 		if( !em_w->wall_flag && em_w && em_w->vital_new ) catch_pos_set( ew, em_w ) ;
 	}
-	tw = tw->behind_w ;
+	tw = tw->work_next ;
 	first = tw ;
 	lw1 = SHL34_00_LW( tw ) ;
 	fx = pl_w->pos.x + lw1->ofs[0] ;
@@ -725,7 +725,7 @@ static void shl34_00_trail_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( elw->cnt - 1 < 0 ) return ;
 	i = 0 ;
 	while( i < elw->cnt ){
-		tw = tw->behind_w ;
+		tw = tw->work_next ;
 		if( !tw ) return ;
 		fx += first->spd.x ;
 		tw->pos.x = fx ;

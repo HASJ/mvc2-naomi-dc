@@ -43,7 +43,7 @@ static void hit_ring_set( VEC3 *pos, int dir, int no, Uint8 b, Sint8 list )
 	if( !( ew = work_get( 0, list, LIST_END ) ) ) return ;
 	vs_sys_work.hit_mark_cnt ++ ;
 	ew->disp_flag = 1 ;
-	ew->work_func = hit_ring_main ;
+	ew->jmp_addr = hit_ring_main ;
 	ew->pos = *pos ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE ;
 	ew->obj = obj_efky->obj[95] ;
@@ -62,7 +62,7 @@ static void hit_ring_main( PLAYER_WORK *ew )
 	const Float *xs = hit_ring_x_tbl, *ys = hit_ring_y_tbl, *fs = hit_ring_fade_tbl ;
 
 	if( ew->timer0 >= 12 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		vs_sys_work.hit_mark_cnt -- ;
 		return ;
 	}
@@ -83,7 +83,7 @@ static void hit_ring_spin_set( VEC3 *pos, int dir, int no, Uint8 b, Sint8 list )
 
 	if( !( ew = work_get( 0, list, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = hit_ring_spin_main ;
+	ew->jmp_addr = hit_ring_spin_main ;
 	ew->pos = *pos ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE ;
 	HIT_RING_ROT( ew, no, dir )
@@ -98,7 +98,7 @@ static void hit_ring_spin_main( PLAYER_WORK *ew )
 	const Float *fs = hit_ring2_fade_tbl ;
 
 	if( ew->timer0 >= 6 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->rot[2] += 0x38e ;

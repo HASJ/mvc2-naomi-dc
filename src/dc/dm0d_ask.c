@@ -27,9 +27,9 @@ PLAYER_WORK *ask_parts_set( int type, int obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = ask_move ;
+		w->jmp_addr = ask_move ;
 		w->timer0 = obj ;
 		w->type = type ;
 		w->obj = obj_dm0d->obj[obj] ;
@@ -80,7 +80,7 @@ void ask_parts( PLAYER_WORK *w )
 			w->disp_flag = 0 ;
 		}
 	} else {
-		work_free( w ) ;
+		Push_work( w ) ;
 	}
 }
 
@@ -104,7 +104,7 @@ void ask_cursor( PLAYER_WORK *w )
 		}
 		break ;
 	case 2 :
-		work_free( w ) ;
+		Push_work( w ) ;
 		break ;
 	}
 }

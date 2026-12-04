@@ -11,8 +11,8 @@ void pls28_00_set( PLAYER_WORK *pl_w, Uint8 no )
 	PLAYER_WORK *ew ;
 
 	if( pl_w->elem_ef_cnt < 7 ){
-		if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			ew->work_func = pls28_00_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			ew->jmp_addr = pls28_00_main ;
 			ew->master_w = pl_w ;
 			ew->type = no ;
 			ew->ef_no = 0x2800 ;
@@ -108,7 +108,7 @@ static void pls28_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls28_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

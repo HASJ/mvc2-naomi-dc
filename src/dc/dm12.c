@@ -7,9 +7,9 @@ void dm12_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm12_nop ;
+	w->jmp_addr = dm12_nop ;
 	w->obj = obj_dm12->obj[0] ;
 	w->pos.x = 0.0f ;
 	w->pos.y = 0.0f ;

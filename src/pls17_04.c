@@ -19,14 +19,14 @@ PLAYER_WORK *pls17_04_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls17_04_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls17_04_main ;
 		ew->master_w = pl_w ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->ef_no = 0x1700 ;
 		pls17_04_char_no_p = &PLS17_04_LW( ew )->char_no ;
 		*pls17_04_char_no_p = ew->master_w->char_no.w ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		return ew ;
 	}
 }
@@ -36,13 +36,13 @@ PLAYER_WORK *pls17_04_set2( PLAYER_WORK *ef_w, PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls17_04_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls17_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = ef_w ;
 		ew->ef_no = 0x1700 ;
 		ew->pl_type = pl_w->pl_type ;
-		ew->sub_no = no ;
+		ew->id = no ;
 	}
 	return ew ;
 }
@@ -59,7 +59,7 @@ static void pls17_04_main( PLAYER_WORK *ew )
 		pls17_04_main0, pls17_04_main1, pls17_04_main2, pls17_04_main3, pls17_04_main1,
 	} ;
 
-	pls17_04_jmp[ew->sub_no]( ew, ew->master_w ) ;
+	pls17_04_jmp[ew->id]( ew, ew->master_w ) ;
 }
 
 static void pls17_04_init0( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -150,7 +150,7 @@ static void pls17_04_init1( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = pl_w->prio ;
 	ew->prio = 7 ;
 	ew->pos = pl_w->pos ;
-	if( ew->sub_no == 1 ){
+	if( ew->id == 1 ){
 		ew->pos.x += pl_w->disp_dir ? -60.0f : 60.0f ;
 	}
 	ew->pos.y += 160.0f ;
@@ -340,7 +340,7 @@ static void pls17_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls17_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

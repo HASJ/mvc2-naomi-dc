@@ -13,9 +13,9 @@ void at03_ef7_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef7_main ;
+		ew->jmp_addr = at03_ef7_main ;
 		ew->obj = obj_dm07->obj[9] ;
 		ew->obj_flag = OBJ_FADE | OBJ_BRIGHT ;
 	}

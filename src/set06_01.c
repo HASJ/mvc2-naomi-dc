@@ -26,9 +26,9 @@ void set06_01_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set06_01_main ;
+		ew->jmp_addr = set06_01_main ;
 		ew->obj = obj_stg->obj[5] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set06_01_pos ;
@@ -43,7 +43,7 @@ void set06_01_set( void )
 static void set06_01_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 6000 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos.x = get_motion( set06_01_x_key, &ew->routine_0, ew->timer0 ) ;
@@ -59,9 +59,9 @@ static void set06_01_rider_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set06_01_rider_main ;
+		ew->jmp_addr = set06_01_rider_main ;
 		ew->obj = obj_stg->obj[11] ;
 		ew->obj_flag = OBJ_BRIGHT | OBJ_SHADOW ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -71,7 +71,7 @@ static void set06_01_rider_set( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void set06_01_rider_main( PLAYER_WORK *ew )
 {
-	if( ew->timer0 >= 6000 ) work_free( ew ) ;
+	if( ew->timer0 >= 6000 ) Push_work( ew ) ;
 	else ew->timer0 ++ ;
 }
 

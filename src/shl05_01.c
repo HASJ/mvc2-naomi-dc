@@ -14,8 +14,8 @@ void *shl05_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_01_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
 		ew->type = no ;
@@ -149,7 +149,7 @@ static void shl05_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl05_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

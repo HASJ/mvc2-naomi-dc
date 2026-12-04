@@ -13,8 +13,8 @@ void *shl33_04_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl33_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl33_04_main ;
 		ew->ef_no = 0x3304 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -32,8 +32,8 @@ static void *shl33_04_part_set( PLAYER_WORK *hw, Uint8 a, Uint8 b, Sint16 x, Uin
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl33_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl33_04_main ;
 		ew->ef_no = 0x3304 ;
 		ew->master_w = hw->master_w ;
 		ew->pl_type = hw->pl_type ;
@@ -96,7 +96,7 @@ static void shl33_04_head_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	pl_char_set( ew, Char_Effect, 13 ) ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 	ew->timer0 = 4 ;
 	shl33_04_head_move( ew, pl_w ) ;
 }
@@ -223,9 +223,9 @@ static void shl33_04_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->sub_prio = -2 ;
 	if( !ew->timer1 ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
-		hw->sub_no ++ ;
-		hw->sub_no &= 3 ;
-		ew->atck_no = hw->sub_no + 55 ;
+		hw->id ++ ;
+		hw->id &= 3 ;
+		ew->atck_no = hw->id + 55 ;
 		HIT_RESET( ew ) ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 	}
@@ -301,7 +301,7 @@ static void shl33_04_part_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl33_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

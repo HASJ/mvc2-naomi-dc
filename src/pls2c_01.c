@@ -60,8 +60,8 @@ PLAYER_WORK *pls2c_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2c_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2c_01_main ;
 		ew->type = type ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -76,8 +76,8 @@ PLAYER_WORK *pls2c_01_set2( PLAYER_WORK *pl_w, Uint8 type, Uint8 kind )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2c_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2c_01_main ;
 		ew->type = type ;
 		ew->sub_type = kind ;
 		ew->master_w = pl_w ;
@@ -100,7 +100,7 @@ static void pls2c_01_main( PLAYER_WORK *ew )
 	} ;
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( ew->routine_0 >= 2 ) work_free( ew ) ;
+	if( ew->routine_0 >= 2 ) Push_work( ew ) ;
 	else pls2c_01_jmp[ew->type]( ew, pl_w ) ;
 }
 
@@ -112,7 +112,7 @@ static void pls2c_01_trail( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	if( !ew->routine_0 ){
 		if( pl_w->pl_stance == STANCE_AIR ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		ew->routine_0 ++ ;
@@ -131,7 +131,7 @@ static void pls2c_01_trail( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.y = pl_w->pos.y ;
 		ef_char_set( ew, 27, ew->type + 2 ) ;
 	}
-	if( ef_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( ef_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -154,7 +154,7 @@ static void pls2c_01_ground( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	ew->pos.x = pl_w->pos.x ;
 	ew->pos.y = pl_w->ground_y ;
-	if( ef_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( ef_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -184,7 +184,7 @@ static void pls2c_01_blink( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		pl_voice_req( ew, 33 ) ;
 	}
 	ew->prio = pl_w->prio ;
-	if( pl_w->routine_1 != 1 || !pl_w->cg_prm ) work_free( ew ) ;
+	if( pl_w->routine_1 != 1 || !pl_w->cg_prm ) Push_work( ew ) ;
 	else {
 		if( pl_w->disp_dir ) ofs = 72 ;
 		else ofs = -72 ;
@@ -245,7 +245,7 @@ static void pls2c_01_frame( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		}
 		else {
 			ew->scale.x = ew->scale.y = 1.0f ;
-			work_free( ew ) ;
+			Push_work( ew ) ;
 		}
 	}
 }

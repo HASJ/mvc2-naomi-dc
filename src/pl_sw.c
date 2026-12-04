@@ -9,8 +9,8 @@ extern ADXT adxt ;		/* system.c: the music's player */
 extern void pl_sw_config( void ) ;
 extern Uint16 decide_sw_get( Sint8 side ) ;
 extern void soft_reset( int trans ) ;
-extern void vib_req( int pl_no, int no ) ;
-extern void vib_stop( void ) ;
+extern void Vib_req( int pl_no, int no ) ;
+extern void Vib_stop( void ) ;
 extern void fight_load_start( int no ) ;
 extern void load_stop( void ) ;
 
@@ -243,7 +243,7 @@ static void pause_out_set( PAUSE_WORK *w, int end )
 	} else {
 		w->win_w = 192.0f ;
 		w->win_h = 32.0f ;
-		vib_stop() ;
+		Vib_stop() ;
 		if( !Sys->adx_pause_flag ){
 			adx_pause( 1 ) ;
 			se_all_off() ;
@@ -275,7 +275,7 @@ static void pause_start( PAUSE_WORK *w )
 	w->open_timer = 10 ;
 	w->win_w = 80.0f ;
 	w->win_h = 80.0f ;
-	vib_stop() ;
+	Vib_stop() ;
 	if( Sys->home_mode == HOME_TRAINING ) w->page = 2 ;
 	switch( Sys->home_mode ){
 	case 0 :
@@ -380,7 +380,7 @@ void pause_init( void )
 	w->pad_on[1] = 0 ;
 	w->req[0] = 0 ;
 	w->req[1] = 0 ;
-	if( Sys->play_mode != 96 ) return ;
+	if( Sys->game_status != 96 ) return ;
 	switch( Sys->home_mode ){
 	case 0 :
 		w->side = Sys->play_side ;
@@ -822,7 +822,7 @@ static void btn_config_pl( PAUSE_WORK *w, BTN_WORK *b )
 		if( old != *item ){
 			btn_config_keep() ;
 			na_req( 4 ) ;
-			if( b->cursor == 6 && *item ) vib_req( b->side, 8 ) ;
+			if( b->cursor == 6 && *item ) Vib_req( b->side, 8 ) ;
 		}
 		b->cursor_mes += *item ;
 	}
@@ -930,12 +930,12 @@ void training_exit( void )
 /*==============================================================*/
 static void training_restart( void )
 {
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->join_flag = 0 ;
 	Sys->heart_step = 0 ;
 	Sys->entry_stop = 1 ;
@@ -1398,7 +1398,7 @@ void pause_main( void )
 			break ;
 		}
 		training_menu( w, tw ) ;
-		work_list_move( 13 ) ;
+		Work_move( 13 ) ;
 		return ;
 	}
 	if( w->pause_flag & 3 ) pause_move( w ) ;
@@ -1415,8 +1415,8 @@ void net_pause_set( int flag )
 	w = &pause_work ;
 	w->pause_flag = 4 ;
 	pause_out_set( w, 0 ) ;
-	vib_stop() ;
-	if( Sys->play_mode == 96 ) rand_pic_set() ;
+	Vib_stop() ;
+	if( Sys->game_status == 96 ) rand_pic_set() ;
 }
 
 /****************************************************************/

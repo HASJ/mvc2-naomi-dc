@@ -266,9 +266,9 @@ void sel_turn_set( PLAYER_WORK *tw, Uint8 side )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_turn_main ;
+	ew->jmp_addr = sel_turn_main ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
 	ew->type = side ;
 	ew->obj = obj_dm01->obj[side + 68] ;
@@ -284,13 +284,13 @@ static void sel_turn_main( PLAYER_WORK *ew )
 {
 	switch( ew->routine_0 ){
 	case 0:
-		if( Sys->exit_flag ){
+		if( Sys->r_no_7 ){
 			ew->routine_0 ++ ;
 			ew->disp_flag = 0 ;
 		}
 		break ;
 	case 1:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

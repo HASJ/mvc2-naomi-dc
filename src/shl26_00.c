@@ -28,8 +28,8 @@ void *shl26_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl26_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl26_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x2600 ;
@@ -42,8 +42,8 @@ void *shl26_00_field_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl26_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl26_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = 1 ;
 		ew->sub_type = no ;
@@ -164,7 +164,7 @@ static void shl26_00_shot_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
 	if( ew->pl_type == ew->master_w->pl_type ) pl_lw->shot_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl26_00_field_head_main( PLAYER_WORK *ew );
@@ -333,7 +333,7 @@ static void shl26_00_field_head_end( PLAYER_WORK *ew )
 static void shl26_00_field_head_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -450,7 +450,7 @@ static void shl26_00_field_spark_end( PLAYER_WORK *ew )
 static void shl26_00_field_spark_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -600,7 +600,7 @@ static void shl26_00_explosion_fly( PLAYER_WORK *ew )
 		HIT_RESET( ew ) ;
 		ew->atck_attr = ATR_BACK_POS ;
 		em_w = ew->em_w ;
-		if( em_w->work_kind ) return ;
+		if( em_w->chain_no ) return ;
 		ew->routine_1 ++ ;
 		pl_char_set( ew, Char_Effect, 18 ) ;
 		ew->timer0 = 14 ;
@@ -659,7 +659,7 @@ static void shl26_00_explosion_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl26_00_explosion_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -34,7 +34,7 @@ void sel_nop( PLAYER_WORK *pl_w )
 
 	tw = pl_w->ef_w ;
 	if( pl_w->sub_type != sel_personal_tbl[tw->load_type] ) return ;
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) == 0 ) return ;
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) == 0 ) return ;
 	ew->disp_flag = 1 ;
 	ew->master_w = pl_w->master_w ;
 	ew->base_mtx = &pl_w->obj_mtx ;
@@ -42,7 +42,7 @@ void sel_nop( PLAYER_WORK *pl_w )
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
 	ew->obj = obj_dm01->obj[179] ;
-	ew->work_func = sel_tail_main ;
+	ew->jmp_addr = sel_tail_main ;
 	ew->pos = sel_tail_pos_tbl[ew->type][ew->sub_type] ;
 	if( ew->type ){
 		ew->rot[0] = 0x2000 ;
@@ -52,7 +52,7 @@ void sel_nop( PLAYER_WORK *pl_w )
 		ew->rot[1] = 0 ;
 	}
 	ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->master_w = pl_w->master_w ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -61,7 +61,7 @@ void sel_nop( PLAYER_WORK *pl_w )
 		ew->sub_type = pl_w->sub_type ;
 		if( Sys->cpu_level_type ) ew->obj = obj_dm01->obj[174] ;
 		else ew->obj = obj_dm01->obj[180] ;
-		ew->work_func = sel_tail_main ;
+		ew->jmp_addr = sel_tail_main ;
 		ew->pos = sel_tail_pos_tbl[ew->type][ew->sub_type] ;
 		ew->pos.z += 0.1f ;
 		ew->rot[0] = 0xe001 ;
@@ -86,7 +86,7 @@ void sel_hide( PLAYER_WORK *ew )
 void sel_hide_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

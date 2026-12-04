@@ -36,9 +36,9 @@ void over_ef0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = over_ef0_main ;
+		ew->jmp_addr = over_ef0_main ;
 		ew->obj = obj_dm0b->obj[4] ;
 		ew->pos = over_ef0_pos_tbl[0] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_BRIGHT ;
@@ -56,8 +56,8 @@ static void over_ef0_main( PLAYER_WORK *ew )
 	VEC3 v ;
 	int off ;
 
-	if( Sys->scene_no != 5 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 5 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 != 60 ){

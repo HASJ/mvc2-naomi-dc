@@ -12,23 +12,23 @@ typedef struct FILE_DATA {
 extern const FILE_DATA stream_tbl[];	/* am_load.c: every file in the ROM, by number */
 
 typedef struct SYSTEM_WORK {
-	Sint8	task_no;		/* 000: the system task running: 2 a game, 3 the attract demo or the test menu */
-	Sint8	task_step;		/* 001: the task's step; counts the attract demos shown */
-	Sint8	scene_no;		/* 002: the scene: 2 the game, 3 the continue, 4 the ending, 5 the game over, 6 the attract; in the attract demo, its step */
-	Sint8	routine_0;		/* 003: the scene's step */
-	Sint8	routine_1;		/* 004: the step within it; in the game, the fight's: 3 once a fight is over */
-	Sint8	routine_2;		/* 005: the step within routine_1 */
-	Sint8	routine_3;	/* 006: the step within routine_2; staff_init's set-up step */
-	Sint8	exit_flag;	/* 007: the scene is ending: the select's effects leave; in the continue, 2 counting down holds back disp_stage_front */
-	Sint16	timer0;	/* 008: the scene's first timer: frames left in the select's steps, the ranking, the game over, the attract demo */
-	Sint16	timer1;	/* 00a: the second: the attract scene's frame count, frames before a continue starts the game again, the ranking's page */
-	Sint16	timer2;	/* 00c: the third: the continue count shown, the staff roll's picture time, the ranking's line */
-	Sint16	timer3;	/* 00e: the fourth: the continue count's frames, the game over's fog, the ranking's step, the staff roll's waits */
-	Sint32	vblank_cnt;	/* 010: counts every vertical blank; its low byte picks the ranking's announcement and lights the LED */
-	Sint32	play_mode;	/* 014: what the machine is doing: 32 power on, 64 the attract, 96 a game, 0x80 the test menu */
+	Sint8	r_no_0;		/* 000: the system task running: 2 a game, 3 the attract demo or the test menu */
+	Sint8	r_no_1;		/* 001: the task's step; counts the attract demos shown */
+	Sint8	r_no_2;		/* 002: the scene: 2 the game, 3 the continue, 4 the ending, 5 the game over, 6 the attract; in the attract demo, its step */
+	Sint8	r_no_3;		/* 003: the scene's step */
+	Sint8	r_no_4;		/* 004: the step within it; in the game, the fight's: 3 once a fight is over */
+	Sint8	r_no_5;		/* 005: the step within r_no_4 */
+	Sint8	r_no_6;	/* 006: the step within r_no_5; staff_init's set-up step */
+	Sint8	r_no_7;	/* 007: the scene is ending: the select's effects leave; in the continue, 2 counting down holds back disp_stage_front */
+	Sint16	cnt_0;	/* 008: the scene's first timer: frames left in the select's steps, the ranking, the game over, the attract demo */
+	Sint16	cnt_1;	/* 00a: the second: the attract scene's frame count, frames before a continue starts the game again, the ranking's page */
+	Sint16	cnt_2;	/* 00c: the third: the continue count shown, the staff roll's picture time, the ranking's line */
+	Sint16	cnt_3;	/* 00e: the fourth: the continue count's frames, the game over's fog, the ranking's step, the staff roll's waits */
+	Sint32	system_timer;	/* 010: counts every vertical blank; its low byte picks the ranking's announcement and lights the LED */
+	Sint32	game_status;	/* 014: what the machine is doing: 32 power on, 64 the attract, 96 a game, 0x80 the test menu */
 	Sint8	entry_side;	/* 018: a bit for each side in the game, from joining to its game over */
 	Uint8	entry_stop;	/* 019: while set, no side can join or continue: set while a fight starts and ends */
-	Sint8	task_stop;	/* 01a: holds the system task for a frame; also stops the sprite frame count */
+	Sint8	stop_flag;	/* 01a: holds the system task for a frame; also stops the sprite frame count */
 	Sint8	damage_level;	/* 01b: the test menu's damage level, 0 to 3 */
 	Sint32	game_timer0;		/* 01c: counts every frame */
 	Sint32	wave_ang;	/* 020: an angle for colour pulses: steps 80 a frame, back to 0 at 0x10000 */
@@ -124,7 +124,7 @@ typedef struct SYSTEM_WORK {
 	Uint8	unk_b7;	/* 0b7: a network rule, net_w.rule[11]'s second bit (the first is one_char); never read */
 	Uint8	unk_b8[0x100 - 0xb8];
 } SYSTEM_WORK;
-#define SYS_HALF	0x80	/* sys_work is cleared in two halves: at power on, and for each game */
+#define SYS_HALF	0x80	/* SystemWork is cleared in two halves: at power on, and for each game */
 
 /* Sys->home_mode: the mode chosen on the home game's menu (always 0 on the board) */
 #define HOME_ARCADE		0

@@ -13,7 +13,7 @@ void dm0d_back_set( int no )
 {
 	static Uint8 back_obj[7] = { 0x45, 0x46, 0x49, 0x4a, 0x4b, 0x4c, 0x7a } ;
 
-	work_list_kill( W_SYS ) ;
+	Work_chain_init( CHAIN_PIT ) ;
 	back_parts_set( 59 ) ;
 	back_parts_set( 60 ) ;
 	back_parts_set( back_obj[no] ) ;
@@ -24,11 +24,11 @@ PLAYER_WORK *back_parts_set( int obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = back_move ;
+		w->jmp_addr = back_move ;
 		w->obj = obj_dm0d->obj[obj] ;
-		w->sub_no = obj ;
+		w->id = obj ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 		w->pos = back_pos ;
 		w->scale = back_scale ;

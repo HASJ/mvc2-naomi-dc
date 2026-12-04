@@ -18,8 +18,8 @@ PLAYER_WORK *pls09_05_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls09_05_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls09_05_main ;
 		ew->type = 0 ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w->catch_w ;
@@ -37,7 +37,7 @@ static void pls09_05_main( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( ew->routine_0 >= 2 ) work_free( ew ) ;
+	if( ew->routine_0 >= 2 ) Push_work( ew ) ;
 	else if( !ew->type ) pls09_05_tint( ew, pl_w ) ;
 	else pls09_05_spark( ew, pl_w ) ;
 }
@@ -67,12 +67,12 @@ static void pls09_05_tint( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.y = pl_w->catch_w->pos.y ;
 		ew->timer1 = 10 ;
 	} else if( pl_w->dm_elem ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	} else if( pl_w->routine_1 == PL_DAMAGE || pl_w->routine_1 == PL_CAUGHT ){
 		pl_color_set( ew->master_w, 7 ) ;
 		if( ew->timer1 ){
-			if( ( sp_w = work_get( 0, W_PLS, LIST_TOP ) ) ){
-				sp_w->work_func = pls09_05_main ;
+			if( ( sp_w = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+				sp_w->jmp_addr = pls09_05_main ;
 				sp_w->type = ( Sys->game_timer0 & 3 ) + 1 ;
 				sp_w->sub_type = 0 ;
 				sp_w->master_w = ew->master_w ;
@@ -85,7 +85,7 @@ static void pls09_05_tint( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		}
 	} else {
 		pl_color_set( ew->master_w, 1 ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -118,7 +118,7 @@ static void pls09_05_spark( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	if( !ew->routine_1 ){
 		if( pl_w->dm_elem ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		if( pl_w->routine_1 == PL_DAMAGE || pl_w->routine_1 == PL_CAUGHT ){
@@ -130,7 +130,7 @@ static void pls09_05_spark( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->routine_1 ++ ;
 			ef_char_set( ew, 27, 4 ) ;
 		}
-	} else if( ef_char_move( ew ) < 0 ) work_free( ew ) ;
+	} else if( ef_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

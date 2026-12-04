@@ -17,8 +17,8 @@ void *shl1e_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1e_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1e_02_main ;
 		ew->type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -35,8 +35,8 @@ static void shl1e_02_spark_set( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *spark_w ;
 
-	if( ( spark_w = work_get( 0, W_SHL, LIST_END ) ) ){
-		spark_w->work_func = shl1e_02_main ;
+	if( ( spark_w = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		spark_w->jmp_addr = shl1e_02_main ;
 		spark_w->type = 1 ;
 		spark_w->master_w = ew->master_w ;
 		spark_w->pl_type = ew->pl_type ;
@@ -198,7 +198,7 @@ static void shl1e_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1e_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -69,10 +69,10 @@ PLAYER_WORK *dm10_sub_set( int type, int n, int obj, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return NULL ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return NULL ;
 	w->disp_flag = 1 ;
-	w->work_func = dm10_move ;
-	w->sub_no = obj ;
+	w->jmp_addr = dm10_move ;
+	w->id = obj ;
 	w->type = type ;
 	w->sub_type = n ;
 	w->obj = obj_dm10->obj[obj] ;
@@ -105,7 +105,7 @@ void dm10_flow( PLAYER_WORK *w )
 	case 1 :
 		if( ++ w->timer0 >= 1000 ) w->timer0 = 0 ;
 		if( ++ w->timer1 >= 1000 ) w->timer1 = 0 ;
-		obj_uv_begin( obj_dm10->obj[w->sub_no + 1], w->obj ) ;
+		obj_uv_begin( obj_dm10->obj[w->id + 1], w->obj ) ;
 		while( !obj_uv_next() ){
 			obj_uv_get( &u, &v ) ;
 			u -= 1.0f - w->timer0 * 0.001f ;
@@ -129,7 +129,7 @@ void dm10_turn( PLAYER_WORK *w )
 
 /****************************************************************/
 /*			The cursor: glowing on the menu's line				*/
-/*			(Sys->routine_1), or on yes and no (Sys->timer0,	*/
+/*			(Sys->r_no_4), or on yes and no (Sys->cnt_0,	*/
 /*			bit 7 once chosen)									*/
 /****************************************************************/
 void dm10_cursor( PLAYER_WORK *w )
@@ -137,10 +137,10 @@ void dm10_cursor( PLAYER_WORK *w )
 	w->timer1 += 9 ;
 	if( w->timer1 >= 360 ) w->timer1 = 0 ;
 	w->fade.trnsl = nlCos( DEG_ANG( w->timer1 ) ) * 0.5f + 0.5f ;
-	if( !w->sub_type ) w->pos.y = dm10_cursor_y[Sys->routine_1] ;
+	if( !w->sub_type ) w->pos.y = dm10_cursor_y[Sys->r_no_4] ;
 	else {
-		if( Sys->timer0 & 0x80 ) w->fade = dm10_white ;
-		w->pos.y = dm10_yesno_y[Sys->timer0 & 0x7f] ;
+		if( Sys->cnt_0 & 0x80 ) w->fade = dm10_white ;
+		w->pos.y = dm10_yesno_y[Sys->cnt_0 & 0x7f] ;
 	}
 }
 

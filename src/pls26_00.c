@@ -20,8 +20,8 @@ void *pls26_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls26_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls26_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x2600 ;
@@ -36,8 +36,8 @@ void *pls26_00_warp_set( PLAYER_WORK *pl_w )
 	Uint8 i = 0 ;
 
 	while( i < 4 ){
-		if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			ew->work_func = pls26_00_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			ew->jmp_addr = pls26_00_main ;
 			ew->master_w = pl_w ;
 			ew->type = 14 ;
 			ew->sub_type = i ;
@@ -53,8 +53,8 @@ void *pls26_00_crusher_flash_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls26_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls26_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x2600 ;
@@ -446,7 +446,7 @@ static void pls26_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls26_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

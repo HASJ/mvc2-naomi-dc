@@ -23,8 +23,8 @@ PLAYER_WORK *Shl38_02_set( PLAYER_WORK *pl_w )
 	register int i ;
 
 	if( work_rest_cnt > 7 ){
-		ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;
-		ew->work_func = shl38_02_main ;
+		ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;
+		ew->jmp_addr = shl38_02_main ;
 		ew->type = ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -33,8 +33,8 @@ PLAYER_WORK *Shl38_02_set( PLAYER_WORK *pl_w )
 		for( i = 6 ; i >= 0 ; i -- ){
 			register PLAYER_WORK *prev = ew ;
 
-			ew = work_get( prev, W_SHL_ST, LIST_BEHIND ) ;
-			ew->work_func = shl38_02_main ;
+			ew = work_get( prev, CHAIN_SHL_ST, LIST_BEHIND ) ;
+			ew->jmp_addr = shl38_02_main ;
 			ew->type = 1 ;
 			ew->sub_type = 0 ;
 			ew->master_w = prev->master_w ;
@@ -56,7 +56,7 @@ static void shl38_02_chain_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK
 static void shl38_02_main( PLAYER_WORK *ew )
 {
 	if( !ew->type ) shl38_02_head_main( ew ) ;
-	else shl38_02_chain_main( ew, ew->master_w, ew->before_w ) ;
+	else shl38_02_chain_main( ew, ew->master_w, ew->work_prev ) ;
 }
 
 static void shl38_02_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) ;
@@ -113,7 +113,7 @@ static void shl38_02_init( register PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	hit_work_set( ew ) ;
 	w = ew ;
 	for( i = 0 ; i <= 6 ; i ++ ){
-		w = w->behind_w ;
+		w = w->work_next ;
 		CHAR_PART_COPY( w, pl_w ) ;
 		w->disp_flag = 1 ;
 		w->pl_no = pl_w->pl_no ;
@@ -340,11 +340,11 @@ static void shl38_02_chain_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK
 	PLAYER_WORK *head_w ;
 
 	if( ew->routine_0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !( head_w = SHL38_02_LW( ew )->head_w ) ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( prev_w->dir != ew->dir ){
@@ -393,7 +393,7 @@ static void shl38_02_push( PLAYER_WORK *ew, PLAYER_WORK *em_w )
 	HIT_BOX *pb ;
 	Float x[2], y[2], ov, oy ;
 
-	if( em_w && !em_w->work_kind && em_w->routine_1 == PL_DAMAGE && shl38_02_push_tbl[ew->dir] ){
+	if( em_w && !em_w->chain_no && em_w->routine_1 == PL_DAMAGE && shl38_02_push_tbl[ew->dir] ){
 		pb = em_w->hit_box_tbl + PUSH_BOX ;
 		x[0] = DOT_X( pb->x ) ;
 		if( em_w->pl_dir ) x[0] = -x[0] ;
@@ -426,15 +426,15 @@ static void shl38_02_push( PLAYER_WORK *ew, PLAYER_WORK *em_w )
 /*--------------------------------------------------------------*/
 static void shl38_02_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *w = ew->behind_w ;
+	PLAYER_WORK *w = ew->work_next ;
 	int i ;
 
 	for( i = 0 ; i <= 6 ; i ++ ){
 		w->routine_0 = 1 ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	}
 	pl_se_req( ew, 58 ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

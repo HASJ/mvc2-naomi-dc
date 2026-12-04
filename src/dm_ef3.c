@@ -109,7 +109,7 @@ static void dm_ef3_hide( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void dm_ef3_end( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -141,14 +141,14 @@ static void dm_ef3_spark_set( PLAYER_WORK *pl_w )
 	int x, w ;
 
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) return ;
 		ew->disp_flag = 0 ;
-		ew->work_func = dm_ef3_main ;
+		ew->jmp_addr = dm_ef3_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
-		EF_WK( ew )->work[2] = ew->sub_no * 8 ;
+		EF_WK( ew )->work[2] = ew->id * 8 ;
 		ew->master_w = pl_w ;
 		ew->rot[1] = pl_w->disp_dir ? 0 : 0x8000 ;
 		EF_WK( ew )->work[3] = Rnd() ;

@@ -12,8 +12,8 @@ PLAYER_WORK *dm00_00_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_DM, LIST_TOP ) ) ){
-		ew->work_func = dm00_00_main ;
+	if( ( ew = work_get( 0, CHAIN_DM, LIST_TOP ) ) ){
+		ew->jmp_addr = dm00_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -29,19 +29,19 @@ static void dm00_00_main( PLAYER_WORK *ew )
 
 	dm00_00_lw_p = ( PL05_LOCAL_W * )ew->master_w->tlocal ;
 	if( ew->pl_type != ew->master_w->pl_type ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->master_w->act_st != N_SPECIAL ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->master_w->char_no.b.grp != Char_Extra ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !dm00_00_lw_p->pl05_wall_flag1 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	x = scr_work.eye[0].x + ( ew->master_w->pl_dir ? -285.0f : 285.0f ) ;

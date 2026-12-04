@@ -2208,7 +2208,7 @@ static void maximum_dash_move( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 	if( !pl_w->hit_flag ) goto aim ;
 	if( pl_w->hit_flag & HR_GUARD ) goto stop ;
 	em = pl_w->em_w ;
-	if( em->work_kind || em->routine_1 != PL_DAMAGE ) goto stop ;
+	if( em->chain_no || em->routine_1 != PL_DAMAGE ) goto stop ;
 	lw->maximum_hit_flag = 1 ;
 	lw->maximum_em_w = em ;
 	if( lw->maximum_hit_cnt ) goto aim ;
@@ -2397,7 +2397,7 @@ static int maximum_turn( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw, Uint8 mask )
 #ifdef HOST_PORT
 #ifdef TARGET_DC
 	/* the board's stack pointer here ends in 0x80 in the attract's demo and 0x84 in a game */
-	low = Sys->task_no == 1 ? 0x80 : 0x84 ;
+	low = Sys->r_no_0 == 1 ? 0x80 : 0x84 ;
 #else
 	/* the board's stack pointer here ends in 0x84 */
 	low = 0x84 ;

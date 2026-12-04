@@ -15,9 +15,9 @@ void at03_ef0_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef0_main ;
+		ew->jmp_addr = at03_ef0_main ;
 		ew->obj = obj_dm07->obj[at03_ef0_obj_tbl[no]] ;
 		ew->type = no ;
 		ew->obj_flag = OBJ_TRNSL | OBJ_BRIGHT ;

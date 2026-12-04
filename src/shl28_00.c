@@ -44,8 +44,8 @@ PLAYER_WORK *shl28_00_set( PLAYER_WORK *pl_w, Uint8 type )
 	SHL28_00_LOCAL_W *lw ;
 
 	if( pl_w->team_type == 6 && type == 9 ){
-		if( ( ew = work_get( 0, W_SHL_ST, LIST_TOP ) ) ){
-			ew->work_func = shl28_00_ex_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ) ){
+			ew->jmp_addr = shl28_00_ex_main ;
 			ew->master_w = pl_w ;
 			ew->type = type ;
 			ew->ef_no = 0x2800 ;
@@ -56,8 +56,8 @@ PLAYER_WORK *shl28_00_set( PLAYER_WORK *pl_w, Uint8 type )
 		}
 	}
 	else {
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl28_00_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl28_00_main ;
 			ew->master_w = pl_w ;
 			ew->type = type ;
 			ew->ef_no = 0x2800 ;
@@ -79,9 +79,9 @@ static PLAYER_WORK *shl28_00_part_set( PLAYER_WORK *ew )
 	PLAYER_WORK *pw ;
 	SHL28_00_LOCAL_W *lw, *pw_lw ;
 
-	if( ( pw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
+	if( ( pw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
 		lw = SHL28_00_LW( ew ) ;
-		pw->work_func = shl28_00_main ;
+		pw->jmp_addr = shl28_00_main ;
 		pw->master_w = ew ;
 		pw->hit_flag = 0 ;
 		pw->hit_box_no = 0 ;
@@ -500,7 +500,7 @@ static void shl28_00_t4_hit_ck( PLAYER_WORK *ew )
 	register PLAYER_WORK *w ;
 	register Sint16 n ;
 
-	w = ew->behind_w ;
+	w = ew->work_next ;
 	n = ew->timer1 - 1 ;
 	for(;;){
 		if( w->ef_no != 0x2800 ) return ;
@@ -509,7 +509,7 @@ static void shl28_00_t4_hit_ck( PLAYER_WORK *ew )
 			ew->hit_flag = HR_GUARD ;
 			return ;
 		} else if( -- n < 0 ) return ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	}
 }
 
@@ -956,14 +956,14 @@ static void shl28_00_ex_main( PLAYER_WORK *ew )
 static void shl28_00_end( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
 static void shl28_00_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

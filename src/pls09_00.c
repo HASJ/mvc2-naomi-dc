@@ -20,8 +20,8 @@ PLAYER_WORK *pls09_00_set( PLAYER_WORK *pl_w )
 	Sint8 i ;
 
 	for( i = 0 ; i <= 8 ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			ew->work_func = pls09_00_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			ew->jmp_addr = pls09_00_main ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x900 ;
 			ew->type = i ;
@@ -117,7 +117,7 @@ static void pls09_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls09_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -28,8 +28,8 @@ PLAYER_WORK *shl22_01_set( PLAYER_WORK *pl_w, Float x, Float y )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl22_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl22_01_main ;
 		ew->type = 0 ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2201 ;
@@ -51,8 +51,8 @@ static void shl22_01_clone_set( PLAYER_WORK *ew, SHL22_01_LOCAL_W *lw )
 
 	j = 0 ;
 	for( i = 0; i < 12; i ++ ){
-		if( ( pt_w = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			pt_w->work_func = shl22_01_main ;
+		if( ( pt_w = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			pt_w->jmp_addr = shl22_01_main ;
 			pt_w->type = 1 ;
 			pt_w->master_w = ew ;
 			pt_w->ef_no = 0x2201 ;
@@ -256,13 +256,13 @@ static void shl22_01_back( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL22_01_LOCAL_W 
 static void shl22_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL22_01_LOCAL_W *lw )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
 static void shl22_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL22_01_LOCAL_W *lw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -300,7 +300,7 @@ static void shl22_01_part_move( PLAYER_WORK *ew, SHL22_01_LOCAL_W *lw, SHL22_01_
 	if( ew->master_w->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( vs_sys_work.slow_bit & ( 1 << vs_sys_work.slow_step ) ) return ;
@@ -337,13 +337,13 @@ static void shl22_01_part_move( PLAYER_WORK *ew, SHL22_01_LOCAL_W *lw, SHL22_01_
 static void shl22_01_part_end( PLAYER_WORK *ew, SHL22_01_LOCAL_W *lw, SHL22_01_LOCAL_W *mlw )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
 static void shl22_01_part_free( PLAYER_WORK *ew, SHL22_01_LOCAL_W *lw, SHL22_01_LOCAL_W *mlw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

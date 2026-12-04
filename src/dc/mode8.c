@@ -14,15 +14,15 @@ void mode8_main( void )
 	Uint16 sw ;
 
 	sw = menu_sw_get( 3 ) ;
-	switch( Sys->routine_0 ){
+	switch( Sys->r_no_3 ){
 	case 0 :
-		Sys->routine_1 = 0 ;
+		Sys->r_no_4 = 0 ;
 		Palette_Init() ;
 		Texture_Init() ;
 		TexLoad( 18 ) ;
 	case 1 :
-		Sys->routine_0 = 2 ;
-		Sys->routine_2 = 0 ;
+		Sys->r_no_3 = 2 ;
+		Sys->r_no_5 = 0 ;
 		work_init() ;
 		dm_obj_set( 8, obj_dm0f ) ;
 		dm0c_wall_paper( 7 ) ;
@@ -33,20 +33,20 @@ void mode8_main( void )
 		break ;
 	case 2 :
 		if( !fade_cnt() ){
-			Sys->routine_1 = ud_select_loop( sw, Sys->routine_1, 2 ) ;
+			Sys->r_no_4 = ud_select_loop( sw, Sys->r_no_4, 2 ) ;
 			if( decide_ck() ){
 				na_req( 2 ) ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
-				if( Sys->routine_1 == 2 ){
-					Sys->routine_0 = 4 ;
+				if( Sys->r_no_4 == 2 ){
+					Sys->r_no_3 = 4 ;
 					return ;
 				}
-				Sys->routine_0 = 3 ;
+				Sys->r_no_3 = 3 ;
 				return ;
 			}
 			if( cancel_ck() ){
 				na_req( 3 ) ;
-				Sys->routine_0 = 4 ;
+				Sys->r_no_3 = 4 ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
 				return ;
 			}
@@ -56,7 +56,7 @@ void mode8_main( void )
 		if( !fade_cnt() ) mode8_view( sw ) ;
 		break ;
 	case 4 :
-		if( !fade_cnt() ) Sys->task_step = 0 ;
+		if( !fade_cnt() ) Sys->r_no_1 = 0 ;
 		break ;
 	}
 }
@@ -66,13 +66,13 @@ void mode8_main( void )
 /****************************************************************/
 void mode8_view( Uint16 sw )
 {
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0 :
 		work_init() ;
-		Sys->routine_2 = 1 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
-		Sys->timer3 = 0 ;
+		Sys->r_no_5 = 1 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
+		Sys->cnt_3 = 0 ;
 		mode8_line = 0 ;
 		dm_obj_set( 8, obj_dm0f ) ;
 		dm0c_wall_paper( 7 ) ;
@@ -84,32 +84,32 @@ void mode8_view( Uint16 sw )
 		break ;
 	case 1 :
 		if( fade_cnt() ) break ;
-		else if( !Sys->exit_flag ){
-			mode8_line = ud_select_stop( sw, Sys->routine_3, 17 ) ;
-			if( Sys->routine_3 != mode8_line ){
-				if( Sys->routine_3 >= mode8_line ) Sys->exit_flag = 1 ;
-				else Sys->exit_flag = 2 ;
-				Sys->timer3 = 11 ;
-				Sys->routine_2 = 2 ;
+		else if( !Sys->r_no_7 ){
+			mode8_line = ud_select_stop( sw, Sys->r_no_6, 17 ) ;
+			if( Sys->r_no_6 != mode8_line ){
+				if( Sys->r_no_6 >= mode8_line ) Sys->r_no_7 = 1 ;
+				else Sys->r_no_7 = 2 ;
+				Sys->cnt_3 = 11 ;
+				Sys->r_no_5 = 2 ;
 			}
 		}
 		goto cancel ;
 	case 2 :
-		Sys->timer3 -- ;
-		if( Sys->timer3 == 0 ){
-			Sys->exit_flag = 0 ;
-			Sys->routine_3 = mode8_line ;
-			Sys->routine_2 = 1 ;
+		Sys->cnt_3 -- ;
+		if( Sys->cnt_3 == 0 ){
+			Sys->r_no_7 = 0 ;
+			Sys->r_no_6 = mode8_line ;
+			Sys->r_no_5 = 1 ;
 		}
 	cancel :
 		if( cancel_ck() ){
 			na_req( 3 ) ;
-			Sys->routine_2 = 3 ;
+			Sys->r_no_5 = 3 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		}
 		break ;
 	case 3 :
-		if( !fade_cnt() ) Sys->routine_0 = 1 ;
+		if( !fade_cnt() ) Sys->r_no_3 = 1 ;
 		break ;
 	}
 }

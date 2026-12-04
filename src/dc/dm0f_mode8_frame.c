@@ -16,9 +16,9 @@ void dm0f_mode8_frame_set( void )
 	int i ;
 
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_mode8_frame_move ;
+		w->jmp_addr = dm0f_mode8_frame_move ;
 		w->obj = obj_dm0f->obj[36] ;
 		w->obj_flag = OBJ_POS | OBJ_ROT_Z ;
 		w->pos = dm0f_mode8_frame_pos[i] ;
@@ -37,8 +37,8 @@ void dm0f_mode8_frame_move( PLAYER_WORK *w )
 	w->timer0 ++ ;
 	if( !( w->timer0 %= 30 ) ) w->routine_0 ^= 1 ;
 	if( w->type ){
-		if( Sys->routine_3 == 17 ) w->disp_flag = 0 ;
+		if( Sys->r_no_6 == 17 ) w->disp_flag = 0 ;
 		else w->disp_flag = w->routine_0 ;
-	} else if( !Sys->routine_3 ) w->disp_flag = 0 ;
+	} else if( !Sys->r_no_6 ) w->disp_flag = 0 ;
 	else w->disp_flag = w->routine_0 ;
 }

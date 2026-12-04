@@ -92,7 +92,7 @@ int em_atck_kind( PLAYER_WORK *pl_w )
 	num = hit_work_old[pl_w->pl_no ^ 1] ;
 	for( i = 0 ; i < num ; i ++ ){
 		ew = hit_work_w[pl_w->pl_no ^ 1][i] ;
-		if( ew->work_kind != W_PL && ew->work_kind != W_SHL && ew->work_kind != W_PLS ) continue ;
+		if( ew->chain_no != CHAIN_PL && ew->chain_no != CHAIN_SHL && ew->chain_no != CHAIN_PLS ) continue ;
 		if( ( ew->cg_atck_flag & CG_ATCK_ALL ) < 0x80 ) continue ;
 		flag |= 1 ;
 		hd = ew->hit_data_tbl ;
@@ -117,7 +117,7 @@ PLAYER_WORK *em_atck_near( PLAYER_WORK *pl_w )
 	num = hit_work_old[pl_w->pl_no ^ 1] ;
 	for( i = 0 ; i < num ; i ++ ){
 		ew = hit_work_w[pl_w->pl_no ^ 1][i] ;
-		if( ew->work_kind != W_PL && ew->work_kind != W_SHL && ew->work_kind != W_PLS ) continue ;
+		if( ew->chain_no != CHAIN_PL && ew->chain_no != CHAIN_SHL && ew->chain_no != CHAIN_PLS ) continue ;
 		if( ( ew->cg_atck_flag & CG_ATCK_ALL ) >= 0x80 ){
 			hd = ew->hit_data_tbl ;
 			hd += ew->atck_no & ATCK_NO_MASK ;
@@ -337,7 +337,7 @@ int em_atck_area_ck( PLAYER_WORK *pl_w, CPU_PRM *area )
 		ew = hit_work_w[pl_w->pl_no ^ 1][i] ;
 		tbl = ew->hit_box_tbl ;
 		p = &ew->frame_box->atck_box ;
-		if( ew->work_kind != W_PL && ew->work_kind != W_SHL && ew->work_kind != W_PLS ) continue ;
+		if( ew->chain_no != CHAIN_PL && ew->chain_no != CHAIN_SHL && ew->chain_no != CHAIN_PLS ) continue ;
 		for( j = 0 ; j < 2 ; j ++, p ++ ){
 			if( !AREA_NO( *p ) ) continue ;
 			if( !area_x_ck( pl_w, ew, &box[0], &tbl[AREA_NO( *p )] ) ) continue ;

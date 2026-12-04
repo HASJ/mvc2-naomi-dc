@@ -25,8 +25,8 @@ PLAYER_WORK *shl0b_00_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	PL0B_LOCAL_W *lw = PL0B_LW( pl_w ) ;
 
-	if( ( ew = work_get( 0, W_SHL_ST, LIST_TOP ) ) ){
-		ew->work_func = shl0b_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = shl0b_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -1195,7 +1195,7 @@ static void shl0b_00_end( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void shl0b_00_free( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -16,8 +16,8 @@ PLAYER_WORK *pls0a_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls0a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls0a_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0xa00 ;
@@ -91,7 +91,7 @@ static void pls0a_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -37,15 +37,15 @@ PLAYER_WORK *dm0f_vm_sel_sub_set( int n, int kind )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return NULL ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return NULL ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_vm_sel_move ;
+	w->jmp_addr = dm0f_vm_sel_move ;
 	w->pos = dm0f_vm_sel_pos[kind] ;
 	w->obj = obj_dm0f->obj[kind + 114] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->scale = dm0f_vm_sel_one ;
 	w->fade = dm0f_vm_sel_fade ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->type = kind ;
 	return w ;
 }
@@ -61,7 +61,7 @@ void dm0f_vm_sel_move( PLAYER_WORK *w )
 /****************************************************************/
 void dm0f_vm_sel_ans( PLAYER_WORK *w )
 {
-	if( vms_work.vm_msg[0] != w->sub_no ){
+	if( vms_work.vm_msg[0] != w->id ){
 		w->routine_0 = 2 ;
 		w->disp_flag = 0 ;
 	}
@@ -82,7 +82,7 @@ void dm0f_vm_sel_ans( PLAYER_WORK *w )
 		}
 		break ;
 	case 2 :
-		work_free( w ) ;
+		Push_work( w ) ;
 		break ;
 	}
 }
@@ -93,7 +93,7 @@ void dm0f_vm_sel_ans( PLAYER_WORK *w )
 /****************************************************************/
 void dm0f_vm_sel_cursor( PLAYER_WORK *w )
 {
-	if( vms_work.vm_msg[0] != w->sub_no ){
+	if( vms_work.vm_msg[0] != w->id ){
 		w->routine_0 = 2 ;
 		w->disp_flag = 0 ;
 	}
@@ -124,7 +124,7 @@ void dm0f_vm_sel_cursor( PLAYER_WORK *w )
 		}
 		break ;
 	case 2 :
-		work_free( w ) ;
+		Push_work( w ) ;
 		break ;
 	}
 }
@@ -135,7 +135,7 @@ void dm0f_vm_sel_cursor( PLAYER_WORK *w )
 /****************************************************************/
 void dm0f_vm_sel_win( PLAYER_WORK *w )
 {
-	if( vms_work.vm_msg[0] != w->sub_no ){
+	if( vms_work.vm_msg[0] != w->id ){
 		w->routine_0 = 4 ;
 		w->disp_flag = 0 ;
 	}
@@ -145,9 +145,9 @@ void dm0f_vm_sel_win( PLAYER_WORK *w )
 		if( w->scale.x >= 1.0f ){
 			w->routine_0 ++ ;
 			w->scale.x = 1.0f ;
-			dm0f_vm_sel_sub_set( w->sub_no, 0 ) ;
-			dm0f_vm_sel_sub_set( w->sub_no, 1 ) ;
-			dm0f_vm_sel_sub_set( w->sub_no, 2 ) ;
+			dm0f_vm_sel_sub_set( w->id, 0 ) ;
+			dm0f_vm_sel_sub_set( w->id, 1 ) ;
+			dm0f_vm_sel_sub_set( w->id, 2 ) ;
 		}
 		break ;
 	case 1 :
@@ -169,7 +169,7 @@ void dm0f_vm_sel_win( PLAYER_WORK *w )
 		break ;
 	case 4 :
 		vms_work.vm_msg[1] = 0 ;
-		work_free( w ) ;
+		Push_work( w ) ;
 		break ;
 	}
 }

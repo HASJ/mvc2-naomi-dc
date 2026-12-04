@@ -140,9 +140,9 @@ PLAYER_WORK *dm10_vm_msg_sub_set( int n, int code, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return NULL ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return NULL ;
 	w->disp_flag = 1 ;
-	w->work_func = dm10_vm_msg_move ;
+	w->jmp_addr = dm10_vm_msg_move ;
 	w->obj = obj_dm10->obj[code & ~0xff00] ;
 	w->obj_flag = OBJ_POS ;
 	w->pos = *pos ;
@@ -278,5 +278,5 @@ void dm10_vm_msg_wait( PLAYER_WORK *w )
 
 void dm10_vm_msg_end( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

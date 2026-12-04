@@ -21,8 +21,8 @@ PLAYER_WORK *pls19_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls19_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls19_01_main ;
 		ew->type = no ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1901 ;
@@ -40,12 +40,12 @@ static void pls19_01_child_set( PLAYER_WORK *pl_w )
 	Uint8 n = 0 ;
 
 	for( i = 0 ; i < 12 ; i ++ ){
-		if( ( ew = work_get( pl_w, W_PLS, LIST_BEHIND ) ) ){
-			ew->work_func = pls19_01_main ;
+		if( ( ew = work_get( pl_w, CHAIN_PLS, LIST_BEHIND ) ) ){
+			ew->jmp_addr = pls19_01_main ;
 			ew->type = 1 ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x1901 ;
-			ew->sub_no = n ;
+			ew->id = n ;
 			n ++ ;
 		}
 	}
@@ -88,7 +88,7 @@ static void pls19_01_pos_set( PLAYER_WORK *ew )
 
 	ew->pos.x = ew->master_w->pos.x ;
 	ew->pos.y = ew->master_w->pos.y ;
-	ofs = ( ew->sub_no << 6 ) * 1.6666666f ;
+	ofs = ( ew->id << 6 ) * 1.6666666f ;
 	if( !ew->disp_dir ) ofs = -ofs ;
 	ew->pos.x += ofs ;
 	ew->scale.x = ew->master_w->scale.x ;
@@ -230,13 +230,13 @@ static void pls19_01_child_move( PLAYER_WORK *ew )
 		ew->disp_flag = 0 ;
 		return ;
 	}
-	if( !ew->sub_no ) no = 8 ;
+	if( !ew->id ) no = 8 ;
 	else{
-		if( ew->sub_no > pls19_01_master_lw->cnt ){
+		if( ew->id > pls19_01_master_lw->cnt ){
 			ew->disp_flag = 0 ;
 			return ;
 		}
-		if( ew->sub_no == pls19_01_master_lw->cnt ) no = 10 ;
+		if( ew->id == pls19_01_master_lw->cnt ) no = 10 ;
 		else no = 9 ;
 	}
 	ew->disp_flag = pls19_01_check( ew ) ;
@@ -254,7 +254,7 @@ static void pls19_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls19_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

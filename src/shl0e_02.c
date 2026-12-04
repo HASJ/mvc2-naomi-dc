@@ -11,12 +11,12 @@ void *shl0e_02_set( PLAYER_WORK *wk, int no, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		ew->ef_no = 0x0e02 ;
 		ew->type = no ;
 		ew->pos = wk->pos ;
 		ew->master_w = pl_w ;
-		ew->work_func = shl0e_02_main ;
+		ew->jmp_addr = shl0e_02_main ;
 	}
 	return ew ;
 }
@@ -146,7 +146,7 @@ static void shl0e_02_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw 
 /*--------------------------------------------------------------*/
 static void shl0e_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

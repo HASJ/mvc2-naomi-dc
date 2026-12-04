@@ -9,8 +9,8 @@ void pl_appear_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pl_appear_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pl_appear_main ;
 		ew->master_w = pl_w ;
 		CHAR_PART_COPY( ew, pl_w ) ;
 		ew->disp_flag = 1 ;
@@ -110,7 +110,7 @@ static void pl_appear_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pl_appear_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

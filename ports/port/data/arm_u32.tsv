@@ -17,7 +17,7 @@ s_pl0c	hwebthrow_dir_set	pl_w->dir = lw->web_line ;	pl_w->dir = sh_u32( lw->web_
 s_pl0e	webthrow_ang_set	pl_w->dir = lw->web_line ;	pl_w->dir = sh_u32( lw->web_line ) ;	1
 s_pl13	schwarz_next	pl_w->routine_3 = spd[6] ;	pl_w->routine_3 = sh_u32( spd[6] ) ;	1
 s_pl13	flammeile_next	pl_w->routine_3 = spd[6] ;	pl_w->routine_3 = sh_u32( spd[6] ) ;	1
-s_pl13	flammeile_auto	pl_w->sub_no = dir[pl_w->sub_no] ;	pl_w->sub_no = sh_u32( dir[pl_w->sub_no] ) ;	1
+s_pl13	flammeile_auto	pl_w->id = dir[pl_w->id] ;	pl_w->id = sh_u32( dir[pl_w->id] ) ;	1
 s_pl13	flammeile_auto	pl_w->routine_3 = spd[6] ;	pl_w->routine_3 = sh_u32( spd[6] ) ;	1
 s_pl1a	pl1a_win	if( ( Uint32 )x <= pl_w->scale.x * DOT_X( 128.0f ) && vs_sys_w->winner_id == pl_w->pl_no && !vs_sys_w->time_over ){	if( ( Uint32 )sh_u32( x ) <= pl_w->scale.x * DOT_X( 128.0f ) && vs_sys_w->winner_id == pl_w->pl_no && !vs_sys_w->time_over ){	1
 s_pl39	nml_p_chase	if( ( Uint32 )( dx + 1.0f ) > 2 || ( Uint32 )( dy + 1.0f ) > 2 ){	if( ( Uint32 )sh_u32( ( dx + 1.0f ) ) > 2 || ( Uint32 )sh_u32( ( dy + 1.0f ) ) > 2 ){	1

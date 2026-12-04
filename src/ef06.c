@@ -43,9 +43,9 @@ static void ef06_a_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = ef06_a_main ;
+		ew->jmp_addr = ef06_a_main ;
 		ew->obj = obj_efky->obj[165] ;
 		ew->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_BRIGHT ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -122,7 +122,7 @@ static void ef06_a_hide( PLAYER_WORK *ew )
 static void ef06_a_end( PLAYER_WORK *ew )
 {
 	ew->master_w->routine_1 -- ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void ef06_b_main( PLAYER_WORK *ew ) ;
@@ -132,9 +132,9 @@ static void ef06_b_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = ef06_b_main ;
+		ew->jmp_addr = ef06_b_main ;
 		ew->obj = obj_efky->obj[157] ;
 		ew->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_BRIGHT ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -216,7 +216,7 @@ static void ef06_c_hyper( PLAYER_WORK *ew )
 		ef06_c_hyper_next, ef06_c_hyper_fade,
 	} ;
 
-	ef06_c_jmp[ew->sub_no]( ew ) ;
+	ef06_c_jmp[ew->id]( ew ) ;
 }
 
 /*==============================================================*/
@@ -231,7 +231,7 @@ static void ef06_c_hyper_next( PLAYER_WORK *ew )
 	ew->scale.y = ( col->y - ew->fade.g ) / 20.0f ;
 	ew->scale.z = ( col->z - ew->fade.b ) / 20.0f ;
 	ew->work3 = 20 ;
-	ew->sub_no ++ ;
+	ew->id ++ ;
 	ef06_c_hyper_fade( ew ) ;
 }
 
@@ -244,7 +244,7 @@ static void ef06_c_hyper_fade( PLAYER_WORK *ew )
 		ew->fade.g += ew->scale.y ;
 		ew->fade.b += ew->scale.z ;
 	} else {
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 	}
 }
 
@@ -298,7 +298,7 @@ static void ef06_d_hyper( PLAYER_WORK *ew )
 		ef06_d_hyper_next, ef06_d_hyper_fade,
 	} ;
 
-	ef06_d_jmp[ew->sub_no]( ew ) ;
+	ef06_d_jmp[ew->id]( ew ) ;
 }
 
 /*==============================================================*/
@@ -313,7 +313,7 @@ static void ef06_d_hyper_next( PLAYER_WORK *ew )
 	ew->scale.y = ( col->y - ew->fade.g ) / 20.0f ;
 	ew->scale.z = ( col->z - ew->fade.b ) / 20.0f ;
 	ew->work3 = 20 ;
-	ew->sub_no ++ ;
+	ew->id ++ ;
 	ef06_d_hyper_fade( ew ) ;
 }
 
@@ -326,7 +326,7 @@ static void ef06_d_hyper_fade( PLAYER_WORK *ew )
 		ew->fade.g += ew->scale.y ;
 		ew->fade.b += ew->scale.z ;
 	} else {
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 	}
 }
 
@@ -381,7 +381,7 @@ static void ef06_e_hyper( PLAYER_WORK *ew )
 		ef06_e_hyper_next, ef06_e_hyper_fade,
 	} ;
 
-	ef06_e_jmp[ew->sub_no]( ew ) ;
+	ef06_e_jmp[ew->id]( ew ) ;
 }
 
 /*==============================================================*/
@@ -396,7 +396,7 @@ static void ef06_e_hyper_next( PLAYER_WORK *ew )
 	ew->spd.y = ( col->y - ew->fade.g ) / 20.0f ;
 	ew->acc.x = ( col->z - ew->fade.b ) / 20.0f ;
 	ew->work3 = 20 ;
-	ew->sub_no ++ ;
+	ew->id ++ ;
 	ef06_e_hyper_fade( ew ) ;
 }
 
@@ -409,7 +409,7 @@ static void ef06_e_hyper_fade( PLAYER_WORK *ew )
 		ew->fade.g += ew->spd.y ;
 		ew->fade.b += ew->acc.x ;
 	} else {
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 	}
 }
 
@@ -424,10 +424,10 @@ void hyper_bg_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = 1 ;
-		ew->work_func = ef06_main ;
+		ew->jmp_addr = ef06_main ;
 		ew->dir = 71 ;
 		ew->obj = obj_efky->obj[71] ;
 		ew->pos.x = scr_work.eye[0].x ;
@@ -437,10 +437,10 @@ void hyper_bg_set( void )
 		ew->timer1 = 0 ;
 		obj_uv_clear( ew->obj ) ;
 		ef06_b_set( ew ) ;
-		if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 			ew->disp_flag = 1 ;
 			ew->type = 2 ;
-			ew->work_func = ef06_main ;
+			ew->jmp_addr = ef06_main ;
 			ew->dir = 74 ;
 			ew->obj = obj_efky->obj[74] ;
 			ew->pos.x = scr_work.eye[0].x ;
@@ -449,10 +449,10 @@ void hyper_bg_set( void )
 			ew->timer0 = 0 ;
 			ew->timer1 = 0 ;
 			obj_uv_clear( ew->obj ) ;
-			if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+			if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 				ew->disp_flag = 1 ;
 				ew->type = 0 ;
-				ew->work_func = ef06_main ;
+				ew->jmp_addr = ef06_main ;
 				ew->obj = obj_efky->obj[73] ;
 				ew->pos.x = scr_work.eye[0].x ;
 				ew->pos.y = 0.0f ;
@@ -479,7 +479,7 @@ static void ef06_main( PLAYER_WORK *ew )
 		ew->fade.g = 0.0f ;
 		ew->fade.b = 1.0f ;
 		ew->routine_3 = 0 ;
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 		if( ew->type == 1 ) ew->work1 = 0 ;
 		return ;
 	}
@@ -540,9 +540,9 @@ static void ef06_x_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	Sint32 rnd ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = ef06_x_main ;
+		ew->jmp_addr = ef06_x_main ;
 		ew->obj = obj_efky->obj[76] ;
 		ew->obj_flag = OBJ_POS | OBJ_FADE ;
 		ew->base_mtx = &pl_w->obj_mtx ;
@@ -612,7 +612,7 @@ static void ef06_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef06_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void ef06_y_main( PLAYER_WORK *ew ) ;
@@ -625,9 +625,9 @@ static void ef06_y_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	Sint32 rnd ;
 
-	if( !( ew = work_get( 0, W_MARK, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = ef06_y_main ;
+	ew->jmp_addr = ef06_y_main ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE | OBJ_FADE ;
 	ew->base_mtx = &pl_w->obj_mtx ;
 	ew->master_w = pl_w ;

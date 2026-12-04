@@ -11,8 +11,8 @@ PLAYER_WORK *shl2c_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2c_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2c_01_main ;
 		ew->type = type ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -39,7 +39,7 @@ static void shl2c_01_main( PLAYER_WORK *ew )
 
 	if( ew->routine_0 >= 2 ){
 		if( !ew->type ) PL2C_LW( pl_w )->shot_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 	else if( !ew->routine_0 ){
 		ew->routine_0 ++ ;
@@ -108,9 +108,9 @@ static void shl2c_01_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		dir_spd_move( ew, ew->obj_flag ) ;
 		pl_char_move( ew ) ;
 		if( scr_in_ck( ew ) ) hit_work_set( ew ) ;
-		else work_free( ew ) ;
+		else Push_work( ew ) ;
 	}
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /*==============================================================*/

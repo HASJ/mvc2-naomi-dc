@@ -21,8 +21,8 @@ void *shl33_05_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 	PLAYER_WORK *ew ;
 	SHL33_05_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl33_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl33_05_main ;
 		ew->ef_no = 0x2e05 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -219,7 +219,7 @@ static void shl33_05_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl33_05_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -36,9 +36,9 @@ static void nage_nuke_flash_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = nage_nuke_flash_main ;
+		ew->jmp_addr = nage_nuke_flash_main ;
 		ew->obj = obj_efky->obj[186] ;
 		ew->pos = *pos ;
 		ew->pos.y += DOT_Y( 64.0f ) ;
@@ -58,9 +58,9 @@ static void nage_nuke_ring_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = nage_nuke_ring_main ;
+		ew->jmp_addr = nage_nuke_ring_main ;
 		ew->obj = obj_efky->obj[186] ;
 		ew->pos = *pos ;
 		ew->pos.y += DOT_Y( 64.0f ) ;
@@ -78,9 +78,9 @@ static void nage_nuke_wave_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = nage_nuke_wave_main ;
+		ew->jmp_addr = nage_nuke_wave_main ;
 		ew->obj = obj_efky->obj[195] ;
 		ew->pos = *pos ;
 		ew->pos.y += DOT_Y( 64.0f ) ;
@@ -100,9 +100,9 @@ static int nage_nuke_wave_x_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = nage_nuke_wave_x_main ;
+		ew->jmp_addr = nage_nuke_wave_x_main ;
 		ew->obj = obj_efky->obj[196] ;
 		ew->pos = *pos ;
 		ew->pos.y += DOT_Y( 64.0f ) ;
@@ -119,7 +119,7 @@ static int nage_nuke_wave_x_set( VEC3 *pos )
 static void nage_nuke_flash_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.trnsl = nage_nuke_fade0_tbl[ew->timer0] ;
@@ -133,7 +133,7 @@ static void nage_nuke_ring_main( PLAYER_WORK *ew )
 {
 	ew->obj = obj_efky->obj[186 + ew->timer1] ;
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.trnsl = nage_nuke_fade2_tbl[ew->timer0] ;
@@ -145,7 +145,7 @@ static void nage_nuke_ring_main( PLAYER_WORK *ew )
 static void nage_nuke_wave_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 14 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.trnsl = nage_nuke_fade1_tbl[ew->timer0] ;
@@ -161,7 +161,7 @@ static void nage_nuke_wave_main( PLAYER_WORK *ew )
 static void nage_nuke_wave_x_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 14 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.trnsl = nage_nuke_fade1_tbl[ew->timer0] ;

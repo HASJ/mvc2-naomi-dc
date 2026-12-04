@@ -25,9 +25,9 @@ void set04_04_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = set04_04_main ;
+		ew->jmp_addr = set04_04_main ;
 	}
 }
 
@@ -50,9 +50,9 @@ static void set04_04_drop_set( Sint32 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set04_04_drop_main ;
+		ew->jmp_addr = set04_04_drop_main ;
 		ew->obj = obj_stg->obj[set04_04_obj[no]] ;
 		ew->pos = set04_04_pos[no][0] ;
 		ew->pos.x += nlRand() % 330 ;
@@ -75,7 +75,7 @@ static void set04_04_drop_main( PLAYER_WORK *ew )
 		ew->routine_0 ++ ;
 		break ;
 	case 1:
-		if( ew->pos.y <= set04_04_pos[ew->type][1].y ) work_free( ew ) ;
+		if( ew->pos.y <= set04_04_pos[ew->type][1].y ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -87,9 +87,9 @@ static void set04_04_splash_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set04_04_splash_main ;
+		ew->jmp_addr = set04_04_splash_main ;
 		ew->pos = pl_w->pos ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = pl_w->type ;
@@ -100,7 +100,7 @@ static void set04_04_splash_set( PLAYER_WORK *pl_w )
 static void set04_04_splash_main( PLAYER_WORK *ew )
 {
 	ew->obj = obj_stg->obj[set04_04_splash_tbl[ew->type][ew->timer0]] ;
-	if( ++ew->timer0 >= set04_04_splash_cnt[ew->type] ) work_free( ew ) ;
+	if( ++ew->timer0 >= set04_04_splash_cnt[ew->type] ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

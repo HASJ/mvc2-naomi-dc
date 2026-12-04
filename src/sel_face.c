@@ -21,9 +21,9 @@ void sel_face_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_face_main ;
+	ew->jmp_addr = sel_face_main ;
 	ew->master_w = pl_w ;
 	ew->base_mtx = &pl_w->obj_mtx ;
 	ew->ef_w = pl_w->ef_w ;

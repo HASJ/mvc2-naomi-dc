@@ -17,10 +17,10 @@ PLAYER_WORK *pls23_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 unk )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		PLS23_00_LOCAL_W *lw ;
 
-		ew->work_func = pls23_00_main ;
+		ew->jmp_addr = pls23_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = unk ;
@@ -254,7 +254,7 @@ static void pls23_00_end( PLAYER_WORK *ew )
 static void pls23_00_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

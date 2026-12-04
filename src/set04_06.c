@@ -23,9 +23,9 @@ void set04_06_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set04_06_main ;
+		ew->jmp_addr = set04_06_main ;
 		ew->obj = obj_stg->obj[34] ;
 		ew->obj_flag = OBJ_BRIGHT ;
 		obj_uv_clear( ew->obj ) ;

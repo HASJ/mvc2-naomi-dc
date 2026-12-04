@@ -42,7 +42,7 @@ local function peek(a, size)
   return m.read32(a)
 end
 local trace = env("MVC2_HUNT_TRACE") ~= "" and io.open(env("MVC2_HUNT_TRACE"), "wb") or nil
-local timer_addr = syms.sys_work + 0x1C
+local timer_addr = syms.SystemWork + 0x1C
 local pc, left, tracing, last, vbl, coin_left = 1, 0, false, -1, 0, 0
 local held = { 0, 0 }
 local logged = -1

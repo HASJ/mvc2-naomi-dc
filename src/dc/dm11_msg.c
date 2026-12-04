@@ -62,9 +62,9 @@ PLAYER_WORK *dm11_msg_sub_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm11_msg_move ;
+		w->jmp_addr = dm11_msg_move ;
 		w->obj_flag = OBJ_POS ;
 	}
 	return w ;
@@ -80,7 +80,7 @@ void dm11_msg_set( int no, int port )
 	Float *y ;
 	int obj ;
 
-	work_list_kill( W_SYS ) ;
+	Work_chain_init( CHAIN_PIT ) ;
 	p = dm11_msg_tbl[no] ;
 	y = dm11_msg_y[no] ;
 	while( ( obj = *p ) != -1 ){
@@ -119,7 +119,7 @@ void dm11_msg_set( int no, int port )
 				}
 			} else if( obj == 13 ){
 				w->pos.z += 0.1f ;
-				w->work_func = dm11_msg_blink ;
+				w->jmp_addr = dm11_msg_blink ;
 			}
 		}
 		p ++ ;

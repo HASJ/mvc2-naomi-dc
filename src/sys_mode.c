@@ -120,19 +120,19 @@ void task_attract( void )
 #endif
 
 	Sys->cpu_level_max = 0 ;
-	attract_jmp[Sys->task_step]() ;
+	attract_jmp[Sys->r_no_1]() ;
 	nlRand() ;
 	Rnd() ;
 #ifdef TARGET_DC
 	/* the start button leads to the title */
 	reset = 0 ;
-	if( Sys->task_step != 10 ) reset = soft_reset_ck( 0 ) ;
+	if( Sys->r_no_1 != 10 ) reset = soft_reset_ck( 0 ) ;
 	if( reset ) return ;
-	if( Sys->play_mode != 64 ) return ;
+	if( Sys->game_status != 64 ) return ;
 	if( ( sw_work[0].on & KEY_START ) || ( sw_work[1].on & KEY_START ) ){
-		if( Sys->task_step == 7 || Sys->task_step == 8 || Sys->task_step == 10 ) return ;
-		Sys->task_step = 7 ;
-		Sys->scene_no = 0 ;
+		if( Sys->r_no_1 == 7 || Sys->r_no_1 == 8 || Sys->r_no_1 == 10 ) return ;
+		Sys->r_no_1 = 7 ;
+		Sys->r_no_2 = 0 ;
 		stream_stop() ;
 		sound_all_off() ;
 		se_all_off() ;
@@ -145,13 +145,13 @@ void task_attract( void )
 	}
 #else
 	test_sw_ck() ;
-	if( Sys->play_mode != 64 ) return ;
+	if( Sys->game_status != 64 ) return ;
 	if( credit_conf->CoinFlag != NLA_FREEPLAY ){
 		if( ( credit_info.Player[0].Credit != 0 ) | ( credit_info.Player[0].Remain != 0 )
 		 | ( credit_info.Player[1].Credit != 0 ) | ( credit_info.Player[1].Remain != 0 ) ){
-			if( Sys->task_step != 7 ){
-				Sys->task_step = 7 ;
-				Sys->scene_no = 0 ;
+			if( Sys->r_no_1 != 7 ){
+				Sys->r_no_1 = 7 ;
+				Sys->r_no_2 = 0 ;
 				stream_stop() ;
 				sound_all_off() ;
 				se_all_off() ;
@@ -186,21 +186,21 @@ static void attract_init( void )
 #ifdef TARGET_DC
 	reset_lock = 0 ;
 #endif
-	Sys->task_step ++ ;
-	Sys->play_mode = 64 ;
-	Sys->task_stop = 0 ;
+	Sys->r_no_1 ++ ;
+	Sys->game_status = 64 ;
+	Sys->stop_flag = 0 ;
 	Sys->join_flag = 0 ;
 #ifdef TARGET_DC
 	/* after a game of these modes, the points are saved first */
 	if( Sys->ended_mode >= 0 ){
 		if( Sys->ended_mode == 0 || Sys->ended_mode == 1 || Sys->ended_mode == 2 || Sys->ended_mode == 7 ){
-			Sys->task_step = 10 ;
-			Sys->scene_no = 0 ;
+			Sys->r_no_1 = 10 ;
+			Sys->r_no_2 = 0 ;
 		}
 	} else
 #endif
 	if( Sys->attract_step ){
-		Sys->task_step = Sys->attract_step ;
+		Sys->r_no_1 = Sys->attract_step ;
 		Sys->attract_step = 0 ;
 	}
 	coin_blink = 1 ;
@@ -215,7 +215,7 @@ static void attract_init( void )
 #endif
 	Palette_Init() ;
 	Texture_Init() ;
-	memset( &sys_work.game_timer, 0, SYS_HALF ) ;
+	memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 	memset( &vs_sys_work, 0, sizeof( vs_sys_work ) ) ;
 	work_init() ;
 	total_vol_init() ;
@@ -232,14 +232,14 @@ static void attract_copyright( void )
 		attract_copyright_move,
 	} ;
 
-	attract_copyright_jmp[Sys->scene_no]() ;
+	attract_copyright_jmp[Sys->r_no_2]() ;
 }
 
 /*==============================================================*/
 static void attract_copyright_init( void )
 {
-	Sys->scene_no ++ ;
-	Sys->timer0 = COPYRIGHT_TIME ;
+	Sys->r_no_2 ++ ;
+	Sys->cnt_0 = COPYRIGHT_TIME ;
 	Palette_Init() ;
 	Texture_Init() ;
 	work_init() ;
@@ -283,16 +283,16 @@ static void attract_copyright_move( void )
 {
 	const MES_WORK *mes ;
 
-	Sys->timer0 -- ;
-	if( !Sys->timer0 ){
+	Sys->cnt_0 -- ;
+	if( !Sys->cnt_0 ){
 #ifdef TARGET_DC
-		if( !load_ck() ) Sys->timer0 ++ ;	/* the home game's says that the loads are done */
+		if( !load_ck() ) Sys->cnt_0 ++ ;	/* the home game's says that the loads are done */
 #else
-		if( load_ck() ) Sys->timer0 ++ ;
+		if( load_ck() ) Sys->cnt_0 ++ ;
 #endif
 		else {
-			Sys->task_step ++ ;
-			Sys->scene_no = 0 ;
+			Sys->r_no_1 ++ ;
+			Sys->r_no_2 = 0 ;
 		}
 	} else {
 		if( Sys->cpu_level_type == 1 ) mes = copyright_mes_1 ;
@@ -302,7 +302,7 @@ static void attract_copyright_move( void )
 			mes ++ ;
 		}
 	}
-	if( Sys->timer0 == COPYRIGHT_TIME - 25 ) demo_init() ;
+	if( Sys->cnt_0 == COPYRIGHT_TIME - 25 ) demo_init() ;
 }
 
 /*==============================================================*/
@@ -321,7 +321,7 @@ static void attract_title( void )
 		attract_title_move,
 	} ;
 
-	attract_title_jmp[Sys->scene_no]() ;
+	attract_title_jmp[Sys->r_no_2]() ;
 }
 
 /*==============================================================*/
@@ -330,9 +330,9 @@ static void attract_title_init( void )
 #ifdef TARGET_DC
 	if( !load_ck() ) return ;
 #endif
-	Sys->scene_no ++ ;
-	Sys->timer0 = 840 ;
-	Sys->timer1 = -90 ;
+	Sys->r_no_2 ++ ;
+	Sys->cnt_0 = 840 ;
+	Sys->cnt_1 = -90 ;
 	Palette_Init() ;
 	Texture_Init() ;
 	total_vol_init() ;
@@ -363,25 +363,25 @@ static void attract_title_init( void )
 /*==============================================================*/
 static void attract_title_move( void )
 {
-	Sys->timer0 -- ;
-	if( !Sys->timer0 ){
+	Sys->cnt_0 -- ;
+	if( !Sys->cnt_0 ){
 #ifdef TARGET_DC
 		if( !load_ck() ){
-			Sys->timer0 ++ ;
+			Sys->cnt_0 ++ ;
 			coin_disp() ;
 			credit_disp() ;
 		} else
 #endif
 		{
-			Sys->task_step ++ ;
-			Sys->scene_no = 0 ;
+			Sys->r_no_1 ++ ;
+			Sys->r_no_2 = 0 ;
 		}
 	} else {
 		coin_disp() ;
 		credit_disp() ;
 	}
-	Sys->timer1 ++ ;
-	switch( Sys->timer1 ){
+	Sys->cnt_1 ++ ;
+	switch( Sys->cnt_1 ){
 		case 0xf0 : at03_ef2_set( 0 ) ; break ;
 		case 0xfa : at03_ef2_set( 1 ) ; break ;
 		case 0x104 : at03_ef2_set( 2 ) ; break ;
@@ -395,14 +395,14 @@ static void attract_title_move( void )
 		case 0xe4 : at03_ef2_set( 10 ) ; break ;
 		case 0xee : at03_ef2_set( 11 ) ; break ;
 	}
-	if( Sys->timer1 == 0x177 ) at03_ef7_set() ;
-	if( Sys->timer1 == 0x17c ) at03_ef6_set() ;
-	if( Sys->timer1 == 0x15e ){
+	if( Sys->cnt_1 == 0x177 ) at03_ef7_set() ;
+	if( Sys->cnt_1 == 0x17c ) at03_ef6_set() ;
+	if( Sys->cnt_1 == 0x15e ){
 		at03_ef0_set( 0 ) ;
 		at03_ef0_set( 1 ) ;
 		at03_ef0_set( 2 ) ;
 	}
-	switch( Sys->timer1 ){
+	switch( Sys->cnt_1 ){
 		case 0x19a : at03_ef3_set( 0 ) ; break ;
 		case 0x1a4 : at03_ef3_set( 1 ) ; break ;
 		case 0x1c2 : at03_ef3_set( 2 ) ; break ;
@@ -410,16 +410,16 @@ static void attract_title_move( void )
 		case 0x1ea : at03_ef3_set( 4 ) ; break ;
 		case 0x1f4 : at03_ef3_set( 5 ) ; break ;
 	}
-	if( Sys->timer1 == 0x190 ){
+	if( Sys->cnt_1 == 0x190 ){
 		at03_ef0_set( 3 ) ;
 		at03_ef0_set( 4 ) ;
 	}
-	if( Sys->timer1 == 0x15e ) ex_se_req( 2 ) ;
-	if( Sys->timer1 < 0x140 ) fog_work.density += 4.625f ;
-	work_list_move( W_SYS ) ;
+	if( Sys->cnt_1 == 0x15e ) ex_se_req( 2 ) ;
+	if( Sys->cnt_1 < 0x140 ) fog_work.density += 4.625f ;
+	Work_move( CHAIN_PIT ) ;
 	fog_set() ;
-	if( Sys->timer1 == 0x15e ) fade_set( -1, 20, FADE_IN ) ;
-	if( Sys->timer1 == 840 ){
+	if( Sys->cnt_1 == 0x15e ) fade_set( -1, 20, FADE_IN ) ;
+	if( Sys->cnt_1 == 840 ){
 		stream_stop() ;
 		fade_set( -1, 60, FADE_OUT ) ;
 	}
@@ -460,11 +460,11 @@ static void attract_logo( void )
 		attract_logo_move,
 	} ;
 
-	attract_logo_jmp[Sys->scene_no]() ;
+	attract_logo_jmp[Sys->r_no_2]() ;
 #if defined( TARGET_DC ) && BUILD_DATE >= 20000529
-	if( !Sys->scene_no ) return ;	/* still waiting for its files */
+	if( !Sys->r_no_2 ) return ;	/* still waiting for its files */
 #endif
-	work_list_move( W_SET ) ;
+	Work_move( CHAIN_SET ) ;
 	scr_move() ;
 	fog_set() ;
 	SysTransSet( disp_stage_obj ) ;
@@ -484,8 +484,8 @@ static void attract_logo_init( void )
 #ifdef TARGET_DC
 	if( !load_ck() ) return ;
 #endif
-	Sys->scene_no ++ ;
-	Sys->timer0 = 480 ;
+	Sys->r_no_2 ++ ;
+	Sys->cnt_0 = 480 ;
 	Palette_Init() ;
 	Texture_Init() ;
 	TexLoad( 13 ) ;
@@ -512,21 +512,21 @@ static void attract_logo_init( void )
 /*==============================================================*/
 static void attract_logo_move( void )
 {
-	Sys->timer0 -- ;
-	if( !Sys->timer0 ){
+	Sys->cnt_0 -- ;
+	if( !Sys->cnt_0 ){
 #ifdef TARGET_DC
 		if( !load_ck() ){
-			Sys->timer0 ++ ;
+			Sys->cnt_0 ++ ;
 			return ;
 		}
 #endif
-		Sys->task_step ++ ;
-		Sys->scene_no = 0 ;
+		Sys->r_no_1 ++ ;
+		Sys->r_no_2 = 0 ;
 		stream_stop() ;
 	} else {	/* empty */
 	}
-	if( Sys->timer0 == 0x14f ) fade_set( -1, 60, FADE_OUT ) ;
-	if( Sys->timer0 == 0xeb ){
+	if( Sys->cnt_0 == 0x14f ) fade_set( -1, 60, FADE_OUT ) ;
+	if( Sys->cnt_0 == 0xeb ){
 		fade_set( -1, 60, FADE_IN ) ;
 		sys_mode_ef0_set() ;
 	}
@@ -546,7 +546,7 @@ static void attract_coin( void )
 	coin_disp() ;
 	credit_disp() ;
 #endif
-	attract_coin_jmp[Sys->scene_no]() ;
+	attract_coin_jmp[Sys->r_no_2]() ;
 	fog_set() ;
 	SysTransSet( disp_front_info ) ;
 #ifndef TARGET_DC
@@ -557,12 +557,12 @@ static void attract_coin( void )
 /*==============================================================*/
 static void attract_coin_init( void )
 {
-	Sys->scene_no ++ ;
+	Sys->r_no_2 ++ ;
 #ifdef TARGET_DC
-	Sys->timer0 = 1800 ;
+	Sys->cnt_0 = 1800 ;
 	Sys->home_mode = HOME_ARCADE ;
 #endif
-	memset( &sys_work.game_timer, 0, SYS_HALF ) ;
+	memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 	memset( &vs_sys_work, 0, sizeof( vs_sys_work ) ) ;
 	Palette_Init() ;
 	Texture_Init() ;
@@ -605,39 +605,39 @@ static void attract_coin_init( void )
 #ifndef TARGET_DC
 static void attract_coin_move( void )
 {
-	work_list_move( W_SYS ) ;
+	Work_move( CHAIN_PIT ) ;
 }
 
 /*==============================================================*/
 static void attract_08( void )
 {
-	Sys->task_step ++ ;
+	Sys->r_no_1 ++ ;
 }
 
 /*==============================================================*/
 static void attract_10( void )
 {
-	Sys->task_step = 0 ;
+	Sys->r_no_1 = 0 ;
 }
 #else
 /* the home title: the start button leads to the mode menu, and half a minute to the logo again */
 static void attract_coin_move( void )
 {
 	if( !fade_cnt() ) coin_disp() ;
-	if( -- Sys->timer0 < 0 ){
-		Sys->task_step = 1 ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+	if( -- Sys->cnt_0 < 0 ){
+		Sys->r_no_1 = 1 ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		work_init() ;
 	} else {
-		work_list_move( W_SYS ) ;
+		Work_move( CHAIN_PIT ) ;
 		if( !fade_cnt() ){
 			start_ck() ;
-			if( Sys->task_no == 3 ){
+			if( Sys->r_no_0 == 3 ){
 				se_all_off() ;
 				na_req( 2 ) ;
 			}
@@ -652,7 +652,7 @@ static void attract_coin_move( void )
 static void attract_08( void )
 {
 	vms_boot_load() ;
-	work_list_move( W_SYS ) ;
+	Work_move( CHAIN_PIT ) ;
 	SysTransSet( disp_front_obj2 ) ;
 }
 
@@ -662,7 +662,7 @@ static void attract_08( void )
 static void attract_10( void )
 {
 	vms_point_save() ;
-	work_list_move( W_SYS ) ;
+	Work_move( CHAIN_PIT ) ;
 	SysTransSet( disp_front_obj2 ) ;
 }
 #endif
@@ -670,8 +670,8 @@ static void attract_10( void )
 /*==============================================================*/
 static void attract_09( void )
 {
-	Sys->task_step = 0 ;
-	Sys->scene_no = 0 ;
+	Sys->r_no_1 = 0 ;
+	Sys->r_no_2 = 0 ;
 #ifdef TARGET_DC
 	fight_load_start( 6 ) ;
 #endif
@@ -701,7 +701,7 @@ skip:
 		if( Sys->event_flag ) side = 3 ;
 		Sys->entry_side = side ;
 		Sys->new_side = side ;
-		Sys->play_mode = 96 ;
+		Sys->game_status = 96 ;
 		for( i = 0 ; i < 6 ; i ++ ){
 			pl_w = &pl_work[i] ;
 			memset( pl_w, 0, sizeof( PLAYER_WORK ) ) ;
@@ -713,21 +713,21 @@ skip:
 		pl_work[0].side_bit = 1 ;
 		pl_work[1].side_bit = 2 ;
 #ifdef TARGET_DC
-		Sys->task_no = 3 ;		/* to the mode menu */
+		Sys->r_no_0 = 3 ;		/* to the mode menu */
 #else
-		Sys->task_no = 2 ;
+		Sys->r_no_0 = 2 ;
 #endif
-		Sys->task_step = 0 ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
-		Sys->timer0 = 0 ;
-		Sys->timer1 = 0 ;
-		Sys->timer2 = 0 ;
-		Sys->timer3 = 0 ;
+		Sys->r_no_1 = 0 ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
+		Sys->cnt_0 = 0 ;
+		Sys->cnt_1 = 0 ;
+		Sys->cnt_2 = 0 ;
+		Sys->cnt_3 = 0 ;
 #ifndef TARGET_DC
 		stream_stop() ;
 #endif

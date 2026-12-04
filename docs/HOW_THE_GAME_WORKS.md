@@ -50,7 +50,7 @@ The vertical blank is the short gap after one picture has been drawn and before 
 hardware signal that pauses the running code and runs a fixed routine. The game hooks two routines to the vertical
 blank's interrupts:
 
-- `VBlankInIrq` (`src/system.c`) counts the frame (`Sys->vblank_cnt`) and reads the controls (`jamma_read`). So the
+- `VBlankInIrq` (`src/system.c`) counts the frame (`Sys->system_timer`) and reads the controls (`jamma_read`). So the
   sticks and buttons are sampled once a frame, at the same moment every frame, whatever the game is doing.
 - `vblank_func` (`src/vib.c`) sets `vsync_flag`, which ends `vsync_wait`, and sends what must change between pictures:
   the palettes, the fog table and any textures a scene asked for.
@@ -95,7 +95,7 @@ The second way is what the screen before a fight is for. `StartDemoMain` (`src/s
 starts the queue, and `play_init` waits on `load_ck` before it sets the fight up.
 
 A character's file holds its pictures: the cells its sprites are built from, the sprites and the colours. Its *fighting*
-data is in the block that was loaded at boot. That is packed, and `pl_data_set` unpacks it with `lz_unpack16` into nine
+data is in the block that was loaded at boot. That is packed, and `pl_data_set` unpacks it with `Meltw` into nine
 parts: the animations (`char_adrs`), the box sets and boxes (`frame_box_tbl`, `hit_box_tbl`), the attack rows
 (`hit_data_tbl`) and five tables for the computer's play. In this source those nine parts are the files in `data/`.
 
@@ -110,32 +110,32 @@ function pointers says what to do there. Here is the top one, from `sys_task` in
 static void ( *sys_task_jmp[] )( void ) = {
 	task_init,
 	task_attract,
-	task_game,
+	MainGame,
 	test_mode_jump,
 } ;
 ...
-sys_task_jmp[Sys->task_no]() ;
+sys_task_jmp[Sys->r_no_0]() ;
 ```
 
-To change screen, code writes a new number into `Sys->task_no` (or a number below it) and the table does the rest next
+To change screen, code writes a new number into `Sys->r_no_0` (or a number below it) and the table does the rest next
 frame. The numbers nest:
 
 | Number | Whose table | What it picks |
 |---|---|---|
-| `Sys->task_no` | `sys_task` | the task: set-up, attract mode, a game, or the jump to the test menu |
-| `Sys->task_step` | the task's | attract: which screen of the loop. Game: `game_init`, then `game_move` |
-| `Sys->scene_no` | `game_move` (`src/game.c`) | the scene of a game: select, the fights, continue, the staff roll, game over |
-| `Sys->routine_0` | `game_main` (`src/s_play.c`) | inside the fights: set-up, the computer's team, the start demo, the fight, the ranking |
-| `Sys->routine_1` | the fight's | `play_init`, `play_start`, `play_move`, `play_end` |
+| `Sys->r_no_0` | `sys_task` | the task: set-up, attract mode, a game, or the jump to the test menu |
+| `Sys->r_no_1` | the task's | attract: which screen of the loop. Game: `game_root_init`, then `game_root_main` |
+| `Sys->r_no_2` | `game_root_main` (`src/game.c`) | the scene of a game: select, the fights, continue, the staff roll, game over |
+| `Sys->r_no_3` | `GameMainMove` (`src/s_play.c`) | inside the fights: set-up, the computer's team, the start demo, the fight, the ranking |
+| `Sys->r_no_4` | the fight's | `play_init`, `play_start`, `play_move`, `play_end` |
 
 The same pattern goes all the way down. Every fighter and every fireball has its own `routine_0` to `routine_3`, and
 each indexes a table of routines in the same way. Timers follow one pattern too: set a counter, count it down once a
-frame, and move on at zero. "Show this for three seconds" is `Sys->timer0 = 180`.
+frame, and move on at zero. "Show this for three seconds" is `Sys->cnt_0 = 180`.
 
 ### Attract mode
 
 `task_attract` (`src/sys_mode.c`) is the loop the cabinet plays when nobody is playing: the logo, the opening, the
-title, the copyright screen, a demo fight and the rankings, then round again. Each is a step of `Sys->task_step`.
+title, the copyright screen, a demo fight and the rankings, then round again. Each is a step of `Sys->r_no_1`.
 
 - Every frame of it stirs both random number generators (`nlRand` and the game's own `Rnd`), so the first fight of the
   day isn't the same each morning.
@@ -144,20 +144,20 @@ title, the copyright screen, a demo fight and the rankings, then round again. Ea
   so nobody wins, and after 1080 frames it fades out.
 
 `start_ck` watches the start buttons. When one is pressed and `credit_enough_ck` agrees, it clears the six fighters,
-notes the side in `Sys->entry_side`, and sets `Sys->task_no = 2`: a game.
+notes the side in `Sys->entry_side`, and sets `Sys->r_no_0 = 2`: a game.
 
 ### A game
 
-`task_game` (`src/game.c`) runs `entry_main` every frame, whatever the scene. `entry_main` (`src/entry.c`) looks after
+`MainGame` (`src/game.c`) runs `entry_main` every frame, whatever the scene. `entry_main` (`src/entry.c`) looks after
 each side on its own: an empty side watches its start button, a side that has lost counts its continue down, a side with
 a score worth keeping enters its name. That is why a second player can join in at almost any moment: the check isn't
 part of any one scene.
 
-The scenes, by `Sys->scene_no`:
+The scenes, by `Sys->r_no_2`:
 
 1. **Select** (`SelectMainMove_yu`, `src/select.c`). Each side picks three characters, and for each one of three assist
    types (`pl_personal`), then the speed, normal or turbo. A clock runs, and when it runs out the game picks for you.
-2. **The fights** (`game_main`): the start demo, the fight, and the ranking screen if the game ended there.
+2. **The fights** (`GameMainMove`): the start demo, the fight, and the ranking screen if the game ended there.
 3. **Continue** (`cont_main`). The count runs from 9, two seconds a number, and an attack button hurries it along.
 4. **The staff roll** (`staff_main`), when `Sys->ending_flag` is set.
 5. **Game over** (`over_main`), then back to attract mode.
@@ -173,7 +173,7 @@ forms. A two-player fight picks its stage at random.
 Most of the game's state is in a few large structs. They are defined in the headers that `include/player.h`
 includes (`pl_work.h`, `system.h`, `vs_sys.h`, `scr.h`) and listed in `include/work.h`:
 
-- **`sys_work`**, a `SYSTEM_WORK`, always reached through the pointer `Sys`. The scene numbers above, the general timers
+- **`SystemWork`**, a `SYSTEM_WORK`, always reached through the pointer `Sys`. The scene numbers above, the general timers
   `timer0` to `timer3`, who is playing (`play_side`, a bit for each side), `vs_flag` (two humans), `stage_cnt` (which of
   the eight fights), and a copy of every operator setting.
 - **`pl_work[6]`**, six `PLAYER_WORK`s, one for each fighter. Even numbers are the first side's three, odd numbers the
@@ -264,28 +264,28 @@ higher. That is how a super jump takes the camera up with it.
 
 Everything on the screen during a fight is a **work**: a `PLAYER_WORK` (`include/pl_work.h`). The six fighters are
 `pl_work[6]`. Everything else, every fireball, spark, dust cloud, hit mark, stage object and gauge, is taken from a pool
-of 256 works (`work_buff`, run by `src/hit_work.c`).
+of 256 works (`Global_work`, run by `src/hit_work.c`).
 
 An effect only uses the first part of the struct, the part before `act_st`. That part is the same for all of them:
 
 | Fields | What they hold |
 |---|---|
-| `be_flag`, `pl_no`, `work_kind` | in use, which side, and what kind of work |
+| `be_flag`, `pl_no`, `chain_no` | in use, which side, and what kind of work |
 | `routine_0` to `routine_3` | the work's own state machine |
-| `work_func` | the routine that runs it each frame |
+| `jmp_addr` | the routine that runs it each frame |
 | `master_w` | for an effect, the fighter that made it |
 | `pos`, `spd`, `acc` | where it is, how fast it moves, how that changes |
 | `cg_ctr`, `spr_no` and the other `cg_` fields | the animation frame it is showing |
 | `atck_flag`, `dm_flag`, `hit_flag`, `atck_no` | whether it can hit or be hit, whether it has, and with what |
 
-The pool is a linked list of free works. `work_get( base, list, mode )` takes one off it, clears it, and links it into
-one of 14 lists. The list's number is also the work's kind. The caller then fills in `work_func`, and from the next
-frame `work_list_move` calls that routine once a frame until the work frees itself with `work_free`.
+The pool is a linked list of free works. `work_get( m_work, chain_no, flag )` takes one off it, clears it, and links it into
+one of 14 lists. The list's number is also the work's kind. The caller then fills in `jmp_addr`, and from the next
+frame `Work_move` calls that routine once a frame until the work frees itself with `Push_work`.
 
 The lists keep kinds of thing apart, so the frame can run them in a fixed order, and they have names in
-`include/hit_work.h`. Lists 1 to 4 are the fight's sprites: shots (`W_SHL`) and the fighters' effects (`W_PLS`), each
-with a twin that keeps moving while a hyper combo stops the game. 5 is the stage's objects (`W_SET`), 7 the dust and
-sparks (`W_EF`), and 11 what is drawn over the fight, such as the gauges (`W_SYS`). The last ten works of the pool are held back for callers that must not fail (`work_get2`).
+`include/hit_work.h`. Lists 1 to 4 are the fight's sprites: shots (`CHAIN_SHL`) and the fighters' effects (`CHAIN_PLS`), each
+with a twin that keeps moving while a hyper combo stops the game. 5 is the stage's objects (`CHAIN_SET`), 7 the dust and
+sparks (`CHAIN_EF`), and 11 what is drawn over the fight, such as the gauges (`CHAIN_PIT`). The last ten works of the pool are held back for callers that must not fail (`Pull_work`).
 
 Since a fireball is the same struct as a fighter, the same routines animate it, draw it and check its hits. Very little
 code in the game is about one kind of object.
@@ -314,7 +314,7 @@ After that it files every sprite for drawing (`pl_work_disp`, `work_list_disp`) 
 `all_work_move` (`src/all_move.c`) is the "move everything" step, and its order is fixed:
 
 1. `pl_work_move`: the six fighters (next section), then the tags and other team changes they asked for.
-2. The effect lists 3, 4, 1 and 2 (`W_PLS`, `W_PLS_ST`, `W_SHL`, `W_SHL_ST`).
+2. The effect lists 3, 4, 1 and 2 (`CHAIN_PLS`, `CHAIN_PLS_ST`, `CHAIN_SHL`, `CHAIN_SHL_ST`).
 3. `scr_move`: the camera.
 4. The remaining lists: the stage's objects and the rest.
 5. `pl_hit_work_set`: the fighters enter themselves for the hit check.
@@ -684,7 +684,7 @@ if( pl_w->cg_type ){
 On the seventh frame the script's `type` shows up in `cg_type`, and the fireball is born on exactly that frame. The rest
 of the script is recovery, and when it runs out Ryu stands again.
 
-**6. The fireball.** `shl00_00_set` (`src/shl00_00.c`) takes a work from the pool, into the shots' list, and sets its `work_func`
+**6. The fireball.** `shl00_00_set` (`src/shl00_00.c`) takes a work from the pool, into the shots' list, and sets its `jmp_addr`
 to `shl00_00_main` and its `master_w` to Ryu. On its first frame the new work copies Ryu's picture and animation tables,
 so it draws from his sprites and hits with his attack rows. It gives up at once if Ryu's animation has changed since it
 was asked for (he was hit first). Then it sets Ryu's `shot_flag` and reads its row of `shl00_00_tbl`, picked by

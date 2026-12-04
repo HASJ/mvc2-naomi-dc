@@ -18,8 +18,8 @@ void *shl2f_04_set( PLAYER_WORK *pl_w )
 	Float x ;
 
 	for( i = 0 ; i < 4 ; i += 2 ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2f_04_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2f_04_main ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x2f04 ;
 			ew->type = i ;
@@ -41,8 +41,8 @@ static void shl2f_04_next_set( PLAYER_WORK *ew0, PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	Float x, y ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2f_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2f_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2f04 ;
 		ew->type = ew0->type ;
@@ -143,7 +143,7 @@ static void shl2f_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl2f_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

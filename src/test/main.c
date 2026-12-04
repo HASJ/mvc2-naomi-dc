@@ -9,11 +9,11 @@ extern void book_coin_ck( void ) ;
 void main( void )
 {
 	system_init( 1 ) ;
-	Sys = &sys_work ;
+	Sys = &SystemWork ;
 	memset( Sys, 0, SYS_HALF ) ;
 	while( 1 ){
 		book_coin_ck() ;
-		if( !task_wait ) test_main() ;
+		if( !SystemSleep ) test_main() ;
 		nlWaitVSync() ;
 	}
 }

@@ -14,10 +14,10 @@ int shl07_01_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt <= 2 ) return 0 ;
 	for( i = 0 ; i < 2 ; i ++ ){
-		ew = work_get( 0, W_SHL, LIST_END ) ;
+		ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
 		ew->ef_no = 0x701 ;
 		ew->type = i ;
-		ew->work_func = shl07_01_main ;
+		ew->jmp_addr = shl07_01_main ;
 		ew->master_w = pl_w ;
 	}
 	return 1 ;
@@ -86,7 +86,7 @@ static void shl07_01_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl07_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -19,8 +19,8 @@ void *shl14_03_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl14_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl14_03_main ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x1403 ;
 		ew->type = no ;
@@ -176,7 +176,7 @@ static void shl14_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl14_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

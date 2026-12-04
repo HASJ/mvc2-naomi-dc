@@ -40,14 +40,14 @@ PLAYER_WORK *dm0d_sel_set( void )
 	if( work_rest_cnt >= 7 ){
 		sel_on = -1 ;
 		sel_ans = 0 ;
-		mw = work_get( 0, W_SYS, LIST_END ) ;
+		mw = work_get( 0, CHAIN_PIT, LIST_END ) ;
 		mw->be_flag = 1 ;
-		mw->work_func = sel_move ;
+		mw->jmp_addr = sel_move ;
 		mw->type = 2 ;
 		mw->sub_type = 0 ;
 		for( i = 0 ; i < 6 ; i ++ ){
-			w = work_get( mw, W_SYS, LIST_BEHIND ) ;
-			w->work_func = sel_move ;
+			w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
+			w->jmp_addr = sel_move ;
 			w->master_w = mw ;
 			w->type = i / 3 ;
 			if( SEL_ONE ) w->sub_type = 0 ;	/* left out of the build */
@@ -104,11 +104,11 @@ void sel_box_main( PLAYER_WORK *w )
 		w->timer1 = 0 ;
 	}
 	if( !d ){
-		if( w->master_w->sub_no == 2 ) w->timer1 += 20 ;
+		if( w->master_w->id == 2 ) w->timer1 += 20 ;
 		w->timer1 += 8 ;
 		if( w->timer1 >= 360 ) w->timer1 = 0 ;
 		w->fade.r = 0.8f - nlSin( DEG_ANG( w->timer1 ) ) * 0.2f ;
-	} else if( w->master_w->sub_no == 2 ){
+	} else if( w->master_w->id == 2 ){
 		if( w->pos.y > -10.54f ) w->pos.y -= 0.4f ;
 		w->pos.z = sel_box_z[d] - 0.1f ;
 	}
@@ -160,7 +160,7 @@ void sel_label_main( PLAYER_WORK *w )
 	if( w->sub_type == w->master_w->dir ){
 		if( ( w->timer1 += 8 ) >= 360 ) w->timer1 = 0 ;
 		w->scale.x = w->scale.y = w->scale.z = nlCos( DEG_ANG( w->timer1 ) ) * 0.1f + 1.1f ;
-	} else if( w->master_w->sub_no == 2 ){
+	} else if( w->master_w->id == 2 ){
 		if( w->pos.y > -10.0f ) w->pos.y -= 0.4f ;
 		w->pos.z = -11.09f ;
 	}
@@ -168,7 +168,7 @@ void sel_label_main( PLAYER_WORK *w )
 
 /****************************************************************/
 /*			The work that runs the selector: dir is the box		*/
-/*			the cursor is on, sub_no the step					*/
+/*			the cursor is on, id the step					*/
 /****************************************************************/
 void sel_ctrl( PLAYER_WORK *w )
 {
@@ -187,36 +187,36 @@ void sel_ctrl_init( PLAYER_WORK *w )
 	w->master_w = w ;
 	w->obj_flag = OBJ_POS ;
 	w->master_w->dir = 0 ;
-	w->master_w->sub_no = 0 ;
+	w->master_w->id = 0 ;
 	sel_ctrl_main( w ) ;
 	na_req( 57 ) ;
 }
 
 void sel_ctrl_main( PLAYER_WORK *w )
 {
-	switch( w->master_w->sub_no ){
+	switch( w->master_w->id ){
 	case 0 :
 		w->pos.y += 0.4f ;
 		if( w->pos.y >= 0.0f ){
 			w->pos.y = 0.0f ;
-			w->master_w->sub_no = 1 ;
+			w->master_w->id = 1 ;
 		} else if( cancel_ck() || sel_close_flag ){
-			w->master_w->sub_no = 3 ;
+			w->master_w->id = 3 ;
 		}
 		break ;
 	case 1 :
 		if( cancel_ck() || sel_close_flag ){
-			w->master_w->sub_no = 3 ;
+			w->master_w->id = 3 ;
 		} else if( decide_ck() ){
 			w->timer0 = 30 ;
-			w->master_w->sub_no = 2 ;
+			w->master_w->id = 2 ;
 			sel_ans = w->master_w->dir + 1 ;
 		} else {
 			w->master_w->dir = lr_select_loop( menu_sw_get( 3 ), w->master_w->dir, 2 ) ;
 		}
 		break ;
 	case 2 :
-		if( -- w->timer0 < 0 ) w->master_w->sub_no = 3 ;
+		if( -- w->timer0 < 0 ) w->master_w->id = 3 ;
 		break ;
 	case 3 :
 		if( ( w->pos.y -= 0.4f ) <= -3.0f ){
@@ -236,5 +236,5 @@ void sel_off( PLAYER_WORK *w )
 void sel_free( PLAYER_WORK *w )
 {
 	w->be_flag = 0 ;
-	work_free( w ) ;
+	Push_work( w ) ;
 }

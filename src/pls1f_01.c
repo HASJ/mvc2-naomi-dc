@@ -95,8 +95,8 @@ PLAYER_WORK *pls1f_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1f_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1f_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -104,8 +104,8 @@ PLAYER_WORK *pls1f_01_set( PLAYER_WORK *pl_w )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1f_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1f_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 1 ;
@@ -113,8 +113,8 @@ PLAYER_WORK *pls1f_01_set( PLAYER_WORK *pl_w )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1f_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1f_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 2 ;

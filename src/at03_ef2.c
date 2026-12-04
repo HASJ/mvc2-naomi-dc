@@ -91,9 +91,9 @@ void at03_ef2_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef2_main ;
+		ew->jmp_addr = at03_ef2_main ;
 		ew->obj = obj_dm07->obj[no + 11] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -139,7 +139,7 @@ static void at03_ef2_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 1:
-		if( Sys->timer1 >= 350 ){
+		if( Sys->cnt_1 >= 350 ){
 			ew->routine_0 ++ ;
 			ew->fade.r = 1.0f ;
 			ew->fade.g = 1.0f ;
@@ -150,7 +150,7 @@ static void at03_ef2_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.025f ;
 		ew->fade.g -= 0.025f ;
 		ew->fade.b -= 0.025f ;
-		if( Sys->timer1 >= 390 ) work_free( ew ) ;
+		if( Sys->cnt_1 >= 390 ) Push_work( ew ) ;
 		break ;
 	}
 }

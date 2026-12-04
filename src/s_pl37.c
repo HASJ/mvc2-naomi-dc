@@ -2150,7 +2150,7 @@ static void vulcan_hit_ck( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 	if( pl_w->hit_flag & HR_GUARD ) return ;
 	if( pl_w->hit_flag & HR_ARMOR ) return ;
 	em = pl_w->em_w ;
-	if( em->work_kind != W_PL ) return ;
+	if( em->chain_no != CHAIN_PL ) return ;
 	if( em->team_no ) return ;
 	if( ABYSS_CK( em ) ) return ;
 	if( em->routine_1 != PL_DAMAGE ) return ;
@@ -2169,7 +2169,7 @@ static void vulcan_stand_ck( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 	if( pl_w->hit_flag & HR_GUARD ) return ;
 	if( pl_w->hit_flag & HR_ARMOR ) return ;
 	em = pl_w->em_w ;
-	if( em->work_kind != W_PL ) return ;
+	if( em->chain_no != CHAIN_PL ) return ;
 	if( em->team_no ) return ;
 	if( ABYSS_CK( em ) ) return ;
 	if( em->routine_1 != PL_DAMAGE ) return ;

@@ -103,7 +103,7 @@ void pl_data_load( PLAYER_WORK *pl_w, int no )
 	void *prg ;
 #else
 	Uint8 *chr ;
-	Sint16 *src ;
+	Uint16 *src ;
 #endif
 	Uint8 *adrs ;
 
@@ -142,7 +142,7 @@ void pl_data_load( PLAYER_WORK *pl_w, int no )
 	file_load2( FILE_S_PL + pl_w->pl_index * 59 + pl_w->load_type, prg, 1 ) ;
 #else
 	src = FILE_PART( CHAR_LZ_ADRS, pl_w->load_type ) ;
-	lz_unpack16( src, ( Uint16 * )( chr = adrs + 0x130000 ) ) ;
+	Meltw( src, ( Uint16 * )( chr = adrs + 0x130000 ) ) ;
 	pl_w->char_adrs = FILE_PART( chr, 0 ) ;
 	pl_w->frame_box_tbl = FILE_PART( chr, 1 ) ;
 	pl_w->hit_box_tbl = FILE_PART( chr, 2 ) ;
@@ -179,7 +179,7 @@ void rand_pic_load( void )
 	int i ;
 
 	file_load( FILE_NOWLOAD + ( ( Uint8 )nlRand() & 3 ), ( void * )TEX_ADRS, 1 ) ;
-	lz_unpack16( ( Sint16 * )TEX_ADRS, ( Uint16 * )PIC_ADRS ) ;
+	Meltw( ( Uint16 * )TEX_ADRS, ( Uint16 * )PIC_ADRS ) ;
 	thd = ( NLthd * )PIC_ADRS ;
 	for( i = 0 ; ( Sint32 )thd[i].address > 0 ; i ++ ){
 		thd[i].address = ( Uint8 * )thd[i].address + PIC_ADRS ;
@@ -200,7 +200,7 @@ void rand_pic_set( void )
 	NLthd *thd ;
 	int i ;
 
-	lz_unpack16( ( Sint16 * )NOWLOAD_KEEP_ADRS, ( Uint16 * )PIC_ADRS ) ;
+	Meltw( ( Uint16 * )NOWLOAD_KEEP_ADRS, ( Uint16 * )PIC_ADRS ) ;
 	thd = ( NLthd * )PIC_ADRS ;
 	for( i = 0 ; ( Sint32 )thd[i].address > 0 ; i ++ ){
 		thd[i].address = ( Uint8 * )thd[i].address + PIC_ADRS ;
@@ -232,7 +232,7 @@ void keyboard_tex_load( void )
 	int i ;
 
 	file_load( FILE_KEYBOARD, ( void * )PIC_ADRS, 1 ) ;
-	lz_unpack16( ( Sint16 * )PIC_ADRS, ( Uint16 * )TEX_ADRS ) ;
+	Meltw( ( Uint16 * )PIC_ADRS, ( Uint16 * )TEX_ADRS ) ;
 	thd = ( NLthd * )TEX_ADRS ;
 	for( i = 0 ; ( Sint32 )thd[i].address > 0 ; i ++ ){
 		thd[i].address = ( Uint8 * )thd[i].address + TEX_ADRS ;
@@ -268,14 +268,14 @@ void tex_load_stage( void )
 /****************************************************************/
 /*			Unpack a picture into texture no of a model file	*/
 /****************************************************************/
-void obj_tex_unpack( int no, Sint16 *src, OBJ_FILE *of )
+void obj_tex_unpack( int no, Uint16 *src, OBJ_FILE *of )
 {
 	NLthd *thd ;
 	Uint16 *dst ;
 
 	thd = of->thd ;
 	dst = thd[no].address ;
-	lz_unpack16( src, dst ) ;
+	Meltw( src, dst ) ;
 }
 
 #if ROM_BOARD != 2	/* the M2 board reads its model files to where they were built to sit */
@@ -352,13 +352,13 @@ void tex_load_select( void )
 		Sys->tex_buff = ( Uint8 * )TEX_BUFF1 ;
 		break ;
 	}
-	lz_unpack16( ( Sint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
+	Meltw( ( Uint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
 	memcpy( ( void * )DM01_OBJ_ADRS, ( void * )DM01_KEEP_ADRS, DM01_KEEP_SIZE ) ;
 	file_load( FILE_TEX( FILE_DM01POL ), ( void * )TEX_ADRS, 0 ) ;
 #else
 	if( Sys->play_side == 1 ) Sys->tex_buff = ( Uint8 * )TEX_BUFF1 ;
 	file_load( FILE_SELTEX, ( void * )TEX_ADRS, 0 ) ;
-	lz_unpack16( ( Sint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
+	Meltw( ( Uint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
 	file_load( FILE_DM01POL, ( void * )DM01_OBJ_ADRS, 0 ) ;
 #endif
 	if( Sys->cpu_level_type ) file_load( FILE_SELVMU, ( void * )PIC_ADRS, 0 ) ;
@@ -406,7 +406,7 @@ void tex_load_staff( void )
 	Sys->tex_buff = ( Uint8 * )TEX_BUFF1 ;
 	if( Sys->play_side == 1 ) Sys->tex_buff = ( Uint8 * )TEX_BUFF0 ;
 	file_load( FILE_ENDTEX, ( void * )TEX_ADRS, 0 ) ;
-	lz_unpack16( ( Sint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
+	Meltw( ( Uint16 * )TEX_ADRS, ( Uint16 * )Sys->tex_buff ) ;
 #ifdef TARGET_DC
 	file_load( FILE_DM05POL, ( void * )DM05_OBJ_ADRS, 0 ) ;
 	file_load( FILE_TEX( FILE_DM05POL ), ( void * )TEX_ADRS, 0 ) ;
@@ -421,7 +421,7 @@ void tex_load_ranking( void )
 	PLAYER_WORK *pl_w ;
 	Sint32 no, tex ;
 	Sint32 pic ;
-	Sint16 *src ;
+	Uint16 *src ;
 	Uint16 *dst ;
 	int side ;
 	int i ;
@@ -455,9 +455,9 @@ void tex_load_ranking( void )
 	pic = 0x24000 ;
 	if( Sys->rank_disp == 1 ) pic = 0x2c000 ;
 	if( Sys->rank_disp == 2 ) pic = 0x24000 ;
-	src = ( Sint16 * )( TEX_ADRS + pic ) ;
+	src = ( Uint16 * )( TEX_ADRS + pic ) ;
 	dst = ( Uint16 * )Sys->tex_buff ;
-	lz_unpack16( src, dst ) ;
+	Meltw( src, dst ) ;
 #else
 	PLAYER_WORK *pl_w, *em_w ;
 	int side ;
@@ -474,7 +474,7 @@ void tex_load_ranking( void )
 		em_w = vs_sys_work.team_w[side ^ 1][i] ;
 		file_load2( vs_file_tbl[pl_w->load_type], pl_data_adrs_tbl[i] + 0x130000, 1 ) ;
 	}
-	lz_unpack16( ( Sint16 * )( DM06_TEX_ADRS + 0x36000 ), ( Uint16 * )Sys->tex_buff ) ;
+	Meltw( ( Uint16 * )( DM06_TEX_ADRS + 0x36000 ), ( Uint16 * )Sys->tex_buff ) ;
 #endif
 }
 
@@ -512,7 +512,7 @@ void tex_load_0e( void )
 		file_load( FILE_DM0EPOL, ( void * )DM0A_OBJ_ADRS, 0 ) ;
 		file_load( FILE_TEX( FILE_DM0EPOL ), ( void * )DM0A_TEX_ADRS, 0 ) ;
 	}
-	lz_unpack16( ( Sint16 * )DM0A_TEX_ADRS, ( Uint16 * )TEX_ADRS ) ;
+	Meltw( ( Uint16 * )DM0A_TEX_ADRS, ( Uint16 * )TEX_ADRS ) ;
 #else
 	Uint16 *dst ;
 
@@ -520,7 +520,7 @@ void tex_load_0e( void )
 	dst = ( Uint16 * )TEX_ADRS ;
 	if( Sys->cpu_level_type == 0 ){ }	/* tested, and nothing done either way */
 	*( Uint16 ** )( DM0A_OBJ_ADRS + 0x20 ) = dst ;
-	lz_unpack16( ( Sint16 * )DM0A_TEX_ADRS, dst ) ;
+	Meltw( ( Uint16 * )DM0A_TEX_ADRS, dst ) ;
 #endif
 }
 
@@ -551,7 +551,7 @@ void tex_load_gauge( void )
 			}
 			pic = FILE_PART( pl_w->pic_adrs, n ) ;
 		}
-		lz_unpack16( pic, ( Uint16 * )PIC_ADRS ) ;
+		Meltw( pic, ( Uint16 * )PIC_ADRS ) ;
 		dst = thd[pl_pic_pos[i] + 10].address ;
 		src = ( Uint32 * )( PIC_ADRS + pl_pic_tbl[pl_w->pl_personal] * 0x800 ) ;
 		for( j = 0x200 ; j ; j -- ) *dst ++ = *src ++ ;
@@ -581,7 +581,7 @@ void tex_set_select( void )
 	/* the versus mode chooses its stage: the stages' pictures */
 	if( Sys->home_mode != HOME_VERSUS ) return ;
 	file_load( FILE_SELSTG, ( void * )SELSTG_FILE_ADRS, 0 ) ;
-	lz_unpack16( ( Sint16 * )SELSTG_FILE_ADRS, ( Uint16 * )STG_PIC_ADRS ) ;
+	Meltw( ( Uint16 * )SELSTG_FILE_ADRS, ( Uint16 * )STG_PIC_ADRS ) ;
 	nlSetCommonTextureOffset( 0 ) ;
 	nlDispStripLoadTexture( 11, selstg_s_thd ) ;
 	nlSetCommonTextureOffset( 0x914 ) ;
@@ -656,7 +656,7 @@ void tex_set_ranking( void )
 	if( Sys->rank_disp == 2 ) no = 9 ;
 	if( 0 ) no ++ ;	/* a build setting: the pictures one texture on */
 	for( i = 0 ; i < 3 ; i ++ ){
-		obj_tex_unpack( i + no, ( Sint16 * )( VS_PIC_ADRS + i * 0x10000 ), obj_dm06 ) ;
+		obj_tex_unpack( i + no, ( Uint16 * )( VS_PIC_ADRS + i * 0x10000 ), obj_dm06 ) ;
 	}
 	pl_w = &pl_work[side] ;
 	if( Sys->rank_disp == 1 ){
@@ -670,7 +670,7 @@ void tex_set_ranking( void )
 #else
 	for( i = 0 ; i < 3 ; i ++ ){
 		pl_w = vs_sys_work.team_w[side][i] ;	/* unused: left from tex_load_ranking's loop */
-		obj_tex_unpack( i + 17, ( Sint16 * )( pl_data_adrs_tbl[i] + 0x130000 ), obj_dm06 ) ;
+		obj_tex_unpack( i + 17, ( Uint16 * )( pl_data_adrs_tbl[i] + 0x130000 ), obj_dm06 ) ;
 	}
 	pl_w = &pl_work[side] ;
 	if( Sys->vs_flag ){

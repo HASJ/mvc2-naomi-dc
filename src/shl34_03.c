@@ -22,8 +22,8 @@ PLAYER_WORK *shl34_03_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl34_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl34_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
@@ -37,8 +37,8 @@ static PLAYER_WORK *shl34_03_part_set( PLAYER_WORK *ew, Uint8 no )
 {
 	PLAYER_WORK *tw ;
 
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		tw->work_func = shl34_03_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		tw->jmp_addr = shl34_03_main ;
 		tw->master_w = ew->master_w ;
 		tw->ef_w = ew ;
 		tw->type = ew->type ;
@@ -153,7 +153,7 @@ static void shl34_03_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl34_03_part_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *hw = ew->ef_w ;
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	SHL34_03_LOCAL_W *lw = SHL34_03_LW( ew ) ;
 	SHL34_03_LOCAL_W *hlw = SHL34_03_LW( hw ) ;
 	SHL34_03_LOCAL_W *blw = SHL34_03_LW( bw ) ;
@@ -237,14 +237,14 @@ static void shl34_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl34_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
 static void shl34_03_pos_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *hw = ew->ef_w ;
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	SHL34_03_LOCAL_W *hlw = SHL34_03_LW( hw ) ;
 
 	if( !ew->sub_type ){

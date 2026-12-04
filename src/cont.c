@@ -24,10 +24,10 @@ void cont_main( void )
 		cont_start, cont_count, cont_over, cont_restart,
 	} ;
 
-	cont_jmp[Sys->routine_0]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_SYS ) ;
-	if( !Sys->exit_flag ) SysTransSet( disp_stage_front ) ;
+	cont_jmp[Sys->r_no_3]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_PIT ) ;
+	if( !Sys->r_no_7 ) SysTransSet( disp_stage_front ) ;
 }
 
 /*==============================================================*/
@@ -45,13 +45,13 @@ static void cont_start( void )
 #ifdef TARGET_DC
 	/* the home game has no continue setting */
 	if( sys->event_flag ){
-		sys->routine_0 = 2 ;
+		sys->r_no_3 = 2 ;
 		return ;
 	}
-	sys->routine_0 ++ ;
+	sys->r_no_3 ++ ;
 	Sys->entry_stop = 0 ;
-	Sys->timer2 = 9 ;
-	Sys->timer3 = 120 ;
+	Sys->cnt_2 = 9 ;
+	Sys->cnt_3 = 120 ;
 	se_vol_up( 0, 1 ) ;
 	se_vol_up( 1, 1 ) ;
 	scene_song_req( 4, 23 ) ;
@@ -59,10 +59,10 @@ static void cont_start( void )
 #else
 	if( sys->event_flag ) goto skip ;
 	if( sys->cont_enable ){
-		sys->routine_0 ++ ;
+		sys->r_no_3 ++ ;
 		Sys->entry_stop = 0 ;
-		Sys->timer2 = 9 ;
-		Sys->timer3 = 120 ;
+		Sys->cnt_2 = 9 ;
+		Sys->cnt_3 = 120 ;
 		se_vol_up( 0, 1 ) ;
 		se_vol_up( 1, 1 ) ;
 		song_req( 4 ) ;
@@ -70,7 +70,7 @@ static void cont_start( void )
 		na_req( 60 ) ;
 	} else {
 skip:
-		sys->routine_0 = 2 ;
+		sys->r_no_3 = 2 ;
 		return ;
 	}
 #endif
@@ -93,28 +93,28 @@ static void cont_count( void )
 
 	light_dummy() ;
 	if( Sys->new_side ){
-		Sys->routine_0 = 3 ;
-		Sys->timer1 = 180 ;
+		Sys->r_no_3 = 3 ;
+		Sys->cnt_1 = 180 ;
 		fade_out_set( 0, 20 ) ;
 		na_req( 65 ) ;
-		Sys->exit_flag = 2 ;
+		Sys->r_no_7 = 2 ;
 		return ;
 	}
 	if( !Sys->cont_flag ){
-		Sys->routine_0 ++ ;
-		Sys->timer2 = 0 ;
-		Sys->timer3 = 0 ;
+		Sys->r_no_3 ++ ;
+		Sys->cnt_2 = 0 ;
+		Sys->cnt_3 = 0 ;
 	} else {
 		if( Sys->cont_flag == 3 ){
 			if( pl_work[0].entry_timer > pl_work[1].entry_timer ) side = 0 ;
 			else side = 1 ;
 		} else side = Sys->cont_flag - 1 ;
-		Sys->timer2 = pl_work[side].entry_timer - 1 ;
-		Sys->timer3 = pl_work[side].entry_timer2 - 1 ;
-		if( Sys->timer2 < 0 ) Sys->timer2 = 0 ;
+		Sys->cnt_2 = pl_work[side].entry_timer - 1 ;
+		Sys->cnt_3 = pl_work[side].entry_timer2 - 1 ;
+		if( Sys->cnt_2 < 0 ) Sys->cnt_2 = 0 ;
 	}
-	if( !Sys->timer2 && !Sys->routine_1 ){
-		Sys->routine_1 ++ ;
+	if( !Sys->cnt_2 && !Sys->r_no_4 ){
+		Sys->r_no_4 ++ ;
 		na_req( 62 ) ;
 	}
 }
@@ -124,8 +124,8 @@ static void cont_count( void )
 /*==============================================================*/
 static void cont_over( void )
 {
-	Sys->scene_no = 5 ;
-	Sys->routine_0 = 0 ;
+	Sys->r_no_2 = 5 ;
+	Sys->r_no_3 = 0 ;
 	Sys->entry_stop = 1 ;
 	sound_all_off() ;
 	se_all_off() ;
@@ -137,15 +137,15 @@ static void cont_over( void )
 /*==============================================================*/
 static void cont_restart( void )
 {
-	if( Sys->exit_flag ) Sys->exit_flag -- ;
-	if( !Sys->timer1 -- ){
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+	if( Sys->r_no_7 ) Sys->r_no_7 -- ;
+	if( !Sys->cnt_1 -- ){
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		Sys->entry_stop = 1 ;
 		work_init() ;
 		back_color_set( 0xff000000 ) ;

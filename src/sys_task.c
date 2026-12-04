@@ -1,5 +1,5 @@
 /* The system's set-up and its frame: System_Init reads the settings into Sys, the palettes and the
-   system textures are loaded, and each frame runs the system task Sys->task_no picks. */
+   system textures are loaded, and each frame runs the system task Sys->r_no_0 picks. */
 #include "player.h"
 #include "naomi.h"
 #ifdef TARGET_DC
@@ -17,12 +17,12 @@ extern void sprite_init( void ) ;
 extern void col_send( void ) ;
 extern void stereo_set( void ) ;
 extern void mono_set( void ) ;
-extern void vib_init( void ) ;
+extern void Vib_init( void ) ;
 extern void dbg_flag_init( void ) ;
-extern void vib_move( void ) ;
+extern void Vib_execute( void ) ;
 extern void task_init( void ) ;
 extern void task_attract( void ) ;
-extern void task_game( void ) ;
+extern void MainGame( void ) ;
 #ifndef TARGET_DC
 extern void test_mode_jump( void ) ;
 #else
@@ -40,9 +40,9 @@ static void sys_task( void ) ;
 void System_Init( void )
 {
 	SortModeSet( 1 ) ;
-	Sys = &sys_work ;
-	memset( &sys_work, 0, SYS_HALF ) ;
-	Sys->play_mode = 32 ;
+	Sys = &SystemWork ;
+	memset( &SystemWork, 0, SYS_HALF ) ;
+	Sys->game_status = 32 ;
 	Sys->monitor_31k = 0 ;
 	Sys->cpu_level_type = sys_flag->Country ;
 	if( sys_flag->DisplayMode == NLA_DISPLAY_31K ) Sys->monitor_31k = 1 ;
@@ -62,10 +62,10 @@ void System_Init( void )
 	Sys->no_challenge_flag = conf_no_challenge_flag ;
 	Sys->open_lv = conf_open_lv ;
 	Sys->round_time_no = 2 ;
-	vib_init() ;
+	Vib_init() ;
 	Sys->unk_2b = 0 ;
 	Sys->develop_flag = 0 ;
-	task_wait = 3 ;
+	SystemSleep = 3 ;
 	stage_no = 0 ;
 	dbg_mode = 0 ;
 	tex_req_flag = 0 ;
@@ -93,9 +93,9 @@ void System_Init( void )
 void System_Init( void )
 {
 	SortModeSet( 1 ) ;
-	Sys = &sys_work ;
-	memset( &sys_work, 0, SYS_HALF ) ;
-	Sys->play_mode = 32 ;
+	Sys = &SystemWork ;
+	memset( &SystemWork, 0, SYS_HALF ) ;
+	Sys->game_status = 32 ;
 	Sys->monitor_31k = 0 ;
 #if BUILD_DATE >= 20000412
 	unk_8C26A964 = 6 ;
@@ -119,10 +119,10 @@ void System_Init( void )
 	Sys->ended_mode = -1 ;
 	sys_set_load() ;
 	pause_init() ;
-	vib_init() ;
+	Vib_init() ;
 	Sys->unk_2b = 0 ;
 	Sys->develop_flag = 0 ;
-	task_wait = 3 ;
+	SystemSleep = 3 ;
 	stage_no = 0 ;
 	dbg_mode = 0 ;
 	tex_req_flag = 0 ;
@@ -207,8 +207,8 @@ void Texture_Init( void )
 /****************************************************************/
 void System_Main( void )
 {
-	if( !Sys->task_stop ) sys_task() ;
-	Sys->task_stop = 0 ;
+	if( !Sys->stop_flag ) sys_task() ;
+	Sys->stop_flag = 0 ;
 	col_send() ;
 }
 
@@ -218,7 +218,7 @@ static void sys_task( void )
 	static void ( *sys_task_jmp[] )( void ) = {
 		task_init,
 		task_attract,
-		task_game,
+		MainGame,
 #ifndef TARGET_DC
 		test_mode_jump,
 #else
@@ -226,10 +226,10 @@ static void sys_task( void )
 #endif
 	} ;
 
-	if( !task_wait ){
+	if( !SystemSleep ){
 		SysTransReset() ;
 		bright_stop_set() ;
-		sys_task_jmp[Sys->task_no]() ;
+		sys_task_jmp[Sys->r_no_0]() ;
 		back_color_disp() ;
 		fade_move() ;
 	}
@@ -243,7 +243,7 @@ static void sys_task( void )
 	Sys->game_timer0 ++ ;
 	if( ( Sys->wave_ang += 80 ) >= 0x10000 ) Sys->wave_ang = 0 ;
 #endif
-	vib_move() ;
+	Vib_execute() ;
 }
 
 /****************************************************************/
@@ -252,7 +252,7 @@ static void sys_task( void )
 /****************************************************************/
 int game_play_ck( void )
 {
-	if( Sys->task_no == 2 && Sys->task_step == 1 && Sys->scene_no == 2 ) return 1 ;
+	if( Sys->r_no_0 == 2 && Sys->r_no_1 == 1 && Sys->r_no_2 == 2 ) return 1 ;
 	return 0 ;
 }
 
@@ -267,7 +267,7 @@ int cpu_max_ck( void )
 /****************************************************************/
 int game_staff_ck( void )
 {
-	if( Sys->task_no == 2 && Sys->task_step == 1 && Sys->scene_no == 4 ) return 1 ;
+	if( Sys->r_no_0 == 2 && Sys->r_no_1 == 1 && Sys->r_no_2 == 4 ) return 1 ;
 	return 0 ;
 }
 

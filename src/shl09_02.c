@@ -10,8 +10,8 @@ void *shl09_02_set( PLAYER_WORK *pl_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl09_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl09_02_main ;
 		ew->type = 0 ;
 		ew->sub_type = no ;
 		ew->master_w = pl_w ;
@@ -30,8 +30,8 @@ static void shl09_02_trail_set( PLAYER_WORK *ew )
 	Sint8 i ;
 
 	for( i = 0 ; i <= 16 ; i ++ ){
-		if( ( pw = work_get( 0, W_SHL, LIST_END ) ) ){
-			pw->work_func = shl09_02_main ;
+		if( ( pw = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+			pw->jmp_addr = shl09_02_main ;
 			pw->type = 1 ;
 			pw->sub_type = i ;
 			pw->master_w = ew->master_w ;
@@ -51,8 +51,8 @@ static void shl09_02_shard_set( PLAYER_WORK *ew )
 	Sint8 i ;
 
 	for( i = 0 ; i <= 7 ; i ++ ){
-		if( ( pw = work_get( 0, W_SHL, LIST_END ) ) ){
-			pw->work_func = shl09_02_main ;
+		if( ( pw = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+			pw->jmp_addr = shl09_02_main ;
 			pw->type = 2 ;
 			pw->sub_type = i ;
 			pw->master_w = ew->master_w ;
@@ -378,7 +378,7 @@ static void shl09_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl09_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

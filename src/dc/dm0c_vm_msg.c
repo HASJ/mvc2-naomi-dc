@@ -119,7 +119,7 @@ void vm_msg_wait( PLAYER_WORK *w )
 
 void vm_msg_end( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/
@@ -129,9 +129,9 @@ PLAYER_WORK *vm_msg_sub_set( int n, int code, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return NULL ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return NULL ;
 	w->disp_flag = 1 ;
-	w->work_func = vm_msg_move ;
+	w->jmp_addr = vm_msg_move ;
 	w->obj = obj_dm0c->obj[( code & ~0xff00 ) + 318] ;
 	w->obj_flag = OBJ_POS | OBJ_FADE ;
 	w->pos = *pos ;

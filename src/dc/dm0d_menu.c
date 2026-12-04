@@ -89,7 +89,7 @@ void dm0d_menu_init( void )
 {
 	menu_r0 = menu_r1 = menu_r2 = menu_r3 = 0 ;
 	work_init() ;
-	Sys->timer0 = menu_sel = 0 ;
+	Sys->cnt_0 = menu_sel = 0 ;
 }
 
 /****************************************************************/
@@ -116,10 +116,10 @@ void dm0d_menu_main( void )
 		} else if( decide_ck() ){
 			menu_r1 = 3 ;
 			menu_r2 = 0 ;
-			menu_sel = Sys->timer0 ;
+			menu_sel = Sys->cnt_0 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		} else {
-			Sys->timer0 = ud_select_loop( menu_sw_get( 3 ), Sys->timer0, 2 ) ;
+			Sys->cnt_0 = ud_select_loop( menu_sw_get( 3 ), Sys->cnt_0, 2 ) ;
 		}
 		break ;
 	case 4 :
@@ -167,7 +167,7 @@ void dm0d_menu_return( void )
 {
 	menu_r0 = menu_r1 = menu_r2 = menu_r3 = 0 ;
 	work_init() ;
-	Sys->timer0 = menu_sel ;
+	Sys->cnt_0 = menu_sel ;
 }
 
 /****************************************************************/
@@ -184,9 +184,9 @@ void menu_parts_set( void )
 	register int i ;
 
 	for( i = 0 ; menu_list[i].type > 0 ; i ++ ){
-		if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+		if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 			p = &menu_list[i] ;
-			w->work_func = menu_obj_move ;
+			w->jmp_addr = menu_obj_move ;
 			w->type = menu_list[i].type ;
 			w->sub_type = p->sub_type ;
 		}
@@ -248,16 +248,16 @@ void menu_cursor( PLAYER_WORK *w )
 		w->scale = menu_scale[0] ;
 		w->obj = obj_dm0d->obj[w->sub_type + 215] ;
 		w->timer1 = 0 ;
-		w->routine_1 = Sys->timer0 ;
+		w->routine_1 = Sys->cnt_0 ;
 	}
 	w->timer1 += 9 ;
 	if( w->timer1 >= 360 ) w->timer1 = 0 ;
 	w->fade.trnsl = nlCos( DEG_ANG( w->timer1 ) ) * 0.5f + 0.5f ;
-	if( w->routine_1 != Sys->timer0 ){
-		w->routine_1 = Sys->timer0 ;
+	if( w->routine_1 != Sys->cnt_0 ){
+		w->routine_1 = Sys->cnt_0 ;
 		w->timer1 = 0 ;
 	}
-	w->pos = menu_cursor_pos[w->sub_type][Sys->timer0] ;
+	w->pos = menu_cursor_pos[w->sub_type][Sys->cnt_0] ;
 }
 
 /****************************************************************/
@@ -269,5 +269,5 @@ void menu_text( PLAYER_WORK *w )
 		w->routine_0 ++ ;
 		w->disp_flag = 1 ;
 	}
-	w->obj = obj_dm0d->obj[Sys->timer0 + 219] ;
+	w->obj = obj_dm0d->obj[Sys->cnt_0 + 219] ;
 }

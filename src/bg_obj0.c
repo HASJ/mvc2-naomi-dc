@@ -13,9 +13,9 @@ void bg_obj0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = bg_obj0_main ;
+		ew->jmp_addr = bg_obj0_main ;
 		ew->obj = obj_dm00->obj[60] ;
 		ew->obj_flag = 0x1081f ;
 		ew->pos = bg_obj0_pos ;

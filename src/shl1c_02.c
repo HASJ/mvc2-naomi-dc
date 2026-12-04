@@ -13,8 +13,8 @@ PLAYER_WORK *shl1c_02_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1c_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1c_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		lw->ball_end_flag = 0 ;
@@ -330,7 +330,7 @@ static void shl1c_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1c_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -340,8 +340,8 @@ static void shl1c_02_chain( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *cw ;
 
-	if( ( cw = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		cw->work_func = shl1c_02_main ;
+	if( ( cw = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		cw->jmp_addr = shl1c_02_main ;
 		cw->master_w = pl_w ;
 		cw->type = ew->type + 1 ;
 		cw->ef_w = ew ;

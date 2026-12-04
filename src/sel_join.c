@@ -9,11 +9,11 @@ void sel_join_make( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 0 ;
-	ew->work_func = sel_join_main ;
-	ew->sub_no = Sys->new_side | Sys->play_side ;
-	switch( ew->sub_no ){
+	ew->jmp_addr = sel_join_main ;
+	ew->id = Sys->new_side | Sys->play_side ;
+	switch( ew->id ){
 	case 1:
 		ew->type = 1 ;
 		ew->sub_type = 2 ;
@@ -42,7 +42,7 @@ static void sel_join_main( PLAYER_WORK *ew )
 		sel_join_step( ew ) ;
 		break ;
 	case 2:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -52,17 +52,17 @@ static void sel_join_step( PLAYER_WORK *ew )
 {
 	switch( ew->routine_2 ){
 	case 0:
-		if( Sys->routine_0 < 3 ) break ;
+		if( Sys->r_no_3 < 3 ) break ;
 		ew->routine_2 ++ ;
 		sel_w.join_flag |= ew->type ;
 	case 1:
-		if( Sys->routine_0 == 3 ){
+		if( Sys->r_no_3 == 3 ){
 			if( Sys->new_side & ew->sub_type ){
 				sel_w.join_flag |= 3 ;
 				ew->routine_2 ++ ;
 			}
 		}
-		else if( Sys->routine_0 == 5 ){
+		else if( Sys->r_no_3 == 5 ){
 			ew->routine_2 ++ ;
 			sel_w.join_flag |= 3 ;
 		}

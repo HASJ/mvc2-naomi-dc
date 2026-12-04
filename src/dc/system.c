@@ -28,7 +28,7 @@ extern void dm0c_vm_win_set( int st ) ;
 extern void dm0c_vm_msg_set( void ) ;
 extern void dm11_msg_set( int no, int port ) ;
 extern void SysTransReset( void ) ;
-extern void vib_stop( void ) ;
+extern void Vib_stop( void ) ;
 extern void load_stop( void ) ;
 extern void load_stop2( void ) ;
 extern int vms_check_unit( void ) ;
@@ -321,9 +321,9 @@ void gd_door_ck( void )
 /****************************************************************/
 Sint32 VBlankInIrq( void )
 {
-	Sys->vblank_cnt ++ ;
-	vsync_count ++ ;
-	if( task_wait ) task_wait -- ;
+	Sys->system_timer ++ ;
+	OverIntFlag ++ ;
+	if( SystemSleep ) SystemSleep -- ;
 	if( lobby_time_flag ) lobby_time ++ ;
 	stream_start_flag = 0 ;
 	ADXT_ExecServer() ;
@@ -542,17 +542,17 @@ int soft_reset_ck( int game )
 /****************************************************************/
 void soft_reset( int trans )
 {
-	if( Sys->play_mode == 96 ) soft_reset_point( trans ) ;
-	task_wait = 30 ;
-	Sys->play_mode = 64 ;
-	Sys->task_no = 1 ;
-	Sys->task_step = 0 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	if( Sys->game_status == 96 ) soft_reset_point( trans ) ;
+	SystemSleep = 30 ;
+	Sys->game_status = 64 ;
+	Sys->r_no_0 = 1 ;
+	Sys->r_no_1 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->unk_5d = 0 ;
 	Sys->unk_5e = 0 ;
 	Sys->home_mode = HOME_ARCADE ;
@@ -569,7 +569,7 @@ void soft_reset( int trans )
 	s3l_fade_in_set( 1 ) ;
 	load_stop() ;
 	load_stop2() ;
-	vib_stop() ;
+	Vib_stop() ;
 }
 
 /****************************************************************/
@@ -672,8 +672,8 @@ int vms_boot_state_ck( Sint8 st )
 
 	now = vms_boot_card_ck() ;
 	if( now != st && now != 7 ){
-		Sys->scene_no = now ;
-		Sys->routine_0 = Sys->routine_1 = 0 ;
+		Sys->r_no_2 = now ;
+		Sys->r_no_3 = Sys->r_no_4 = 0 ;
 		return 1 ;
 	}
 	return 0 ;
@@ -694,11 +694,11 @@ void vms_boot_load( void )
 	Sint8 st ;
 
 	key = menu_sw_get( 3 ) ;
-	switch( port = vms_work.cursor_port, Sys->scene_no ){
+	switch( port = vms_work.cursor_port, Sys->r_no_2 ){
 	case 0 :
-		Sys->scene_no ++ ;
-		Sys->routine_0 = 0 ;
-		Sys->timer0 = 60 ;
+		Sys->r_no_2 ++ ;
+		Sys->r_no_3 = 0 ;
+		Sys->cnt_0 = 60 ;
 		Palette_Init() ;
 		Texture_Init() ;
 		TexLoad( 20 ) ;
@@ -711,29 +711,29 @@ void vms_boot_load( void )
 		fade_set( 0xff000000, 10, FADE_IN ) ;
 	case 1 :
 		if( !fade_cnt() ){
-			if( Sys->timer0 -- == 0 ) Sys->scene_no = vms_boot_card_ck() ;
+			if( Sys->cnt_0 -- == 0 ) Sys->r_no_2 = vms_boot_card_ck() ;
 			else {
 				ret = vms_boot_card_ck() ;
-				if( ret != 5 ) Sys->scene_no = ret ;
+				if( ret != 5 ) Sys->r_no_2 = ret ;
 			}
 		}
 		break ;
 	case 2 :
-		switch( Sys->routine_0 ){
+		switch( Sys->r_no_3 ){
 		case 0 :
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 			dm11_msg_set( 1, vms_work.cursor_port ) ;
 		case 1 :
 			ret = vms_task_load_all( vms_work.cursor_port, 0 ) ;
 			if( ret == 1 ){
-				Sys->routine_0 ++ ;
-				Sys->timer0 = 60 ;
+				Sys->r_no_3 ++ ;
+				Sys->cnt_0 = 60 ;
 				vms_work.file_flag = 1 ;
 				dm11_msg_set( 2, vms_work.cursor_port ) ;
 				vms_work.file_port = vms_work.cursor_port ;
 				vms_date_keep( vms_work.file_port ) ;
 			} else if( ret == 0 ){
-				Sys->routine_0 = 3 ;
+				Sys->r_no_3 = 3 ;
 				vms_work.file_flag = 0 ;
 				dm11_msg_set( 9, vms_work.cursor_port ) ;
 			}
@@ -742,9 +742,9 @@ void vms_boot_load( void )
 			goto wait ;
 		case 3 :
 			if( key & KEY_START ){
-				Sys->scene_no = 1 ;
-				Sys->routine_0 = Sys->routine_1 = 0 ;
-				Sys->timer0 = 60 ;
+				Sys->r_no_2 = 1 ;
+				Sys->r_no_3 = Sys->r_no_4 = 0 ;
+				Sys->cnt_0 = 60 ;
 				dm11_msg_set( 0, 0 ) ;
 				na_req( 2 ) ;
 			}
@@ -752,20 +752,20 @@ void vms_boot_load( void )
 		}
 		break ;
 	case 3 :
-		switch( Sys->routine_0 ){
+		switch( Sys->r_no_3 ){
 		case 0 :
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 			dm11_msg_set( 3, vms_work.cursor_port ) ;
 		case 1 :
 			old = vms_work.cursor_port ;
-			if( vms_boot_state_ck( Sys->scene_no ) ) break ;
+			if( vms_boot_state_ck( Sys->r_no_2 ) ) break ;
 			if( old != vms_work.cursor_port ){
-				Sys->routine_0 = Sys->routine_1 = 0 ;
+				Sys->r_no_3 = Sys->r_no_4 = 0 ;
 				break ;
 			}
 			if( !( key & KEY_START ) ) break ;
 			na_req( 2 ) ;
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 			vms_work.card_task_step[0][0] = 0 ;
 			break ;
 		case 2 :
@@ -778,8 +778,8 @@ void vms_boot_load( void )
 					if( ( bit & ( 1 << vms_work.cursor_port ) ) && bit != -1 ) goto state_ck ;
 					bit = vms_ports_net_ck() ;
 					if( !( bit & ( 1 << vms_work.cursor_port ) ) || bit == -1 ){
-						Sys->routine_0 ++ ;
-						Sys->timer0 = 60 ;
+						Sys->r_no_3 ++ ;
+						Sys->cnt_0 = 60 ;
 						vms_work.file_flag = 1 ;
 						dm11_msg_set( 5, vms_work.cursor_port ) ;
 						vms_work.file_port = vms_work.cursor_port ;
@@ -788,76 +788,76 @@ void vms_boot_load( void )
 					}
 				}
 			} else if( ret == 0 ){
-				Sys->routine_0 = 4 ;
+				Sys->r_no_3 = 4 ;
 				vms_work.file_flag = 0 ;
 				dm11_msg_set( 6, vms_work.cursor_port ) ;
 				break ;
 			} else if( ret == 2 ){
 				st = vms_boot_card_ck() ;
 				if( st == 3 || st == 2 ) break ;
-				Sys->scene_no = st ;
-				Sys->routine_0 = Sys->routine_1 = 0 ;
+				Sys->r_no_2 = st ;
+				Sys->r_no_3 = Sys->r_no_4 = 0 ;
 				break ;
 			}
 		state_ck :
-			vms_boot_state_ck( Sys->scene_no ) ;
+			vms_boot_state_ck( Sys->r_no_2 ) ;
 			break ;
 		case 3 :
 		wait :
-			if( Sys->timer0 -- == 0 ) goto fade_out ;
+			if( Sys->cnt_0 -- == 0 ) goto fade_out ;
 			else break ;
 		case 4 :
 			if( key & KEY_START ){
-				Sys->routine_0 ++ ;
+				Sys->r_no_3 ++ ;
 				dm11_msg_set( 0, 0 ) ;
 				na_req( 2 ) ;
 			}
 			break ;
 		case 5 :
-			Sys->scene_no = vms_boot_card_ck() ;
-			Sys->routine_0 = 0 ;
+			Sys->r_no_2 = vms_boot_card_ck() ;
+			Sys->r_no_3 = 0 ;
 			break ;
 		}
 		break ;
 	case 4 :
-		switch( Sys->routine_0 ){
+		switch( Sys->r_no_3 ){
 		case 0 :
 			dm11_msg_set( 8, port ) ;
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 		case 1 :
-			if( vms_boot_state_ck( Sys->scene_no ) ) break ;
+			if( vms_boot_state_ck( Sys->r_no_2 ) ) break ;
 			else if( !( key & KEY_START ) ) break ;
 			na_req( 2 ) ;
-			Sys->scene_no = 6 ;
+			Sys->r_no_2 = 6 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 			break ;
 		}
 		break ;
 	fade_out :
-		Sys->scene_no = 6 ;
+		Sys->r_no_2 = 6 ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 		break ;
 	case 5 :
-		switch( Sys->routine_0 ){
+		switch( Sys->r_no_3 ){
 		case 0 :
 			dm11_msg_set( 7, 0 ) ;
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 		case 1 :
-			if( vms_boot_state_ck( Sys->scene_no ) ) break ;
+			if( vms_boot_state_ck( Sys->r_no_2 ) ) break ;
 			else if( !( key & KEY_START ) ) break ;
 			na_req( 2 ) ;
-			Sys->scene_no = 6 ;
+			Sys->r_no_2 = 6 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 			break ;
 		}
 		break ;
 	case 6 :
 		if( !fade_cnt() ){
-			Sys->task_step ++ ;
-			Sys->scene_no = 0 ;
-			Sys->routine_0 = 0 ;
-			Sys->routine_1 = 0 ;
-			Sys->routine_2 = 0 ;
+			Sys->r_no_1 ++ ;
+			Sys->r_no_2 = 0 ;
+			Sys->r_no_3 = 0 ;
+			Sys->r_no_4 = 0 ;
+			Sys->r_no_5 = 0 ;
 			if( vms_work.disp_adjust_req ){
 				vms_work.disp_adjust_req = 0 ;
 				disp_adjust_set() ;
@@ -865,7 +865,7 @@ void vms_boot_load( void )
 		}
 		break ;
 	default :
-		vms_boot_state_ck( Sys->scene_no ) ;
+		vms_boot_state_ck( Sys->r_no_2 ) ;
 	}
 }
 
@@ -877,19 +877,19 @@ void vms_point_save( void )
 {
 	int ret ;
 
-	if( 0 ) ret = Sys->scene_no ;	/* left out of the build */
+	if( 0 ) ret = Sys->r_no_2 ;	/* left out of the build */
 	menu_sw_get( 3 ) ;
-	switch( Sys->scene_no ){
+	switch( Sys->r_no_2 ){
 	case 0 :
-		Sys->scene_no ++ ;
-		Sys->routine_0 = 0 ;
+		Sys->r_no_2 ++ ;
+		Sys->r_no_3 = 0 ;
 		bright_init() ;
 		fog_init() ;
 		Palette_Init() ;
 		Texture_Init() ;
 		TexLoad( 16 ) ;
 		work_init() ;
-		Sys->timer0 = 120 ;
+		Sys->cnt_0 = 120 ;
 		vms_work.card_task_step[0][0] = vms_work.card_task_step[0][1] = 0 ;
 		vms_work.card_task_step[1][0] = vms_work.card_task_step[1][1] = 0 ;
 		if( vms_work.d_point && vms_work.v_point ) vms_work.vm_msg[0] = 3 ;
@@ -905,28 +905,28 @@ void vms_point_save( void )
 		goto wall ;
 	none :
 		if( vms_work.file_flag == 1 ){
-			Sys->timer0 = 1 ;
+			Sys->cnt_0 = 1 ;
 			goto wall ;
 		} else goto end ;
 	wall :
 		dm0c_wall_paper( 9 ) ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
 	case 1 :
-		if( !fade_cnt() ) Sys->scene_no ++ ;
+		if( !fade_cnt() ) Sys->r_no_2 ++ ;
 		break ;
 	case 2 :
-		if( cancel_ck() ) Sys->timer0 = 1 ;
-		if( Sys->timer0 -- == 0 ){
+		if( cancel_ck() ) Sys->cnt_0 = 1 ;
+		if( Sys->cnt_0 -- == 0 ){
 			if( vms_work.d_point ) d_point_get() ;
 			if( vms_work.v_point ) v_point_get() ;
 			if( vms_work.file_flag == 1 ){
-				Sys->scene_no ++ ;
+				Sys->r_no_2 ++ ;
 				vms_work.vm_msg[0] = 4 ;
 				dm0c_vm_msg_set() ;
 				vms_work.vm_msg[1] = 2 ;
 				dm0c_vm_win_set( vms_work.vm_msg[1] ) ;
 			} else {
-				Sys->scene_no = 6 ;
+				Sys->r_no_2 = 6 ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
 			}
 		}
@@ -935,43 +935,43 @@ void vms_point_save( void )
 		ret = vms_task_save_all( vms_work.file_port, 0 ) ;
 		if( ret == 2 ) break ;
 		else if( ret == 1 ){
-			Sys->scene_no = 4 ;
-			Sys->timer0 = 60 ;
+			Sys->r_no_2 = 4 ;
+			Sys->cnt_0 = 60 ;
 			vms_work.vm_msg[0] = 5 ;
 		} else if( ret == 0 ){
-			Sys->scene_no = 5 ;
+			Sys->r_no_2 = 5 ;
 			vms_work.vm_msg[0] = 6 ;
 		} else {
 			if( ret != 3 ) break ;
-			Sys->scene_no = 5 ;
+			Sys->r_no_2 = 5 ;
 			vms_work.vm_msg[0] = 7 ;
 		}
 		dm0c_vm_msg_set() ;
 		return ;
 	case 4 :
-		if( decide_cancel_ck() ) Sys->timer0 = 1 ;
-		if( Sys->timer0 -- == 0 ){
-			Sys->scene_no = 6 ;
+		if( decide_cancel_ck() ) Sys->cnt_0 = 1 ;
+		if( Sys->cnt_0 -- == 0 ){
+			Sys->r_no_2 = 6 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		}
 		break ;
 	fade_out :
-		Sys->scene_no = 6 ;
+		Sys->r_no_2 = 6 ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 		break ;
 	case 5 :
 		if( !decide_cancel_ck() ) break ;
 		vms_work.file_flag = 0 ;
-		Sys->scene_no = 6 ;
+		Sys->r_no_2 = 6 ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 		break ;
 	case 6 :
 		if( !fade_cnt() ) goto end ;
 		break ;
 	end :
-		Sys->task_step = 0 ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
+		Sys->r_no_1 = 0 ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
 		Sys->ended_mode = -1 ;
 		break ;
 	}

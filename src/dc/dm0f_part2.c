@@ -9,9 +9,9 @@ void dm0f_part2_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_part2_move ;
+		w->jmp_addr = dm0f_part2_move ;
 		w->obj = obj_dm0f->obj[136] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE ;
 		w->pos = dm0f_part2_pos ;

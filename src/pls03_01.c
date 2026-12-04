@@ -11,8 +11,8 @@ PLAYER_WORK *pls03_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls03_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls03_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -29,8 +29,8 @@ static PLAYER_WORK *pls03_01_next_set( PLAYER_WORK *ow )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( ow, W_PLS, LIST_BEFORE ) ) ){
-		ew->work_func = pls03_01_main ;
+	if( ( ew = work_get( ow, CHAIN_PLS, LIST_BEFORE ) ) ){
+		ew->jmp_addr = pls03_01_main ;
 		ew->master_w = ow->master_w ;
 		ew->ef_w = ow ;
 		ew->pl_type = ow->pl_type ;
@@ -291,7 +291,7 @@ static void pls03_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls03_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -18,7 +18,7 @@ extern void disp_adjust_clear( void ) ;
 extern void sys_set_init( int kind ) ;
 extern void stereo_set( void ) ;
 extern void mono_set( void ) ;
-extern void vib_req( int pl_no, int no ) ;
+extern void Vib_req( int pl_no, int no ) ;
 extern void disp_adjust_set( void ) ;
 extern void d_point_get( void ) ;
 extern void v_point_get( void ) ;
@@ -68,9 +68,9 @@ void home_menu( void )
 	if( soft_reset_ck( 1 ) ) return ;
 	menu_trg = sw_work[0].on | sw_work[1].on ;
 	menu_now = sw_work[0].now | sw_work[1].now ;
-	home_menu_jmp[Sys->task_step]() ;
-	work_list_move( 11 ) ;
-	work_list_move( 12 ) ;
+	home_menu_jmp[Sys->r_no_1]() ;
+	Work_move( 11 ) ;
+	Work_move( 12 ) ;
 	SysTransSet( disp_menu ) ;
 }
 
@@ -79,8 +79,8 @@ void home_menu( void )
 /****************************************************************/
 void home_menu_init( void )
 {
-	if( Sys->scene_no == 0 ){
-		Sys->scene_no ++ ;
+	if( Sys->r_no_2 == 0 ){
+		Sys->r_no_2 ++ ;
 		Palette_Init() ;
 		Texture_Init() ;
 		TexLoad( 16 ) ;
@@ -90,7 +90,7 @@ void home_menu_init( void )
 		back_color_set( 0 ) ;
 		light_dir_set( &light_dir ) ;
 		light_amb_set( 1.0f ) ;
-		Sys->timer0 = 0 ;
+		Sys->cnt_0 = 0 ;
 		home_menu_set() ;
 		dm0c_wall_paper( 0 ) ;
 		fade_set( 0xff000000, 25, FADE_IN ) ;
@@ -101,11 +101,11 @@ void home_menu_init( void )
 			s3l_fade_in_set( 1 ) ;
 			stream_start() ;
 		}
-		Sys->task_step ++ ;
-		Sys->scene_no = 0 ;
+		Sys->r_no_1 ++ ;
+		Sys->r_no_2 = 0 ;
 	} else {
-		Sys->task_step ++ ;
-		Sys->scene_no = 0 ;
+		Sys->r_no_1 ++ ;
+		Sys->r_no_2 = 0 ;
 		stream_req( 28 ) ;
 		s3l_fade_in_set( 1 ) ;
 		stream_start() ;
@@ -128,62 +128,62 @@ void home_menu_select( void )
 {
 	static Sint8 ud_tbl[10] = { 4, 2, 1, 0, 0, 8, 7, 6, 6, 6 } ;
 
-	if( !Sys->scene_no ){
+	if( !Sys->r_no_2 ){
 		if( fade_cnt() ) return ;
-		Sys->scene_no ++ ;
-		Sys->timer1 = 8 ;
-		Sys->timer0 = Sys->home_mode ;
-	} else if( Sys->scene_no == 1 ){
-		if( !Sys->timer1 ){
+		Sys->r_no_2 ++ ;
+		Sys->cnt_1 = 8 ;
+		Sys->cnt_0 = Sys->home_mode ;
+	} else if( Sys->r_no_2 == 1 ){
+		if( !Sys->cnt_1 ){
 			if( menu_trg & KEY_LEFT ){
-				if( Sys->timer0 >= 5 ){
-					Sys->timer0 ++ ;
-					if( Sys->timer0 > 8 ) Sys->timer0 = 5 ;
-					if( Sys->timer0 == 5 ) Sys->timer0 = 6 ;
+				if( Sys->cnt_0 >= 5 ){
+					Sys->cnt_0 ++ ;
+					if( Sys->cnt_0 > 8 ) Sys->cnt_0 = 5 ;
+					if( Sys->cnt_0 == 5 ) Sys->cnt_0 = 6 ;
 				} else {
-					Sys->timer0 -- ;
-					if( Sys->timer0 == 1 && home_menu_2p_ck() ) Sys->timer0 = 0 ;
-					if( Sys->timer0 < 0 ) Sys->timer0 = 4 ;
+					Sys->cnt_0 -- ;
+					if( Sys->cnt_0 == 1 && home_menu_2p_ck() ) Sys->cnt_0 = 0 ;
+					if( Sys->cnt_0 < 0 ) Sys->cnt_0 = 4 ;
 				}
 				na_req( 1 ) ;
-				Sys->timer1 = 4 ;
+				Sys->cnt_1 = 4 ;
 			}
 			if( menu_trg & KEY_RIGHT ){
-				if( Sys->timer0 >= 5 ){
-					Sys->timer0 -- ;
-					if( Sys->timer0 < 5 ) Sys->timer0 = 8 ;
-					if( Sys->timer0 == 5 ) Sys->timer0 = 8 ;
+				if( Sys->cnt_0 >= 5 ){
+					Sys->cnt_0 -- ;
+					if( Sys->cnt_0 < 5 ) Sys->cnt_0 = 8 ;
+					if( Sys->cnt_0 == 5 ) Sys->cnt_0 = 8 ;
 				} else {
-					Sys->timer0 ++ ;
-					if( Sys->timer0 == 1 && home_menu_2p_ck() ) Sys->timer0 = 2 ;
-					if( Sys->timer0 >= 5 ) Sys->timer0 = 0 ;
+					Sys->cnt_0 ++ ;
+					if( Sys->cnt_0 == 1 && home_menu_2p_ck() ) Sys->cnt_0 = 2 ;
+					if( Sys->cnt_0 >= 5 ) Sys->cnt_0 = 0 ;
 				}
 				na_req( 1 ) ;
-				Sys->timer1 = 4 ;
+				Sys->cnt_1 = 4 ;
 			}
 			if( ( menu_trg & KEY_UP ) || ( menu_trg & KEY_DOWN ) ){
-				if( Sys->timer0 >= 5 ){
-					Sys->timer0 = ud_tbl[Sys->timer0 - 5] ;
-					if( Sys->timer0 == 1 && home_menu_2p_ck() ) Sys->timer0 = 0 ;
+				if( Sys->cnt_0 >= 5 ){
+					Sys->cnt_0 = ud_tbl[Sys->cnt_0 - 5] ;
+					if( Sys->cnt_0 == 1 && home_menu_2p_ck() ) Sys->cnt_0 = 0 ;
 				} else {
-					Sys->timer0 = ud_tbl[Sys->timer0 + 5] ;
+					Sys->cnt_0 = ud_tbl[Sys->cnt_0 + 5] ;
 				}
 				na_req( 1 ) ;
-				Sys->timer1 = 4 ;
+				Sys->cnt_1 = 4 ;
 			}
-			if( Sys->timer0 == 1 && home_menu_2p_ck() ) Sys->timer0 = 0 ;
-			Sys->home_mode = Sys->timer0 ;
+			if( Sys->cnt_0 == 1 && home_menu_2p_ck() ) Sys->cnt_0 = 0 ;
+			Sys->home_mode = Sys->cnt_0 ;
 			home_menu_decide() ;
 		} else {
-			if( -- Sys->timer1 < 0 ) Sys->timer1 = 0 ;
+			if( -- Sys->cnt_1 < 0 ) Sys->cnt_1 = 0 ;
 		}
 	} else {
 		if( fade_cnt() ) return ;
-		Sys->play_mode = 64 ;
-		Sys->task_no = 1 ;
-		Sys->task_step = 7 ;
-		Sys->scene_no = Sys->routine_0 = Sys->routine_1 = Sys->routine_2 = Sys->routine_3 = Sys->exit_flag
-			= Sys->timer0 = Sys->timer1 = Sys->timer2 = Sys->timer3 = 0 ;
+		Sys->game_status = 64 ;
+		Sys->r_no_0 = 1 ;
+		Sys->r_no_1 = 7 ;
+		Sys->r_no_2 = Sys->r_no_3 = Sys->r_no_4 = Sys->r_no_5 = Sys->r_no_6 = Sys->r_no_7
+			= Sys->cnt_0 = Sys->cnt_1 = Sys->cnt_2 = Sys->cnt_3 = 0 ;
 		Sys->home_mode = HOME_ARCADE ;
 		Sys->ended_mode = 0 ;
 	}
@@ -229,17 +229,17 @@ void home_menu_decide( void )
 	if( ( sw_work[0].on & KEY_START ) || home_menu_sw_ck( 0 ) ) side = 1 ;
 	if( ( sw_work[1].on & KEY_START ) || home_menu_sw_ck( 1 ) ) side += 2 ;
 	if( side != 0 ){
-		Sys->task_step ++ ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
-		Sys->timer0 = 0 ;
-		Sys->timer1 = 0 ;
-		Sys->timer2 = 0 ;
-		Sys->timer3 = 0 ;
+		Sys->r_no_1 ++ ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
+		Sys->cnt_0 = 0 ;
+		Sys->cnt_1 = 0 ;
+		Sys->cnt_2 = 0 ;
+		Sys->cnt_3 = 0 ;
 		Sys->entry_side = 0 ;
 		sys_set_load() ;
 		training_init() ;
@@ -288,7 +288,7 @@ void home_menu_decide( void )
 		if( Sys->event_flag ) side = 3 ;
 		Sys->entry_side = side ;
 		Sys->new_side = side ;
-		Sys->play_mode = 96 ;
+		Sys->game_status = 96 ;
 		for( i = 0 ; i < 6 ; i ++ ){
 			pl_w = &pl_work[i] ;
 			memset( pl_w, 0, sizeof( PLAYER_WORK ) ) ;
@@ -302,7 +302,7 @@ void home_menu_decide( void )
 		na_req( 2 ) ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 	} else if( ( sw_work[0].on & KEY_HK ) || ( sw_work[1].on & KEY_HK ) ){
-		Sys->scene_no = 2 ;
+		Sys->r_no_2 = 2 ;
 		na_req( 3 ) ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 	}
@@ -317,19 +317,19 @@ void home_game_start( void )
 	Sint8 i ;
 
 	if( fade_cnt() ) return ;
-	Sys->task_no = 2 ;
-	Sys->task_step = 0 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	Sys->timer0 = 0 ;
-	Sys->timer1 = 0 ;
-	Sys->timer2 = 0 ;
-	Sys->timer3 = 0 ;
-	Sys->play_mode = 96 ;
+	Sys->r_no_0 = 2 ;
+	Sys->r_no_1 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	Sys->cnt_0 = 0 ;
+	Sys->cnt_1 = 0 ;
+	Sys->cnt_2 = 0 ;
+	Sys->cnt_3 = 0 ;
+	Sys->game_status = 96 ;
 	for( i = 0 ; i < 6 ; i ++ ){
 		pl_w = &pl_work[i] ;
 		memset( pl_w, 0, sizeof( PLAYER_WORK ) ) ;
@@ -352,49 +352,49 @@ void option_main( void )
 		option_game, option_key, option_adjust, option_exit, option_end
 	} ;
 
-	switch( Sys->routine_0 ){
+	switch( Sys->r_no_3 ){
 	case 0 :
 		if( fade_cnt() ) return ;
-		Sys->routine_0 ++ ;
-		Sys->timer0 = Sys->routine_1 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+		Sys->r_no_3 ++ ;
+		Sys->cnt_0 = Sys->r_no_4 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		stereo_keep = conf_stereo ;
 	case 1 :
-		work_list_kill( 11 ) ;
-		work_list_kill( 12 ) ;
+		Work_chain_init( CHAIN_PIT ) ;
+		Work_chain_init( CHAIN_FRONT ) ;
 		dm0c_wall_paper( 1 ) ;
 		headline_set( 1 ) ;
 		headline_sub_set( 1 ) ;
 		option_menu_set() ;
-		Sys->routine_0 ++ ;
+		Sys->r_no_3 ++ ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
 		disp_adjust_set() ;
 		break ;
 	case 2 :
-		if( !fade_cnt() ) Sys->routine_0 ++ ;
+		if( !fade_cnt() ) Sys->r_no_3 ++ ;
 		break ;
 	case 3 :
 		if( decide_ck() ){
-			Sys->routine_0 ++ ;
-			Sys->routine_1 = Sys->timer0 ;
+			Sys->r_no_3 ++ ;
+			Sys->r_no_4 = Sys->cnt_0 ;
 			goto fade ;
 		} else if( cancel_ck() ){
-			Sys->routine_0 ++ ;
-			Sys->routine_1 = 3 ;
+			Sys->r_no_3 ++ ;
+			Sys->r_no_4 = 3 ;
 		fade :
-			Sys->routine_2 = 0 ;
-			Sys->routine_3 = 0 ;
-			Sys->exit_flag = 0 ;
+			Sys->r_no_5 = 0 ;
+			Sys->r_no_6 = 0 ;
+			Sys->r_no_7 = 0 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		} else {
-			Sys->timer0 = ud_select_loop( menu_sw_get( 3 ), Sys->timer0, 3 ) ;
+			Sys->cnt_0 = ud_select_loop( menu_sw_get( 3 ), Sys->cnt_0, 3 ) ;
 		}
 		break ;
 	case 4 :
-		option_jmp[Sys->routine_1]( &option_w ) ;
+		option_jmp[Sys->r_no_4]( &option_w ) ;
 		break ;
 	}
 }
@@ -404,8 +404,8 @@ void option_main( void )
 /****************************************************************/
 void option_return( void )
 {
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
 	fade_set( 0xff000000, 10, FADE_OUT ) ;
 }
 
@@ -417,20 +417,20 @@ void option_exit( OPTION_WORK *ow )
 	int ret ;
 
 	menu_sw_get( 3 ) ;
-	switch( Sys->routine_3 ){
+	switch( Sys->r_no_6 ){
 	case 0 :
 		if( vms_work.file_flag != 1 ){
-			Sys->routine_1 = 4 ;
-			Sys->routine_2 = Sys->routine_3 = Sys->exit_flag = 0 ;
+			Sys->r_no_4 = 4 ;
+			Sys->r_no_5 = Sys->r_no_6 = Sys->r_no_7 = 0 ;
 			if( vms_work.d_point ) d_point_get() ;
 			if( vms_work.v_point ) v_point_get() ;
 			break ;
 		}
-		Sys->routine_3 ++ ;
-		Sys->exit_flag = 0 ;
+		Sys->r_no_6 ++ ;
+		Sys->r_no_7 = 0 ;
 		work_init() ;
 		dm0c_wall_paper( 9 ) ;
-		Sys->timer0 = 120 ;
+		Sys->cnt_0 = 120 ;
 		vms_work.card_task_step[0][0] = vms_work.card_task_step[0][1] = 0 ;
 		vms_work.card_task_step[1][0] = vms_work.card_task_step[1][1] = 0 ;
 		if( vms_work.d_point && vms_work.v_point ){
@@ -451,17 +451,17 @@ void option_exit( OPTION_WORK *ow )
 			fade_set( 0xff000000, 10, FADE_IN ) ;
 			break ;
 		} else {
-			Sys->timer0 = 1 ;
+			Sys->cnt_0 = 1 ;
 			fade_set( 0xff000000, 10, FADE_IN ) ;
 		}
 		break ;
 	case 1 :
-		if( !fade_cnt() ) Sys->routine_3 ++ ;
+		if( !fade_cnt() ) Sys->r_no_6 ++ ;
 		break ;
 	case 2 :
-		if( cancel_ck() ) Sys->timer0 = 1 ;
-		if( Sys->timer0 -- == 0 ){
-			Sys->routine_3 ++ ;
+		if( cancel_ck() ) Sys->cnt_0 = 1 ;
+		if( Sys->cnt_0 -- == 0 ){
+			Sys->r_no_6 ++ ;
 			vms_work.vm_msg[0] = 4 ;
 			dm0c_vm_msg_set() ;
 			vms_work.vm_msg[1] = 2 ;
@@ -474,37 +474,37 @@ void option_exit( OPTION_WORK *ow )
 		ret = vms_task_save_all( vms_work.file_port, 0 ) ;
 		if( ret == 2 ) return ;
 		if( ret == 1 ){
-			Sys->routine_3 = 4 ;
-			Sys->timer0 = 60 ;
+			Sys->r_no_6 = 4 ;
+			Sys->cnt_0 = 60 ;
 			vms_work.vm_msg[0] = 5 ;
 			dm0c_vm_msg_set() ;
 		} else if( ret == 0 ){
-			Sys->routine_3 = 5 ;
+			Sys->r_no_6 = 5 ;
 			vms_work.vm_msg[0] = 6 ;
 			dm0c_vm_msg_set() ;
 		} else if( ret == 3 ){
-			Sys->routine_3 = 5 ;
+			Sys->r_no_6 = 5 ;
 			vms_work.vm_msg[0] = 7 ;
 			dm0c_vm_msg_set() ;
 		}
 		return ;
 	case 4 :
-		if( decide_cancel_ck() ) Sys->timer0 = 1 ;
-		if( Sys->timer0 -- == 0 ){
-			Sys->routine_3 = 6 ;
+		if( decide_cancel_ck() ) Sys->cnt_0 = 1 ;
+		if( Sys->cnt_0 -- == 0 ){
+			Sys->r_no_6 = 6 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		}
 		break ;
 	case 5 :
 		if( !decide_cancel_ck() ) break ;
 		vms_work.file_flag = 0 ;
-		Sys->routine_3 = 6 ;
+		Sys->r_no_6 = 6 ;
 		fade_set( 0xff000000, 10, FADE_OUT ) ;
 		break ;
 	case 6 :
 		if( !fade_cnt() ){
-			Sys->routine_1 = 4 ;
-			Sys->routine_2 = Sys->routine_3 = Sys->exit_flag = 0 ;
+			Sys->r_no_4 = 4 ;
+			Sys->r_no_5 = Sys->r_no_6 = Sys->r_no_7 = 0 ;
 		}
 		break ;
 	}
@@ -567,26 +567,26 @@ void option_game( OPTION_WORK *ow )
 	} ;
 	Uint16 sw ;
 
-	if( !Sys->routine_2 ){
-		work_list_kill( 11 ) ;
-		work_list_kill( 12 ) ;
-		Sys->routine_2 ++ ;
-		Sys->timer0 = 0 ;
+	if( !Sys->r_no_5 ){
+		Work_chain_init( CHAIN_PIT ) ;
+		Work_chain_init( CHAIN_FRONT ) ;
+		Sys->r_no_5 ++ ;
+		Sys->cnt_0 = 0 ;
 		dm0c_wall_paper( 1 ) ;
 		headline_set( 0 ) ;
 		headline_sub_set( 0 ) ;
 		option_game_set() ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
-	} else if( Sys->routine_2 == 1 ){
-		if( !fade_cnt() ) Sys->routine_2 ++ ;
+	} else if( Sys->r_no_5 == 1 ){
+		if( !fade_cnt() ) Sys->r_no_5 ++ ;
 	} else if( cancel_ck() ){
 		option_return() ;
 	} else {
 		sw = menu_sw_get( 3 ) & KEY_LEVER ;
 		if( sw == KEY_UP || sw == KEY_DOWN ){
-			Sys->timer0 = ud_select_loop( menu_sw_get( 3 ), Sys->timer0, 6 ) ;
+			Sys->cnt_0 = ud_select_loop( menu_sw_get( 3 ), Sys->cnt_0, 6 ) ;
 		} else {
-			option_game_jmp[Sys->timer0]( ow ) ;
+			option_game_jmp[Sys->cnt_0]( ow ) ;
 		}
 	}
 }
@@ -596,25 +596,25 @@ void option_game( OPTION_WORK *ow )
 /****************************************************************/
 void option_key( OPTION_WORK *ow )
 {
-	if( !Sys->routine_2 ){
-		work_list_kill( 11 ) ;
-		work_list_kill( 12 ) ;
-		Sys->routine_2 ++ ;
+	if( !Sys->r_no_5 ){
+		Work_chain_init( CHAIN_PIT ) ;
+		Work_chain_init( CHAIN_FRONT ) ;
+		Sys->r_no_5 ++ ;
 		Sys->option_cursor[0] = 0 ;
 		Sys->option_cursor[1] = 0 ;
-		Sys->timer3 = 0 ;
-		Sys->timer0 = 0 ;
+		Sys->cnt_3 = 0 ;
+		Sys->cnt_0 = 0 ;
 		dm0c_wall_paper( 1 ) ;
 		headline_set( 2 ) ;
 		headline_sub_set( 2 ) ;
 		option_key_set() ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
-	} else if( Sys->routine_2 == 1 ){
-		if( !fade_cnt() ) Sys->routine_2 ++ ;
+	} else if( Sys->r_no_5 == 1 ){
+		if( !fade_cnt() ) Sys->r_no_5 ++ ;
 	} else {
-		if( ++ Sys->timer3 < 8 ) return ;
-		else Sys->timer3 = 8 ;
-		if( Sys->routine_2 == 2 ){
+		if( ++ Sys->cnt_3 < 8 ) return ;
+		else Sys->cnt_3 = 8 ;
+		if( Sys->r_no_5 == 2 ){
 			option_key_move( ow, 0 ) ;
 			option_key_move( ow, 1 ) ;
 		} else {
@@ -645,7 +645,7 @@ void option_key_move( OPTION_WORK *ow, Uint16 side )
 			if( key != new ) ow->key_config[side][i] = new ;
 		} else if( Sys->option_cursor[side] == 6 ){
 			ow->vib_bit ^= ( 1 << side ) ;
-			if( ow->vib_bit & ( 1 << side ) ) vib_req( side, 8 ) ;
+			if( ow->vib_bit & ( 1 << side ) ) Vib_req( side, 8 ) ;
 			na_req( 4 ) ;
 		} else if( Sys->option_cursor[side] == 7 ){
 			ow->com_time[side] ^= 1 ;
@@ -658,11 +658,11 @@ void option_key_move( OPTION_WORK *ow, Uint16 side )
 			ow->vib_bit &= ~( 1 << side ) ;
 			na_req( 2 ) ;
 		} else if( Sys->option_cursor[side] == 9 ){
-			Sys->routine_2 ++ ;
+			Sys->r_no_5 ++ ;
 			na_req( 2 ) ;
 		}
 	} else if( sw_work[side].on & KEY_HK ){
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 		na_req( 3 ) ;
 	}
 }
@@ -703,14 +703,14 @@ void option_adjust( OPTION_WORK *ow )
 	Uint16 sw ;
 
 	sw = menu_sw_get( 3 ) ;
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0 :
-		work_list_kill( 11 ) ;
-		work_list_kill( 12 ) ;
-		Sys->routine_2 ++ ;
-		Sys->timer3 = 0 ;
+		Work_chain_init( CHAIN_PIT ) ;
+		Work_chain_init( CHAIN_FRONT ) ;
+		Sys->r_no_5 ++ ;
+		Sys->cnt_3 = 0 ;
 		Sys->option_cursor[0] = 0 ;
-		Sys->timer0 = 0 ;
+		Sys->cnt_0 = 0 ;
 		adjust_x_keep = ow->adjust_x ;
 		adjust_y_keep = ow->adjust_y ;
 		screen_keep = ow->adjust_size ;
@@ -720,23 +720,23 @@ void option_adjust( OPTION_WORK *ow )
 		break ;
 	case 1 :
 		if( fade_cnt() ) return ;
-		if( ++ Sys->timer3 >= 8 ){
-			Sys->routine_2 ++ ;
-			Sys->timer3 = 8 ;
+		if( ++ Sys->cnt_3 >= 8 ){
+			Sys->r_no_5 ++ ;
+			Sys->cnt_3 = 8 ;
 		}
 		break ;
 	case 2 :
-		Sys->timer0 = ud_select_loop( sw, Sys->timer0, 2 ) ;
-		if( decide_ck() ) Sys->routine_2 = 3 ;
-		else if( cancel_ck() ) Sys->routine_2 = 4 ;
+		Sys->cnt_0 = ud_select_loop( sw, Sys->cnt_0, 2 ) ;
+		if( decide_ck() ) Sys->r_no_5 = 3 ;
+		else if( cancel_ck() ) Sys->r_no_5 = 4 ;
 		break ;
 	case 3 :
-		if( Sys->timer0 == 2 ) Sys->routine_2 = 4 ;
-		else if( Sys->timer0 == 1 ){
-			Sys->routine_2 = 2 ;
+		if( Sys->cnt_0 == 2 ) Sys->r_no_5 = 4 ;
+		else if( Sys->cnt_0 == 1 ){
+			Sys->r_no_5 = 2 ;
 			sys_set_init( 4 ) ;
-		} else if( cancel_ck() ) Sys->routine_2 = 2 ;
-		else if( Sys->timer0 == 0 ) option_adjust_move( ow ) ;
+		} else if( cancel_ck() ) Sys->r_no_5 = 2 ;
+		else if( Sys->cnt_0 == 0 ) option_adjust_move( ow ) ;
 		break ;
 	case 4 :
 		option_return() ;
@@ -756,15 +756,15 @@ void option_end( OPTION_WORK *ow )
 	if( conf_stereo ) mode = SYD_CFG_STEREO ;
 	else mode = SYD_CFG_MONO ;
 	syCfgSetSoundMode( mode ) ;
-	work_list_kill( 11 ) ;
-	work_list_kill( 12 ) ;
-	Sys->task_step = 1 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Work_chain_init( CHAIN_PIT ) ;
+	Work_chain_init( CHAIN_FRONT ) ;
+	Sys->r_no_1 = 1 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	home_menu_set() ;
 	dm0c_wall_paper( 0 ) ;
 }

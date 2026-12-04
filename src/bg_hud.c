@@ -43,16 +43,16 @@ static void bg_clock_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = bg_clock_main ;
+		ew->jmp_addr = bg_clock_main ;
 		ew->obj = obj_dm00->obj[85] ;
 		ew->pos = hud_clock_pos_tbl[no] ;
 		ew->obj_flag = 0x10801 ;
 		ew->type = no ;
 #ifdef TARGET_DC
 		if( Sys->round_time_no == 3 ){
-			ew->work_func = bg_clock_inf_main ;
+			ew->jmp_addr = bg_clock_inf_main ;
 			ew->obj = obj_dm00->obj[95] ;
 		}
 #endif
@@ -68,9 +68,9 @@ static void bg_lv_set( int no )
 	PLAYER_WORK *ew ;
 
 	if( FLAG_CK( pl_work[no].pl_bit, 0x7000000, 0 ) ) return ;
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = bg_lv_main ;
+		ew->jmp_addr = bg_lv_main ;
 		ew->obj = obj_dm00->obj[96] ;
 		ew->pos = hud_lv_pos_tbl[no] ;
 		ew->obj_flag = 0x10c11 ;

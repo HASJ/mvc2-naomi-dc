@@ -28,7 +28,7 @@ static SHL13_00_SPD shl13_00_fantome_shot_spd[] = {
 	{ DOT_X( 2.0f ), -0.026041666f, DOT_Y( 2.0f ), -0.03348214f },
 } ;
 static Sint16 shl13_00_mille_shot_time[] = { 120, 120, 120 } ;
-static SHL13_00_SPD shl13_00_mille_shot_spd[] = {		/* by sub_no */
+static SHL13_00_SPD shl13_00_mille_shot_spd[] = {		/* by id */
 	{ DOT_X( 1.75f ), -0.026041666f, 0.0f, 0.0f },
 	{ DOT_X( 2.125f ), -0.026041666f, DOT_Y( 2.0f ), -0.03348214f },
 	{ DOT_X( 2.75f ), -0.026041666f, DOT_Y( 3.0f ), -0.100446425f },
@@ -61,8 +61,8 @@ void *shl13_00_set( PLAYER_WORK *pl_w, Uint8 no, int a, int b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl13_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl13_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 	}
@@ -76,8 +76,8 @@ static void *shl13_00_part_set( PLAYER_WORK *pw, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl13_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl13_00_main ;
 		ew->master_w = pw->master_w ;
 		ew->ef_w = pw ;
 		ew->type = no ;
@@ -92,12 +92,12 @@ static void *shl13_00_part_set2( PLAYER_WORK *pw, Uint8 no, Uint8 a )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( pw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl13_00_main ;
+	if( ( ew = work_get( pw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl13_00_main ;
 		ew->master_w = pw->master_w ;
 		ew->ef_w = pw ;
 		ew->type = no ;
-		ew->sub_no = a ;
+		ew->id = a ;
 	}
 	return ew ;
 }
@@ -553,7 +553,7 @@ static void ef_paretonnre_blast_init( PLAYER_WORK *ew )
 	ew->pos.y += DOT_Y( 16.0f ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ew->atck_no = pl13_at_paretonnre_blast_2 ;
 		HIT_RESET( ew ) ;
 	} else {
@@ -583,7 +583,7 @@ static void ef_paretonnre_gun_init( PLAYER_WORK *ew )
 	ew->scale.x = 1.4f ;
 	ew->scale.y = 1.4f ;
 	ew->pos.y -= 95.99999f ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ofs = 112.0f ;
 		ew->pos.x += ew->disp_dir ? ofs : -ofs ;
 		pl_char_set( ew, Char_Effect, 3 ) ;
@@ -684,7 +684,7 @@ static void ef_mille_shot_init( PLAYER_WORK *ew )
 	ew->timer0 = *tm ;
 	ew->timer1 = 90 ;
 	sp = shl13_00_mille_shot_spd ;
-	sp += ew->sub_no ;
+	sp += ew->id ;
 	ew->spd.x = sp->spd_x ;
 	ew->acc.x = sp->acc_x ;
 	ew->spd.y = sp->spd_y ;
@@ -885,12 +885,12 @@ static void ef_fantome_shot_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	if( ew->hit_flag ){
 		em = ew->em_w ;
-		if( em->work_kind == W_PL && em->team_no == 0 && !( ew->hit_flag & HR_GUARD ) ){
+		if( em->chain_no == CHAIN_PL && em->team_no == 0 && !( ew->hit_flag & HR_GUARD ) ){
 			if( !ABYSS_CK( em ) ){
 				ew->routine_1 = 4 ;
 				ew->timer0 = 300 ;
 				ew->timer1 = 90 ;
-				ew->sub_no = em->pl_type ;
+				ew->id = em->pl_type ;
 				ew->spd.x = 0.0f ;
 				ew->spd.y = 0.0f ;
 				ew->acc.x = 0.0f ;
@@ -1056,7 +1056,7 @@ static void ef_sublimation_rise( PLAYER_WORK *ew )
 		pl_char_move( ew ) ;
 		return ;
 	}
-	if( !( Sys->game_timer0 % 14 ) && ew->sub_no <= 3 ){
+	if( !( Sys->game_timer0 % 14 ) && ew->id <= 3 ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 		ew->atck_no = pl13_at_sublimation ;
@@ -1076,7 +1076,7 @@ static void ef_sublimation_rise( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef_sublimation_keep( PLAYER_WORK *ew )
 {
-	if( !( Sys->game_timer0 % 14 ) && ew->sub_no <= 3 ){
+	if( !( Sys->game_timer0 % 14 ) && ew->id <= 3 ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 		ew->atck_no = pl13_at_sublimation ;
@@ -1431,7 +1431,7 @@ static void ef_rafale_reach( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_
 		ef_rafale_catch_ck( ew, pl_w, lw ) ;
 		ef_rafale_catch_set( ew, pl_w, lw ) ;
 		if( lw->rafale_catch_flag ){
-			ew->master_w->sub_no = ew->sub_no + 1 ;
+			ew->master_w->id = ew->id + 1 ;
 			ew->routine_1 ++ ;
 			no = shl13_00_tbl[em->pl_type] ;
 			pl_char_set( ew, Char_Effect, no + 37 ) ;
@@ -1447,8 +1447,8 @@ static void ef_rafale_reach( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_
 		ew->pos.x += ew->master_w->disp_dir ? 159 : -159 ;
 		ew->pos.y += 165.0f ;
 		ew->pos.x += ew->master_w->disp_dir ? ofs[ew->master_w->cg_type] : -ofs[ew->master_w->cg_type] ;
-		ew->sub_no = ew->master_w->cg_type - 1 ;
-		if( ew->master_w->cg_type > 0 ) shl13_00_part_set2( ew, 7, ew->sub_no ) ;
+		ew->id = ew->master_w->cg_type - 1 ;
+		if( ew->master_w->cg_type > 0 ) shl13_00_part_set2( ew, 7, ew->id ) ;
 		ew->master_w->cg_type = 0 ;
 	}
 	hit_work_set( ew ) ;
@@ -1532,7 +1532,7 @@ static void ef_rafale_catch_ck( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOC
 {
 	PLAYER_WORK *em = ew->em_w ;
 
-	if( !em->work_kind && em->routine_1 == PL_DAMAGE && em->routine_1 != PL_CAUGHT && !em->team_no && em->pl_stance != STANCE_DOWN
+	if( !em->chain_no && em->routine_1 == PL_DAMAGE && em->routine_1 != PL_CAUGHT && !em->team_no && em->pl_stance != STANCE_DOWN
 	 && em->vital_new ){
 		if( ABYSS_CK( em ) ) return ;
 		if( em->routine_1 == PL_DAMAGE ){
@@ -1542,7 +1542,7 @@ static void ef_rafale_catch_ck( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOC
 		}
 	}
 	pl_w->timer0 = 1 ;
-	pl_w->sub_no = ew->sub_no + 1 ;
+	pl_w->id = ew->id + 1 ;
 	pl_w->cg_type = 0 ;
 	ew->routine_1 = 2 ;
 }
@@ -1609,7 +1609,7 @@ static void ef_rafale_link_start( PLAYER_WORK *ew )
 	ew->pos.z = ew->master_w->pos.z ;
 	ew->pos.x += ew->master_w->disp_dir ? 146 : -146 ;
 	ew->pos.y += 165.0f ;
-	ew->pos.x += ew->master_w->disp_dir ? ofs[ew->sub_no] : -ofs[ew->sub_no] ;
+	ew->pos.x += ew->master_w->disp_dir ? ofs[ew->id] : -ofs[ew->id] ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1617,7 +1617,7 @@ static void ef_rafale_link_keep( PLAYER_WORK *ew )
 {
 	Float *ofs = shl13_00_ofs ;
 
-	if( ew->sub_no == ew->master_w->cg_type ){
+	if( ew->id == ew->master_w->cg_type ){
 		ew->master_w->cg_type = 0 ;
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
@@ -1629,12 +1629,12 @@ static void ef_rafale_link_keep( PLAYER_WORK *ew )
 	if( ew->master_w->routine_2 == 2 ){
 		ew->pos.x += ew->master_w->disp_dir ? 135 : -135 ;
 		ew->pos.y += 165.0f ;
-		ew->pos.x += ew->master_w->disp_dir ? ofs[ew->sub_no] : -ofs[ew->sub_no] ;
+		ew->pos.x += ew->master_w->disp_dir ? ofs[ew->id] : -ofs[ew->id] ;
 	}
 	else {
 		ew->pos.x += ew->master_w->disp_dir ? 146 : -146 ;
 		ew->pos.y += 165.0f ;
-		ew->pos.x += ew->master_w->disp_dir ? ofs[ew->sub_no] : -ofs[ew->sub_no] ;
+		ew->pos.x += ew->master_w->disp_dir ? ofs[ew->id] : -ofs[ew->id] ;
 	}
 }
 
@@ -1852,7 +1852,7 @@ static void ef_magie_fall( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_W 
 			ew->routine_1 ++ ;
 			em->disp_flag = 0 ;
 			ew->timer0 = 0 ;
-			ew->sub_no = 0 ;
+			ew->id = 0 ;
 			pl_char_set( ew, Char_Effect, 47 ) ;
 			return ;
 		}
@@ -1872,9 +1872,9 @@ static void ef_magie_land( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_W 
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
-	if( !ew->sub_no ){
+	if( !ew->id ){
 		if( ew->pos.y <= ew->master_w->pos.y + DOT_Y( 48.0f ) ){
-			ew->sub_no = 1 ;
+			ew->id = 1 ;
 			ew->spd.x = 0.0f ;
 			ew->acc.x = 0.0f ;
 			ew->timer0 = 0 ;
@@ -1924,11 +1924,11 @@ static void ef_magie_place( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_W
 static void ef_magie_keep( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_W *lw )
 {
 	ef_magie_catch_hold( ew, pl_w, lw ) ;
-	if( ew->master_w->sub_no ){
+	if( ew->master_w->id ){
 		ew->pos.y = ew->spd.y ;
 		if( !( Sys->game_timer0 & 1 ) ) ew->pos.y -= 5.0f ;
 	}
-	if( !ew->master_w->sub_no ) ew->pos.y = ew->spd.y ;
+	if( !ew->master_w->id ) ew->pos.y = ew->spd.y ;
 	if( ew->master_w->routine_2 == 8 ) pl_char_move( ew ) ;
 	if( ew->master_w->routine_2 == 12 ){
 		ew->routine_1 ++ ;
@@ -1991,7 +1991,7 @@ static void ef_magie_catch_ck( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCA
 {
 	PLAYER_WORK *em = ew->em_w ;
 
-	if( !em->work_kind && em->routine_1 == PL_DAMAGE && em->routine_1 != PL_CAUGHT && !em->team_no && em->pl_stance != STANCE_DOWN
+	if( !em->chain_no && em->routine_1 == PL_DAMAGE && em->routine_1 != PL_CAUGHT && !em->team_no && em->pl_stance != STANCE_DOWN
 	 && em->vital_new ){
 		if( ABYSS_CK( em ) ) return ;
 		if( em->routine_1 == PL_DAMAGE ){
@@ -2144,11 +2144,11 @@ static void ef_paretonnre_rush( PLAYER_WORK *ew )
 		ew->spd.y = 0.0f ;
 		ew->acc.y = 0.0f ;
 		ew->timer0 = 60 ;
-		pl_w->sub_no = 0 ;
+		pl_w->id = 0 ;
 		lw->shot_on = 0 ;
 		return ;
 	}
-	if( pl_w->sub_no ){
+	if( pl_w->id ){
 		lw->paretonnre_wait_cnt ++ ;
 		return ;
 	}
@@ -2297,18 +2297,18 @@ static void ef_paretonnre_atck_hit( PLAYER_WORK *ew )
 
 	if( !( pl_w->act_st == N_SUPER && pl_w->pl_sp_type == 5 ) ){
 		ew->routine_1 = 1 ;
-		pl_w->sub_no = 0 ;
+		pl_w->id = 0 ;
 	}
 	if( ew->ef_w->routine_1 == 3 ){
 		ew->routine_1 ++ ;
-		pl_w->sub_no = 0 ;
+		pl_w->id = 0 ;
 	}
 	if( ew->timer1 ){
-		pl_w->sub_no = 1 ;
+		pl_w->id = 1 ;
 		ew->timer1 -- ;
 		return ;
 	}
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	if( ew->ef_w->routine_1 == 1 ) pl_char_move( ew ) ;
 	if( ew->timer0 ) ew->timer0 -- ;
 	else {
@@ -2441,7 +2441,7 @@ static void ef_paretonnre_gun_wait( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ofs = 112.0f ;
 		ew->pos.x += ew->disp_dir ? ofs : -ofs ;
 	}
@@ -2468,7 +2468,7 @@ static void ef_paretonnre_gun_shot( PLAYER_WORK *ew )
 	}
 	if( ew->cg_type ){
 		ew->cg_type = 0 ;
-		if( ew->sub_no ){
+		if( ew->id ){
 			pl_voice_req( ew, 32 ) ;
 			shl13_00_part_set2( ew, 18, 0 ) ;
 		}
@@ -2495,7 +2495,7 @@ static void ef_paretonnre_gun_leave( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ofs = 112.0f ;
 		ew->pos.x += ew->disp_dir ? ofs : -ofs ;
 	}
@@ -2685,7 +2685,7 @@ static void ef_mille_shot_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->hit_flag ){
 		if( ew->sub_type >= 3 ){
 			em = ew->em_w ;
-			if( em->work_kind == W_PL ){
+			if( em->chain_no == CHAIN_PL ){
 				if( !em->team_no ){
 					if( !( ew->hit_flag & HR_GUARD ) ){
 						ew->routine_1 = 3 ;
@@ -2879,7 +2879,7 @@ static void shl13_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl13_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

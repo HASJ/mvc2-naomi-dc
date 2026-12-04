@@ -22,7 +22,7 @@ static void pls10_05_main( PLAYER_WORK *ew )
 	ew->obj = obj_efky->obj[pls10_05_obj_tbl[0][ew->timer0]] ;
 	ew->pos.x += ew->spd.x ;
 	ew->pos.z += ew->spd.z ;
-	if( ++ ew->timer0 >= pls10_05_frame_cnt[0] ) work_free( ew ) ;
+	if( ++ ew->timer0 >= pls10_05_frame_cnt[0] ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -30,9 +30,9 @@ static void pls10_05_set( VEC3 *pos, Uint8 dir, int no, int i )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = pls10_05_main ;
+		ew->jmp_addr = pls10_05_main ;
 		ew->obj_flag = 0x109 ;
 		ew->pos = *pos ;
 		ew->spd.x = pls10_05_spd_tbl[no] * nlSin( PLS10_05_ANG( i ) ) ;

@@ -44,15 +44,15 @@ static void heart_init( void )
 	load_init() ;
 #endif
 	Sys->heart_step ++ ;
-	Sys->timer0 = 300 ;
-	Sys->timer3 = 5 ;
+	Sys->cnt_0 = 300 ;
+	Sys->cnt_3 = 5 ;
 #ifndef TARGET_DC
 	stream_stop() ;
 	while( !nlaCheckWaitROMDMA() ) ;
 #endif
 	sound_all_off() ;
 	se_all_off() ;
-	work_list_kill( W_SYS ) ;
+	Work_chain_init( CHAIN_PIT ) ;
 	TexLoad( 8 ) ;
 	se_vol_up( 0, 1 ) ;
 	se_vol_up( 1, 1 ) ;
@@ -67,7 +67,7 @@ static void heart_init( void )
 	sound_heart_ef1_set( 5 ) ;
 	sound_heart_ef1_set( 6 ) ;
 	sound_heart_ef1_set( 7 ) ;
-	work_list_move( W_MARK ) ;
+	Work_move( CHAIN_MARK ) ;
 #ifdef TARGET_DC	/* the fight's files are read while the scene runs */
 	fight_load_start( 11 ) ;
 	fight_load_start( 12 ) ;
@@ -77,14 +77,14 @@ static void heart_init( void )
 /*==============================================================*/
 static void heart_wait( void )
 {
-	if( Sys->timer3 ){
-		if( Sys->timer3 > 2 ) work_list_move( W_MARK ) ;
-		Sys->timer3 -- ;
+	if( Sys->cnt_3 ){
+		if( Sys->cnt_3 > 2 ) Work_move( CHAIN_MARK ) ;
+		Sys->cnt_3 -- ;
 		return ;
 	}
-	work_list_move( W_SYS ) ;
-	Sys->timer0 -- ;
-	if( Sys->timer0 > 180 ) return ;
+	Work_move( CHAIN_PIT ) ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 > 180 ) return ;
 	Sys->heart_step ++ ;
 	vs_sys_work.game_stop = 0 ;
 }
@@ -94,12 +94,12 @@ static void heart_wait( void )
 /*==============================================================*/
 static void heart_move( void )
 {
-	work_list_move( W_SYS ) ;
-	Sys->timer0 -- ;
+	Work_move( CHAIN_PIT ) ;
+	Sys->cnt_0 -- ;
 	if( ( Sys->play_side & 1 && sw_work[0].now & SKIP_SW )
-	 || ( Sys->play_side & 2 && sw_work[1].now & SKIP_SW ) || !Sys->timer0 ){
+	 || ( Sys->play_side & 2 && sw_work[1].now & SKIP_SW ) || !Sys->cnt_0 ){
 #ifdef TARGET_DC	/* it waits here until the fight's files are read */
-		Sys->timer0 = 1 ;
+		Sys->cnt_0 = 1 ;
 		if( load_ck() ) Sys->heart_step ++ ;
 #else
 		Sys->heart_step ++ ;
@@ -110,12 +110,12 @@ static void heart_move( void )
 /*==============================================================*/
 static void heart_end( void )
 {
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->join_flag = 0 ;
 	Sys->heart_step = 0 ;
 	Sys->entry_stop = 1 ;

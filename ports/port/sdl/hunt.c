@@ -260,7 +260,7 @@ int hunt_init(int no_log) {
         fprintf(stderr, "hunt: slide 0x%X\n", (unsigned)slide);   /* for the tools' pointer compares */
     }
     load(script);
-    timer_addr = sym("sys_work") + 0x1C;    /* game_timer0 */
+    timer_addr = sym("SystemWork") + 0x1C;    /* game_timer0 */
     for (s = getenv("MVC2_HUNT_DUMP"); s != NULL && *s != 0 && ndumps < MAX_SYMS;) {
         char name[64];
         unsigned len;

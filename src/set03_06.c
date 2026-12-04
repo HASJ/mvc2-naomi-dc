@@ -21,9 +21,9 @@ static void set03_06_part_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_06_spin ;
+		ew->jmp_addr = set03_06_spin ;
 		ew->obj = obj_stg->obj[29] ;
 		ew->pos = set03_06_part_pos_tbl[no] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
@@ -51,9 +51,9 @@ void set03_06_set( void )
 	PLAYER_WORK *ew ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_06_move ;
+		ew->jmp_addr = set03_06_move ;
 		ew->obj = obj_stg->obj[28] ;
 		ew->pos = set03_06_pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;

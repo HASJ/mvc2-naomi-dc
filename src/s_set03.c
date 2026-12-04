@@ -32,9 +32,9 @@ void set03_07_part_set( PLAYER_WORK *pl_w, int type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_07_part_move ;
+		ew->jmp_addr = set03_07_part_move ;
 		ew->obj_flag = OBJ_BRIGHT ;
 		ew->base_mtx = &pl_w->obj_mtx ;
 		ew->type = type ;

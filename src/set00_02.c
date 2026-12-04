@@ -28,9 +28,9 @@ void set00_02_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = set00_02_main ;
+		ew->jmp_addr = set00_02_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_FADE | OBJ_BRIGHT ;
 	}
 }
@@ -100,7 +100,7 @@ static void set00_02_show( PLAYER_WORK *ew )
 		if( ++ ew->timer0 >= 15 ){
 			ew->routine_0 = 0 ;
 			ew->disp_flag = 0 ;
-			if( Sys->play_timer > 4500 ) work_free( ew ) ;
+			if( Sys->play_timer > 4500 ) Push_work( ew ) ;
 		}
 		break ;
 	}

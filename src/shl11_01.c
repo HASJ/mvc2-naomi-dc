@@ -29,8 +29,8 @@ PLAYER_WORK *shl11_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl11_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl11_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x1101 ;
@@ -43,8 +43,8 @@ static PLAYER_WORK *shl11_01_child_set( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *cw ;
 
-	if( ( cw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		cw->work_func = shl11_01_main ;
+	if( ( cw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		cw->jmp_addr = shl11_01_main ;
 		cw->master_w = ew->master_w ;
 		cw->ef_w = ew ;
 		ew->ef_w = cw ;
@@ -59,8 +59,8 @@ static PLAYER_WORK *shl11_01_part_set( PLAYER_WORK *ew, Uint8 no )
 {
 	PLAYER_WORK *cw ;
 
-	if( ( cw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		cw->work_func = shl11_01_main ;
+	if( ( cw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		cw->jmp_addr = shl11_01_main ;
 		cw->master_w = ew->master_w ;
 		cw->ef_w = ew ;
 		cw->type = 3 ;
@@ -233,7 +233,7 @@ static void shl11_01_a_seek( PLAYER_WORK *ew )
 		pl_voice_req( ew, 44 ) ;
 		shl11_01_ew_w->fall_dir = hitter->disp_dir ;
 		if( !( hitter->pl_no == ew->pl_no && hitter->pl_type == PL_JILL ) ){
-			if( -- shl11_01_ew_w->hit_cnt <= 0 || ( hitter->work_kind == W_SHL && hitter->ef_no == 0x1101 ) ){
+			if( -- shl11_01_ew_w->hit_cnt <= 0 || ( hitter->chain_no == CHAIN_SHL && hitter->ef_no == 0x1101 ) ){
 				shl11_01_ew_w->end_flag = 1 ;
 				pl_voice_req( ew, 48 ) ;
 			}
@@ -867,7 +867,7 @@ static void shl11_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl11_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

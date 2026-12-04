@@ -19,7 +19,7 @@ void sel_halo_set( PLAYER_WORK *pl_w, Uint8 flag )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->master_w = pl_w->master_w ;
 	ew->base_mtx = &pl_w->obj_mtx ;
@@ -27,8 +27,8 @@ void sel_halo_set( PLAYER_WORK *pl_w, Uint8 flag )
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
 	ew->obj = obj_dm01->obj[175] ;
-	if( flag ) ew->work_func = sel_halo_speed_main ;
-	else ew->work_func = sel_halo_main ;
+	if( flag ) ew->jmp_addr = sel_halo_speed_main ;
+	else ew->jmp_addr = sel_halo_main ;
 	ew->obj_flag = OBJ_SCALE | OBJ_BRIGHT ;
 	ew->scale.x = 1.0f ;
 	ew->scale.y = 1.0f ;
@@ -112,7 +112,7 @@ static void sel_halo_off( PLAYER_WORK *ew )
 static void sel_halo_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void sel_halo_speed_in( PLAYER_WORK *ew );

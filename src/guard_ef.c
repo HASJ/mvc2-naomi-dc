@@ -36,7 +36,7 @@ static MOTION guard_chip_fade_key[] = {
 static void guard_flash_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 6 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.r = get_motion( guard_flash_fade_key, &ew->routine_0, ew->timer0 ) ;
@@ -50,9 +50,9 @@ static void guard_flash_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_flash_main ;
+		ew->jmp_addr = guard_flash_main ;
 		ew->obj = obj_efky->obj[32] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_rot_tbl[dir] ;
@@ -64,7 +64,7 @@ static void guard_flash_set( VEC3 *pos, int dir )
 static void guard_ring_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 12 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = 1.0f ;
@@ -81,9 +81,9 @@ static void guard_ring_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_ring_main ;
+		ew->jmp_addr = guard_ring_main ;
 		ew->obj = obj_efky->obj[33] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_rot_tbl[dir] ;
@@ -95,7 +95,7 @@ static void guard_ring_set( VEC3 *pos, int dir )
 static void guard_chip_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 12 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos.x += ew->spd.x ;
@@ -114,9 +114,9 @@ static void guard_chip_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_chip_main ;
+		ew->jmp_addr = guard_chip_main ;
 		ew->obj = obj_efky->obj[40] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_rot_tbl[dir] ;

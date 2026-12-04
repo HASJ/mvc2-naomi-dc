@@ -1,4 +1,4 @@
-/* DM0F, SECRET FACTOR's top menu: its five items, lit by Sys->routine_1, each on a plate with a
+/* DM0F, SECRET FACTOR's top menu: its five items, lit by Sys->r_no_4, each on a plate with a
    shadow and a glow, and the cursor that bobs beside the fourth. */
 #include "player.h"
 #include "nl.h"
@@ -29,9 +29,9 @@ void dm0f_menu_set( void )
 	int i ;
 
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_menu_move ;
+		w->jmp_addr = dm0f_menu_move ;
 		w->obj = obj_dm0f->obj[dm0f_menu_obj[i]] ;
 		w->obj_flag = OBJ_POS | OBJ_FADE ;
 		w->pos.x = -8.8f ;
@@ -53,7 +53,7 @@ void dm0f_menu_move( PLAYER_WORK *w )
 	Float c ;
 
 	f = &w->fade ;
-	if( Sys->routine_1 == w->type ) c = 1.0f ;
+	if( Sys->r_no_4 == w->type ) c = 1.0f ;
 	else c = 0.8f ;
 	f->r = c ;
 	f->g = c ;
@@ -67,9 +67,9 @@ void dm0f_menu_plate_set( PLAYER_WORK *w, int n )
 {
 	PLAYER_WORK *w2 ;
 
-	if( ( w2 = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w2 = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w2->disp_flag = 1 ;
-		w2->work_func = dm0f_menu_nop ;
+		w2->jmp_addr = dm0f_menu_nop ;
 		w2->obj = obj_dm0f->obj[4] ;
 		w2->obj_flag = OBJ_POS | OBJ_SCALE ;
 		w2->pos.z = -0.1f ;
@@ -87,9 +87,9 @@ void dm0f_menu_shadow_set( PLAYER_WORK *w )
 {
 	PLAYER_WORK *w2 ;
 
-	if( ( w2 = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w2 = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w2->disp_flag = 1 ;
-		w2->work_func = dm0f_menu_nop2 ;
+		w2->jmp_addr = dm0f_menu_nop2 ;
 		w2->obj = obj_dm0f->obj[3] ;
 		w2->obj_flag = OBJ_POS ;
 		w2->pos.z = -0.1f ;
@@ -108,8 +108,8 @@ void dm0f_menu_glow_set( PLAYER_WORK *w, int n )
 {
 	PLAYER_WORK *w2 ;
 
-	if( ( w2 = work_get( 0, W_SYS, LIST_END ) ) ){
-		w2->work_func = dm0f_menu_glow ;
+	if( ( w2 = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+		w2->jmp_addr = dm0f_menu_glow ;
 		w2->obj = obj_dm0f->obj[188] ;
 		w2->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 		w2->pos.z = -0.01f ;
@@ -121,7 +121,7 @@ void dm0f_menu_glow_set( PLAYER_WORK *w, int n )
 
 void dm0f_menu_glow( PLAYER_WORK *w )
 {
-	if( Sys->routine_1 == w->type ){
+	if( Sys->r_no_4 == w->type ){
 		w->disp_flag = 1 ;
 		w->timer1 += 9 ;
 		if( w->timer1 >= 360 ) w->timer1 = 0 ;
@@ -139,9 +139,9 @@ void dm0f_menu_cursor_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_menu_cursor ;
+		w->jmp_addr = dm0f_menu_cursor ;
 		w->obj = obj_dm0f->obj[128] ;
 		w->obj_flag = OBJ_POS | OBJ_FADE ;
 		w->pos.x = -10.8f ;
@@ -154,7 +154,7 @@ void dm0f_menu_cursor( PLAYER_WORK *w )
 	FADE_COL *f ;
 
 	f = &w->fade ;
-	if( Sys->routine_1 == 3 ){
+	if( Sys->r_no_4 == 3 ){
 		f->r = f->g = f->b = 1.0f ;
 		w->timer0 += 5 ;
 		if( w->timer0 >= 360 ) w->timer0 = 0 ;

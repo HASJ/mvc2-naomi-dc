@@ -12,7 +12,7 @@ static void rise_a_set( PLAYER_WORK *master ) ;
 static void rise_a_main( PLAYER_WORK *ew )
 {
 	ew->pos.y += 50.0f ;
-	if( ++ ew->timer0 >= 60 ) work_free( ew ) ;
+	if( ++ ew->timer0 >= 60 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -20,9 +20,9 @@ static void rise_a_set( PLAYER_WORK *master )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = rise_a_main ;
+		ew->jmp_addr = rise_a_main ;
 		ew->obj_flag = OBJ_POS ;
 		ew->obj = obj_efky->obj[10] ;
 		ew->master_w = master ;
@@ -45,7 +45,7 @@ static void rise_a_spawn_main( PLAYER_WORK *ew )
 	ew->pos.y = -50.0f ;
 	ew->pos.z = -( Float )( ( ew->timer0 + 1 ) * 50 ) + scr_work.eye[1].z ;
 	rise_a_set( ew ) ;
-	if( ++ ew->timer0 >= 60 ) work_free( ew ) ;
+	if( ++ ew->timer0 >= 60 ) Push_work( ew ) ;
 }
 
 /****************************************************************/
@@ -55,9 +55,9 @@ void rise_a_spawn_set( PLAYER_WORK *master )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = rise_a_spawn_main ;
+		ew->jmp_addr = rise_a_spawn_main ;
 		ew->master_w = master ;
 	}
 }
@@ -74,7 +74,7 @@ static void rise_b_main( PLAYER_WORK *ew )
 	ew->timer0 ++ ;
 	ew->pos.y += 50.0f ;
 	if( ew->timer0 % 20 == 0 ) ew->pos.y -= 1000.0f ;
-	if( ew->timer0 >= 60 ) work_free( ew ) ;
+	if( ew->timer0 >= 60 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -82,9 +82,9 @@ static void rise_b_set( PLAYER_WORK *master )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = rise_b_main ;
+		ew->jmp_addr = rise_b_main ;
 		ew->obj_flag = OBJ_POS ;
 		ew->obj = obj_efky->obj[28] ;
 		ew->master_w = master ;
@@ -106,7 +106,7 @@ static void rise_b_spawn_main( PLAYER_WORK *ew )
 	ew->pos.y = -175.0f ;
 	ew->pos.z = ew->timer0 + -2560.0f ;
 	rise_b_set( ew ) ;
-	if( ++ ew->timer0 >= 10 ) work_free( ew ) ;
+	if( ++ ew->timer0 >= 10 ) Push_work( ew ) ;
 }
 
 /****************************************************************/
@@ -116,9 +116,9 @@ void rise_b_spawn_set( PLAYER_WORK *master )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = rise_b_spawn_main ;
+		ew->jmp_addr = rise_b_spawn_main ;
 		ew->master_w = master ;
 	}
 }

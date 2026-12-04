@@ -12,12 +12,12 @@ PLAYER_WORK *pls1e_04_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1e04 ;
-		ew->work_func = pls1e_04_main ;
+		ew->jmp_addr = pls1e_04_main ;
 		if( no ){
-			ew->work_func = pls1e_04_gou_rasen_main ;
+			ew->jmp_addr = pls1e_04_gou_rasen_main ;
 			CHAR_PART_COPY( ew, ew->master_w ) ;
 			ew->disp_flag = 1 ;
 			ew->pl_no = ew->master_w->pl_no ;
@@ -150,7 +150,7 @@ static void pls1e_04_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls1e_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

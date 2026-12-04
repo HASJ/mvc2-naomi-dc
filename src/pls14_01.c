@@ -32,8 +32,8 @@ PLAYER_WORK *pls14_01_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 	PLAYER_WORK *ew ;
 	PLS14_01_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls14_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls14_01_main ;
 		ew->master_w = pl_w ;
 		CHAR_PART_COPY( ew, ew->master_w ) ;
 		ew->disp_flag = 1 ;
@@ -999,7 +999,7 @@ static void pls14_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls14_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

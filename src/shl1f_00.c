@@ -19,8 +19,8 @@ PLAYER_WORK *shl1f_00_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1f_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1f_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x1f00 ;
@@ -33,8 +33,8 @@ PLAYER_WORK *shl1f_00_spark_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1f_00_spark_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1f_00_spark_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->dir = dir ;
@@ -95,7 +95,7 @@ static void shl1f_00_spark_main( PLAYER_WORK *ew )
 	ew->pos.x += pl_w->pos.x ;
 	ew->pos.y += pl_w->pos.y ;
 	if( ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->routine_0 == 1 ){
@@ -130,7 +130,7 @@ static void shl1f_00_spark_main( PLAYER_WORK *ew )
 			ew->disp_flag = 0 ;
 			PL1F_LW( pl_w )->spark_end_flag = 1 ;
 		}
-	} else work_free( ew ) ;
+	} else Push_work( ew ) ;
 }
 
 static void shl1f_00_init( PLAYER_WORK *ew );
@@ -427,7 +427,7 @@ static void shl1f_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1f_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

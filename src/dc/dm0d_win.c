@@ -66,10 +66,10 @@ PLAYER_WORK *dm0d_win_set( Uint8 kind, Uint8 type, Uint8 sub_type )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = win_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = win_move ;
+		w->id = kind ;
 		w->type = type ;
 		w->sub_type = sub_type ;
 		w->scale = win_one ;
@@ -90,10 +90,10 @@ PLAYER_WORK *win_parts_set( PLAYER_WORK *mw, DM0D_PARTS *p )
 	w = NULL ;
 	i = 0 ;
 	for( ; ; p ++ ){
-		if( !( w = work_get( mw, W_SYS, LIST_BEHIND ) ) ) break ;
+		if( !( w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ) ) break ;
 		w->disp_flag = 0 ;
-		w->work_func = win_move ;
-		w->sub_no = 1 ;
+		w->jmp_addr = win_move ;
+		w->id = 1 ;
 		w->type = mw->type ;
 		w->sub_type = i ++ ;
 		w->base_mtx = &mw->obj_mtx ;
@@ -116,20 +116,20 @@ PLAYER_WORK *win_cursor_set( void )
 {
 	PLAYER_WORK *mw, *w ;
 
-	if( ( mw = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( mw = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		mw->disp_flag = 0 ;
-		mw->work_func = win_move ;
-		mw->sub_no = 4 ;
+		mw->jmp_addr = win_move ;
+		mw->id = 4 ;
 		mw->type = 0 ;
 		mw->sub_type = 0 ;
 		mw->scale = win_one ;
 		mw->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 		mw->fade = win_fade ;
 	}
-	if( ( w = work_get( mw, W_SYS, LIST_BEHIND ) ) ){
+	if( ( w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = win_move ;
-		w->sub_no = 4 ;
+		w->jmp_addr = win_move ;
+		w->id = 4 ;
 		w->type = 0 ;
 		w->sub_type = 1 ;
 		w->scale = win_one ;
@@ -152,9 +152,9 @@ void win_frame_init( PLAYER_WORK *w )
 	if( !w->type ){
 		w->pos = win_zero ;
 		w->scale = win_one ;
-		sw = work_get( w, W_SYS, LIST_BEHIND ) ;
-		sw->work_func = win_move ;
-		sw->sub_no = w->sub_no ;
+		sw = work_get( w, CHAIN_PIT, LIST_BEHIND ) ;
+		sw->jmp_addr = win_move ;
+		sw->id = w->id ;
 		sw->type = 1 ;
 		sw->sub_type = w->sub_type ;
 		sw->pos = w->pos ;
@@ -256,7 +256,7 @@ void win_init( PLAYER_WORK *w )
 		win_mark_init, win_rec_init
 	} ;
 
-	win_init_jmp[w->sub_no]( w ) ;
+	win_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -270,7 +270,7 @@ void win_frame_main( PLAYER_WORK *w )
 	if( !w->sub_type ){
 		switch( w->routine_1 ){
 		case 0 :
-			if( Sys->timer0 ){
+			if( Sys->cnt_0 ){
 				w->timer0 = 32 ;
 				w->spd.x = 32 / w->timer0 ;
 				w->routine_1 ++ ;
@@ -279,12 +279,12 @@ void win_frame_main( PLAYER_WORK *w )
 		case 1 :
 			if( -- w->timer0 < 0 ){
 				w->routine_1 ++ ;
-				Sys->timer0 = 0 ;
+				Sys->cnt_0 = 0 ;
 			} else w->pos.x -= w->spd.x ;
 			break ;
 		case 2 :
-			if( Sys->timer0 ){
-				if( Sys->timer0 < 0 ){
+			if( Sys->cnt_0 ){
+				if( Sys->cnt_0 < 0 ){
 					w->timer0 = 32 ;
 					w->routine_1 ++ ;
 				}
@@ -293,7 +293,7 @@ void win_frame_main( PLAYER_WORK *w )
 		case 3 :
 			if( -- w->timer0 < 0 ){
 				w->routine_1 = 0 ;
-				Sys->timer0 = 0 ;
+				Sys->cnt_0 = 0 ;
 			} else w->pos.x += w->spd.x ;
 			break ;
 		}
@@ -359,7 +359,7 @@ void win_cursor_main( PLAYER_WORK *w )
 	int n, obj ;
 
 	if( sys = Sys, !w->routine_1 ){
-		if( sys->timer0 ){
+		if( sys->cnt_0 ){
 			w->disp_flag = 0 ;
 			w->routine_1 ++ ;
 			w->timer1 = 0 ;
@@ -396,7 +396,7 @@ hide:
 		w->timer1 += 9 ;
 		if( w->timer1 >= 360 ) w->timer1 = 0 ;
 		w->fade.trnsl = nlCos( DEG_ANG( w->timer1 ) ) * 0.5f + 0.5f ;
-	} else if( !sys->timer0 ) w->routine_1 = 0 ;
+	} else if( !sys->cnt_0 ) w->routine_1 = 0 ;
 }
 
 /****************************************************************/
@@ -433,7 +433,7 @@ void win_rec_main( PLAYER_WORK *w )
 
 	switch( w->routine_1 ){
 	case 0 :
-		if( Sys->timer0 ){
+		if( Sys->cnt_0 ){
 			w->timer0 = 32 ;
 			w->spd.x = 640 / w->timer0 ;
 			w->routine_1 ++ ;
@@ -444,8 +444,8 @@ void win_rec_main( PLAYER_WORK *w )
 		else w->pos.x -= w->spd.x ;
 		break ;
 	case 2 :
-		if( Sys->timer0 ){
-			if( Sys->timer0 < 0 ){
+		if( Sys->cnt_0 ){
+			if( Sys->cnt_0 < 0 ){
 				w->timer0 = 32 ;
 				w->routine_1 ++ ;
 			}
@@ -526,7 +526,7 @@ void win_main( PLAYER_WORK *w )
 		win_mark_main, win_rec_main
 	} ;
 
-	win_main_jmp[w->sub_no]( w ) ;
+	win_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -542,7 +542,7 @@ void win_next( PLAYER_WORK *w )
 /****************************************************************/
 void win_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/

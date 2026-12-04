@@ -134,9 +134,9 @@ void vs_res_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_FRONT, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_FRONT, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = vs_res_main ;
+		ew->jmp_addr = vs_res_main ;
 		ew->obj = 0 ;
 		ew->obj_flag = 0 ;
 		ew->ef_no = 7 ;
@@ -235,7 +235,7 @@ static void vs_res_end( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
 	if( ew->type == 3 ) bonus_screen_set( Sys->vs_flag ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -45,8 +45,8 @@ void *shl06_02_set( PLAYER_WORK *pl_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl06_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl06_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
@@ -88,22 +88,22 @@ static void shl06_02_init( PLAYER_WORK *ew )
 		lw->hit_timer = 0 ;
 		lw->attack_cnt = 2 ;
 		lw->unk_10 = lw->unk_11 = 1 ;
-		if( ( nw = work_get( 0, W_SHL, LIST_END ) ) ){
-			nw->work_func = ew->work_func ;
+		if( ( nw = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+			nw->jmp_addr = ew->jmp_addr ;
 			nw->master_w = ew->master_w ;
 			nw->ef_w = ew ;
 			nw->type = 1 ;
 			nw->sub_type = 2 ;
 		}
-		if( ( nw2 = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			nw2->work_func = ew->work_func ;
+		if( ( nw2 = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			nw2->jmp_addr = ew->jmp_addr ;
 			nlw = SHL06_02_LW( nw2 ) ;
 			nw2->master_w = ew->master_w ;
 			nw2->sub_type = nw2->type = 1 ;
 			nlw->long_flag = nlw->attack_flag = 0xff ;
 			nlw->parent = ew ;
-			if( ( nw3 = work_get( 0, W_SHL, LIST_END ) ) ){
-				nw3->work_func = ew->work_func ;
+			if( ( nw3 = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+				nw3->jmp_addr = ew->jmp_addr ;
 				nw3->master_w = ew->master_w ;
 				nw3->ef_w = nw2 ;
 				nw3->type = 1 ;
@@ -177,8 +177,8 @@ static void shl06_02_head_move( PLAYER_WORK *ew )
 			lw->lower_step = 0 ;
 		}
 	}
-	if( ( nw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		nw->work_func = ew->work_func ;
+	if( ( nw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		nw->jmp_addr = ew->jmp_addr ;
 		nlw = SHL06_02_LW( nw ) ;
 		nw->master_w = ew->master_w ;
 		nw->type = 1 ;
@@ -192,8 +192,8 @@ static void shl06_02_head_move( PLAYER_WORK *ew )
 			lw->attack_cnt = 5 ;
 			nlw->attack_flag = 0xff ;
 		}
-		if( ( nw2 = work_get( 0, W_SHL, LIST_END ) ) ){
-			nw2->work_func = ew->work_func ;
+		if( ( nw2 = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+			nw2->jmp_addr = ew->jmp_addr ;
 			nw2->master_w = ew->master_w ;
 			nw2->ef_w = nw ;
 			nw2->sub_type = nw2->type = 1 ;
@@ -238,7 +238,7 @@ static void shl06_02_piece_move( PLAYER_WORK *ew )
 	ew->disp_flag = 0 ;
 	pw = lw->parent ;
 	plw = SHL06_02_LW( pw ) ;
-	if( pw->routine_0 != 1 || ew->before_w->routine_0 >= 3 ){
+	if( pw->routine_0 != 1 || ew->work_prev->routine_0 >= 3 ){
 		ew->routine_0 = 2 ;
 		return ;
 	}
@@ -250,9 +250,9 @@ static void shl06_02_piece_move( PLAYER_WORK *ew )
 		lw->upper_step = plw->upper_step ;
 		lw->lower_step = plw->lower_step ;
 	}
-	shl06_02_pos_set( ew, ew->before_w ) ;
+	shl06_02_pos_set( ew, ew->work_prev ) ;
 	shl06_02_char_set( ew, lw ) ;
-	if( !ew->before_w->type ){
+	if( !ew->work_prev->type ){
 		box = 104 ;
 		if( Sys->game_timer0 & 1 ) box = 105 ;
 		ew->frame_box = ew->frame_box_tbl + box ;
@@ -374,7 +374,7 @@ static void shl06_02_hit_set( PLAYER_WORK *ew, SHL06_02_LOCAL_W *lw )
 	int cnt ;
 	int i ;
 
-	if( em->work_kind != W_PL ) return ;
+	if( em->chain_no != CHAIN_PL ) return ;
 	if( em->frame_box == 0 ) return ;
 	hi = -500.0f ;
 	lo = 500.0f ;
@@ -467,7 +467,7 @@ static void shl06_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl06_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

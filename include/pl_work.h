@@ -39,14 +39,14 @@ typedef struct PLAYER_WORK {
 	Uint8	be_flag;		/* 000: set while the work is in the fight */
 	Uint8	pl_type;	/* 001: the character's number, the same as its module's */
 	Uint8	pl_no;			/* 002: the player number, 0 or 1 */
-	Uint8	work_kind;	/* 003: the kind of work: 0 a player, 1 to 12 the effect kinds */
+	Uint8	chain_no;	/* 003: the kind of work: 0 a player, 1 to 12 the effect kinds */
 	Uint8	routine_0;		/* 004: the state machine's top level, above routine_1 */
 	Uint8	routine_1;		/* 005 */
 	Uint8	routine_2;		/* 006 */
 	Uint8	routine_3;		/* 007 */
-	struct PLAYER_WORK *before_w;	/* 008: the work before it in its list, or the next free one */
-	struct PLAYER_WORK *behind_w;	/* 00c: the work after it in its list */
-	void	( *work_func )( struct PLAYER_WORK *w );	/* 010: the routine its list runs each frame */
+	struct PLAYER_WORK *work_prev;	/* 008: the work before it in its list, or the next free one */
+	struct PLAYER_WORK *work_next;	/* 00c: the work after it in its list */
+	void	( *jmp_addr )( struct PLAYER_WORK *w );	/* 010: the routine its list runs each frame */
 	struct PLAYER_WORK *ef_w;	/* 014: the effect work this player last made and keeps hold of; an effect's: the effect it rides on */
 	struct PLAYER_WORK *master_w;	/* 018: an effect's: the player who made it; in the select, the team member being chosen */
 	Sint16	timer0;			/* 01c */
@@ -54,7 +54,7 @@ typedef struct PLAYER_WORK {
 	Uint8	type;			/* 020: how the round ended for this player */
 	Uint8	sub_type;	/* 021: beside type: an effect's number in its set, a player's variant of a move or win pose */
 	Uint8	dir;	/* 022: a direction, mostly the stick's left and right for a throw */
-	Uint8	sub_no;
+	Uint8	id;		/* 023: a number of the work's own: an effect's kind or step, a menu piece's message */
 	Sint8	prio;	/* 024: the draw priority */
 	Uint8	pl_color;		/* 025: which of the six colours */
 	Uint16	ef_no;		/* 026: an effect's: its module, 0xXXYY for shlXX_YY */

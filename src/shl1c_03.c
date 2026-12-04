@@ -13,8 +13,8 @@ PLAYER_WORK *shl1c_03_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	PL1C_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1c_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1c_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
@@ -30,8 +30,8 @@ static PLAYER_WORK *shl1c_03_part_set( PLAYER_WORK *hw, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( hw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl1c_03_main ;
+	if( ( ew = work_get( hw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl1c_03_main ;
 		ew->master_w = hw ;
 		ew->type = no ;
 	}
@@ -353,7 +353,7 @@ static void shl1c_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1c_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

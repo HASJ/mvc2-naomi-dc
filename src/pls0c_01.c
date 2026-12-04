@@ -14,9 +14,9 @@ void *pls0c_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0xc01 ;
-		ew->work_func = pls0c_01_main ;
+		ew->jmp_addr = pls0c_01_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -80,7 +80,7 @@ static void pls0c_01_move( PLAYER_WORK *ew, PLS0C_01_LOCAL_W *lw, PLAYER_WORK *p
 /*--------------------------------------------------------------*/
 static void pls0c_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

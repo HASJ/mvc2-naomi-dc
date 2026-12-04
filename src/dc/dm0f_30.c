@@ -38,11 +38,11 @@ void dm0f_30_nop( PLAYER_WORK *w )
 }
 
 /****************************************************************/
-/*			The message: its model picked by sub_no				*/
+/*			The message: its model picked by id				*/
 /****************************************************************/
 void dm0f_30_msg_move( PLAYER_WORK *w )
 {
-	w->obj = obj_dm0f->obj[w->sub_no + 170] ;
+	w->obj = obj_dm0f->obj[w->id + 170] ;
 }
 
 /****************************************************************/
@@ -147,10 +147,10 @@ void dm0f_30_num_set( PLAYER_WORK **wp, int pos, int num, int col, Float y, int 
 	} else s = buf ;
 	x += n * 0.7f ;
 	for( i = n ; i < 4 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		d = *s ++ - '0' ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_nop ;
+		w->jmp_addr = dm0f_30_nop ;
 		w->obj = obj_dm0f->obj[d + 37] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		w->pos.x = x ;
@@ -178,9 +178,9 @@ PLAYER_WORK *dm0f_30_set( void )
 
 	p = dm0f_30_pos[0] ;
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_nop ;
+		w->jmp_addr = dm0f_30_nop ;
 		w->obj = obj_dm0f->obj[dm0f_30_obj[i]] ;
 		w->obj_flag = OBJ_POS ;
 		w->pos.x = *p ++ ;
@@ -208,7 +208,7 @@ void dm0f_30_pts_set( void )
 	int i ;
 
 	for( i = 0 ; i < 12 ; i ++ ){
-		if( dm0f_30_w[3][i] ) work_free( dm0f_30_w[3][i] ) ;
+		if( dm0f_30_w[3][i] ) Push_work( dm0f_30_w[3][i] ) ;
 	}
 	dm0f_30_num_set( dm0f_30_w[3], 4, CS_Secret_Work.d_pts, 0, -5.99f, 1 ) ;
 }
@@ -228,18 +228,18 @@ void dm0f_30_char_set( PLAYER_WORK **wp, int pos, int c )
 	x = dm0f_30_no_x[pos] ;
 	chr = c ;
 	if( c >= 24 ) c -= 3 ;
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[c + 58] ;
 	w->obj_flag = OBJ_POS ;
 	w->pos.x = *p ++ ;
 	w->pos.y = 2.7f ;
 	w->pos.z = -12.88f ;
 	*wp ++ = w ;
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[c + 203] ;
 	w->obj_flag = OBJ_POS ;
 	w->pos.x = *p ;
@@ -251,9 +251,9 @@ void dm0f_30_char_set( PLAYER_WORK **wp, int pos, int c )
 		if( c == chr ) break ;
 	}
 	n = i + 1 ;
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[n / 10 + 37] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 	w->pos.x = x ;
@@ -263,9 +263,9 @@ void dm0f_30_char_set( PLAYER_WORK **wp, int pos, int c )
 	w->fade.r = w->fade.g = 1.0f ;
 	w->fade.b = 0.0f ;
 	*wp ++ = w ;
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[n % 10 + 37] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 	x += 0.8f ;
@@ -285,18 +285,18 @@ void dm0f_30_frame_set( PLAYER_WORK **wp, int pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 0 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[164] ;
 	w->obj_flag = OBJ_POS ;
 	w->pos.x = dm0f_30_frame_x[pos] ;
 	w->pos.y = 0.0f ;
 	w->pos.z = -13.0f ;
 	*wp ++ = w ;
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 0 ;
-	w->work_func = dm0f_30_nop ;
+	w->jmp_addr = dm0f_30_nop ;
 	w->obj = obj_dm0f->obj[165] ;
 	w->type = pos ;
 	w->obj_flag = OBJ_POS ;
@@ -313,9 +313,9 @@ void dm0f_30_shop1_set( int flag, int goods, Sint16 pts )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_nop ;
+		w->jmp_addr = dm0f_30_nop ;
 		w->obj = obj_dm0f->obj[1 - flag + 162] ;
 		w->type = flag ;
 		w->obj_flag = OBJ_POS ;
@@ -325,9 +325,9 @@ void dm0f_30_shop1_set( int flag, int goods, Sint16 pts )
 		dm0f_30_w[0][0] = w ;
 	} else dm0f_30_w[0][0] = NULL ;
 	if( !flag ){
-		if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+		if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 			w->disp_flag = 1 ;
-			w->work_func = dm0f_30_nop ;
+			w->jmp_addr = dm0f_30_nop ;
 			w->obj = obj_dm0f->obj[goods + 37] ;
 			w->type = flag ;
 			w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
@@ -355,9 +355,9 @@ void dm0f_30_shop2_set( int no, int goods, Sint16 *pts )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_nop ;
+		w->jmp_addr = dm0f_30_nop ;
 		w->obj = obj_dm0f->obj[161] ;
 		w->type = no ;
 		w->obj_flag = OBJ_POS ;
@@ -384,10 +384,10 @@ PLAYER_WORK *dm0f_30_subwin_set( void )
 
 	p = dm0f_30_subwin_pos[0] ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return NULL ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return NULL ;
 		w->disp_flag = 0 ;
 		w->obj = obj_dm0f->obj[i + 114] ;
-		w->work_func = dm0f_30_nop ;
+		w->jmp_addr = dm0f_30_nop ;
 		w->obj_flag = OBJ_POS ;
 		w->pos.x = *p ++ ;
 		w->pos.y = *p ++ ;
@@ -396,7 +396,7 @@ PLAYER_WORK *dm0f_30_subwin_set( void )
 			w->obj_flag |= OBJ_SCALE ;
 			w->scale.x = 0.0f ;
 			w->scale.y = 1.0f ;
-			w->work_func = dm0f_30_subwin ;
+			w->jmp_addr = dm0f_30_subwin ;
 		}
 		dm0f_30_w[3][i + 12] = w ;
 	}
@@ -412,16 +412,16 @@ PLAYER_WORK *dm0f_30_cursor_set( void )
 {
 	PLAYER_WORK *w, *w2 ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_cursor ;
+		w->jmp_addr = dm0f_30_cursor ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 		w->fade.trnsl = 0.0f ;
 		w->timer0 = 30 ;
-		if( ( w2 = work_get( 0, W_SYS, LIST_END ) ) ){
+		if( ( w2 = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 			w2->disp_flag = 1 ;
 			w2->obj = obj_dm0f->obj[179] ;
-			w2->work_func = dm0f_30_cursor ;
+			w2->jmp_addr = dm0f_30_cursor ;
 			w2->obj_flag = OBJ_POS | OBJ_TRNSL ;
 			w2->fade.trnsl = 0.0f ;
 			w2->timer0 = 20 ;
@@ -438,9 +438,9 @@ PLAYER_WORK *dm0f_30_msg_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_30_msg_move ;
+		w->jmp_addr = dm0f_30_msg_move ;
 		w->obj_flag = 0 ;
 	}
 	return w ;

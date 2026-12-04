@@ -13,8 +13,8 @@ void *pls2f_03_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls2f_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2f_03_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2f03 ;
 	}
@@ -93,7 +93,7 @@ static void pls2f_03_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls2f_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

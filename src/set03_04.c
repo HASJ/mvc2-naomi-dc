@@ -48,9 +48,9 @@ static void set03_04_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set03_04_main ;
+		ew->jmp_addr = set03_04_main ;
 		ew->obj = obj_stg->obj[22 + no] ;
 		ew->pos = set03_04_pos_tbl[no] ;
 		ew->rot[1] = DEG_ANG( set03_04_rot_tbl[no].y ) ;

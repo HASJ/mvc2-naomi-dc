@@ -88,12 +88,12 @@ static void rank_disp_set( void )
 	int no ;
 	Sint8 page ;
 
-	Sys->routine_1 ++ ;
-	Sys->routine_2 = 20 ;
-	Sys->timer0 = 540 ;
-	Sys->timer1 = 7 ;
-	Sys->timer2 = 0 ;
-	Sys->timer3 = 0 ;
+	Sys->r_no_4 ++ ;
+	Sys->r_no_5 = 20 ;
+	Sys->cnt_0 = 540 ;
+	Sys->cnt_1 = 7 ;
+	Sys->cnt_2 = 0 ;
+	Sys->cnt_3 = 0 ;
 	work_init() ;
 	light_init() ;
 	light_dir_set( &light_dir ) ;
@@ -119,7 +119,7 @@ static void rank_disp_set( void )
 	rank_frame_set( 0 ) ;
 	rank_frame_set( 1 ) ;
 	rank_frame_set( 2 ) ;
-	if( Sys->play_mode == 96 && Sys->event_flag ){
+	if( Sys->game_status == 96 && Sys->event_flag ){
 		page = vs_sys_work.winner_id + 1 ;
 		rank_page_set( page + 5, page + 10 ) ;
 	}
@@ -203,7 +203,7 @@ static void rank_disp_set( void )
 
 /****************************************************************/
 /*			The ranking after a game, each frame by				*/
-/*			Sys->routine_1										*/
+/*			Sys->r_no_4										*/
 /****************************************************************/
 void RankingMain( void )
 {
@@ -212,13 +212,13 @@ void RankingMain( void )
 	} ;
 
 	if( Sys->join_side ){
-		if( !Sys->heart_step ) work_list_move( W_SET ) ;
+		if( !Sys->heart_step ) Work_move( CHAIN_SET ) ;
 		Sound_Heart() ;
 	}
 	else {
-		ranking_jmp[Sys->routine_1]() ;
-		work_list_move( W_SET ) ;
-		work_list_move( W_SYS ) ;
+		ranking_jmp[Sys->r_no_4]() ;
+		Work_move( CHAIN_SET ) ;
+		Work_move( CHAIN_PIT ) ;
 	}
 	SysTransSet( disp_front_stage2 ) ;
 }
@@ -243,7 +243,7 @@ static void ranking_init( void )
 	se_vol_up( 1, 1 ) ;
 	scene_song_req( 8, 27 ) ;
 #endif
-	na_req( ( Uint8 )Sys->vblank_cnt % 3 + 70 ) ;
+	na_req( ( Uint8 )Sys->system_timer % 3 + 70 ) ;
 }
 
 /*==============================================================*/
@@ -258,23 +258,23 @@ static void ranking_move( void )
 	Sys->entry_stop = Sys->play_side ? 0 : 1 ;
 	sw = Sys->play_side ;
 	if( !sw ) sw = Sys->entry_side ;
-	if( ( sw & 1 && sw_work[0].now & SKIP_SW && Sys->timer3 )
-	 || ( sw & 2 && sw_work[1].now & SKIP_SW && Sys->timer3 ) || !--Sys->timer0 ) Sys->routine_1 ++ ;
-	if( Sys->timer0 == 360 ) Sys->timer3 = 1 ;
-	if( Sys->timer0 == 330 ) Sys->timer3 = 2 ;
-	if( Sys->timer0 == 120 ) fade_out_set( 0, 20 ) ;
-	if( Sys->timer3 == 2 ){
+	if( ( sw & 1 && sw_work[0].now & SKIP_SW && Sys->cnt_3 )
+	 || ( sw & 2 && sw_work[1].now & SKIP_SW && Sys->cnt_3 ) || !--Sys->cnt_0 ) Sys->r_no_4 ++ ;
+	if( Sys->cnt_0 == 360 ) Sys->cnt_3 = 1 ;
+	if( Sys->cnt_0 == 330 ) Sys->cnt_3 = 2 ;
+	if( Sys->cnt_0 == 120 ) fade_out_set( 0, 20 ) ;
+	if( Sys->cnt_3 == 2 ){
 		if( Sys->vs_flag ) rank = pl_work[Sys->rank_side].win_rank ;
 		else rank = pl_work[Sys->rank_side].score_rank ;
 		if( rank == RANK_NONE ) rank = 0 ;
-		Sys->timer2 ++ ;
-		if( Sys->timer2 >= 8 ){
-			Sys->timer2 = 0 ;
-			Sys->timer1 ++ ;
-			if( Sys->timer1 >= 8 ) Sys->timer1 = 0 ;
-			Sys->routine_2 -- ;
-			if( Sys->routine_2 == rank / 5 * 5 - 2 ){
-				Sys->timer3 = 3 ;
+		Sys->cnt_2 ++ ;
+		if( Sys->cnt_2 >= 8 ){
+			Sys->cnt_2 = 0 ;
+			Sys->cnt_1 ++ ;
+			if( Sys->cnt_1 >= 8 ) Sys->cnt_1 = 0 ;
+			Sys->r_no_5 -- ;
+			if( Sys->r_no_5 == rank / 5 * 5 - 2 ){
+				Sys->cnt_3 = 3 ;
 				no = 41 ;
 				if( vs_sys_work.winner_id >= 0 ){
 					no = 46 ;
@@ -284,7 +284,7 @@ static void ranking_move( void )
 			}
 			tex_req_flag = 1 ;
 			tex_req_no = 11 ;
-			rank_tex_set( Sys->routine_2, 7 - Sys->timer1 ) ;
+			rank_tex_set( Sys->r_no_5, 7 - Sys->cnt_1 ) ;
 		}
 	}
 	scr_move() ;
@@ -295,12 +295,12 @@ static void ranking_move( void )
 /*--------------------------------------------------------------*/
 static void ranking_end( void )
 {
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	if( Sys->play_side == 0 ) Sys->scene_no = 3 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	if( Sys->play_side == 0 ) Sys->r_no_2 = 3 ;
 	sound_all_off() ;
 	se_all_off() ;
 	stream_stop() ;
@@ -308,7 +308,7 @@ static void ranking_end( void )
 
 /****************************************************************/
 /*			The attract mode's ranking, each frame by			*/
-/*			Sys->routine_1										*/
+/*			Sys->r_no_4										*/
 /****************************************************************/
 void RankDemoMain( void )
 {
@@ -316,9 +316,9 @@ void RankDemoMain( void )
 		rank_demo_init, rank_demo_move, rank_demo_end,
 	} ;
 
-	rank_demo_jmp[Sys->routine_1]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_SYS ) ;
+	rank_demo_jmp[Sys->r_no_4]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_PIT ) ;
 	SysTransSet( disp_front_stage2 ) ;
 }
 
@@ -330,7 +330,7 @@ static void rank_demo_init( void )
 {
 	RANK_DATA *rd ;
 
-	Sys->routine_0 = 4 ;
+	Sys->r_no_3 = 4 ;
 	Sys->rank_side = 0 ;
 #ifdef TARGET_DC
 	Sys->rank_disp = ( Sys->demo_no + 3 ) % 3 ;
@@ -383,21 +383,21 @@ static void rank_demo_init( void )
 /*--------------------------------------------------------------*/
 static void rank_demo_move( void )
 {
-	if( !--Sys->timer0 ) Sys->routine_1 ++ ;
-	if( Sys->timer0 == 360 ) Sys->timer3 = 1 ;
-	if( Sys->timer0 == 330 ) Sys->timer3 = 2 ;
-	if( Sys->timer0 == 60 ) fade_out_set( 0, 20 ) ;
-	if( Sys->timer3 == 2 ){
-		Sys->timer2 ++ ;
-		if( Sys->timer2 >= 8 ){
-			Sys->timer2 = 0 ;
-			Sys->timer1 ++ ;
-			if( Sys->timer1 >= 8 ) Sys->timer1 = 0 ;
-			Sys->routine_2 -- ;
-			if( Sys->routine_2 == -2 ) Sys->timer3 = 3 ;
+	if( !--Sys->cnt_0 ) Sys->r_no_4 ++ ;
+	if( Sys->cnt_0 == 360 ) Sys->cnt_3 = 1 ;
+	if( Sys->cnt_0 == 330 ) Sys->cnt_3 = 2 ;
+	if( Sys->cnt_0 == 60 ) fade_out_set( 0, 20 ) ;
+	if( Sys->cnt_3 == 2 ){
+		Sys->cnt_2 ++ ;
+		if( Sys->cnt_2 >= 8 ){
+			Sys->cnt_2 = 0 ;
+			Sys->cnt_1 ++ ;
+			if( Sys->cnt_1 >= 8 ) Sys->cnt_1 = 0 ;
+			Sys->r_no_5 -- ;
+			if( Sys->r_no_5 == -2 ) Sys->cnt_3 = 3 ;
 			tex_req_flag = 1 ;
 			tex_req_no = 11 ;
-			rank_tex_set( Sys->routine_2, 7 - Sys->timer1 ) ;
+			rank_tex_set( Sys->r_no_5, 7 - Sys->cnt_1 ) ;
 		}
 	}
 	scr_move() ;
@@ -408,13 +408,13 @@ static void rank_demo_move( void )
 /*--------------------------------------------------------------*/
 static void rank_demo_end( void )
 {
-	Sys->task_step = 1 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_1 = 1 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->demo_no ++ ;
 	work_init() ;
 	sound_all_off() ;

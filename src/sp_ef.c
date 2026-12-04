@@ -48,9 +48,9 @@ static void sp_flash_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sp_flash_main ;
+		ew->jmp_addr = sp_flash_main ;
 		ew->obj = obj_efky->obj[169] ;
 		ew->pos = *pos ;
 		ew->pos.y += 10.0f ;
@@ -71,9 +71,9 @@ static void sp_ring_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sp_ring_main ;
+		ew->jmp_addr = sp_ring_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE | OBJ_FADE ;
 		ew->timer0 = 0 ;
@@ -95,9 +95,9 @@ static void sp_burst0_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sp_burst0_main ;
+		ew->jmp_addr = sp_burst0_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
 		ew->timer0 = 0 ;
@@ -113,9 +113,9 @@ static void sp_burst1_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sp_burst1_main ;
+		ew->jmp_addr = sp_burst1_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
 		ew->timer0 = 0 ;
@@ -131,9 +131,9 @@ static int sp_burst2_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sp_burst2_main ;
+		ew->jmp_addr = sp_burst2_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
 		ew->timer0 = 0 ;
@@ -148,7 +148,7 @@ static int sp_burst2_set( VEC3 *pos, int dir )
 static void sp_flash_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 20 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 < 8 ) ew->pos.y -= 6.0f ;
@@ -166,7 +166,7 @@ static void sp_ring_main( PLAYER_WORK *ew )
 		return ;
 	}
 	if( ew->timer1 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[170] ;
@@ -188,7 +188,7 @@ static void sp_burst0_main( PLAYER_WORK *ew )
 		return ;
 	}
 	if( ew->timer1 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[sp_obj_tbl0[ew->timer1]] ;
@@ -204,7 +204,7 @@ static void sp_burst1_main( PLAYER_WORK *ew )
 		return ;
 	}
 	if( ew->timer1 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[sp_obj_tbl1[ew->timer1]] ;
@@ -220,7 +220,7 @@ static void sp_burst2_main( PLAYER_WORK *ew )
 		return ;
 	}
 	if( ew->timer1 > 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[sp_obj_tbl2[ew->timer1]] ;

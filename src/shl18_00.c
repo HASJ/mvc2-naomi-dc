@@ -23,12 +23,12 @@ static PLAYER_WORK *shl18_00_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl18_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl18_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = pos ;
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 	}
 	return ew ;
 }
@@ -137,7 +137,7 @@ static void shl18_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl18_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

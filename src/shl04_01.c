@@ -12,8 +12,8 @@ PLAYER_WORK *shl04_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl04_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl04_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x401 ;
@@ -218,7 +218,7 @@ static void shl04_01_magic_fly( PLAYER_WORK *ew )
 		ew->timer1 = 21 ;
 		if( ew->hit_flag ){
 			em_w = ew->em_w ;
-			if( !em_w->work_kind && !( ew->hit_flag & 0x7f ) ){
+			if( !em_w->chain_no && !( ew->hit_flag & 0x7f ) ){
 				pl_w->hit_flag = HR_HIT ;
 				pl_w->ef_w = ew->em_w ;
 			}
@@ -238,7 +238,7 @@ static void shl04_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl04_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

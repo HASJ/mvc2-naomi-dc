@@ -54,18 +54,18 @@ void *shl17_00_set( PLAYER_WORK *pl_w )
 
 	for( i = 0 ; i < shl17_00_num[pl_w->atck_level] ; i ++ ){
 		if( !i ){
-			if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
+			if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
 				ew->ef_w = 0 ;
 				old = 0 ;
 			} else return ;
 		} else {
-			if( !( ew = work_get( ew, W_SHL, LIST_BEHIND ) ) ) return ;
+			if( !( ew = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ) return ;
 		}
 		lw = SHL17_00_LW( ew ) ;
-		ew->work_func = shl17_00_main ;
+		ew->jmp_addr = shl17_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1700 ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->ef_w = old ;
 		lw->char_no = ew->master_w->char_no.w ;
@@ -97,7 +97,7 @@ static void shl17_00_hit_set( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 	Uint8 no ;
 
-	if( !( ew->sub_no % 2 ) ){
+	if( !( ew->id % 2 ) ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 	} else {
@@ -105,10 +105,10 @@ static void shl17_00_hit_set( PLAYER_WORK *ew )
 		ew->dm_flag = 0 ;
 	}
 	if( pl_w->atck_level ){
-		if( ew->sub_no / 2 % 2 == 1 ) no = 68 ;
+		if( ew->id / 2 % 2 == 1 ) no = 68 ;
 		else no = 69 ;
 	} else {
-		if( ew->sub_no / 2 % 2 == 1 ) no = 48 ;
+		if( ew->id / 2 % 2 == 1 ) no = 48 ;
 		else no = 56 ;
 	}
 	ew->atck_no = no ;
@@ -128,26 +128,26 @@ static void shl17_00_hit_next( PLAYER_WORK *ew )
 		lw->part_hit_flag = 1 ;
 		PL17_LW( pl_w )->beam_hit[0] = 8 ;
 	}
-	if( !ew->sub_no && PL17_LW( pl_w )->beam_hit[0] ) PL17_LW( pl_w )->beam_hit[0] -- ;
+	if( !ew->id && PL17_LW( pl_w )->beam_hit[0] ) PL17_LW( pl_w )->beam_hit[0] -- ;
 	if( PL17_LW( pl_w )->beam_hit[0] ){
 		Uint8 no ;
 
 		ew->dm_flag = ew->atck_flag = 0 ;
-		if( pl_w->atck_level ) no = ( ew->sub_no / 2 % 2 == 1 ) ? 68 : 69 ;
-		else no = ( ew->sub_no / 2 % 2 == 1 ) ? 48 : 56 ;
+		if( pl_w->atck_level ) no = ( ew->id / 2 % 2 == 1 ) ? 68 : 69 ;
+		else no = ( ew->id / 2 % 2 == 1 ) ? 48 : 56 ;
 		ew->atck_no = no ;
 		HIT_RESET( ew ) ;
 	} else {
 		Uint8 no ;
 
-		if( !( ew->sub_no % 2 ) ){
+		if( !( ew->id % 2 ) ){
 			ew->atck_flag = HIT_ON | HIT_SHOT ;
 			ew->dm_flag = HIT_ON | HIT_SHOT ;
 		} else {
 			ew->dm_flag = ew->atck_flag = 0 ;
 		}
-		if( pl_w->atck_level ) no = ( ew->sub_no / 2 % 2 == 1 ) ? 68 : 69 ;
-		else no = ( ew->sub_no / 2 % 2 == 1 ) ? 48 : 56 ;
+		if( pl_w->atck_level ) no = ( ew->id / 2 % 2 == 1 ) ? 68 : 69 ;
+		else no = ( ew->id / 2 % 2 == 1 ) ? 48 : 56 ;
 		ew->atck_no = no ;
 		HIT_RESET( ew ) ;
 	}
@@ -182,28 +182,28 @@ static void shl17_00_init( PLAYER_WORK *ew )
 		ew->pos.y += 136.0f ;
 	}
 	ew->spd.z = ew->pos.x ;
-	ew->pos.x += ew->disp_dir ? ew->sub_no * 40 : -( ew->sub_no * 40 ) ;
+	ew->pos.x += ew->disp_dir ? ew->id * 40 : -( ew->id * 40 ) ;
 	ew->acc.z = ew->pos.y ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ew->prio = 0 ;
-		ew->sub_prio = ew->sub_no ;
+		ew->sub_prio = ew->id ;
 	} else {
 		ew->prio = 11 ;
-		ew->sub_prio = ew->sub_no ;
+		ew->sub_prio = ew->id ;
 		pl_voice_req( ew, 32 ) ;
 	}
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	ew->timer0 = ew->master_w->timer1 ;
 	ew->dm_flag = ew->atck_flag = 0 ;
-	if( ew->sub_no / 2 % 2 == 1 ) no = 48 ;
+	if( ew->id / 2 % 2 == 1 ) no = 48 ;
 	else no = 56 ;
 	ew->atck_no = no ;
 	HIT_RESET( ew ) ;
 	lw->unk_2 = 8 ;
 	PL17_LW( pl_w )->beam_hit[0] = 0 ;
-	if( ew->sub_no == 14 ) pl_char_set( ew, Char_Effect, 2 ) ;
-	else if( !ew->sub_no ) pl_char_set( ew, Char_Effect, 1 ) ;
+	if( ew->id == 14 ) pl_char_set( ew, Char_Effect, 2 ) ;
+	else if( !ew->id ) pl_char_set( ew, Char_Effect, 1 ) ;
 	else pl_char_set( ew, Char_Effect, 0 ) ;
 	lw->hit_wait_timer = 2 ;
 }
@@ -231,7 +231,7 @@ static void shl17_00_move( PLAYER_WORK *ew )
 		ew->pos.y += 136.0f ;
 	}
 	ew->spd.z = ew->pos.x ;
-	ew->pos.x += ew->disp_dir ? ew->sub_no * 40 : -( ew->sub_no * 40 ) ;
+	ew->pos.x += ew->disp_dir ? ew->id * 40 : -( ew->id * 40 ) ;
 	ew->acc.z = ew->pos.y ;
 	if( ew->pl_type != ew->master_w->pl_type ){
 		shl17_00_free( ew ) ;
@@ -241,7 +241,7 @@ static void shl17_00_move( PLAYER_WORK *ew )
 		ew->routine_0 = 2 ;
 		ew->disp_flag = 0 ;
 	}
-	if( !( ew->sub_no % 2 ) && !shl17_00_out_ck( ew ) && !ew->hit_flag ) hit_work_set( ew ) ;
+	if( !( ew->id % 2 ) && !shl17_00_out_ck( ew ) && !ew->hit_flag ) hit_work_set( ew ) ;
 	if( !shl17_00_out_ck( ew ) ) ew->disp_flag = 1 ;
 	else ew->disp_flag = 0 ;
 	shl17_00_curve( ew ) ;
@@ -342,7 +342,7 @@ static void shl17_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl17_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

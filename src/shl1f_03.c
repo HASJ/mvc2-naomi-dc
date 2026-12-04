@@ -11,8 +11,8 @@ PLAYER_WORK *shl1f_03_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1f_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1f_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = 0 ;
@@ -26,8 +26,8 @@ PLAYER_WORK *shl1f_03_set2( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1f_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1f_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = no ;
@@ -163,7 +163,7 @@ static void shl1f_03_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	if( pl_w->team_no && ew->routine_0 < 2 ){
 		shl1f_03_se( ew, pl_w ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl1f_03_move_jmp[ew->routine_1]( ew, pl_w ) ;
@@ -298,7 +298,7 @@ static void shl1f_03_scrap_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( vs_sys_work.slow_bit & ( 1 << vs_sys_work.slow_step ) ) return ;
 	if( pl_w->team_no && ew->routine_0 < 2 ){
 		shl1f_03_se( ew, pl_w ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->prio = pl_w->prio ;
@@ -326,7 +326,7 @@ static void shl1f_03_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl1f_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

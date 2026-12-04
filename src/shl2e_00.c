@@ -17,8 +17,8 @@ void *shl2e_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2e_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2e_00_main ;
 		ew->ef_no = 0x2e00 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -35,15 +35,15 @@ static void *shl2e_00_part_set( PLAYER_WORK *hw, Uint8 a, Uint8 b, Uint8 c )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl2e_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl2e_00_main ;
 		ew->ef_no = 0x2e00 ;
 		ew->master_w = hw->master_w ;
 		ew->ef_w = hw ;
 		ew->pl_type = hw->pl_type ;
 		ew->type = a ;
 		ew->sub_type = b ;
-		ew->sub_no = c ;
+		ew->id = c ;
 	}
 	return ew ;
 }
@@ -193,7 +193,7 @@ static void shl2e_00_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->sub_prio = -2 ;
 	ew->atck_no = pl2e_at_crouch_hp_2 ;
 	HIT_RESET( ew ) ;
-	if( !ew->sub_no ) ew->atck_flag = HIT_ON | HIT_SHOT ;
+	if( !ew->id ) ew->atck_flag = HIT_ON | HIT_SHOT ;
 	else ew->atck_flag = HIT_ON | HIT_TOUCH ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->size_front = ew->size_back = 26 ;
@@ -283,7 +283,7 @@ static void shl2e_00_part_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl2e_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

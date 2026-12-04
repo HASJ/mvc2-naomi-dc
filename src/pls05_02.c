@@ -9,8 +9,8 @@ PLAYER_WORK *pls05_02_set( PLAYER_WORK *pl_w, Uint8 flicker, Sint16 time )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls05_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls05_02_main ;
 		ew->master_w = pl_w ;
 		ew->sub_type = flicker ;
 		ew->timer0 = time ;
@@ -62,7 +62,7 @@ static void pls05_02_move( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( pl_w->work_kind == W_PL ){
+	if( pl_w->chain_no == CHAIN_PL ){
 		if( pl_w->hit_box_no ){
 			pls05_02_end( ew ) ;
 			return ;
@@ -91,7 +91,7 @@ static void pls05_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls05_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

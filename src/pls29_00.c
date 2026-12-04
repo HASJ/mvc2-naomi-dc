@@ -10,8 +10,8 @@ PLAYER_WORK *pls29_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls29_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls29_00_main ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -41,7 +41,7 @@ static void pls29_00_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( ew->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	} else pls29_00_jmp[ew->type]( ew, pl_w ) ;
 }
 
@@ -72,7 +72,7 @@ static void pls29_00_a( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 		pl_char_move( ew ) ;
-	} else work_free( ew ) ;
+	} else Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -104,7 +104,7 @@ static void pls29_00_b( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->prio = pl_w->prio ;
 			ew->disp_flag = 1 ;
 		} else ew->disp_flag = 0 ;
-	} else work_free( ew ) ;
+	} else Push_work( ew ) ;
 }
 
 /* type 2: follows the frames of his special move's animation (Char_Special); those that ask for it start a type 3 work */
@@ -144,8 +144,8 @@ static void pls29_00_c( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 						pl_char_set2( ew, Char_Effect, 3, cg ) ;
 						if( ew->cg_prm ){
 							ew->cg_prm = 0 ;
-							if( ( ef_w = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-								ef_w->work_func = pls29_00_main ;
+							if( ( ef_w = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+								ef_w->jmp_addr = pls29_00_main ;
 								ef_w->type = 3 ;
 								ef_w->sub_type = 0 ;
 								ef_w->master_w = pl_w ;
@@ -161,11 +161,11 @@ static void pls29_00_c( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 				ew->routine_1 ++ ;
 			} else return ;
 		} else {
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 	}
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -198,7 +198,7 @@ static void pls29_00_d( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.y = pl_w->pos.y ;
 		if( pl_char_move( ew ) >= 0 ) return ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -228,7 +228,7 @@ static void pls29_00_e( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	else ew->pos.x = pl_w->pos.x + DOT_X( 14.0f ) ;
 	ew->pos.y = pl_w->pos.y + DOT_Y( 132.0f ) ;
 	ew->prio = pl_w->prio ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

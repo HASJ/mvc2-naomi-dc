@@ -21,8 +21,8 @@ void *pls2f_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls2f_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2f_02_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2f02 ;
 		ew->type = 0 ;
@@ -35,8 +35,8 @@ static PLAYER_WORK *pls2f_02_mark_set( PLAYER_WORK *ef_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( ef_w, W_PLS_ST, LIST_BEHIND ) ) ){
-		ew->work_func = pls2f_02_main ;
+	if( ( ew = work_get( ef_w, CHAIN_PLS_ST, LIST_BEHIND ) ) ){
+		ew->jmp_addr = pls2f_02_main ;
 		ew->master_w = ef_w ;
 		ew->ef_no = 0x2f02 ;
 		ew->type = 1 ;
@@ -170,7 +170,7 @@ static void pls2f_02_next( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls2f_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

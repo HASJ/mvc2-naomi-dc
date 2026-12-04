@@ -17,8 +17,8 @@ void *shl2e_06_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2e_06_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2e_06_main ;
 		ew->ef_no = 0x2e06 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -35,8 +35,8 @@ static void *shl2e_06_part_set( PLAYER_WORK *hw, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl2e_06_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl2e_06_main ;
 		ew->ef_no = 0x2e06 ;
 		ew->master_w = hw->master_w ;
 		ew->pl_type = hw->pl_type ;
@@ -270,7 +270,7 @@ static void shl2e_06_part_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl2e_06_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

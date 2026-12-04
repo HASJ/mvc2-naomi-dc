@@ -40,8 +40,8 @@
 #define	pl13_at_mille				0x40	/* Mille Fantomes (hyper): the three-hit shots from kind 22 (kind 23, ef_mille_shot_init) */
 #define	pl13_at_paretonnre			0x41	/* Pare-tonn're (hyper): start and its charge's hits (paretonnre_init, ef_paretonnre_atck_init); magie_init too */
 #define	pl13_at_paretonnre_last		0x42	/* Pare-tonn're's last hit, with a quake (ef_paretonnre_atck_hit) */
-#define	pl13_at_paretonnre_blast_2	0x43	/* Pare-tonn're: the blast on the opponent, second part (ef_paretonnre_blast_init, sub_no set) */
-#define	pl13_at_paretonnre_blast	0x44	/* Pare-tonn're: the blast on the opponent (ef_paretonnre_blast_init, sub_no 0) */
+#define	pl13_at_paretonnre_blast_2	0x43	/* Pare-tonn're: the blast on the opponent, second part (ef_paretonnre_blast_init, id set) */
+#define	pl13_at_paretonnre_blast	0x44	/* Pare-tonn're: the blast on the opponent (ef_paretonnre_blast_init, id 0) */
 #define	pl13_at_mille_2				0x45	/* Mille Fantomes shot's middle hit (ef_mille_shot_fly, routine_3 6) */
 #define	pl13_at_flammeile_team				0x47	/* Flammeile as her part of a team hyper: its nine hits (sp_flammeile_team) */
 #define	pl13_at_schwarz_vc			0x48	/* Schwarzaile as a variable counter (schwarz_init, team_type 3) */

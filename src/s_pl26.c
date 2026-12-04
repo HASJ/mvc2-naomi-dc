@@ -382,7 +382,7 @@ void pl26_main( PLAYER_WORK *pl_w )
 	PL26_LOCAL_W *lw = ( PL26_LOCAL_W * )pl_w->tlocal ;
 
 	if( pl_w->atck_no == pl26_at_head && pl_w->hit_stop && pl_w->hit_flag && pl_w->routine_1 == PL_NORM
-	 && !pl_w->em_w->work_kind ){
+	 && !pl_w->em_w->chain_no ){
 		PLAYER_WORK *em = pl_w->em_w ;
 
 		if( em->act_st == N_GUARD || em->routine_1 == PL_DAMAGE ){

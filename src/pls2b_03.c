@@ -14,28 +14,28 @@ int pls2b_03_set( PLAYER_WORK *pl_w, int no )
 	int i ;
 
 	if( work_rest_cnt <= 13 ) return 0 ;
-	ew = work_get( 0, W_PLS, LIST_END ) ;
+	ew = work_get( 0, CHAIN_PLS, LIST_END ) ;
 	ew->ef_no = 0x2b03 ;
 	ew->sub_type = no ;
 	ew->master_w = pl_w ;
-	ew->work_func = pls2b_03_main ;
+	ew->jmp_addr = pls2b_03_main ;
 	for( i = 0 ; i < 6 ; i ++ ){
-		cw = work_get( 0, W_PLS, LIST_END ) ;
+		cw = work_get( 0, CHAIN_PLS, LIST_END ) ;
 		cw->ef_no = 0x2b03 ;
-		cw->sub_no = i ;
+		cw->id = i ;
 		cw->type = 0 ;
 		cw->sub_type = no ;
 		cw->ef_w = ew ;
-		cw->work_func = pls2b_03_trail ;
+		cw->jmp_addr = pls2b_03_trail ;
 	}
 	for( i = 0 ; i < 6 ; i ++ ){
-		cw = work_get( 0, W_PLS, LIST_END ) ;
+		cw = work_get( 0, CHAIN_PLS, LIST_END ) ;
 		cw->ef_no = 0x2b03 ;
-		cw->sub_no = i ;
+		cw->id = i ;
 		cw->type = 1 ;
 		cw->sub_type = no ;
 		cw->ef_w = ew ;
-		cw->work_func = pls2b_03_trail ;
+		cw->jmp_addr = pls2b_03_trail ;
 	}
 	return 1 ;
 }
@@ -76,7 +76,7 @@ static void pls2b_03_init( PLAYER_WORK *ew )
 		cw->col_cnt = pl_w->col_cnt ;
 		cw->scale = pl_w->scale ;
 		cw->prio = pl_w->prio ;
-		cw = cw->behind_w ;
+		cw = cw->work_next ;
 	}
 	ew->routine_0 ++ ;
 	ew->disp_dir = ew->sub_type ;
@@ -97,14 +97,14 @@ static void pls2b_03_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls2b_03_free( PLAYER_WORK *ew )
 {
-	PLAYER_WORK *cw = ew->behind_w ;
+	PLAYER_WORK *cw = ew->work_next ;
 	int i ;
 
 	for( i = 0 ; i < 12 ; i ++ ){
-		work_free( cw ) ;
-		cw = cw->behind_w ;
+		Push_work( cw ) ;
+		cw = cw->work_next ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -116,8 +116,8 @@ static void pls2b_03_trail( PLAYER_WORK *ew )
 	PLAYER_WORK *bw ;
 	Float x, y ;
 
-	if( !ew->sub_no ) bw = ew->ef_w ;
-	else bw = ew->before_w ;
+	if( !ew->id ) bw = ew->ef_w ;
+	else bw = ew->work_prev ;
 	ew->disp_dir = ew->sub_type ;
 	ew->disp_flag = bw->disp_flag ;
 	ew->spr_no = bw->spr_no ;

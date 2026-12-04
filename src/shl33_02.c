@@ -31,8 +31,8 @@ void *shl33_02_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl33_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl33_02_main ;
 		ew->ef_no = 0x3302 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -49,8 +49,8 @@ static void *shl33_02_part_set( PLAYER_WORK *hw, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( hw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl33_02_main ;
+	if( ( ew = work_get( hw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl33_02_main ;
 		ew->ef_no = 0x3302 ;
 		ew->ef_w = hw ;
 		ew->pl_type = hw->pl_type ;
@@ -256,7 +256,7 @@ static void shl33_02_trail_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl33_02_trail_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	SHL33_02_TRAIL *trail = SHL33_02_TRAIL_W( ew ) ;
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	PLAYER_WORK *hw = ew->ef_w ;
 
 	ew->prio = pl_w->prio ;
@@ -285,7 +285,7 @@ static void shl33_02_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl33_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

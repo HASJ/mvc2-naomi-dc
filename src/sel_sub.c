@@ -168,30 +168,30 @@ void face2_tex_set( int pl )
 void name_pic_set( int side, int no )
 {
 	const FILE_DATA *tbl ;
-	Sint16 *src ;
+	Uint16 *src ;
 	Uint16 *dst ;
 	int n = no ;
 
 	if( no >= 27 ) n -= 3 ;
 	tbl = NAME_PIC_TBL ;
-	src = ( Sint16 * )( tbl[n].adrs - tbl[0].adrs + NAME_PIC_ADRS ) ;
+	src = ( Uint16 * )( tbl[n].adrs - tbl[0].adrs + NAME_PIC_ADRS ) ;
 	dst = ( Uint16 * )( side * 0x20000 + NAME_TEX ) ;
-	lz_unpack16( src, dst ) ;
+	Meltw( src, dst ) ;
 }
 #else
 /* The disc's name pictures are one file, with a table of their places at its head. */
 void name_pic_set( int side, int no )
 {
 	Sint32 *tbl ;
-	Sint16 *src ;
+	Uint16 *src ;
 	Uint16 *dst ;
 	int n = no ;
 
 	if( no >= 27 ) n -= 3 ;
 	tbl = NAME_PIC_FILE ;
-	src = ( Sint16 * )( tbl[n] + ( Uint8 * )tbl ) ;
+	src = ( Uint16 * )( tbl[n] + ( Uint8 * )tbl ) ;
 	dst = ( Uint16 * )( side * 0x20000 + NAME_TEX ) ;
-	lz_unpack16( src, dst ) ;
+	Meltw( src, dst ) ;
 }
 #endif
 
@@ -381,9 +381,9 @@ void face_tex_send_2p( void )
 /****************************************************************/
 void pl_pic_send( PLAYER_WORK *pl_w )
 {
-	Sint16 *src = ( Sint16 * )( pl_w->pic_adrs[1] + ( Uint8 * )pl_w->pic_adrs ) ;
+	Uint16 *src = ( Uint16 * )( pl_w->pic_adrs[1] + ( Uint8 * )pl_w->pic_adrs ) ;
 
-	lz_unpack16( src, ( Uint16 * )PIC_ADRS ) ;
+	Meltw( src, ( Uint16 * )PIC_ADRS ) ;
 	nlSetCommonTextureOffset( 0 ) ;
 	nlCommonTextureReloadA( 0xc99, ( Uint32 * )PIC_ADRS ) ;
 }
@@ -391,9 +391,9 @@ void pl_pic_send( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl_pic_send2( PLAYER_WORK *pl_w )
 {
-	Sint16 *src = ( Sint16 * )( pl_w->pic_adrs[2] + ( Uint8 * )pl_w->pic_adrs ) ;
+	Uint16 *src = ( Uint16 * )( pl_w->pic_adrs[2] + ( Uint8 * )pl_w->pic_adrs ) ;
 
-	lz_unpack16( src, ( Uint16 * )PIC_ADRS ) ;
+	Meltw( src, ( Uint16 * )PIC_ADRS ) ;
 	nlSetCommonTextureOffset( 0 ) ;
 	nlCommonTextureReloadA( ( pl_w->work_no >> 1 ) + 0xca6, ( Uint32 * )PIC_ADRS ) ;
 }

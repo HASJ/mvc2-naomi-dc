@@ -398,7 +398,7 @@ Uint32 file_load( Sint32 no, void *adrs, Sint32 a )
 		cache_inv( ( void * )LZ_FILE_ADRS, file->size ) ;
 		nlaReadROMDMA( file->adrs & 0x7fffffff, ( char * )LZ_FILE_ADRS, file->size, 0 ) ;
 		if( a ) cache_purge( ( void * )LZ_FILE_ADRS, file->size ) ;
-		lz_unpack16( ( Sint16 * )LZ_FILE_ADRS, adrs ) ;
+		Meltw( ( Uint16 * )LZ_FILE_ADRS, adrs ) ;
 		rom_dma_flag = 0 ;
 	} else {
 		cache_inv( adrs, file->size ) ;
@@ -449,7 +449,7 @@ Uint32 file_load2( Sint32 no, void *adrs, Sint32 a )
 		cache_inv( ( void * )LZ_FILE_ADRS, file->size ) ;
 		nlaReadROMDMA( file->adrs & 0x7fffffff, ( char * )LZ_FILE_ADRS, file->size, 0 ) ;
 		if( a ) cache_purge( ( void * )LZ_FILE_ADRS, file->size ) ;
-		lz_unpack16( ( Sint16 * )LZ_FILE_ADRS, adrs ) ;
+		Meltw( ( Uint16 * )LZ_FILE_ADRS, adrs ) ;
 		rom_dma_flag = 0 ;
 	} else {
 		cache_inv( adrs, file->size ) ;
@@ -665,7 +665,7 @@ void pl_data_set( PLAYER_WORK *pl_w, int no )
 {
 	Sint32 *dat ;
 	Sint32 *anm ;
-	Sint16 *src ;
+	Uint16 *src ;
 
 	dat = ( Sint32 * )pl_data_adrs_tbl[no] ;
 	pl_w->pl_data_adrs = dat ;
@@ -682,8 +682,8 @@ void pl_data_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == 52 ) pl_w->char_ofs = 0x200 ;
 	col_set( ( Uint16 * )pl_w->col_adrs + pl_w->load_color * 128, pl_w->col_no, 8 ) ;
 	/* the animation data is unpacked 0x130000 bytes on */
-	src = ( Sint16 * )DATA_ADRS( CHAR_LZ_TBL, pl_w->load_type ) ;
-	lz_unpack16( src, ( Uint16 * )( anm = dat + 0x130000 / 4 ) ) ;
+	src = ( Uint16 * )DATA_ADRS( CHAR_LZ_TBL, pl_w->load_type ) ;
+	Meltw( src, ( Uint16 * )( anm = dat + 0x130000 / 4 ) ) ;
 	pl_w->char_adrs = DATA_ADRS( anm, 0 ) ;
 	pl_w->frame_box_tbl = ( FRAME_BOX * )DATA_ADRS( anm, 1 ) ;
 	pl_w->hit_box_tbl = ( HIT_BOX * )DATA_ADRS( anm, 2 ) ;

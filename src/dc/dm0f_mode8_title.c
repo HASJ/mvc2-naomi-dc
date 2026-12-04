@@ -10,10 +10,10 @@ void dm0f_mode8_title_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_title_nop ;
-	w->obj = obj_dm0f->obj[Sys->routine_1 == 0 ? 12 : 13] ;
+	w->jmp_addr = dm0f_mode8_title_nop ;
+	w->obj = obj_dm0f->obj[Sys->r_no_4 == 0 ? 12 : 13] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE ;
 	w->pos = dm0f_mode8_title_pos ;
 	w->scale = dm0f_mode8_title_scale ;

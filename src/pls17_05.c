@@ -20,14 +20,14 @@ PLAYER_WORK *pls17_05_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls17_05_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls17_05_main ;
 		ew->master_w = pl_w ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->ef_no = 0x1700 ;
 		pls17_05_char_no_p = &PLS17_05_LW( ew )->char_no ;
 		*pls17_05_char_no_p = ew->master_w->char_no.w ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		return ew ;
 	}
 }
@@ -42,7 +42,7 @@ static void pls17_05_main( PLAYER_WORK *ew )
 		pls17_05_main0, pls17_05_main1,
 	} ;
 
-	pls17_05_jmp[ew->sub_no]( ew, ew->master_w ) ;
+	pls17_05_jmp[ew->id]( ew, ew->master_w ) ;
 }
 
 static void pls17_05_init0( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -168,7 +168,7 @@ static void pls17_05_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls17_05_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

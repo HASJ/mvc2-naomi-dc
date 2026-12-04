@@ -44,10 +44,10 @@ void rank_frame_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = rank_frame_main ;
+		ew->jmp_addr = rank_frame_main ;
 		ew->obj = obj_dm06->obj[rank_frame_obj_tbl[no]] ;
 		ew->pos = rank_frame_pos_tbl[no] ;
 		ew->rot[0] = ( int )( rank_frame_rot.x * 65536.0f / 360.0f + 0.5f ) & 0xffff ;
@@ -72,14 +72,14 @@ void rank_frame_set( int no )
 /*==============================================================*/
 static void rank_frame_main( PLAYER_WORK *ew )
 {
-	if( Sys->scene_no >= 3 ){
+	if( Sys->r_no_2 >= 3 ){
 		if( ew->fade.r >= 0.5f ){
 			ew->fade.r -= 0.01f ;
 			ew->fade.g = ew->fade.r ;
 			ew->fade.b = ew->fade.r ;
 		}
 	} else {
-		if( Sys->join_flag ) work_free( ew ) ;
+		if( Sys->join_flag ) Push_work( ew ) ;
 	}
 }
 

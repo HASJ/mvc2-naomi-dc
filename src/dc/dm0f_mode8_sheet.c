@@ -1,5 +1,5 @@
-/* DM0F, mode 8's ranking sheet: three lines of rank_sa (Sys->routine_1 0) or rank_score from
-   place Sys->routine_3, a fourth that scrolls in, and on each line its place, team, ending mark,
+/* DM0F, mode 8's ranking sheet: three lines of rank_sa (Sys->r_no_4 0) or rank_score from
+   place Sys->r_no_6, a fourth that scrolls in, and on each line its place, team, ending mark,
    wins, time, name and score. */
 #include "player.h"
 
@@ -70,9 +70,9 @@ void dm0f_mode8_sheet_set( void )
 	int i ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_mode8_sheet_move ;
+		w->jmp_addr = dm0f_mode8_sheet_move ;
 		w->obj = obj_dm0f->obj[15] ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 		w->pos.x = 0.0f ;
@@ -80,7 +80,7 @@ void dm0f_mode8_sheet_set( void )
 		w->pos.z = -13.0f ;
 		w->timer1 = i ;
 		w->fade.trnsl = 1.0f ;
-		w->sub_no = Sys->routine_3 ;
+		w->id = Sys->r_no_6 ;
 		dm0f_mode8_rank_set( w, i ) ;
 		dm0f_mode8_face_set( w, i, 0 ) ;
 		dm0f_mode8_face_set( w, i, 1 ) ;
@@ -89,7 +89,7 @@ void dm0f_mode8_sheet_set( void )
 		dm0f_mode8_label_set( w, i ) ;
 		dm0f_mode8_place_set( w, i, 0 ) ;
 		dm0f_mode8_place_set( w, i, 1 ) ;
-		if( !Sys->routine_1 ) dm0f_mode8_nowin_set( w, i ) ;
+		if( !Sys->r_no_4 ) dm0f_mode8_nowin_set( w, i ) ;
 		else {
 			dm0f_mode8_win_set( w, i, 0 ) ;
 			dm0f_mode8_win_set( w, i, 1 ) ;
@@ -120,7 +120,7 @@ void dm0f_mode8_sheet_set( void )
 }
 
 /****************************************************************/
-/*			A line: scrolled by Sys->exit_flag (1 down, 2 up),	*/
+/*			A line: scrolled by Sys->r_no_7 (1 down, 2 up),	*/
 /*			coloured by its place								*/
 /****************************************************************/
 void dm0f_mode8_sheet_move( PLAYER_WORK *w )
@@ -128,9 +128,9 @@ void dm0f_mode8_sheet_move( PLAYER_WORK *w )
 	SYSTEM_WORK *sys ;
 
 	sys = Sys ;
-	if( !w->routine_0 && sys->exit_flag ) w->routine_0 = sys->exit_flag == 1 ? 1 : 2 ;
+	if( !w->routine_0 && sys->r_no_7 ) w->routine_0 = sys->r_no_7 == 1 ? 1 : 2 ;
 	if( w->routine_0 ) dm0f_mode8_scroll( w ) ;
-	switch( Sys->routine_3 + w->timer1 ){
+	switch( Sys->r_no_6 + w->timer1 ){
 	case 0 :
 		w->fade.r = 1.0f ;
 		w->fade.g = 0.9f ;
@@ -220,9 +220,9 @@ void dm0f_mode8_next_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 0 ;
-	w->work_func = dm0f_mode8_sheet_move ;
+	w->jmp_addr = dm0f_mode8_sheet_move ;
 	w->obj = obj_dm0f->obj[15] ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 	w->work3 = 1 ;
@@ -231,8 +231,8 @@ void dm0f_mode8_next_set( void )
 	w->pos.z = -13.0f ;
 	w->timer1 = 1 ;
 	w->fade.trnsl = 1.0f ;
-	w->sub_no = Sys->routine_3 ;
-	if( !Sys->routine_1 ) dm0f_mode8_nowin_set( w, 1 ) ;
+	w->id = Sys->r_no_6 ;
+	if( !Sys->r_no_4 ) dm0f_mode8_nowin_set( w, 1 ) ;
 	else {
 		dm0f_mode8_win_set( w, 1, 0 ) ;
 		dm0f_mode8_win_set( w, 1, 1 ) ;
@@ -287,9 +287,9 @@ void dm0f_mode8_rank_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_rank_move ;
+	w->jmp_addr = dm0f_mode8_rank_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 	w->pos.x = -9.0f ;
 	w->pos.y = dm0f_mode8_rank_y[line] ;
@@ -305,8 +305,8 @@ void dm0f_mode8_rank_move( PLAYER_WORK *w )
 
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( Sys->routine_3 + w->timer1 < 3 ){
-		switch( Sys->routine_3 + w->timer1 ){
+	if( Sys->r_no_6 + w->timer1 < 3 ){
+		switch( Sys->r_no_6 + w->timer1 ){
 		case 0 :
 			n = 22 ;
 			break ;
@@ -329,9 +329,9 @@ void dm0f_mode8_face_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_face_move ;
+	w->jmp_addr = dm0f_mode8_face_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 	w->pos.x = dm0f_mode8_face_x[n] ;
 	w->pos.y = 0.34f ;
@@ -347,8 +347,8 @@ void dm0f_mode8_face_move( PLAYER_WORK *w )
 {
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( !Sys->routine_1 ) w->obj = obj_dm0f->obj[rank_sa[Sys->routine_3 + w->timer1].pl_personal[w->sub_type] + 49] ;
-	else w->obj = obj_dm0f->obj[rank_score[Sys->routine_3 + w->timer1].pl_personal[w->sub_type] + 49] ;
+	if( !Sys->r_no_4 ) w->obj = obj_dm0f->obj[rank_sa[Sys->r_no_6 + w->timer1].pl_personal[w->sub_type] + 49] ;
+	else w->obj = obj_dm0f->obj[rank_score[Sys->r_no_6 + w->timer1].pl_personal[w->sub_type] + 49] ;
 	w->fade.trnsl = w->master_w->fade.trnsl ;
 }
 
@@ -359,8 +359,8 @@ void dm0f_mode8_end_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
-	w->work_func = dm0f_mode8_end_move ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
+	w->jmp_addr = dm0f_mode8_end_move ;
 	w->obj = obj_dm0f->obj[52] ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 	w->pos.x = -7.5f ;
@@ -373,7 +373,7 @@ void dm0f_mode8_end_set( PLAYER_WORK *mw, int line )
 
 void dm0f_mode8_end_move( PLAYER_WORK *w )
 {
-	if( !( Sys->routine_3 + w->timer1 ) ){
+	if( !( Sys->r_no_6 + w->timer1 ) ){
 		w->fade.r = 1.0f ;
 		w->fade.g = 1.0f ;
 		w->fade.b = 0.0f ;
@@ -383,12 +383,12 @@ void dm0f_mode8_end_move( PLAYER_WORK *w )
 		w->fade.b = 1.0f ;
 	}
 	dm0f_mode8_follow( w ) ;
-	if( !Sys->routine_1 ){
-		if( rank_sa[Sys->routine_3 + w->timer1].ending_flag ){
+	if( !Sys->r_no_4 ){
+		if( rank_sa[Sys->r_no_6 + w->timer1].ending_flag ){
 			w->disp_flag = 1 ;
 			w->disp_flag = w->master_w->disp_flag ;
 		} else w->disp_flag = 0 ;
-	} else if( rank_score[Sys->routine_3 + w->timer1].ending_flag ){
+	} else if( rank_score[Sys->r_no_6 + w->timer1].ending_flag ){
 		w->disp_flag = 1 ;
 		w->disp_flag = w->master_w->disp_flag ;
 	} else w->disp_flag = 0 ;
@@ -402,9 +402,9 @@ void dm0f_mode8_char_set( PLAYER_WORK *fw )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_char_move ;
+	w->jmp_addr = dm0f_mode8_char_move ;
 	w->obj = obj_dm0f->obj[58] ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 	w->pos.x = -1.6f ;
@@ -420,8 +420,8 @@ void dm0f_mode8_char_move( PLAYER_WORK *w )
 	Sint8 n ;
 
 	fw = w->ef_w ;
-	if( !Sys->routine_1 ) n = rank_sa[Sys->routine_3 + fw->timer1].load_type[fw->sub_type] ;
-	else n = rank_score[Sys->routine_3 + fw->timer1].load_type[fw->sub_type] ;
+	if( !Sys->r_no_4 ) n = rank_sa[Sys->r_no_6 + fw->timer1].load_type[fw->sub_type] ;
+	else n = rank_score[Sys->r_no_6 + fw->timer1].load_type[fw->sub_type] ;
 	w->disp_flag = w->master_w->disp_flag ;
 	if( n > 23 ) n -= 3 ;
 	w->obj = obj_dm0f->obj[n + 58] ;
@@ -435,9 +435,9 @@ void dm0f_mode8_label_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_label_move ;
+	w->jmp_addr = dm0f_mode8_label_move ;
 	w->obj = obj_dm0f->obj[47] ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 	w->pos.x = 7.82f ;
@@ -460,9 +460,9 @@ void dm0f_mode8_plural_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
-	w->work_func = dm0f_mode8_plural_move ;
+	w->jmp_addr = dm0f_mode8_plural_move ;
 	w->obj = obj_dm0f->obj[48] ;
 	w->base_mtx = &mw->obj_mtx ;
 	w->timer1 = line ;
@@ -472,12 +472,12 @@ void dm0f_mode8_plural_set( PLAYER_WORK *mw, int line )
 void dm0f_mode8_plural_move( PLAYER_WORK *w )
 {
 	dm0f_mode8_follow( w ) ;
-	if( !Sys->routine_1 ){
-		if( rank_sa[Sys->routine_3 + w->master_w->timer1].win_max > 1 ){
+	if( !Sys->r_no_4 ){
+		if( rank_sa[Sys->r_no_6 + w->master_w->timer1].win_max > 1 ){
 			w->disp_flag = 1 ;
 			w->disp_flag = w->master_w->disp_flag ;
 		} else w->disp_flag = 0 ;
-	} else if( rank_score[Sys->routine_3 + w->master_w->timer1].win_max > 1 ){
+	} else if( rank_score[Sys->r_no_6 + w->master_w->timer1].win_max > 1 ){
 		w->disp_flag = 1 ;
 		w->disp_flag = w->master_w->disp_flag ;
 	} else w->disp_flag = 0 ;
@@ -491,15 +491,15 @@ void dm0f_mode8_place_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->pos.x = n ? -10.9f : -10.1f ;
 	w->pos.y = -0.54f ;
 	w->pos.z = 0.13f ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_place_move ;
+	w->jmp_addr = dm0f_mode8_place_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->base_mtx = &mw->obj_mtx ;
 	w->master_w = mw ;
 }
@@ -509,15 +509,15 @@ void dm0f_mode8_place_move( PLAYER_WORK *w )
 	int ten, one ;
 
 	dm0f_mode8_follow( w ) ;
-	if( w->sub_no ){
-		ten = ( Sys->routine_3 + w->timer1 + 1 ) / 10 ;
+	if( w->id ){
+		ten = ( Sys->r_no_6 + w->timer1 + 1 ) / 10 ;
 		if( ten ){
 			w->disp_flag = 1 ;
 			w->disp_flag = w->master_w->disp_flag ;
 			w->obj = obj_dm0f->obj[ten + 26] ;
 		} else w->disp_flag = 0 ;
 	} else {
-		one = ( Sys->routine_3 + w->timer1 + 1 ) % 10 ;
+		one = ( Sys->r_no_6 + w->timer1 + 1 ) % 10 ;
 		w->disp_flag = w->master_w->disp_flag ;
 		w->obj = obj_dm0f->obj[one + 26] ;
 	}
@@ -531,12 +531,12 @@ void dm0f_mode8_win_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_win_move ;
+	w->jmp_addr = dm0f_mode8_win_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->pos.x = n ? 6.43f : 7.1f ;
 	w->pos.y = 0.38f ;
 	w->pos.z = 0.07f ;
@@ -551,17 +551,17 @@ void dm0f_mode8_win_move( PLAYER_WORK *w )
 	int ten, one ;
 
 	dm0f_mode8_follow( w ) ;
-	if( w->sub_no ){
-		if( !Sys->routine_1 ) ten = rank_sa[Sys->routine_3 + w->timer1].win_max / 10 ;
-		else ten = rank_score[Sys->routine_3 + w->timer1].win_max / 10 ;
+	if( w->id ){
+		if( !Sys->r_no_4 ) ten = rank_sa[Sys->r_no_6 + w->timer1].win_max / 10 ;
+		else ten = rank_score[Sys->r_no_6 + w->timer1].win_max / 10 ;
 		if( ten ){
 			w->disp_flag = 1 ;
 			w->disp_flag = w->master_w->disp_flag ;
 			w->obj = obj_dm0f->obj[ten + 37] ;
 		} else w->disp_flag = 0 ;
 	} else {
-		if( !Sys->routine_1 ) one = rank_sa[Sys->routine_3 + w->timer1].win_max % 10 ;
-		else one = rank_score[Sys->routine_3 + w->timer1].win_max % 10 ;
+		if( !Sys->r_no_4 ) one = rank_sa[Sys->r_no_6 + w->timer1].win_max % 10 ;
+		else one = rank_score[Sys->r_no_6 + w->timer1].win_max % 10 ;
 		w->disp_flag = w->master_w->disp_flag ;
 		w->obj = obj_dm0f->obj[one + 37] ;
 	}
@@ -575,12 +575,12 @@ void dm0f_mode8_min_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_min_move ;
+	w->jmp_addr = dm0f_mode8_min_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->pos.x = n ? 6.26f : 6.86f ;
 	w->pos.y = -0.99f ;
 	w->pos.z = 0.07f ;
@@ -596,13 +596,13 @@ void dm0f_mode8_min_move( PLAYER_WORK *w )
 
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( w->sub_no ){
-		if( !Sys->routine_1 ) ten = rank_sa[Sys->routine_3 + w->timer1].play_min / 10 ;
-		else ten = rank_score[Sys->routine_3 + w->timer1].play_min / 10 ;
+	if( w->id ){
+		if( !Sys->r_no_4 ) ten = rank_sa[Sys->r_no_6 + w->timer1].play_min / 10 ;
+		else ten = rank_score[Sys->r_no_6 + w->timer1].play_min / 10 ;
 		w->obj = obj_dm0f->obj[ten + 37] ;
 	} else {
-		if( !Sys->routine_1 ) one = rank_sa[Sys->routine_3 + w->timer1].play_min % 10 ;
-		else one = rank_score[Sys->routine_3 + w->timer1].play_min % 10 ;
+		if( !Sys->r_no_4 ) one = rank_sa[Sys->r_no_6 + w->timer1].play_min % 10 ;
+		else one = rank_score[Sys->r_no_6 + w->timer1].play_min % 10 ;
 		w->obj = obj_dm0f->obj[one + 37] ;
 	}
 	w->fade.trnsl = w->master_w->fade.trnsl ;
@@ -612,12 +612,12 @@ void dm0f_mode8_sec_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_sec_move ;
+	w->jmp_addr = dm0f_mode8_sec_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->pos.x = n ? 8.0f : 8.63f ;
 	w->pos.y = -0.99f ;
 	w->pos.z = 0.07f ;
@@ -633,13 +633,13 @@ void dm0f_mode8_sec_move( PLAYER_WORK *w )
 
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( w->sub_no ){
-		if( !Sys->routine_1 ) ten = rank_sa[Sys->routine_3 + w->timer1].play_sec / 10 ;
-		else ten = rank_score[Sys->routine_3 + w->timer1].play_sec / 10 ;
+	if( w->id ){
+		if( !Sys->r_no_4 ) ten = rank_sa[Sys->r_no_6 + w->timer1].play_sec / 10 ;
+		else ten = rank_score[Sys->r_no_6 + w->timer1].play_sec / 10 ;
 		w->obj = obj_dm0f->obj[ten + 37] ;
 	} else {
-		if( !Sys->routine_1 ) one = rank_sa[Sys->routine_3 + w->timer1].play_sec % 10 ;
-		else one = rank_score[Sys->routine_3 + w->timer1].play_sec % 10 ;
+		if( !Sys->r_no_4 ) one = rank_sa[Sys->r_no_6 + w->timer1].play_sec % 10 ;
+		else one = rank_score[Sys->r_no_6 + w->timer1].play_sec % 10 ;
 		w->obj = obj_dm0f->obj[one + 37] ;
 	}
 	w->fade.trnsl = w->master_w->fade.trnsl ;
@@ -649,12 +649,12 @@ void dm0f_mode8_csec_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_csec_move ;
+	w->jmp_addr = dm0f_mode8_csec_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	w->pos.x = n ? 9.91f : 10.55f ;
 	w->pos.y = -0.99f ;
 	w->pos.z = 0.07f ;
@@ -670,13 +670,13 @@ void dm0f_mode8_csec_move( PLAYER_WORK *w )
 
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( w->sub_no ){
-		if( !Sys->routine_1 ) ten = rank_sa[Sys->routine_3 + w->timer1].play_csec / 10 ;
-		else ten = rank_score[Sys->routine_3 + w->timer1].play_csec / 10 ;
+	if( w->id ){
+		if( !Sys->r_no_4 ) ten = rank_sa[Sys->r_no_6 + w->timer1].play_csec / 10 ;
+		else ten = rank_score[Sys->r_no_6 + w->timer1].play_csec / 10 ;
 		w->obj = obj_dm0f->obj[ten + 37] ;
 	} else {
-		if( !Sys->routine_1 ) one = rank_sa[Sys->routine_3 + w->timer1].play_csec % 10 ;
-		else one = rank_score[Sys->routine_3 + w->timer1].play_csec % 10 ;
+		if( !Sys->r_no_4 ) one = rank_sa[Sys->r_no_6 + w->timer1].play_csec % 10 ;
+		else one = rank_score[Sys->r_no_6 + w->timer1].play_csec % 10 ;
 		w->obj = obj_dm0f->obj[one + 37] ;
 	}
 	w->fade.trnsl = w->master_w->fade.trnsl ;
@@ -689,9 +689,9 @@ void dm0f_mode8_colon_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_colon_move ;
+	w->jmp_addr = dm0f_mode8_colon_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 	w->timer1 = line ;
 	w->pos.x = 8.33f ;
@@ -718,9 +718,9 @@ void dm0f_mode8_nowin_set( PLAYER_WORK *mw, int line )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_nowin_move ;
+	w->jmp_addr = dm0f_mode8_nowin_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 	w->pos.x = 6.77f ;
 	w->pos.y = 0.37f ;
@@ -746,9 +746,9 @@ void dm0f_mode8_name_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_name_move ;
+	w->jmp_addr = dm0f_mode8_name_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	switch( n ){
 	case 0 :
@@ -764,7 +764,7 @@ void dm0f_mode8_name_set( PLAYER_WORK *mw, int line, int n )
 	w->pos.y = 0.38f ;
 	w->pos.z = 0.07f ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	dm0f_mode8_col_set( w, 1.0f, 1.0f, 0.0f ) ;
 	w->scale = dm0f_mode8_scale ;
 	w->base_mtx = &mw->obj_mtx ;
@@ -778,8 +778,8 @@ void dm0f_mode8_name_move( PLAYER_WORK *w )
 	p = dm0f_mode8_font ;
 	dm0f_mode8_follow( w ) ;
 	w->disp_flag = w->master_w->disp_flag ;
-	if( !Sys->routine_1 ) p += rank_sa[Sys->routine_3 + w->timer1].name[w->sub_no] ;
-	else p += rank_score[Sys->routine_3 + w->timer1].name[w->sub_no] ;
+	if( !Sys->r_no_4 ) p += rank_sa[Sys->r_no_6 + w->timer1].name[w->id] ;
+	else p += rank_score[Sys->r_no_6 + w->timer1].name[w->id] ;
 	if( *p >= 0xf0 ) w->obj = obj_dm0f->obj[*p - 0xf0 + 37] ;
 	else w->obj = obj_dm0f->obj[*p + 314] ;
 	w->fade.trnsl = w->master_w->fade.trnsl ;
@@ -792,9 +792,9 @@ void dm0f_mode8_score_set( PLAYER_WORK *mw, int line, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_score_move ;
+	w->jmp_addr = dm0f_mode8_score_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->pos.x = dm0f_mode8_score_x[n] ;
 	switch( line ){
@@ -810,7 +810,7 @@ void dm0f_mode8_score_set( PLAYER_WORK *mw, int line, int n )
 	}
 	w->pos.z = 0.07f ;
 	w->timer1 = line ;
-	w->sub_no = n ;
+	w->id = n ;
 	dm0f_mode8_col_set( w, 0.4992f, 1.0f, 1.0f ) ;
 	w->scale = dm0f_mode8_scale ;
 	w->base_mtx = &mw->obj_mtx ;
@@ -823,26 +823,26 @@ void dm0f_mode8_score_move( PLAYER_WORK *w )
 	int sft ;
 
 	dm0f_mode8_follow( w ) ;
-	if( w->sub_no >= 8 ){
-		sft = ( w->sub_no - 8 ) * 4 ;
-		if( !Sys->routine_1 ) n = rank_sa[Sys->routine_3 + w->timer1].score_hi ;
-		else n = rank_score[Sys->routine_3 + w->timer1].score_hi ;
+	if( w->id >= 8 ){
+		sft = ( w->id - 8 ) * 4 ;
+		if( !Sys->r_no_4 ) n = rank_sa[Sys->r_no_6 + w->timer1].score_hi ;
+		else n = rank_score[Sys->r_no_6 + w->timer1].score_hi ;
 		n >>= ( Uint8 )sft ;
 		n &= 15 ;
 		w->disp_flag = 1 ;
 		w->disp_flag = w->master_w->disp_flag ;
-		if( !n && !dm0f_mode8_score_ck( w, w->sub_no ) ) w->disp_flag = 0 ;
+		if( !n && !dm0f_mode8_score_ck( w, w->id ) ) w->disp_flag = 0 ;
 		w->obj = obj_dm0f->obj[n + 37] ;
 	} else {
-		sft = w->sub_no * 4 ;
+		sft = w->id * 4 ;
 		if( 0 ) n = rank_sa[0].score ;	/* left out of the build */
-		if( !Sys->routine_1 ) n = rank_sa[Sys->routine_3 + w->timer1].score ;
-		else n = rank_score[Sys->routine_3 + w->timer1].score ;
+		if( !Sys->r_no_4 ) n = rank_sa[Sys->r_no_6 + w->timer1].score ;
+		else n = rank_score[Sys->r_no_6 + w->timer1].score ;
 		n >>= ( Uint8 )sft ;
 		n &= 15 ;
 		w->disp_flag = 1 ;
 		w->disp_flag = w->master_w->disp_flag ;
-		if( !n && !dm0f_mode8_score_ck( w, w->sub_no ) ) w->disp_flag = 0 ;
+		if( !n && !dm0f_mode8_score_ck( w, w->id ) ) w->disp_flag = 0 ;
 		w->obj = obj_dm0f->obj[n + 37] ;
 	}
 	w->fade.trnsl = w->master_w->fade.trnsl ;
@@ -856,16 +856,16 @@ Uint8 dm0f_mode8_score_ck( PLAYER_WORK *w, int n )
 
 	if( n >= 8 ){
 		mask = -1 ;
-		if( !Sys->routine_1 ) score = rank_sa[Sys->routine_3 + w->timer1].score_hi ;
-		else score = rank_score[Sys->routine_3 + w->timer1].score_hi ;
+		if( !Sys->r_no_4 ) score = rank_sa[Sys->r_no_6 + w->timer1].score_hi ;
+		else score = rank_score[Sys->r_no_6 + w->timer1].score_hi ;
 		n -= 8 ;
 		n *= 4 ;
 		mask <<= n ;
 		if( score & mask ) return 1 ;
 	} else {
 		mask = -1 ;
-		if( !Sys->routine_1 ) score = rank_sa[Sys->routine_3 + w->timer1].score ;
-		else score = rank_score[Sys->routine_3 + w->timer1].score ;
+		if( !Sys->r_no_4 ) score = rank_sa[Sys->r_no_6 + w->timer1].score ;
+		else score = rank_score[Sys->r_no_6 + w->timer1].score ;
 		n *= 4 ;
 		mask <<= n ;
 		if( score & mask ) return 1 ;

@@ -94,7 +94,7 @@ static void entry_wait( PLAYER_WORK *pl_w )
 	if( Sys->ending_flag ) return ;
 	if( Sys->entry_stop ) return ;
 	if( Sys->join_flag ) return ;
-	if( Sys->scene_no == 5 ) return ;
+	if( Sys->r_no_2 == 5 ) return ;
 	if( Sys->no_challenge_flag ){
 		int x1 ;
 
@@ -162,7 +162,7 @@ static void entry_wait( PLAYER_WORK *pl_w )
 {
 	int x ;
 
-	if( Sys->ending_flag || Sys->entry_stop || Sys->join_flag || Sys->scene_no == 5 ) return ;
+	if( Sys->ending_flag || Sys->entry_stop || Sys->join_flag || Sys->r_no_2 == 5 ) return ;
 	if( Sys->no_challenge_flag ){
 		int x1 ;
 
@@ -311,7 +311,7 @@ static void entry_name( PLAYER_WORK *pl_w )
 	Uint8 flag ;
 	int i ;
 
-	if( Sys->scene_no != 5 ){
+	if( Sys->r_no_2 != 5 ){
 		if( Sys->entry_stop ) return ;
 		if( Sys->join_flag ) return ;
 	}

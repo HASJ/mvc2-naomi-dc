@@ -45,7 +45,7 @@ static MOTION guard_back_d_fade_key[] = {
 static void guard_back_a_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 13 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( guard_back_a_size_key, &ew->routine_0, ew->timer0 ) ;
@@ -64,9 +64,9 @@ static void guard_back_a_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_back_a_main ;
+		ew->jmp_addr = guard_back_a_main ;
 		ew->obj = obj_efky->obj[12] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_back_rot_tbl[dir] ;
@@ -79,7 +79,7 @@ static void guard_back_a_set( VEC3 *pos, int dir )
 static void guard_back_b_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 13 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = 1.0f ;
@@ -98,9 +98,9 @@ static void guard_back_b_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_back_b_main ;
+		ew->jmp_addr = guard_back_b_main ;
 		ew->obj = obj_efky->obj[13] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_back_rot_tbl[dir] ;
@@ -114,7 +114,7 @@ static void guard_back_b_set( VEC3 *pos, int dir )
 static void guard_back_c_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 13 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->rot[0] = ( int )( get_motion( guard_back_c_turn_key, &ew->routine_0, ew->timer0 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ;
@@ -129,9 +129,9 @@ static void guard_back_c_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_back_c_main ;
+		ew->jmp_addr = guard_back_c_main ;
 		ew->obj = obj_efky->obj[14] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_back_rot_tbl[dir] ;
@@ -143,7 +143,7 @@ static void guard_back_c_set( VEC3 *pos, int dir )
 static void guard_back_d_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 13 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->rot[0] = ( int )( get_motion( guard_back_d_turn_key, &ew->routine_0, ew->timer0 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ;
@@ -158,9 +158,9 @@ static void guard_back_d_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = guard_back_d_main ;
+		ew->jmp_addr = guard_back_d_main ;
 		ew->obj = obj_efky->obj[15] ;
 		ew->pos = *pos ;
 		ew->rot[1] = guard_back_rot_tbl[dir] ;

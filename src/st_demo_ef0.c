@@ -144,17 +144,17 @@ void st_demo_ef0_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = st_demo_ef0_main ;
+		ew->jmp_addr = st_demo_ef0_main ;
 		ew->obj = obj_dm02->obj[0] ;
 		ew->pos = st_demo_ef0_pos_tbl[0] ;
 		ew->rot[0] = DEG_ANG( st_demo_ef0_rot_tbl[0].x ) ;
 		ew->rot[1] = DEG_ANG( st_demo_ef0_rot_tbl[0].y ) ;
 		ew->rot[2] = DEG_ANG( st_demo_ef0_rot_tbl[0].z ) ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
-		ew->timer0 = ( Sys->vblank_cnt & 31 ) + 1 ;
+		ew->timer0 = ( Sys->system_timer & 31 ) + 1 ;
 		ew->timer1 = 0 ;
 	}
 }
@@ -163,7 +163,7 @@ void st_demo_ef0_set( int no )
 static void st_demo_ef0_main( PLAYER_WORK *ew )
 {
 	st_demo_ef0_move( ew ) ;
-	if( Sys->routine_0 != 2 ) work_free( ew ) ;
+	if( Sys->r_no_3 != 2 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

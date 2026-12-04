@@ -20,8 +20,8 @@ PLAYER_WORK *shl2a_01_set( PLAYER_WORK *pl_w )
 	Sint16 i ;
 
 	for( i = 1 ; i >= 0 ; i -- ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2a_01_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2a_01_main ;
 			ew->master_w = pl_w ;
 			SHL2A_01_LW( ew )->pl_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
@@ -38,8 +38,8 @@ PLAYER_WORK *shl2a_01_set0( PLAYER_WORK *w, Uint16 y )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2a_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2a_01_main ;
 		ew->master_w = w ;
 		SHL2A_01_LW( ew )->pl_w = w->master_w ;
 		ew->pl_type = w->pl_type ;
@@ -161,7 +161,7 @@ static void shl2a_01_stay( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl2a_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

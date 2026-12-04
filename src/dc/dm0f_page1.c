@@ -124,7 +124,7 @@ void dm0f_page1_main( PLAYER_WORK *w )
 	sw = menu_sw_get( 3 ) ;
 	cw = dm0f_page1_w[13] ;
 	w2 = SUB_W( dm0f_page1_w[13] ) ;
-	if( cw->sub_no ){
+	if( cw->id ){
 		if( cw->routine_1 ){
 			w2->disp_flag = 0 ;
 			return ;
@@ -218,7 +218,7 @@ void dm0f_page1_cursor( PLAYER_WORK *w )
 	int i ;
 
 	sw = menu_sw_get( 3 ) ;
-	if( !w->sub_no ){
+	if( !w->id ){
 		w->pos.x = 2.86f ;
 		w->pos.z = -12.87f ;
 		if( !w->routine_0 ){
@@ -318,7 +318,7 @@ void dm0f_page1_arrow( PLAYER_WORK *w )
 {
 	PLAYER_WORK *aw ;
 
-	if( w->sub_no ){
+	if( w->id ){
 		w->timer1 += 3 ;
 		if( w->timer1 >= 360 ) w->timer1 = 0 ;
 		w->fade.trnsl = nlCos( DEG_ANG( w->timer1 ) ) * 0.5f + 0.3f ;
@@ -344,11 +344,11 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 	if( flag ) p = dm0f_page1_pos1[0] ;
 	else p = dm0f_page1_pos0[0] ;
 	for( i = 0 ; i < 6 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 		dm0f_page1_w[i] = w ;
 		n = dm0f_page1_obj[i] ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_page1_nop ;
+		w->jmp_addr = dm0f_page1_nop ;
 		w->obj = obj_dm0f->obj[n] ;
 		w->type = n ;
 		w->obj_flag = OBJ_POS ;
@@ -358,10 +358,10 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 	}
 	if( flag ){
 		for( j = 181 ; j < 190 ; j ++, i ++ ){
-			if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+			if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 			dm0f_page1_w[i] = w ;
 			w->disp_flag = 1 ;
-			w->work_func = dm0f_page1_nop ;
+			w->jmp_addr = dm0f_page1_nop ;
 			w->obj = obj_dm0f->obj[j] ;
 			w->type = j ;
 			w->obj_flag = 0 ;
@@ -377,35 +377,35 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 				}
 			}
 		}
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 		dm0f_page1_w[i] = w ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_page1_nop ;
+		w->jmp_addr = dm0f_page1_nop ;
 		w->obj = obj_dm0f->obj[191] ;
 		w->type = j ;
 		w->obj_flag = 0 ;
-		dm0f_page1_w[13]->work_func = dm0f_page1_cursor ;
-		dm0f_page1_w[13]->sub_no = 0 ;
+		dm0f_page1_w[13]->jmp_addr = dm0f_page1_cursor ;
+		dm0f_page1_w[13]->id = 0 ;
 		dm0f_page1_w[13]->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 		dm0f_page1_w[13]->scale.x = 0.7f ;
 		dm0f_page1_w[13]->scale.y = 0.2f ;
 		dm0f_page1_w[13]->fade.trnsl = 0.0f ;
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 		dm0f_page1_w[16] = w ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_page1_nop ;
+		w->jmp_addr = dm0f_page1_nop ;
 		w->obj = obj_dm0f->obj[36] ;
 		w->type = j ;
 		w->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE ;
 		w->rot[2] = DEG_ANG( 270 ) ;
 		w->scale.x = w->scale.y = 0.4f ;
 	} else {
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 		dm0f_page1_w[13] = w ;
 		w->disp_flag = 1 ;
 		w->obj = obj_dm0f->obj[188] ;
-		w->work_func = dm0f_page1_cursor ;
-		w->sub_no = 1 ;
+		w->jmp_addr = dm0f_page1_cursor ;
+		w->id = 1 ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 		w->scale.x = 0.7f ;
 		w->scale.y = 0.2f ;
@@ -414,10 +414,10 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 	p = dm0f_page1_part_pos[0] ;
 	s = dm0f_page1_part_scale[0] ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return w ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return w ;
 		n = dm0f_page1_part_obj[i] ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_page1_nop ;
+		w->jmp_addr = dm0f_page1_nop ;
 		w->obj = obj_dm0f->obj[n] ;
 		w->type = n ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE ;
@@ -431,7 +431,7 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 			dm0f_page1_w[19] = w ;
 		}
 	}
-	dm0f_page1_w[0]->work_func = dm0f_page1_main ;
+	dm0f_page1_w[0]->jmp_addr = dm0f_page1_main ;
 	dm0f_page1_w[2]->obj_flag = OBJ_POS | OBJ_SCALE ;
 	dm0f_page1_w[2]->scale.x = dm0f_page1_w[2]->scale.y = 1.0f ;
 	dm0f_page1_w[4]->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
@@ -442,10 +442,10 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 	dm0f_page1_w[5]->scale.x = dm0f_page1_w[5]->scale.y = 0.8f ;
 	dm0f_page1_w[5]->fade.r = dm0f_page1_w[5]->fade.g = 1.0f ;
 	dm0f_page1_w[5]->fade.b = 0.0f ;
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->sub_no = 0 ;
-		w->work_func = dm0f_page1_arrow ;
+		w->id = 0 ;
+		w->jmp_addr = dm0f_page1_arrow ;
 		w->obj = obj_dm0f->obj[179] ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 		w->pos.y = flag ? 1.8f : 1.8f - 3.0f ;
@@ -454,10 +454,10 @@ PLAYER_WORK *dm0f_page1_set( int flag )
 		w->fade.trnsl = 0.0f ;
 		dm0f_page1_w[13]->work2 = ( Sint32 )w ;
 	}
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 0 ;
-		w->sub_no = 1 ;
-		w->work_func = dm0f_page1_arrow ;
+		w->id = 1 ;
+		w->jmp_addr = dm0f_page1_arrow ;
 		w->obj = obj_dm0f->obj[166] ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 		w->pos.y = flag ? 2.8f : 2.8f - 3.0f ;
@@ -487,7 +487,7 @@ void dm0f_page1_icon_set( void )
 		for( j = 0 ; j < 8 ; x += 1.5f, j ++ ){
 			c = dm0f_page1_icon[i * 8 + j] ;
 			if( c != -1 ){
-				if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+				if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 				bit = no = c & 0x3f ;
 				if( bit >= 32 ){
 					bit -= 32 ;
@@ -502,9 +502,9 @@ void dm0f_page1_icon_set( void )
 				if( no >= 24 ) c -= 3 ;
 				dm0f_page1_icon_w[c & 0x3f] = w ;
 				w->type = i * 8 + j ;
-				w->sub_no = c ;
+				w->id = c ;
 				w->disp_flag = 1 ;
-				w->work_func = dm0f_page1_icon_zoom ;
+				w->jmp_addr = dm0f_page1_icon_zoom ;
 				if( !m ) m = ( c & 0x3f ) + 58 ;
 				w->obj = obj_dm0f->obj[m] ;
 				w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
@@ -516,9 +516,9 @@ void dm0f_page1_icon_set( void )
 				if( m == 199 && ( c & 0x80 ) ) w->disp_flag = 0 ;
 				if( m != 199 ){
 					if( *all & ( 1 << bit ) ){
-						if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+						if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 						w->disp_flag = 1 ;
-						w->work_func = dm0f_page1_move ;
+						w->jmp_addr = dm0f_page1_move ;
 						w->obj = obj_dm0f->obj[200] ;
 						w->obj_flag = OBJ_POS | OBJ_SCALE ;
 						w->pos.x = x ;

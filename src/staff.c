@@ -246,7 +246,7 @@ Uint8 staff_out ;	/* the scene is over: everything fades out */
 Uint8 staff_big ;	/* the letters are double size */
 
 /****************************************************************/
-/*			Each frame, by Sys->routine_1: the set-up, the		*/
+/*			Each frame, by Sys->r_no_4: the set-up, the		*/
 /*			roll and the end									*/
 /****************************************************************/
 void staff_main( void )
@@ -255,9 +255,9 @@ void staff_main( void )
 		staff_init, staff_move, staff_exit,
 	} ;
 
-	staff_jmp[Sys->routine_1]() ;
-	work_list_move( W_SYS ) ;
-	work_list_move( W_BACK ) ;
+	staff_jmp[Sys->r_no_4]() ;
+	Work_move( CHAIN_PIT ) ;
+	Work_move( CHAIN_BACK ) ;
 	SysTransSet( disp_front_spr ) ;
 }
 
@@ -266,14 +266,14 @@ static void staff_init( void )
 {
 	static VEC3 light_dir = { 0.0f, 1.0f, 1.0f } ;
 
-	if( !Sys->routine_3 ){
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 ++ ;
+	if( !Sys->r_no_6 ){
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 ++ ;
 		Sys->entry_stop = 1 ;
-		Sys->timer0 = 6000 ;
-		Sys->timer1 = 0 ;
-		Sys->timer2 = 1 ;
-		Sys->timer3 = 60 ;
+		Sys->cnt_0 = 6000 ;
+		Sys->cnt_1 = 0 ;
+		Sys->cnt_2 = 1 ;
+		Sys->cnt_3 = 60 ;
 		staff_ptr = ( Uint8 * )staff_data ;
 		staff_pic_ptr = staff_pic_tbl ;
 		staff_head = 1 ;
@@ -302,8 +302,8 @@ static void staff_init( void )
 		fog_set() ;
 	}
 	else {
-		Sys->routine_1 ++ ;
-		Sys->routine_3 = 0 ;
+		Sys->r_no_4 ++ ;
+		Sys->r_no_6 = 0 ;
 		stream_req( STAFF_STREAM ) ;
 		s3l_fade_in_set( 1 ) ;
 		stream_start() ;
@@ -318,7 +318,7 @@ static void staff_move( void )
 		staff_roll_out, staff_copyright, staff_thanks, staff_move_7,
 	} ;
 
-	staff_move_jmp[Sys->routine_2]() ;
+	staff_move_jmp[Sys->r_no_5]() ;
 }
 
 /*==============================================================*/
@@ -326,9 +326,9 @@ static void staff_move( void )
 /*==============================================================*/
 static void staff_fade_in( void )
 {
-	if( !--Sys->timer3 ){
-		Sys->routine_2 ++ ;
-		Sys->timer3 = 16 ;
+	if( !--Sys->cnt_3 ){
+		Sys->r_no_5 ++ ;
+		Sys->cnt_3 = 16 ;
 	}
 }
 
@@ -337,9 +337,9 @@ static void staff_fade_in( void )
 /*==============================================================*/
 static void staff_back_set( void )
 {
-	if( !--Sys->timer3 ){
-		Sys->routine_2 ++ ;
-		Sys->timer3 = 480 ;
+	if( !--Sys->cnt_3 ){
+		Sys->r_no_5 ++ ;
+		Sys->cnt_3 = 480 ;
 		at03_ef1_set() ;
 		at03_ef5_set() ;
 		fade_set( 0xff000000, 480, FADE_IN ) ;
@@ -352,9 +352,9 @@ static void staff_back_set( void )
 /*--------------------------------------------------------------*/
 static void staff_back_in( void )
 {
-	if( !--Sys->timer3 ){
-		Sys->routine_2 ++ ;
-		Sys->timer3 = 24 ;
+	if( !--Sys->cnt_3 ){
+		Sys->r_no_5 ++ ;
+		Sys->cnt_3 = 24 ;
 	}
 	if( ( Sys->play_side & 1 && sw_work[0].now & KEY_START )
 	 || ( Sys->play_side & 2 && sw_work[1].now & KEY_START ) ) staff_skip() ;
@@ -368,22 +368,22 @@ static void staff_roll( void )
 {
 	Float x ;
 
-	if( Sys->timer0 -- == 0 ){
-		Sys->routine_2 ++ ;
-		Sys->timer0 = 32 ;
+	if( Sys->cnt_0 -- == 0 ){
+		Sys->r_no_5 ++ ;
+		Sys->cnt_0 = 32 ;
 		staff_out = 1 ;
 		fade_set( 0xff000000, 32, FADE_OUT ) ;
 		return ;
 	}
-	if( Sys->timer0 == 220 ){
+	if( Sys->cnt_0 == 220 ){
 		sound_all_off() ;
 		se_all_off() ;
 		s3l_fade_out_set( 20 ) ;
 	}
 	fog_set() ;
-	if( !--Sys->timer2 ){
-		if( ( Sys->timer2 = *staff_pic_ptr ) != 0xff ){
-			Sys->timer2 *= 60 ;
+	if( !--Sys->cnt_2 ){
+		if( ( Sys->cnt_2 = *staff_pic_ptr ) != 0xff ){
+			Sys->cnt_2 *= 60 ;
 			if( staff_pic_ptr[1] ){
 				tex_req_flag = 1 ;
 				tex_req_no = staff_pic_ptr[1] + 13 ;
@@ -393,8 +393,8 @@ static void staff_roll( void )
 		}
 	}
 	if( *staff_ptr != STAFF_END ){
-		if( !--Sys->timer3 ){
-			Sys->timer3 = 32 ;
+		if( !--Sys->cnt_3 ){
+			Sys->cnt_3 = 32 ;
 			x = 304.0f ;
 			if( *staff_ptr == STAFF_HEAD ) staff_head = 1 ;
 			if( *staff_ptr == STAFF_NAME ) staff_head = 0 ;
@@ -421,9 +421,9 @@ static void staff_roll( void )
 /*==============================================================*/
 static void staff_roll_out( void )
 {
-	if( !--Sys->timer0 ){
-		Sys->routine_2 ++ ;
-		Sys->timer0 = 240 ;
+	if( !--Sys->cnt_0 ){
+		Sys->r_no_5 ++ ;
+		Sys->cnt_0 = 240 ;
 		work_init() ;
 		fade_set( 0xff000000, 32, FADE_IN ) ;
 	}
@@ -436,15 +436,15 @@ static void staff_copyright( void )
 {
 	const MES_WORK *p ;
 
-	if( !--Sys->timer0 ){
+	if( !--Sys->cnt_0 ){
 #ifdef TARGET_DC
 		/* the home game shows a third logo first */
-		Sys->routine_2 = 7 ;
-		Sys->timer0 = 120 ;
+		Sys->r_no_5 = 7 ;
+		Sys->cnt_0 = 120 ;
 		logo3_set() ;
 #else
-		Sys->routine_2 ++ ;
-		Sys->timer0 = 240 ;
+		Sys->r_no_5 ++ ;
+		Sys->cnt_0 = 240 ;
 		logo_set() ;
 		logo_flash_set() ;
 		fade_set( 0xff000000, 2, FADE_IN ) ;
@@ -457,7 +457,7 @@ static void staff_copyright( void )
 			mes_font_disp( p ) ;
 			p ++ ;
 		}
-		if( Sys->timer0 == 40 ) fade_set( 0xff000000, 32, FADE_OUT ) ;
+		if( Sys->cnt_0 == 40 ) fade_set( 0xff000000, 32, FADE_OUT ) ;
 	}
 	fog_set() ;
 }
@@ -465,9 +465,9 @@ static void staff_copyright( void )
 /*--------------------------------------------------------------*/
 static void staff_thanks( void )
 {
-	if( !--Sys->timer0 ){
-		Sys->routine_1 ++ ;
-		Sys->routine_2 = 0 ;
+	if( !--Sys->cnt_0 ){
+		Sys->r_no_4 ++ ;
+		Sys->r_no_5 = 0 ;
 	}
 	else {
 		STrPrint( 48, 36, 16, "THANK YOU FOR PLAYING" ) ;
@@ -484,9 +484,9 @@ static void staff_thanks( void )
 /*==============================================================*/
 static void staff_move_7( void )
 {
-	if( !--Sys->timer0 ){
-		Sys->routine_2 = 6 ;
-		Sys->timer0 = 240 ;
+	if( !--Sys->cnt_0 ){
+		Sys->r_no_5 = 6 ;
+		Sys->cnt_0 = 240 ;
 		logo_set() ;
 		logo_flash_set() ;
 		fade_set( 0xff000000, 2, FADE_IN ) ;
@@ -499,15 +499,15 @@ static void staff_move_7( void )
 /*==============================================================*/
 static void staff_exit( void )
 {
-	Sys->scene_no = 5 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->timer0 = 0 ;
-	Sys->timer1 = 0 ;
-	Sys->timer2 = 0 ;
-	Sys->timer3 = 0 ;
+	Sys->r_no_2 = 5 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->cnt_0 = 0 ;
+	Sys->cnt_1 = 0 ;
+	Sys->cnt_2 = 0 ;
+	Sys->cnt_3 = 0 ;
 	work_init() ;
 	TexLoad( 15 ) ;
 	back_color_set( 0xff000000 ) ;
@@ -521,8 +521,8 @@ static void staff_exit( void )
 /*==============================================================*/
 static void staff_skip( void )
 {
-	Sys->routine_2 = 5 ;
-	Sys->timer0 = 240 ;
+	Sys->r_no_5 = 5 ;
+	Sys->cnt_0 = 240 ;
 	fade_set( 0xff000000, 32, FADE_IN ) ;
 	work_init() ;
 	back_color_set( 0xff000000 ) ;
@@ -539,10 +539,10 @@ static void staff_chr_set( Uint8 c, Float x, Float spd )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = c ;
-		ew->work_func = staff_chr_move ;
+		ew->jmp_addr = staff_chr_move ;
 		ew->tile_top = staff_head + 0x912 ;
 		ew->disp_x = x ;
 		ew->disp_y = 496.0f ;
@@ -615,9 +615,9 @@ static void staff_chr_move( PLAYER_WORK *ew )
 	if( !staff_stop ) ew->disp_y += ew->spd.y ;
 	if( staff_out ){
 		ew->alpha -= 0.03125f ;
-		if( --ew->timer0 < 0 ) work_free( ew ) ;
+		if( --ew->timer0 < 0 ) Push_work( ew ) ;
 	}
-	if( ew->disp_y < -48.0f ) work_free( ew ) ;
+	if( ew->disp_y < -48.0f ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -627,10 +627,10 @@ static void staff_pic_set( Sint32 tile, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->sub_type = type ;
-		ew->work_func = staff_pic_move ;
+		ew->jmp_addr = staff_pic_move ;
 		ew->tile_top = tile ;
 		ew->disp_x = 32.0f ;
 		ew->disp_y = 0.0f ;
@@ -705,7 +705,7 @@ static void pic_stay_wait( PLAYER_WORK *ew )
 static void pic_stay_out( PLAYER_WORK *ew )
 {
 	ew->alpha -= 0.03125f ;
-	if( !--ew->timer0 ) work_free( ew ) ;
+	if( !--ew->timer0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -768,7 +768,7 @@ static void pic_shake_out( PLAYER_WORK *ew )
 #ifdef TARGET_DC
 	ew->disp_y += option_w.adjust_y ;
 #endif
-	if( !--ew->timer0 ) work_free( ew ) ;
+	if( !--ew->timer0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -946,7 +946,7 @@ static void pic_in( PLAYER_WORK *ew )
 static void pic_out( PLAYER_WORK *ew )
 {
 	ew->alpha -= 0.0625f ;
-	if( !--ew->timer0 ) work_free( ew ) ;
+	if( !--ew->timer0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -956,9 +956,9 @@ static void logo_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = logo_move ;
+		ew->jmp_addr = logo_move ;
 		ew->obj = obj_dm05->obj[23] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_BRIGHT ;
 		ew->pos.x = 0.0f ;
@@ -988,7 +988,7 @@ static void logo_move( PLAYER_WORK *ew )
 			ew->timer0 = 480 ;
 		}
 	}
-	else if( !--ew->timer0 ) work_free( ew ) ;
+	else if( !--ew->timer0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -998,9 +998,9 @@ static void logo_flash_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = logo_flash_move ;
+		ew->jmp_addr = logo_flash_move ;
 		ew->tile_top = 2 ;
 		ew->disp_x = 0.0f ;
 		ew->disp_y = 0.0f ;
@@ -1022,7 +1022,7 @@ static void logo_flash_move( PLAYER_WORK *ew )
 		ew->timer0 = 60 ;
 	}
 	else if( --ew->timer0 ) ew->alpha -= 0.016666668f ;
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /****************************************************************/
@@ -1034,9 +1034,9 @@ void logo3_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = logo3_move ;
+		ew->jmp_addr = logo3_move ;
 		ew->obj = obj_dm05->obj[24] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_BRIGHT ;
 		ew->pos.x = 0.0f ;
@@ -1056,8 +1056,8 @@ static void logo3_move( PLAYER_WORK *ew )
 		ew->timer0 = 120 ;
 	}
 	else {
-		if( Sys->play_mode == 64 ) return ;
-		if( !--ew->timer0 ) work_free( ew ) ;
+		if( Sys->game_status == 64 ) return ;
+		if( !--ew->timer0 ) Push_work( ew ) ;
 	}
 }
 

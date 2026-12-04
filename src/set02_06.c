@@ -76,9 +76,9 @@ static void set02_06_spin0_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_spin0 ;
+		ew->jmp_addr = set02_06_spin0 ;
 		ew->obj = obj_stg->obj[8] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_06_spin0_pos ;
@@ -140,9 +140,9 @@ static void set02_06_swing_a_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_swing_a_main ;
+		ew->jmp_addr = set02_06_swing_a_main ;
 		ew->obj = obj_stg->obj[9] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_06_swing_a_pos ;
@@ -203,9 +203,9 @@ static void set02_06_swing_a_arm_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_swing_a_arm_main ;
+		ew->jmp_addr = set02_06_swing_a_arm_main ;
 		ew->obj = obj_stg->obj[10] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_06_swing_a_arm_pos ;
@@ -271,9 +271,9 @@ static void set02_06_slide_a_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_slide_a_main ;
+		ew->jmp_addr = set02_06_slide_a_main ;
 		ew->obj = obj_stg->obj[13] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = set02_06_slide_a_tbl[0] ;
@@ -334,9 +334,9 @@ static void set02_06_slide_a_arm_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_slide_a_arm_main ;
+		ew->jmp_addr = set02_06_slide_a_arm_main ;
 		ew->obj = obj_stg->obj[14] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_slide_a_arm_pos ;
@@ -400,9 +400,9 @@ static void set02_06_swing_b_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_swing_b_main ;
+		ew->jmp_addr = set02_06_swing_b_main ;
 		ew->obj = obj_stg->obj[15] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_swing_b_pos ;
@@ -427,9 +427,9 @@ static void set02_06_spin1_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_spin1 ;
+		ew->jmp_addr = set02_06_spin1 ;
 		ew->obj = obj_stg->obj[16] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_spin1_pos ;
@@ -454,9 +454,9 @@ static void set02_06_spin2_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_spin2 ;
+		ew->jmp_addr = set02_06_spin2 ;
 		ew->obj = obj_stg->obj[17] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_spin2_pos ;
@@ -519,9 +519,9 @@ static void set02_06_slide_b_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_slide_b_main ;
+		ew->jmp_addr = set02_06_slide_b_main ;
 		ew->obj = obj_stg->obj[11] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = set02_06_slide_b_tbl[0] ;
@@ -582,9 +582,9 @@ static void set02_06_slide_b_arm_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_slide_b_arm_main ;
+		ew->jmp_addr = set02_06_slide_b_arm_main ;
 		ew->obj = obj_stg->obj[12] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_slide_b_arm_pos ;
@@ -612,9 +612,9 @@ static void set02_06_spin3_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_spin3 ;
+		ew->jmp_addr = set02_06_spin3 ;
 		ew->obj = obj_stg->obj[18] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_spin3_pos ;
@@ -639,9 +639,9 @@ static void set02_06_spin4_set( )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_06_spin4 ;
+		ew->jmp_addr = set02_06_spin4 ;
 		ew->obj = obj_stg->obj[19] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_06_spin4_pos ;

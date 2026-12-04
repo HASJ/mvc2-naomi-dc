@@ -19,36 +19,36 @@ void all_work_move( void )
 	if( !vs_sys_work.game_stop ){
 		bright_set( 1.0f ) ;
 		if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) ){
-			work_list_move( W_PLS ) ;
-			work_list_move( W_PLS_ST ) ;
-			work_list_move( W_SHL ) ;
-			work_list_move( W_SHL_ST ) ;
+			Work_move( CHAIN_PLS ) ;
+			Work_move( CHAIN_PLS_ST ) ;
+			Work_move( CHAIN_SHL ) ;
+			Work_move( CHAIN_SHL_ST ) ;
 		}
 	} else {
 		bright_set( 0.5f ) ;
 		if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) ){
-			work_list_move( W_PLS_ST ) ;
-			work_list_move( W_SHL_ST ) ;
+			Work_move( CHAIN_PLS_ST ) ;
+			Work_move( CHAIN_SHL_ST ) ;
 		}
 	}
 	if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) ) scr_move() ;
 	if( !vs_sys_work.game_stop ){
-		work_list_move( W_SET ) ;
-		work_list_move( W_BACK ) ;
-		work_list_move( W_DM ) ;
-		work_list_move( W_EF ) ;
-		work_list_move( W_MARK ) ;
-		work_list_move( W_FINISH ) ;
+		Work_move( CHAIN_SET ) ;
+		Work_move( CHAIN_BACK ) ;
+		Work_move( CHAIN_DM ) ;
+		Work_move( CHAIN_EF ) ;
+		Work_move( CHAIN_MARK ) ;
+		Work_move( CHAIN_FINISH ) ;
 		stage_frame() ;
 	} else {
-		work_list_move( W_BACK ) ;
-		work_list_move( W_MARK ) ;
-		work_list_move( W_FINISH ) ;
+		Work_move( CHAIN_BACK ) ;
+		Work_move( CHAIN_MARK ) ;
+		Work_move( CHAIN_FINISH ) ;
 	}
 	pl_hit_work_set() ;
 	bg_move() ;
-	work_list_move( W_SYS ) ;
-	work_list_move( W_FRONT ) ;
+	Work_move( CHAIN_PIT ) ;
+	Work_move( CHAIN_FRONT ) ;
 	fog_set() ;
 }
 

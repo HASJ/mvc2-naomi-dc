@@ -65,10 +65,10 @@ PLAYER_WORK *dm0c_adjust_set( Uint8 kind, Uint8 no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = adjust_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = adjust_move ;
+		w->id = kind ;
 		w->type = no ;
 		w->scale = adjust_one ;
 		w->fade = adjust_fade ;
@@ -90,10 +90,10 @@ PLAYER_WORK *dm0c_adjust_sub_set( PLAYER_WORK *mw, Uint8 kind, int no )
 	p = &adjust_sub_tbl[no] ;
 	i = 1 ;
 	for( ; ; p ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) break ;
 		w->routine_0 = w->disp_flag = 1 ;
-		w->work_func = adjust_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = adjust_move ;
+		w->id = kind ;
 		w->type = mw->type ;
 		w->sub_type = i ++ ;
 		w->base_mtx = &mw->obj_mtx ;
@@ -165,7 +165,7 @@ void adjust_line_init( PLAYER_WORK *w )
 		w->fade.r = 0.96f ;
 		w->fade.g = 0.9f ;
 		w->fade.b = 0.98f ;
-	} else if( Sys->timer0 == w->type - 1 ){
+	} else if( Sys->cnt_0 == w->type - 1 ){
 		w->fade.r = 0.98f ;
 		w->fade.g = 1.0f ;
 		w->fade.b = 0.33f ;
@@ -228,7 +228,7 @@ void adjust_screen_init( PLAYER_WORK *w )
 /****************************************************************/
 void adjust_init( PLAYER_WORK *w )
 {
-	adjust_init_jmp[w->sub_no]( w ) ;
+	adjust_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -237,9 +237,9 @@ void adjust_init( PLAYER_WORK *w )
 void adjust_line_main( PLAYER_WORK *w )
 {
 	if( w->type ){
-		if( Sys->timer0 == w->type - 1 ){
+		if( Sys->cnt_0 == w->type - 1 ){
 			if( w->sub_type ){
-				if( Sys->routine_2 == 3 ) w->disp_flag = 1 ;
+				if( Sys->r_no_5 == 3 ) w->disp_flag = 1 ;
 				else w->disp_flag = 0 ;
 			} else {
 				w->fade.r = 0.98f ;
@@ -297,7 +297,7 @@ void adjust_screen_main( PLAYER_WORK *w )
 /****************************************************************/
 void adjust_main( PLAYER_WORK *w )
 {
-	adjust_main_jmp[w->sub_no]( w ) ;
+	adjust_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -319,10 +319,10 @@ void option_adjust_set( void )
 	for( i = 0 ; i < 4 ; i ++ ) dm0c_adjust_set( 0, i ) ;
 	dm0c_adjust_set( 4, 0 ) ;
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( ( w = work_get( 0, W_FRONT, LIST_TOP ) ) ){
+		if( ( w = work_get( 0, CHAIN_FRONT, LIST_TOP ) ) ){
 			w->disp_flag = 0 ;
-			w->work_func = adjust_move ;
-			w->sub_no = 2 ;
+			w->jmp_addr = adjust_move ;
+			w->id = 2 ;
 			w->type = i ;
 			w->scale = adjust_one ;
 			w->fade = adjust_fade ;

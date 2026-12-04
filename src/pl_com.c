@@ -270,7 +270,7 @@ Uint8 pl_sjump_set( PLAYER_WORK *pl_w )
 			if( hd->power <= 10 ) return 0 ;
 			if( ( ( ( Uint8 )hd->vector + 3 ) & 31 ) > 5 ) return 0 ;
 			em = pl_w->em_w ;
-			if( em->work_kind ) em = pl_w->target_w ;
+			if( em->chain_no ) em = pl_w->target_w ;
 			if( em->pl_stance != STANCE_AIR ) return 0 ;
 		}
 	}

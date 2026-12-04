@@ -14,9 +14,9 @@ void *shl15_01_set( PLAYER_WORK *pl_w, Uint8 type )
 	PLAYER_WORK *ew ;
 
 	if( lw->shot_cnt >= 2 ) return 0 ;
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		ew->ef_no = 0x1501 ;
-		ew->work_func = shl15_01_main ;
+		ew->jmp_addr = shl15_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = type ;
@@ -323,7 +323,7 @@ static void shl15_01_t1_atck( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		}
 		else {
 			em_w = ew->em_w ;
-			if( !em_w->work_kind && em_w->routine_1 == PL_DAMAGE && em_w->vital_new ){
+			if( !em_w->chain_no && em_w->routine_1 == PL_DAMAGE && em_w->vital_new ){
 				ew->routine_0 = 2 ;
 				ew->routine_1 = 5 ;
 				ew->spd.x = 0 ;
@@ -373,7 +373,7 @@ static void shl15_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	case 4:
 		shl15_01_gone( ew, pl_w ) ;
 		ew->be_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

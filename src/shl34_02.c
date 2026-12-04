@@ -17,8 +17,8 @@ PLAYER_WORK *shl34_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl34_02_main ;
+	if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl34_02_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
 		ew->ef_no = 0x3402 ;
@@ -136,7 +136,7 @@ static void shl34_02_end( PLAYER_WORK *ew, PLAYER_WORK *ef_w )
 /*--------------------------------------------------------------*/
 static void shl34_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

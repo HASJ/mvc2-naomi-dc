@@ -2832,7 +2832,7 @@ const Sint32 pl10_effect_69_loop[] = {
 	CG_NEXT( pl10_effect_69_loop ),
 };
 
-/* Char_Effect 71: shl10_04_bot_init (71 + sub_no) */
+/* Char_Effect 71: shl10_04_bot_init (71 + id) */
 const Sint32 pl10_effect_71[] = {
 	CG_FRAME(    0,    0,    4, END_OF_DATA,   975, 0x80,   0xe0,    0,  0x00,          0,    0,   0,     0,      0,   0 ),
 	CG_NEXT( pl10_effect_71 ),
@@ -2844,7 +2844,7 @@ const Sint32 pl10_effect_72[] = {
 	CG_NEXT( pl10_effect_72 ),
 };
 
-/* Char_Effect 73: shl10_04_bot_jump (73 + sub_no) */
+/* Char_Effect 73: shl10_04_bot_jump (73 + id) */
 const Sint32 pl10_effect_73[] = {
 	CG_FRAME(    0,    0,    4,           0,   976, 0x80,   0xe0,    0,  0x00,          0,    0,   0,     0,      0,   0 ),
 	CG_FRAME(    0,    0,    4, END_OF_DATA,   977, 0x80,   0xe0,    0,  0x00,          0,    0,   0,     0,      0,   0 ),

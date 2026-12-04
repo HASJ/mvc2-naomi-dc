@@ -12,9 +12,9 @@ void sel_globe_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sel_globe_main ;
+		ew->jmp_addr = sel_globe_main ;
 		ew->base_mtx = &sel_back_w->obj_mtx ;
 		ew->obj = obj_dm01->obj[1] ;
 		ew->pos.x = 0.0f ;

@@ -189,7 +189,7 @@ void SelectMainMove_yu( void )
 		sel_sw_now[0] = pl_work[0].side_sw.now ;
 		sel_sw_now[1] = pl_work[1].side_sw.now ;
 	}
-	sel_jmp[Sys->routine_0]() ;
+	sel_jmp[Sys->r_no_3]() ;
 }
 
 /*==============================================================*/
@@ -270,11 +270,11 @@ static void sel_init( void )
 	if( !( Sys->play_side & 1 ) ) pl_data_no_init( 0 ) ;
 	if( !( Sys->play_side & 2 ) ) pl_data_no_init( 1 ) ;
 #endif
-	Sys->routine_0 ++ ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_3 ++ ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	work_init() ;
 	Palette_Init() ;
 	Texture_Init() ;
@@ -374,7 +374,7 @@ speed_end :
 		scr_work.target[0].y = 190.0f ;
 		scr_work.target[0].z = 0.0f ;
 		scr_work.shift_y = 0.0f ;
-		Sys->timer0 = 0 ;
+		Sys->cnt_0 = 0 ;
 		scr_move() ;
 	} else
 #endif
@@ -388,7 +388,7 @@ speed_end :
 		scr_work.target[0].y = 95.0f ;
 		scr_work.target[0].z = 0.0f ;
 		scr_work.shift_y = 0.0f ;
-		Sys->timer0 = 100 ;
+		Sys->cnt_0 = 100 ;
 	}
 	sel_w.join_flag = 0 ;
 	sel_w.cur_go_flag = 0 ;
@@ -413,17 +413,17 @@ static void sel_in( void )
 {
 	static void ( *sel_in_jmp[3] )( void ) = { sel_in_init, sel_in_wait, sel_in_scr_move } ;
 
-	sel_in_jmp[Sys->routine_1]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_EF ) ;
-	work_list_move( W_SHL ) ;
+	sel_in_jmp[Sys->r_no_4]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_EF ) ;
+	Work_move( CHAIN_SHL ) ;
 	SysTransSet( disp_all ) ;
 }
 
 /*==============================================================*/
 static void sel_in_init( void )
 {
-	Sys->routine_1 ++ ;
+	Sys->r_no_4 ++ ;
 	na_req( 56 ) ;
 	if( Sys->new_side & 1 ) sel_w.cpu_side = 1 ;
 	else sel_w.cpu_side = 0 ;
@@ -448,9 +448,9 @@ static void sel_in_init( void )
 /*--------------------------------------------------------------*/
 static void sel_in_wait( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
 		sel_globe_set() ;
 	}
 #ifdef TARGET_DC
@@ -464,9 +464,9 @@ static void sel_in_wait( void )
 /*==============================================================*/
 static void sel_in_scr_move( void )
 {
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0:
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 		sel_w.ready_flag = 0 ;
 		scene_song_req( 1, 22 ) ;
 		ef05_set_all() ;
@@ -480,19 +480,19 @@ static void sel_in_scr_move( void )
 		break ;
 	case 1:
 		scr_move() ;
-		if( scr_work.scr_routine[0] == 2 ) Sys->routine_2 ++ ;
+		if( scr_work.scr_routine[0] == 2 ) Sys->r_no_5 ++ ;
 		break ;
 	case 2:
 		if( sel_w.ready_flag == 1 ){
 #ifdef TARGET_DC
 			/* the versus chooses its stage first */
-			if( Sys->home_mode != HOME_VERSUS ) Sys->routine_0 = 3 ;
-			else Sys->routine_0 = 2 ;
+			if( Sys->home_mode != HOME_VERSUS ) Sys->r_no_3 = 3 ;
+			else Sys->r_no_3 = 2 ;
 #else
-			Sys->routine_0 = 3 ;
+			Sys->r_no_3 = 3 ;
 #endif
-			Sys->routine_1 = 0 ;
-			Sys->routine_2 = 0 ;
+			Sys->r_no_4 = 0 ;
+			Sys->r_no_5 = 0 ;
 			sel_w.ready_flag = 0 ;
 			Sys->entry_stop = 0 ;
 			sel_cell_make_all() ;
@@ -510,10 +510,10 @@ static void sel_02( void )
 {
 	static void ( *sel_02_jmp[3] )( void ) = { sel_stage_init, sel_stage_wait, sel_stage_end } ;
 
-	sel_02_jmp[Sys->routine_1]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_EF ) ;
-	work_list_move( W_SHL ) ;
+	sel_02_jmp[Sys->r_no_4]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_EF ) ;
+	Work_move( CHAIN_SHL ) ;
 	SysTransSet( disp_all ) ;
 }
 
@@ -561,8 +561,8 @@ static int sel_stage_move( PLAYER_WORK *pl_w )
 static void sel_stage_init( void )
 {
 	if( sel_stage_move( &pl_work[0] ) || sel_stage_move( &pl_work[1] ) ){
-		Sys->routine_1 ++ ;
-		Sys->timer0 = 60 ;
+		Sys->r_no_4 ++ ;
+		Sys->cnt_0 = 60 ;
 	}
 }
 
@@ -571,9 +571,9 @@ static void sel_stage_wait( void )
 {
 	Uint8 handicap ;
 
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
 		/* each side's members take its handicap */
 		handicap = pl_work[0].handicap ;
 		pl_work[2].handicap = handicap ;
@@ -587,8 +587,8 @@ static void sel_stage_wait( void )
 /*--------------------------------------------------------------*/
 static void sel_stage_end( void )
 {
-	Sys->routine_0 = 3 ;
-	Sys->routine_1 = 0 ;
+	Sys->r_no_3 = 3 ;
+	Sys->r_no_4 = 0 ;
 	Sys->boss_flag = 0 ;
 }
 
@@ -607,8 +607,8 @@ static void sel_pick_move( void )
 	sel_pl_move( &pl_work[0] ) ;
 	sel_pl_move( &pl_work[1] ) ;
 	if( sel_end_bit == ( Sys->play_side | Sys->new_side ) ){
-		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->routine_0 = 4 ;
-		else Sys->routine_0 = 5 ;
+		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->r_no_3 = 4 ;
+		else Sys->r_no_3 = 5 ;
 		for( i = 0 ; i < 2 ; i ++ ){
 			pl_work[i].routine_1 = 0 ;
 			pl_work[i].routine_2 = 0 ;
@@ -617,9 +617,9 @@ static void sel_pick_move( void )
 		Sys->join_flag = 0 ;
 		Sys->heart_step = 0 ;
 	}
-	work_list_move( W_SET ) ;
-	work_list_move( W_EF ) ;
-	work_list_move( W_SHL ) ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_EF ) ;
+	Work_move( CHAIN_SHL ) ;
 	SysTransSet( disp_all ) ;
 }
 
@@ -632,7 +632,7 @@ static void sel_pick( void )
 /*--------------------------------------------------------------*/
 static void sel_02( void )
 {
-	Sys->routine_0 = 3 ;
+	Sys->r_no_3 = 3 ;
 }
 
 /*==============================================================*/
@@ -703,8 +703,8 @@ static void sel_pick( void )
 	sel_pl_move( &pl_work[0] ) ;
 	sel_pl_move( &pl_work[1] ) ;
 	if( sel_end_bit == ( Sys->play_side | Sys->new_side ) ){
-		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->routine_0 = 4 ;
-		else Sys->routine_0 = 5 ;
+		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->r_no_3 = 4 ;
+		else Sys->r_no_3 = 5 ;
 		for( i = 0 ; i < 2 ; i ++ ){
 			pl_work[i].routine_1 = 0 ;
 			pl_work[i].routine_2 = 0 ;
@@ -713,9 +713,9 @@ static void sel_pick( void )
 		Sys->join_flag = 0 ;
 		Sys->heart_step = 0 ;
 	}
-	work_list_move( W_SET ) ;
-	work_list_move( W_EF ) ;
-	work_list_move( W_SHL ) ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_EF ) ;
+	Work_move( CHAIN_SHL ) ;
 	SysTransSet( disp_all ) ;
 }
 #endif
@@ -1261,37 +1261,37 @@ static void sel_out( void )
 {
 	static void ( *sel_out_jmp[5] )( void ) = { sel_out_init, sel_out_wait, sel_out_scr_set, sel_out_scr_move, sel_out_fade } ;
 
-	sel_out_jmp[Sys->routine_1]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_EF ) ;
-	work_list_move( W_SHL ) ;
+	sel_out_jmp[Sys->r_no_4]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_EF ) ;
+	Work_move( CHAIN_SHL ) ;
 	SysTransSet( disp_all ) ;
 }
 
 /*==============================================================*/
 static void sel_out_init( void )
 {
-	Sys->routine_1 ++ ;
-	Sys->timer0 = 20 ;
+	Sys->r_no_4 ++ ;
+	Sys->cnt_0 = 20 ;
 }
 
 /*--------------------------------------------------------------*/
 static void sel_out_wait( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
-		Sys->exit_flag = 1 ;
-		Sys->timer0 = 50 ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
+		Sys->r_no_7 = 1 ;
+		Sys->cnt_0 = 50 ;
 	}
 }
 
 /*--------------------------------------------------------------*/
 static void sel_out_scr_set( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
 		scr_demo_set( 2 ) ;
 		na_req( 73 ) ;
 	}
@@ -1303,10 +1303,10 @@ static void sel_out_scr_move( void )
 	scr_move() ;
 	if( scr_work.eye[0].z < 40.0f ) Sys->entry_stop = 1 ;
 	if( scr_work.scr_routine[0] == 2 ){
-		Sys->routine_1 ++ ;
+		Sys->r_no_4 ++ ;
 		bright_init() ;
 		fade_set( -1, 20, FADE_OUT ) ;
-		Sys->timer0 = 20 ;
+		Sys->cnt_0 = 20 ;
 		Sys->entry_stop = 1 ;
 	}
 }
@@ -1314,10 +1314,10 @@ static void sel_out_scr_move( void )
 /*--------------------------------------------------------------*/
 static void sel_out_fade( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 = 0 ;
-		Sys->routine_0 = 6 ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_3 = 6 ;
 	}
 }
 
@@ -1329,10 +1329,10 @@ static Sint8 sel_join_ck( Sint8 flag )
 {
 	if( sel_sw_on[sel_w.cpu_side ^ 1] & KEY_BUTTON ){
 		fade_set( -1, 20, FADE_OUT ) ;
-		Sys->timer0 = 20 ;
+		Sys->cnt_0 = 20 ;
 		Sys->entry_stop = 1 ;
-		if( flag ) Sys->routine_1 = 7 ;
-		else Sys->routine_1 = 9 ;
+		if( flag ) Sys->r_no_4 = 7 ;
+		else Sys->r_no_4 = 9 ;
 #ifdef TARGET_DC
 		/* the computer's team, now the new player's, is read again */
 		fight_load_start( sel_w.cpu_side + 13 ) ;
@@ -1362,10 +1362,10 @@ static void sel_cpu_move( void )
 			Sys->join_flag = 0 ;
 			Sys->heart_step = 0 ;
 		}
-		else sel_cpu_move_jmp[Sys->routine_1]() ;
-		work_list_move( W_SET ) ;
-		work_list_move( W_EF ) ;
-		work_list_move( W_SHL ) ;
+		else sel_cpu_move_jmp[Sys->r_no_4]() ;
+		Work_move( CHAIN_SET ) ;
+		Work_move( CHAIN_EF ) ;
+		Work_move( CHAIN_SHL ) ;
 	}
 	SysTransSet( disp_all ) ;
 }
@@ -1373,8 +1373,8 @@ static void sel_cpu_move( void )
 /*==============================================================*/
 static void sel_cpu_init( void )
 {
-	Sys->routine_1 ++ ;
-	Sys->timer0 = 60 ;
+	Sys->r_no_4 ++ ;
+	Sys->cnt_0 = 60 ;
 	sel_w.pick_flag[sel_w.cpu_side] = 0x77 ;
 	team_color_set( sel_w.cpu_side ) ;
 	sel_w.work_step[sel_w.cpu_side] = 0 ;
@@ -1384,19 +1384,19 @@ static void sel_cpu_init( void )
 static void sel_cpu_wait( void )
 {
 	if( sel_join_ck( 0 ) ) return ;
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
-		Sys->routine_2 = 0 ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
+		Sys->r_no_5 = 0 ;
 	}
 }
 
 /*--------------------------------------------------------------*/
 static void sel_cpu_face_set( void )
 {
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0:
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 		tex_req_flag = 1 ;
 		tex_req_no |= sel_w.cpu_side + 1 ;
 		face_tex_set( sel_w.cpu_side ) ;
@@ -1406,8 +1406,8 @@ static void sel_cpu_face_set( void )
 		break ;
 	case 1:
 		if( sel_w.work_step[sel_w.cpu_side] == 0 ){
-			Sys->routine_1 ++ ;
-			Sys->routine_2 = 0 ;
+			Sys->r_no_4 ++ ;
+			Sys->r_no_5 = 0 ;
 		}
 		break ;
 	}
@@ -1416,25 +1416,25 @@ static void sel_cpu_face_set( void )
 /*--------------------------------------------------------------*/
 static void sel_cpu_face_wait( void )
 {
-	if( sel_w.work_step[sel_w.cpu_side] == 1 ) Sys->routine_1 ++ ;
+	if( sel_w.work_step[sel_w.cpu_side] == 1 ) Sys->r_no_4 ++ ;
 }
 
 /*--------------------------------------------------------------*/
 static void sel_cpu_out_init( void )
 {
 	if( sel_join_ck( 0 ) ) return ;
-	Sys->routine_1 ++ ;
-	Sys->timer0 = 15 ;
+	Sys->r_no_4 ++ ;
+	Sys->cnt_0 = 15 ;
 }
 
 /*--------------------------------------------------------------*/
 static void sel_cpu_out_wait( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
-		Sys->exit_flag = 1 ;
-		Sys->timer0 = 50 ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
+		Sys->r_no_7 = 1 ;
+		Sys->cnt_0 = 50 ;
 	}
 	else sel_join_ck( 0 ) ;
 }
@@ -1443,9 +1443,9 @@ static void sel_cpu_out_wait( void )
 static void sel_cpu_open_set( void )
 {
 	if( sel_join_ck( 0 ) ) return ;
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ){
-		Sys->routine_1 ++ ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ){
+		Sys->r_no_4 ++ ;
 		sel_w.ready_flag = 0 ;
 		sel_open_make() ;
 	}
@@ -1456,7 +1456,7 @@ static void sel_cpu_open_wait( void )
 {
 	if( !sel_join_ck( 0 ) ){
 		if( sel_w.ready_flag == 2 ){
-			Sys->routine_1 ++ ;
+			Sys->r_no_4 ++ ;
 			scr_demo_set( 2 ) ;
 			na_req( 73 ) ;
 		}
@@ -1469,10 +1469,10 @@ static void sel_cpu_scr_move( void )
 	scr_move() ;
 	if( scr_work.eye[0].z < 40.0f ) Sys->entry_stop = 1 ;
 	if( scr_work.scr_routine[0] == 2 ){
-		Sys->routine_1 ++ ;
+		Sys->r_no_4 ++ ;
 		bright_init() ;
 		fade_set( -1, 20, FADE_OUT ) ;
-		Sys->timer0 = 20 ;
+		Sys->cnt_0 = 20 ;
 		Sys->entry_stop = 1 ;
 #ifdef TARGET_DC
 		fight_load_start( sel_w.cpu_side + 13 ) ;
@@ -1485,8 +1485,8 @@ static void sel_cpu_scr_move( void )
 /*--------------------------------------------------------------*/
 static void sel_cpu_fade( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ) Sys->routine_0 = 6 ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ) Sys->r_no_3 = 6 ;
 }
 
 /*==============================================================*/
@@ -1495,13 +1495,13 @@ static void sel_cpu_fade( void )
 /*==============================================================*/
 static void sel_exit( void )
 {
-	Sys->scene_no ++ ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	Sys->timer0 = 0 ;
+	Sys->r_no_2 ++ ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	Sys->cnt_0 = 0 ;
 	if( ( Sys->new_side | Sys->play_side ) & 1 ) sel_pl_mask_set( &pl_work[0] ) ;
 	if( ( Sys->new_side | Sys->play_side ) & 2 ) sel_pl_mask_set( &pl_work[1] ) ;
 	Sys->play_side |= Sys->new_side ;
@@ -1540,10 +1540,10 @@ void sel_main( void )
 			Sys->join_flag = 0 ;
 			Sys->heart_step = 0 ;
 		}
-		else sel_main_jmp[Sys->routine_1]() ;
-		work_list_move( W_SET ) ;
-		work_list_move( W_EF ) ;
-		work_list_move( W_SHL ) ;
+		else sel_main_jmp[Sys->r_no_4]() ;
+		Work_move( CHAIN_SET ) ;
+		Work_move( CHAIN_EF ) ;
+		Work_move( CHAIN_SHL ) ;
 	}
 	SysTransSet( disp_all ) ;
 }
@@ -1559,10 +1559,10 @@ static void sel_main_init( void )
 	if( !load_ck() ) return ;
 	load_side_set( Sys->play_side ) ;
 #endif
-	Sys->routine_1 ++ ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_4 ++ ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->join_side = 0 ;
 	Sys->entry_stop = 0 ;
 	Sys->join_flag = 0 ;
@@ -1640,7 +1640,7 @@ static void sel_main_pl_set( void )
 	case 3:
 		pl_w->timer0 -- ;
 		if( pl_w->timer0 <= 0 ){
-			Sys->routine_1 ++ ;
+			Sys->r_no_4 ++ ;
 			pl_w->routine_1 = 0 ;
 			sel_w.pick_flag[sel_w.cpu_side] = 0x77 ;
 			team_color_set( sel_w.cpu_side ) ;
@@ -1659,11 +1659,11 @@ static void sel_main_pl_set( void )
 /*==============================================================*/
 static void sel_main_cpu_set( void )
 {
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0:
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 		if( sel_join_ck( 1 ) ){
-			Sys->routine_2 = 0 ;
+			Sys->r_no_5 = 0 ;
 			break ;
 		}
 		if( Sys->stage_cnt == 7 ) ef05_cur_boss_make( sel_w.cpu_side ) ;
@@ -1672,8 +1672,8 @@ static void sel_main_cpu_set( void )
 	case 1:
 		if( !sel_join_ck( 1 ) ){
 			if( sel_w.work_step[sel_w.cpu_side] == 0 ){
-				Sys->routine_1 ++ ;
-				Sys->routine_2 = 0 ;
+				Sys->r_no_4 ++ ;
+				Sys->r_no_5 = 0 ;
 			}
 		}
 		break ;
@@ -1684,15 +1684,15 @@ static void sel_main_cpu_set( void )
 static void sel_main_out_init( void )
 {
 	if( sel_join_ck( 1 ) ) return ;
-	Sys->routine_1 ++ ;
-	Sys->timer0 = 15 ;
+	Sys->r_no_4 ++ ;
+	Sys->cnt_0 = 15 ;
 }
 
 /*--------------------------------------------------------------*/
 static void sel_main_open_set( void )
 {
 	if( sel_join_ck( 1 ) ) return ;
-	Sys->routine_1 ++ ;
+	Sys->r_no_4 ++ ;
 	sel_w.ready_flag = 0 ;
 	sel_open_make() ;
 }
@@ -1702,7 +1702,7 @@ static void sel_main_open_wait( void )
 {
 	if( !sel_join_ck( 1 ) ){
 		if( sel_w.ready_flag == 2 ){
-			Sys->routine_1 ++ ;
+			Sys->r_no_4 ++ ;
 			scr_demo_set( 2 ) ;
 			na_req( 73 ) ;
 		}
@@ -1714,10 +1714,10 @@ static void sel_main_scr_move( void )
 {
 	scr_move() ;
 	if( scr_work.scr_routine[0] == 2 ){
-		Sys->routine_1 ++ ;
+		Sys->r_no_4 ++ ;
 		bright_init() ;
 		fade_set( -1, 20, FADE_OUT ) ;
-		Sys->timer0 = 20 ;
+		Sys->cnt_0 = 20 ;
 		Sys->entry_stop = 1 ;
 #ifdef TARGET_DC
 		fight_load_start( sel_w.cpu_side + 13 ) ;
@@ -1730,19 +1730,19 @@ static void sel_main_scr_move( void )
 /*--------------------------------------------------------------*/
 static void sel_main_fade( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 <= 0 ) Sys->routine_1 ++ ;
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 <= 0 ) Sys->r_no_4 ++ ;
 }
 
 /*--------------------------------------------------------------*/
 static void sel_main_end( void )
 {
-	Sys->routine_0 ++ ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	Sys->timer0 = 0 ;
+	Sys->r_no_3 ++ ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	Sys->cnt_0 = 0 ;
 	Sys->join_flag = 0 ;
 	Sys->heart_step = 0 ;
 	Sys->join_side = 0 ;

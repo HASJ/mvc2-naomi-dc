@@ -15,8 +15,8 @@ PLAYER_WORK *pls3a_03_set( PLAYER_WORK *pl_w )
 	Uint32 i ;
 
 	for( i = 0 ; i < 10 ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-			ew->work_func = pls3a_03_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+			ew->jmp_addr = pls3a_03_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->ef_no = 0x3a03 ;
@@ -36,8 +36,8 @@ PLAYER_WORK *pls3a_03_set2( PLAYER_WORK *pl_w )
 	Uint32 i ;
 
 	for( i = 0 ; i < 10 ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-			ew->work_func = pls3a_03_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+			ew->jmp_addr = pls3a_03_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->ef_no = 0x3a03 ;
@@ -108,7 +108,7 @@ static void pls3a_03_gather_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.y = pl_w->ground_y ;
 	ew->timer0 = 20 ;
 	ew->timer1 = Rnd() & 15 ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 	ofs = DOT_X( ofs_tbl[10 + ew->sub_type] ) ;
 	ew->spd.x = ( pl_w->pos.x + ofs - ew->pos.x ) / 20.0f ;
 	ew->spd.z = ofs ;
@@ -304,7 +304,7 @@ static void pls3a_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls3a_03_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

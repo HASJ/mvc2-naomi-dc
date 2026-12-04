@@ -23,8 +23,8 @@ PLAYER_WORK *pls10_03_set( PLAYER_WORK *pl_w, int no )
 	PLAYER_WORK *ew ;
 	PL10_LOCAL_W *lw = PL10_LW( pl_w ) ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls10_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls10_03_main ;
 		ew->master_w = pl_w ;
 		lw->servbot_flag = 1 ;
 		lw->servbot_w = ew ;
@@ -52,7 +52,7 @@ static void pls10_03_init( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w ;
 
-	if( Sys->play_mode == 0x80 ){
+	if( Sys->game_status == 0x80 ){
 		ew->routine_0 = 2 ;
 		ew->routine_1 = 0 ;
 		return ;
@@ -1349,7 +1349,7 @@ static void pls10_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls10_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

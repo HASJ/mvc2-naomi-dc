@@ -86,7 +86,7 @@ static void set02_02_start( PLAYER_WORK *ew )
 	p += SET02_02_LW( ew )->cnt[0] * 5 ;
 
 	ew->disp_flag = 0 ;
-	p += ew->sub_no ;
+	p += ew->id ;
 	if( *p ){
 		SET02_02_LW( ew )->cnt[1] = *p ;
 		ew->routine_0 = 1 ;
@@ -312,14 +312,14 @@ static void set02_02_parts( Sint32 obj_no )
 	int i ;
 
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ){
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 			break ;
 		}
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_02_main ;
+		ew->jmp_addr = set02_02_main ;
 		ew->obj = obj_stg->obj[27] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE | OBJ_BRIGHT ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->pos = set02_02_pos[i] ;
 		ew->rot[0] = DEG_ANG( set02_02_rot[i].x ) ;
 		ew->rot[1] = DEG_ANG( set02_02_rot[i].y ) ;

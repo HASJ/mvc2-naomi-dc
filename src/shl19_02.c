@@ -31,11 +31,11 @@ PLAYER_WORK *shl19_02_set( PLAYER_WORK *pl_w, Uint8 a, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl19_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl19_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = a ;
-		ew->sub_no = no ;
+		ew->id = no ;
 	}
 	return ew ;
 }
@@ -83,13 +83,13 @@ static void shl19_02_init( PLAYER_WORK *ew )
 	ew->timer0 = 20 ;
 	ew->pos = pl_w->pos ;
 	if( !pl_w->disp_dir ){
-		ew->pos.x += DOT_X( shl19_02_pos_tbl[ew->sub_no].x ) ;
+		ew->pos.x += DOT_X( shl19_02_pos_tbl[ew->id].x ) ;
 	} else {
-		ew->pos.x -= DOT_X( shl19_02_pos_tbl[ew->sub_no].x ) ;
+		ew->pos.x -= DOT_X( shl19_02_pos_tbl[ew->id].x ) ;
 	}
-	ew->pos.y += DOT_Y( shl19_02_pos_tbl[ew->sub_no].y ) ;
-	if( pl_w->disp_dir ) ew->sub_no = ( 32 - ew->sub_no ) & 31 ;
-	ew->dir = ew->sub_no ;
+	ew->pos.y += DOT_Y( shl19_02_pos_tbl[ew->id].y ) ;
+	if( pl_w->disp_dir ) ew->id = ( 32 - ew->id ) & 31 ;
+	ew->dir = ew->id ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = pl19_at_storm ;
@@ -126,7 +126,7 @@ static void shl19_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl19_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

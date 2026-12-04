@@ -26,8 +26,8 @@ PLAYER_WORK *shl30_02_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 hand )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) != 0 ){
-		ew->work_func = shl30_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) != 0 ){
+		ew->jmp_addr = shl30_02_main ;
 		ew->master_w = pl_w ;
 		ew->timer0 = pl_w->char_no.w ;
 		ew->type = no ;
@@ -45,8 +45,8 @@ void shl30_02_piece_set( PLAYER_WORK *old_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) != 0 ){
-		ew->work_func = shl30_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) != 0 ){
+		ew->jmp_addr = shl30_02_main ;
 		ew->master_w = old_w->master_w ;
 		ew->timer0 = old_w->master_w->char_no.w ;
 		ew->type = 3 ;
@@ -62,8 +62,8 @@ PLAYER_WORK *shl30_02_drain_set( PLAYER_WORK *ew_w, PLAYER_WORK *head_w, Sint16 
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
-		ew->work_func = shl30_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
+		ew->jmp_addr = shl30_02_main ;
 		ew->type = 5 ;
 		ew->master_w = ew_w ;
 		ew->ef_w = head_w ;
@@ -79,8 +79,8 @@ PLAYER_WORK *shl30_02_hold_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
-		ew->work_func = shl30_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
+		ew->jmp_addr = shl30_02_main ;
 		ew->type = 4 ;
 		ew->master_w = pl_w ;
 		CHAR_PART_COPY( ew, pl_w ) ;
@@ -458,7 +458,7 @@ static void shl30_02_drain_move( PLAYER_WORK *ew )
 				ew->routine_0 ++ ;
 				return ;
 			}
-			m_w = m_w->behind_w ;
+			m_w = m_w->work_next ;
 			ew->master_w = m_w ;
 		}
 		ew->pos = m_w->pos ;
@@ -553,8 +553,8 @@ static void shl30_02_win_move( PLAYER_WORK *ew )
 			ew->routine_0 ++ ;
 			if( !ew->sub_type ) ew->master_w->routine_3 = 2 ;
 			return ;
-		} else if( ( nw = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
-			nw->work_func = shl30_02_main ;
+		} else if( ( nw = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
+			nw->jmp_addr = shl30_02_main ;
 			nw->master_w = ew->master_w ;
 			nw->type = 8 ;
 			nw->sub_type = ew->sub_type ;
@@ -671,7 +671,7 @@ static void shl30_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl30_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

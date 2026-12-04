@@ -15,11 +15,11 @@ int shl07_02_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt <= 2 ) return 0 ;
 	for( i = 0 ; i < 2 ; i ++ ){
-		ew = work_get( 0, W_SHL, LIST_END ) ;
+		ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
 		ew->ef_no = 0x702 ;
 		ew->type = 0 ;
 		ew->sub_type = i ;
-		ew->work_func = shl07_02_main ;
+		ew->jmp_addr = shl07_02_main ;
 		ew->master_w = pl_w ;
 	}
 	return 1 ;
@@ -109,7 +109,7 @@ hit:
 static void shl07_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	pl_color_set( pl_w, PC_DEFAULT ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -122,12 +122,12 @@ static void shl07_02_part_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( pw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
+		if( ( pw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
 			pw->ef_no = 0x702 ;
 			pw->type = 1 ;
 			pw->sub_type = ew->sub_type ;
 			pw->timer0 = i ;
-			pw->work_func = shl07_02_main ;
+			pw->jmp_addr = shl07_02_main ;
 			pw->master_w = pl_w ;
 			pw->ef_w = ew ;
 		} else break ;
@@ -191,7 +191,7 @@ static void shl07_02_part_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl07_02_part_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

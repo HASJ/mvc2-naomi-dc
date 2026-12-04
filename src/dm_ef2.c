@@ -109,7 +109,7 @@ static void dm_ef2_hide( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void dm_ef2_end( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -142,14 +142,14 @@ static void dm_ef2_spark_set( PLAYER_WORK *pl_w )
 
 	i = 0 ;
 	do {
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) break ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) break ;
 		ew->disp_flag = 0 ;
-		ew->work_func = dm_ef2_main ;
+		ew->jmp_addr = dm_ef2_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
-		EF_WK( ew )->work[2] = ew->sub_no * 8 ;
+		EF_WK( ew )->work[2] = ew->id * 8 ;
 		ew->master_w = pl_w ;
 		ew->rot[1] = pl_w->disp_dir ? 0x8000 : 0 ;
 		EF_WK( ew )->work[3] = Rnd() ;
@@ -236,7 +236,7 @@ static void one_spark_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void one_spark_end( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -265,9 +265,9 @@ void one_spark_set( VEC3 *pos, Uint8 dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = one_spark_main ;
+		ew->jmp_addr = one_spark_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE | OBJ_TRNSL ;
 		ew->scale.x = 10.0f ;
 		ew->scale.y = 10.0f ;

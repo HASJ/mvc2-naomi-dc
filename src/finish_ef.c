@@ -38,9 +38,9 @@ static void finish_face( PLAYER_WORK *ew ) ;
 /*==============================================================*/
 static void finish_a_set( PLAYER_WORK *ew )
 {
-	if( ( ew = work_get2( 0, W_FINISH, LIST_END ) ) ){
+	if( ( ew = Pull_work( 0, CHAIN_FINISH, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = finish_a_main ;
+		ew->jmp_addr = finish_a_main ;
 		ew->obj = obj_efky->obj[238] ;
 		ew->pos.x = scr_work.eye[0].x ;
 		ew->pos.z = -100000.0f ;
@@ -58,9 +58,9 @@ static void finish_b_set( PLAYER_WORK *a_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get2( 0, W_FINISH, LIST_END ) ) ){
+	if( ( ew = Pull_work( 0, CHAIN_FINISH, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = finish_b_main ;
+		ew->jmp_addr = finish_b_main ;
 		ew->obj = obj_efky->obj[239] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Z ;
 		ew->base_mtx = &a_w->obj_mtx ;
@@ -74,9 +74,9 @@ static void finish_b_set( PLAYER_WORK *a_w )
 /*==============================================================*/
 static void finish_c_set( PLAYER_WORK *ew )
 {
-	if( ( ew = work_get2( 0, W_FINISH, LIST_END ) ) ){
+	if( ( ew = Pull_work( 0, CHAIN_FINISH, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = finish_c_main ;
+		ew->jmp_addr = finish_c_main ;
 		ew->obj = obj_efky->obj[240] ;
 		ew->pos.x = scr_work.eye[0].x ;
 		ew->pos.y = scr_work.center_y ;
@@ -143,7 +143,7 @@ static void finish_a_main( PLAYER_WORK *ew )
 			finish_face( ew ) ;
 			return ;
 		}
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		if( vs_sys_work.game_mode != 8 ){
 			s3l_fade_in_set( 60 ) ;
 			return ;
@@ -197,7 +197,7 @@ static void finish_b_main( PLAYER_WORK *ew )
 			ew->timer0 ++ ;
 			return ;
 		}
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -209,7 +209,7 @@ static void finish_c_main( PLAYER_WORK *ew )
 	ew->pos.x = scr_work.eye[0].x ;
 	if( ew->timer0 >= 80 ) ew->fade.trnsl -= 0.014285714f ;
 	if( ew->timer0 >= 150 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	finish_face( ew ) ;

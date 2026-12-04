@@ -37,8 +37,8 @@ void *shl31_00_set( PLAYER_WORK *pl_w, int a, int b )
 	Uint8 type = a ;
 	Uint8 no = b ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl31_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl31_00_main ;
 		ew->ef_no = 0x3100 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -463,7 +463,7 @@ static void shl31_00_shake( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl31_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

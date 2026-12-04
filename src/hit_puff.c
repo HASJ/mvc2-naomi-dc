@@ -21,7 +21,7 @@ static void puff_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( !pl_w->be_flag ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos.x = pl_w->pos.x ;
@@ -40,7 +40,7 @@ static void puff_wait( PLAYER_WORK *ew )
 		ew->timer1 -- ;
 		return ;
 	}
-	if( !ew->sub_no ){
+	if( !ew->id ){
 		switch( ew->type ){
 		case 0:
 			na_req( 29 ) ;
@@ -96,8 +96,8 @@ static void puff_shrink( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void puff_stay( PLAYER_WORK *ew )
 {
-	if( ew->sub_no ){
-		work_free( ew ) ;
+	if( ew->id ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !-- ew->timer1 ){
@@ -112,7 +112,7 @@ static void puff_fade( PLAYER_WORK *ew )
 	if( -- ew->timer1 ){
 		ew->scale.x += 0.25f ;
 		ew->scale.y -= 0.25f ;
-	} else work_free( ew ) ;
+	} else Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -123,14 +123,14 @@ static void puff_set( PLAYER_WORK *pl_w, int no )
 	const Sint16 *tab = puff_obj_tbl ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) return ;
 		ew->disp_flag = 0 ;
-		ew->work_func = puff_main ;
+		ew->jmp_addr = puff_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = pl_w->pos ;
 		ew->obj = obj_efky->obj[tab[( Sint8 )no]] ;
 		ew->master_w = pl_w ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->timer1 = i * 2 ;
 		ew->type = no ;
 	}

@@ -28,11 +28,11 @@ void *shl10_03_set( PLAYER_WORK *pl_w, Sint8 no, Uint8 cnt )
 	PLAYER_WORK *ew ;
 	PL10_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl10_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl10_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
-		ew->sub_no = cnt ;
+		ew->id = cnt ;
 		lw = PL10_LW( pl_w ) ;
 		lw->run_cnt ++ ;
 	}
@@ -88,10 +88,10 @@ static void shl10_03_init( PLAYER_WORK *ew )
 	}
 	ew->pos.y = pl_w->ground_y ;
 	ew->acc.x = 0.0f ;
-	if( shl10_03_atck_tbl[ew->sub_no].voice ) pl_voice_req( ew, 26 ) ;
+	if( shl10_03_atck_tbl[ew->id].voice ) pl_voice_req( ew, 26 ) ;
 	ew->atck_flag = HIT_ON | HIT_OBJ ;
 	ew->dm_flag = HIT_ON | HIT_OBJ ;
-	ew->atck_no = shl10_03_atck_tbl[ew->sub_no].atck_no ;
+	ew->atck_no = shl10_03_atck_tbl[ew->id].atck_no ;
 	HIT_RESET( ew ) ;
 	pl_char_set( ew, Char_Effect, shl10_03_char_tbl[ew->type][0] ) ;
 	ew->be_flag = 1 ;
@@ -145,7 +145,7 @@ static void shl10_03_run_in( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	pl_char_move( ew ) ;
 	ew->pos.x += ew->spd.x ;
 	ew->spd.x += ew->acc.x ;
-	if( lw->servbot_flag && em->work_kind == W_PLS_ST && em->ef_no == 0x1003 ){
+	if( lw->servbot_flag && em->chain_no == CHAIN_PLS_ST && em->ef_no == 0x1003 ){
 		if( ( ew->disp_dir == 0 && ew->pos.x <= em->pos.x ) || ( ew->disp_dir != 0 && ew->pos.x >= em->pos.x ) ){
 			ew->routine_1 ++ ;
 			em->timer1 ++ ;
@@ -182,7 +182,7 @@ static void shl10_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl10_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

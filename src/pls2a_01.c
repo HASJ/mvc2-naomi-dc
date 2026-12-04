@@ -10,8 +10,8 @@ PLAYER_WORK *pls2a_01_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 side )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2a_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2a_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = side ;
@@ -95,7 +95,7 @@ static void pls2a_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2a_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

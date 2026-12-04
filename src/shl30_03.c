@@ -53,8 +53,8 @@ PLAYER_WORK *shl30_03_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) != 0 ){
-		ew->work_func = shl30_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) != 0 ){
+		ew->jmp_addr = shl30_03_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x3003 ;
 		ew->type = 0 ;
@@ -126,8 +126,8 @@ static void shl30_03_head_init( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 		shl30_03_free( ew, lw ) ;
 		return ;
 	}
-	nw = work_get( ew, W_SHL, LIST_BEHIND ) ;
-	nw->work_func = shl30_03_main ;
+	nw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ;
+	nw->jmp_addr = shl30_03_main ;
 	nw->type = 2 ;
 	nw->master_w = m_w ;
 	nw->ef_w = ew ;
@@ -138,8 +138,8 @@ static void shl30_03_head_init( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	nw->routine_0 = 1 ;
 	lw->tip_w = nw ;
 	for( i = 2 ; ; ){
-		nw = work_get( ew, W_SHL, LIST_BEHIND ) ;
-		nw->work_func = shl30_03_main ;
+		nw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ;
+		nw->jmp_addr = shl30_03_main ;
 		nw->type = 1 ;
 		nw->master_w = m_w ;
 		nw->ef_w = ew ;
@@ -193,8 +193,8 @@ static void shl30_03_move( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	if( ew->type == 0 ){
 		w = ew ;
 		for( i = 0 ; i < lw->cnt + 3 ; i ++ ){
-			w = w->behind_w ;
-			if( w->work_func != shl30_03_main ) break ;
+			w = w->work_next ;
+			if( w->jmp_addr != shl30_03_main ) break ;
 			w->timer0 = 0 ;
 			w->disp_flag = 0 ;
 		}
@@ -222,10 +222,10 @@ static void shl30_03_head_move( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	}
 	if( m_w->hit_stop || ( vs_sys_work.slow_bit & ( 1 << vs_sys_work.slow_step ) ) ){
 		ew->disp_flag = 1 ;
-		ew = ew->behind_w ;
+		ew = ew->work_next ;
 		ew->disp_flag = 1 ;
 		ew->timer0 = 1 ;
-		ew = ew->behind_w ;
+		ew = ew->work_next ;
 		ew->disp_flag = 1 ;
 		ew->timer0 = 1 ;
 		return ;
@@ -259,18 +259,18 @@ static void shl30_03_head_out( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	}
 	shl30_03_ofs_set( ew, lw, m_w ) ;
 	ew->disp_flag = 1 ;
-	w1 = ew->behind_w ;
+	w1 = ew->work_next ;
 	w1->pos.x = ew->pos.x + lw->ofs[0].x ;
 	w1->pos.y = ew->pos.y + lw->ofs[0].y ;
 	w1->disp_flag = 1 ;
 	w1->timer0 = 1 ;
-	w2 = w1->behind_w ;
+	w2 = w1->work_next ;
 	w2->pos.x = ew->pos.x + lw->ofs[1].x ;
 	w2->pos.y = ew->pos.y + lw->ofs[1].y ;
 	w2->disp_flag = 1 ;
 	w2->timer0 = 1 ;
 	if( ( lw->rest_cnt = lw->cnt ) != 0 ){
-		w3 = w2->behind_w ;
+		w3 = w2->work_next ;
 		shl30_03_part_move( w3, SHL30_03_LW( w3 ) ) ;
 		return ;
 	}
@@ -290,7 +290,7 @@ static void shl30_03_head_pull( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 
 	for( i = 0 ; i < lw->cnt + 4 ; i ++ ){
 		w->routine_1 ++ ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	}
 	shl30_03_head_wind( ew, lw ) ;
 }
@@ -305,18 +305,18 @@ static void shl30_03_head_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 
 	shl30_03_ofs_set( ew, lw, m_w ) ;
 	ew->disp_flag = 1 ;
-	w1 = ew->behind_w ;
+	w1 = ew->work_next ;
 	w1->pos.x = ew->pos.x + lw->ofs[0].x ;
 	w1->pos.y = ew->pos.y + lw->ofs[0].y ;
 	w1->disp_flag = 1 ;
 	w1->timer0 = 1 ;
-	w2 = w1->behind_w ;
+	w2 = w1->work_next ;
 	w2->pos.x = ew->pos.x + lw->ofs[1].x ;
 	w2->pos.y = ew->pos.y + lw->ofs[1].y ;
 	w2->disp_flag = 1 ;
 	w2->timer0 = 1 ;
 	if( ( lw->rest_cnt = lw->cnt ) > 2 ){
-		w3 = w2->behind_w ;
+		w3 = w2->work_next ;
 		shl30_03_part_move( w3, SHL30_03_LW( w3 ) ) ;
 		return ;
 	}
@@ -325,9 +325,9 @@ static void shl30_03_head_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	PL30_LW( m_w )->pull_flag = 1 ;
 	ew->routine_0 ++ ;
 	lw->cnt -= 2 ;
-	w3 = w2->behind_w ;
-	work_free( w3 ) ;
-	work_free( w3->behind_w ) ;
+	w3 = w2->work_next ;
+	Push_work( w3 ) ;
+	Push_work( w3->work_next ) ;
 }
 
 static void shl30_03_part_out( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw );
@@ -374,8 +374,8 @@ static void shl30_03_part_out( PLAYER_WORK *w, SHL30_03_LOCAL_W *wlw )
 	m_w = w->master_w ;
 	ew = w ;
 	lw = wlw ;
-	p1 = ew->before_w ;
-	p2 = p1->before_w ;
+	p1 = ew->work_prev ;
+	p2 = p1->work_prev ;
 	p2lw = SHL30_03_LW( p2 ) ;
 	head_w = ew->ef_w ;
 	olw = SHL30_03_LW( head_w ) ;
@@ -384,14 +384,14 @@ static void shl30_03_part_out( PLAYER_WORK *w, SHL30_03_LOCAL_W *wlw )
 	ew->pos.y = p2->pos.y - p2lw->rect[1] + lw->rect[3] ;
 	ew->disp_flag = 1 ;
 	ew->timer0 = 1 ;
-	p3 = ew->behind_w ;
+	p3 = ew->work_next ;
 	p3lw = SHL30_03_LW( p3 ) ;
 	p3->pos.x = p1->pos.x + p1lw->rect[0] - p3lw->rect[2] ;
 	p3->pos.y = p1->pos.y - p1lw->rect[1] + p3lw->rect[3] ;
 	p3->disp_flag = 1 ;
 	p3->timer0 = 1 ;
 	if( ( olw->rest_cnt -= 2 ) > 0 ){
-		p4 = p3->behind_w ;
+		p4 = p3->work_next ;
 		shl30_03_part_out( p4, SHL30_03_LW( p4 ) ) ;
 	} else if( m_w->hit_stop == 0 ){
 		m_w->pos.x = p3->pos.x - olw->ofs[2].x ;
@@ -421,8 +421,8 @@ static void shl30_03_part_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *wlw )
 	SHL30_03_LOCAL_W *p3lw ;
 	SHL30_03_LOCAL_W *olw ;
 
-	p1 = ew->before_w ;
-	p2 = p1->before_w ;
+	p1 = ew->work_prev ;
+	p2 = p1->work_prev ;
 	m_w = ew->master_w ;
 	lw = wlw ;
 	olw = SHL30_03_LW( ew->ef_w ) ;
@@ -432,7 +432,7 @@ static void shl30_03_part_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *wlw )
 	ew->pos.y = p2->pos.y - p2lw->rect[1] + lw->rect[3] ;
 	ew->disp_flag = 1 ;
 	ew->timer0 = 1 ;
-	p3 = ew->behind_w ;
+	p3 = ew->work_next ;
 	p3lw = SHL30_03_LW( p3 ) ;
 	p3->pos.x = p1->pos.x + p1lw->rect[0] - p3lw->rect[2] ;
 	p3->pos.y = p1->pos.y - p1lw->rect[1] + p3lw->rect[3] ;
@@ -440,7 +440,7 @@ static void shl30_03_part_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *wlw )
 	p3->timer0 = 1 ;
 	olw->rest_cnt -= 2 ;
 	if( olw->rest_cnt != 2 ){
-		p4 = p3->behind_w ;
+		p4 = p3->work_next ;
 		shl30_03_part_wind( p4, SHL30_03_LW( p4 ) ) ;
 		return ;
 	}
@@ -448,9 +448,9 @@ static void shl30_03_part_wind( PLAYER_WORK *ew, SHL30_03_LOCAL_W *wlw )
 		m_w->pos.x = p3->pos.x - olw->ofs[2].x ;
 		m_w->pos.y = p3->pos.y - olw->ofs[2].y ;
 		olw->cnt -= 2 ;
-		p4 = p3->behind_w ;
-		work_free( p4 ) ;
-		work_free( p4->behind_w ) ;
+		p4 = p3->work_next ;
+		Push_work( p4 ) ;
+		Push_work( p4->work_next ) ;
 	}
 }
 
@@ -480,8 +480,8 @@ static void shl30_03_end( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 	int i ;
 
 	for( i = 0 ; i < n ; i ++ ){
-		next = w->before_w ;
-		work_free( w ) ;
+		next = w->work_prev ;
+		Push_work( w ) ;
 		w = next ;
 	}
 	shl30_03_free( ew, lw ) ;
@@ -490,7 +490,7 @@ static void shl30_03_end( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void shl30_03_free( PLAYER_WORK *ew, SHL30_03_LOCAL_W *lw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* the picture of each step, by the player's level */
@@ -536,9 +536,9 @@ static void shl30_03_grow( PLAYER_WORK *ew, PLAYER_WORK *tail_w, PLAYER_WORK *m_
 	if( work_rest_cnt >= 2 ){
 		tlw = SHL30_03_LW( tail_w ) ;
 		for( i = 2 ; i > 0 ; i -- ){
-			nw = work_get( tail_w, W_SHL, LIST_BEHIND ) ;
+			nw = work_get( tail_w, CHAIN_SHL, LIST_BEHIND ) ;
 			nlw = SHL30_03_LW( nw ) ;
-			nw->work_func = shl30_03_main ;
+			nw->jmp_addr = shl30_03_main ;
 			nw->type = 1 ;
 			nw->master_w = m_w ;
 			nw->ef_w = ew ;

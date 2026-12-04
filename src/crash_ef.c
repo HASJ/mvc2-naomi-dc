@@ -28,7 +28,7 @@ static MOTION crash_fade_key[] = {
 static void crash_ring_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 9 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( crash_x_key, &ew->routine_0, ew->timer0 ) ;
@@ -45,9 +45,9 @@ static void crash_ring_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = crash_ring_main ;
+		ew->jmp_addr = crash_ring_main ;
 		ew->obj = obj_efky->obj[81] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = *pos ;
@@ -63,7 +63,7 @@ static void crash_chip_main( PLAYER_WORK *ew )
 		ew->pos.y = 0.0f ;
 	}
 	if( ++ ew->timer0 >= 60 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 }
@@ -74,9 +74,9 @@ static void crash_chip_set( VEC3 *pos, int no )
 	PLAYER_WORK *ew ;
 	int deg ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = crash_chip_main ;
+		ew->jmp_addr = crash_chip_main ;
 		ew->obj = obj_efky->obj[no + 72] ;
 		ew->obj_flag = OBJ_POS ;
 		ew->pos = *pos ;
@@ -98,7 +98,7 @@ static void crash_main( PLAYER_WORK *ew )
 	if( ew->timer0 == 6 ) crash_ring_set( &ew->pos ) ;
 	if( ew->timer0 > 15 ){
 		for( i = 0 ; i < 9 ; i ++ ) crash_chip_set( &ew->pos, i ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 }
@@ -108,9 +108,9 @@ void crash_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = crash_main ;
+		ew->jmp_addr = crash_main ;
 		ew->obj = obj_efky->obj[71] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos = pl_w->pos ;

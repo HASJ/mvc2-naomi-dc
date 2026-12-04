@@ -33,9 +33,9 @@ PLAYER_WORK *shl35_04_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 	PLAYER_WORK *ew ;
 	SHL35_04_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		lw = SHL35_04_LW( ew ) ;
-		ew->work_func = shl35_04_main ;
+		ew->jmp_addr = shl35_04_main ;
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 		ew->master_w = pl_w ;
@@ -58,10 +58,10 @@ SD PLAYER_WORK *shl35_04_chk_piece_set( PLAYER_WORK *pl_w )
 	Sint32 i ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 			ew_lw = SHL35_04_LW( ew ) ;
 			pl_lw = SHL35_04_LW( pl_w ) ;
-			ew->work_func = shl35_04_main ;
+			ew->jmp_addr = shl35_04_main ;
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
 			ew->master_w = pl_w->master_w ;
@@ -203,7 +203,7 @@ SD void shl35_04_hp_fly( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
-		if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+		if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 			( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 			if( ew->hit_flag & 127 ) shl35_04_to_end0( ew ) ;
 			else shl35_04_hit_ok( ew ) ;
@@ -409,7 +409,7 @@ SD void shl35_04_chp_fly( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
-		if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+		if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 			( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 			if( ew->hit_flag & 127 ) shl35_04_to_end0( ew ) ;
 			else shl35_04_hit_ok( ew ) ;
@@ -528,7 +528,7 @@ SD void shl35_04_jhp_fly( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
-		if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+		if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 			( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 			if( ew->hit_flag & 127 ) shl35_04_to_end0( ew ) ;
 			else shl35_04_hit_ok( ew ) ;
@@ -681,7 +681,7 @@ SD void shl35_04_hk_fly( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
-		if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+		if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 			( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 			if( ew->hit_flag & 127 ) shl35_04_hk_to_end1( ew ) ;
 			else shl35_04_hk_hit_ok( ew ) ;
@@ -874,7 +874,7 @@ SD void shl35_04_chk_fly( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
-		if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+		if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 			( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 			if( ew->hit_flag & 127 ) shl35_04_hk_to_end0( ew ) ;
 			else shl35_04_chk_hit_ok( ew ) ;
@@ -1066,7 +1066,7 @@ SD void shl35_04_jhk_move( PLAYER_WORK *ew )
 	else if( !ew->routine_1 ){
 		if( ew->hit_flag ){
 			em_w = ew->em_w ;
-			if( em_w->work_kind == W_PL && em_w->team_no == 0 &&
+			if( em_w->chain_no == CHAIN_PL && em_w->team_no == 0 &&
 				( em_w->pl_type < PL_ABYSS1 || em_w->pl_type > PL_ABYSS3 ) ){
 				if( ew->hit_flag & 127 ) shl35_04_hk_to_end1( ew ) ;
 				else shl35_04_hk_hit_ok( ew ) ;
@@ -1973,7 +1973,7 @@ SD void shl35_04_next( PLAYER_WORK *ew )
 /****************************************************************/
 SD void shl35_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /****************************************************************/

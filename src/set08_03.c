@@ -24,7 +24,7 @@ static void set08_03_main( PLAYER_WORK *ew )
 			0.75f + 0.25f * nlSin( Sys->wave_ang ),
 			0.75f + 0.25f * nlSin( Sys->wave_ang << 1 ),
 			0.75f + 0.25f * nlSin( Sys->wave_ang << 2 ) ) ;
-		if( stage_work.event == 1 ) work_free( ew ) ;
+		if( stage_work.event == 1 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -34,9 +34,9 @@ static void set08_03_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_03_main ;
+		ew->jmp_addr = set08_03_main ;
 		ew->obj = obj_stg->obj[no + 12] ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_Y | OBJ_BRIGHT ;
 		ew->pos = set08_03_pos_tbl[no] ;

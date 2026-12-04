@@ -20,8 +20,8 @@ PLAYER_WORK *pls36_00_set( PLAYER_WORK *w, Float x, Float y, Uint16 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls36_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls36_00_main ;
 		ew->master_w = w->master_w ;
 		ew->pl_type = w->pl_type ;
 		PLS36_00_LW( ew )->w = w ;
@@ -174,7 +174,7 @@ static void pls36_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

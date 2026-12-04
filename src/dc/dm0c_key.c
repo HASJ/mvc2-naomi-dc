@@ -90,10 +90,10 @@ PLAYER_WORK *key_obj_set( Uint8 kind, Uint8 no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = key_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = key_move ;
+		w->id = kind ;
 		w->type = no ;
 		w->scale = key_one ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE ;
@@ -114,10 +114,10 @@ PLAYER_WORK *key_sub_set( PLAYER_WORK *mw, Uint8 kind, int no )
 	p = key_parts_tbl[no] ;
 	i = 1 ;
 	for( ; ; p ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = key_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = key_move ;
+		w->id = kind ;
 		w->type = mw->type ;
 		w->sub_type = i ++ ;
 		w->base_mtx = &mw->obj_mtx ;
@@ -173,14 +173,14 @@ void key_line_init( PLAYER_WORK *w )
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
 	ofs = 0 ;
-	if( port_peri[w->sub_no - 1]->support & ( PDD_DGT_TC | PDD_DGT_TZ ) ) ofs = 10 ;
+	if( port_peri[w->id - 1]->support & ( PDD_DGT_TC | PDD_DGT_TZ ) ) ofs = 10 ;
 	w->obj = obj_dm0c->obj[key_button_obj[w->type + ofs]] ;
 	ofs = w->type < 8 ? 0 : w->type - 7 ;
-	w->pos = key_line_pos[( w->sub_no - 1 ) * 4 + ofs] ;
+	w->pos = key_line_pos[( w->id - 1 ) * 4 + ofs] ;
 	w->scale = key_one ;
 	w->obj_flag = w->obj_flag | OBJ_TRNSL | OBJ_FADE ;
 	w->fade.trnsl = 1.0f ;
-	if( Sys->option_cursor[w->sub_no - 1] != w->type ){
+	if( Sys->option_cursor[w->id - 1] != w->type ){
 		if( w->type == 9 && !w->sub_type ){
 			w->disp_flag = 0 ;
 		w->fade.r = 1.0f ;
@@ -196,7 +196,7 @@ void key_line_init( PLAYER_WORK *w )
 		w->fade.g = 1.0f ;
 		w->fade.b = 1.0f ;
 	}
-	if( w->type != 8 ) key_sub_set( w, w->sub_no, w->type ) ;
+	if( w->type != 8 ) key_sub_set( w, w->id, w->type ) ;
 }
 
 /****************************************************************/
@@ -208,14 +208,14 @@ void key_mark_col( PLAYER_WORK *w )
 	Uint16 no ;
 
 	if( w->type == 6 ){
-		no = ( option_w.vib_bit & 1 << ( w->sub_no - 3 ) ) ? 0 : 1 ;
+		no = ( option_w.vib_bit & 1 << ( w->id - 3 ) ) ? 0 : 1 ;
 		w->obj = obj_dm0c->obj[no + 189] ;
-	} else if( w->type == 7 ) w->obj = obj_dm0c->obj[option_w.com_time[w->sub_no - 3] + 187] ;
+	} else if( w->type == 7 ) w->obj = obj_dm0c->obj[option_w.com_time[w->id - 3] + 187] ;
 	else {
-		no = option_w.key_config[w->sub_no - 3][key_mark_idx[w->type]] ;
+		no = option_w.key_config[w->id - 3][key_mark_idx[w->type]] ;
 		w->obj = obj_dm0c->obj[key_mark_obj[no]] ;
 	}
-	if( w->sub_no & 1 ){
+	if( w->id & 1 ){
 		if( w->type == 6 || w->type == 7 ) w->pos.x = -3.94f ;
 		else w->pos.x = -5.5f ;
 		w->pos.y = ( *key_mark_y )[w->type] ;
@@ -224,7 +224,7 @@ void key_mark_col( PLAYER_WORK *w )
 		else w->pos.x = 6.5f ;
 		w->pos.y = key_mark_y[1][w->type] ;
 	}
-	if( Sys->option_cursor[w->sub_no - 3] == w->type ){
+	if( Sys->option_cursor[w->id - 3] == w->type ){
 		w->fade.r = 1.0f ;
 		w->fade.g = 1.0f ;
 		w->fade.b = 1.0f ;
@@ -254,7 +254,7 @@ void key_mark_init( PLAYER_WORK *w )
 /****************************************************************/
 void key_init( PLAYER_WORK *w )
 {
-	key_init_jmp[w->sub_no]( w ) ;
+	key_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -271,8 +271,8 @@ void key_line_main( PLAYER_WORK *w )
 {
 	int ofs ;
 
-	if( Sys->routine_0 == 1 ){
-		if( Sys->option_cursor[w->sub_no - 1] == w->type ){
+	if( Sys->r_no_3 == 1 ){
+		if( Sys->option_cursor[w->id - 1] == w->type ){
 			if( w->type == 9 && !w->sub_type ){
 				w->disp_flag = 1 ;
 				w->fade.r = w->fade.g = w->fade.b = 1.0f ;
@@ -281,10 +281,10 @@ void key_line_main( PLAYER_WORK *w )
 	} else {
 		if( !w->sub_type ){
 			ofs = 0 ;
-			if( port_peri[w->sub_no - 1]->support & ( PDD_DGT_TC | PDD_DGT_TZ ) ) ofs = 10 ;
+			if( port_peri[w->id - 1]->support & ( PDD_DGT_TC | PDD_DGT_TZ ) ) ofs = 10 ;
 			w->obj = obj_dm0c->obj[key_button_obj[w->type + ofs]] ;
 		}
-		if( Sys->option_cursor[w->sub_no - 1] == w->type ){
+		if( Sys->option_cursor[w->id - 1] == w->type ){
 			if( w->type == 9 && !w->sub_type ){
 				w->disp_flag = 1 ;
 				w->fade.r = 0.6f ;
@@ -317,7 +317,7 @@ void key_mark_main( PLAYER_WORK *w )
 /****************************************************************/
 void key_main( PLAYER_WORK *w )
 {
-	key_main_jmp[w->sub_no]( w ) ;
+	key_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/

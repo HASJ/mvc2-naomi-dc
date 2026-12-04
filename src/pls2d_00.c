@@ -56,11 +56,11 @@ PLAYER_WORK *pls2d_00_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0x2d00 ;
 		ew->type = no ;
 		ew->pos = pl_w->pos ;
-		ew->work_func = pls2d_00_main ;
+		ew->jmp_addr = pls2d_00_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -272,13 +272,13 @@ static void pls2d_00_t3_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos = pl_w->pos ;
 	ew->sub_prio = 127 ;
 	for( i = 1 ; i < 17 ; i ++ ){
-		if( ( sw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
+		if( ( sw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
 			sw->ef_no = 0x2d00 ;
 			sw->type = 4 ;
 			sw->sub_type = i ;
 			sw->pos = ew->pos ;
 			sw->sub_prio = i - ew->sub_prio ;
-			sw->work_func = pls2d_00_main ;
+			sw->jmp_addr = pls2d_00_main ;
 			sw->master_w = pl_w ;
 			sw->ef_w = ew ;
 		}
@@ -350,7 +350,7 @@ static void pls2d_00_t4_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->pos.x = pl_w->pos.x ;
 	ef_w = ew->ef_w ;
-	bw = ew->before_w ;
+	bw = ew->work_prev ;
 	ew->pos.y = bw->pos.y + ef_w->acc.y ;
 }
 
@@ -523,7 +523,7 @@ static void pls2d_00_t7_blink( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2d_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

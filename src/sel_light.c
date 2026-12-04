@@ -21,11 +21,11 @@ void sel_door_follow_set( PLAYER_WORK *pl_w, Uint8 flag )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->master_w = pl_w ;
 	ew->ef_w = pl_w->ef_w ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_door_follow_main ;
+	ew->jmp_addr = sel_door_follow_main ;
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
 	ew->dir = flag ;
@@ -61,7 +61,7 @@ static void sel_door_follow( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_door_follow_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* where each side's three lights stand */
@@ -96,12 +96,12 @@ void sel_light_make( PLAYER_WORK *pl_w )
 	Sint16 i ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		ew->master_w = pl_w ;
 		ew->base_mtx = &pl_w->obj_mtx ;
 		ew->ef_w = pl_w->ef_w ;
 		ew->disp_flag = 1 ;
-		ew->work_func = sel_light_main ;
+		ew->jmp_addr = sel_light_main ;
 		ew->type = pl_w->type ;
 		ew->sub_type = i ;
 		ew->pl_type = tw->load_type ;
@@ -123,12 +123,12 @@ static void sel_light_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->master_w = pl_w ;
 	ew->base_mtx = pl_w->base_mtx ;
 	ew->ef_w = pl_w->ef_w ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_flare_main ;
+	ew->jmp_addr = sel_flare_main ;
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
 	ew->pl_type = pl_w->pl_type ;
@@ -166,12 +166,12 @@ void sel_glow_make( PLAYER_WORK *pl_w )
 	Sint16 i ;
 
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		ew->master_w = pl_w ;
 		ew->base_mtx = &pl_w->obj_mtx ;
 		ew->ef_w = pl_w->ef_w ;
 		ew->disp_flag = 1 ;
-		ew->work_func = sel_glow_main ;
+		ew->jmp_addr = sel_glow_main ;
 		ew->type = pl_w->type ;
 		ew->sub_type = i ;
 		ew->obj = obj_dm01->obj[107 - i] ;
@@ -305,7 +305,7 @@ static void sel_light_glow( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_light_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void sel_glow_in( PLAYER_WORK *ew );

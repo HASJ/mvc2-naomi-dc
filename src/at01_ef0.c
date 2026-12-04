@@ -442,9 +442,9 @@ static void at01_ef0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at01_ef0_main ;
+		ew->jmp_addr = at01_ef0_main ;
 		ew->obj = obj_dm09->obj[0] ;
 		ew->obj_flag = OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->type = 0 ;
@@ -488,9 +488,9 @@ static void at01_ef1_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at01_ef1_main ;
+		ew->jmp_addr = at01_ef1_main ;
 		ew->obj = obj_dm09->obj[no + 1] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = no ;

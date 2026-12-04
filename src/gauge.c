@@ -191,7 +191,7 @@ static void gauge_null( PLAYER_WORK *ew )
 /****************************************************************/
 void Timer_Gauge_Set( PLAYER_WORK *pl_w, Sint16 *timer, int no )
 {
-	if( Sys->play_mode != 64 ) timer_gauge_set( pl_w, timer, no ) ;
+	if( Sys->game_status != 64 ) timer_gauge_set( pl_w, timer, no ) ;
 }
 
 /****************************************************************/
@@ -219,9 +219,9 @@ static void gauge_set( int no )
 	Uint32 *p ;
 	int i, obj_no ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = gauge_main ;
+		ew->jmp_addr = gauge_main ;
 		obj_no = 61 ;
 		if( no & 1 ) obj_no = 70 ;
 		ew->obj = obj_dm00->obj[obj_no] ;
@@ -260,9 +260,9 @@ static void vital_bar_set( PLAYER_WORK *gw, int no )
 	Uint32 *col ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = vital_bar_main ;
+		ew->jmp_addr = vital_bar_main ;
 		ew->obj = obj_dm00->obj[gauge_bar_obj_tbl[no]] ;
 		ew->scale = gauge_unit_vec ;
 		ew->obj_flag = 0x10c10 ;
@@ -290,9 +290,9 @@ static void gauge_mark_set( int side, int no )
 	PLAYER_WORK *ew ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = gauge_mark_main ;
+		ew->jmp_addr = gauge_mark_main ;
 		i = 63 ;
 		if( side ) i = 72 ;
 		ew->obj = obj_dm00->obj[i] ;
@@ -310,9 +310,9 @@ static void gauge_mark_set( int side, int no )
 		ew->timer1 = ew->timer0 = 0 ;
 		if( ABYSS_CK( ew->master_w ) ){
 			ew->disp_flag = 0 ;
-			ew->work_func = gauge_null ;
+			ew->jmp_addr = gauge_null ;
 			ew->fade = gauge_mark_off_col ;
-			if( no ) work_free( ew ) ;
+			if( no ) Push_work( ew ) ;
 		}
 	}
 }
@@ -324,9 +324,9 @@ static void gauge_icon_set( PLAYER_WORK *gw, int no )
 {
 	PLAYER_WORK *ew, *pl_w ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = gauge_icon_main ;
+		ew->jmp_addr = gauge_icon_main ;
 		ew->obj = obj_dm00->obj[gauge_icon_obj_tbl[no]] ;
 		ew->pos = gauge_icon_pos_tbl[no & 1] ;
 		ew->obj_flag = 0x10c21 ;
@@ -347,9 +347,9 @@ static void vital_wait_set( PLAYER_WORK *gw, int no )
 {
 	PLAYER_WORK *ew, *pl_w ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = vital_wait_main ;
+		ew->jmp_addr = vital_wait_main ;
 		ew->obj = obj_dm00->obj[79] ;
 		ew->pos = gauge_wait_pos_tbl[no & 1][no >> 1] ;
 		ew->obj_flag = 0x10811 ;
@@ -370,9 +370,9 @@ static void vital_flash_set( PLAYER_WORK *gw, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = vital_flash_main ;
+		ew->jmp_addr = vital_flash_main ;
 		ew->obj = obj_dm00->obj[80] ;
 		ew->acc = ew->pos = gauge_flash_pos_tbl[( pl_w->pl_no << 1 ) + pl_w->team_no - 1] ;
 		ew->obj_flag = 0x10801 ;
@@ -394,9 +394,9 @@ static void vital_red_set( PLAYER_WORK *gw, int no )
 	PLAYER_WORK *ew, *pl_w ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = vital_red_main ;
+		ew->jmp_addr = vital_red_main ;
 		i = 106 ;
 		if( no & 1 ) i = 107 ;
 		ew->obj = obj_dm00->obj[i] ;
@@ -421,9 +421,9 @@ static void timer_gauge_icon_set( PLAYER_WORK *gw )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( gw, W_SYS, LIST_BEHIND ) ) ){
+	if( ( ew = work_get( gw, CHAIN_PIT, LIST_BEHIND ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = timer_gauge_icon_main ;
+		ew->jmp_addr = timer_gauge_icon_main ;
 		ew->obj = obj_dm00->obj[gauge_timer_icon_obj_tbl[gw->pl_no]] ;
 		ew->pos = gauge_timer_icon_pos_tbl[gw->pl_no] ;
 		ew->obj_flag = 0x10801 ;
@@ -439,9 +439,9 @@ static void timer_gauge_set( PLAYER_WORK *pl_w, Sint16 *timer, int no )
 	PLAYER_WORK *ew ;
 
 	if( *timer ){
-		if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 			ew->disp_flag = 1 ;
-			ew->work_func = timer_gauge_main ;
+			ew->jmp_addr = timer_gauge_main ;
 			ew->obj = obj_dm00->obj[gauge_timer_obj_tbl[pl_w->pl_no]] ;
 			ew->pos = gauge_timer_pos_tbl[pl_w->pl_no] ;
 			ew->scale = gauge_unit_vec ;
@@ -465,10 +465,10 @@ void team_mark_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( Sys->play_mode == 64 ) return ;
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( Sys->game_status == 64 ) return ;
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = team_mark_main ;
+		ew->jmp_addr = team_mark_main ;
 		ew->obj = obj_dm00->obj[gauge_team_obj_tbl[pl_w->pl_no]] ;
 		ew->timer1 = 120 ;
 		ew->obj_flag = 0x10801 ;
@@ -501,7 +501,7 @@ static void gauge_in( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	if( ew->sub_type != team_no ){
 		ew->routine_0 ++ ;
-		ew->sub_no = 32 ;
+		ew->id = 32 ;
 		ew->timer1 = 0 ;
 		if( ( ew->sub_type = team_no ) ) ew->timer1 |= 0x8000 ;
 		p = &gauge_pos_tbl[team_no * 2 + pl_w->pl_no] ;
@@ -529,7 +529,7 @@ static void gauge_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer1 += 0x400 ;
 	}
 	ew->pos.y = ew->acc.y + y ;
-	if( -- ew->sub_no & 0x80 ){
+	if( -- ew->id & 0x80 ){
 		ew->routine_0 = 0 ;
 		p = &gauge_pos_tbl[pl_w->team_no * 2 + pl_w->pl_no] ;
 		ew->pos = *p ;
@@ -666,7 +666,7 @@ static void vital_flash_main( PLAYER_WORK *ew )
 	ew->timer0 ++ ;
 	if( ew->timer0 > 40 || !pl_w->team_no || vs_sys_work.vs_st != VS_FIGHT ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -688,7 +688,7 @@ static void timer_gauge_icon_main( PLAYER_WORK *ew )
 	ew->disp_flag = pl_w->disp_flag ;
 	if( !pl_w->timer0 ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -712,7 +712,7 @@ static void timer_gauge_main( PLAYER_WORK *ew )
 				ew->timer0 = 0 ;
 				ew->disp_flag = 0 ;
 				timer_gauge_w[pl_w->work_no] = 0 ;
-				work_free( ew ) ;
+				Push_work( ew ) ;
 				return ;
 			}
 			old->disp_flag = 0 ;
@@ -723,7 +723,7 @@ static void timer_gauge_main( PLAYER_WORK *ew )
 	ew->timer0 = 0 ;
 	ew->disp_flag = 0 ;
 	timer_gauge_w[pl_w->work_no] = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -749,7 +749,7 @@ static void team_mark_main( PLAYER_WORK *ew )
 	}
 end:
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

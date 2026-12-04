@@ -11,16 +11,16 @@ typedef struct SCR_POS {
 	Float	y;		/* 004 */
 } SCR_POS;
 
-static Uint8 rnd_hi ;
-static Uint8 rnd_lo ;
+static Uint8 Krnd0 ;
+static Uint8 Krnd1 ;
 
 /****************************************************************/
 /*			Start the random numbers							*/
 /****************************************************************/
-void rnd_init( void )
+void RndInit( void )
 {
-	rnd_hi = 1 ;
-	rnd_lo = 0xc3 ;
+	Krnd0 = 1 ;
+	Krnd1 = 0xc3 ;
 }
 
 /****************************************************************/
@@ -28,14 +28,13 @@ void rnd_init( void )
 /****************************************************************/
 Uint32 Rnd( void )
 {
-	Uint16 seed ;
-	int n ;
+	Uint16 tmp ;
 
-	seed = ( rnd_hi << 8 ) + rnd_lo ;
-	n = seed * 3 / 256 ;
-	rnd_lo += n ;
-	rnd_hi = n ;
-	return rnd_lo ;
+	tmp = ( Krnd0 << 8 ) + Krnd1 ;
+	tmp = tmp * 3 / 256 ;
+	Krnd1 += tmp ;
+	Krnd0 = tmp ;
+	return Krnd1 ;
 }
 
 /****************************************************************/

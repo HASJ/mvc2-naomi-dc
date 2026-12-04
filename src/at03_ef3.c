@@ -24,9 +24,9 @@ void at03_ef3_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef3_main ;
+		ew->jmp_addr = at03_ef3_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE | OBJ_BRIGHT ;
 		ew->type = no ;
 		ew->pos = at03_ef3_pos_tbl[no] ;
@@ -43,7 +43,7 @@ static void at03_ef3_main( PLAYER_WORK *ew )
 	ew->fade.r = nlSin( ( int )( ew->timer0 * 3 * 65536.0f / 360.0f + 0.5f ) & 0xffff ) ;
 	ew->fade.g = ew->fade.r ;
 	ew->fade.b = ew->fade.r ;
-	if( ++ ew->timer0 >= 60 ) work_free( ew ) ;
+	if( ++ ew->timer0 >= 60 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

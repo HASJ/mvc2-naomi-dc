@@ -35,8 +35,8 @@ PLAYER_WORK *pls38_00_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls38_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls38_00_main ;
 		ew->type = ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -53,8 +53,8 @@ static PLAYER_WORK *pls38_00_child_set( PLAYER_WORK *pl_w, Uint16 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( pl_w, W_PLS, LIST_BEHIND ) ) ){
-		ew->work_func = pls38_00_main ;
+	if( ( ew = work_get( pl_w, CHAIN_PLS, LIST_BEHIND ) ) ){
+		ew->jmp_addr = pls38_00_main ;
 		ew->type = no >> 8 ;
 		ew->sub_type = no ;
 		ew->master_w = pl_w->master_w ;
@@ -82,7 +82,7 @@ static void pls38_00_main( PLAYER_WORK *ew )
 
 	if( ew->routine_0 < 2 ) pls38_00_jmp[ew->type]( ew, pl_w ) ;
 	else if( ew->routine_0 == 2 ) ew->routine_0 = 3 ;
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -109,7 +109,7 @@ static void pls38_00_script_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->disp_flag = 0 ;
 		p = pls38_00_script ;
 		if( !( ew->timer1 = *p ++ ) ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		ew->timer0 = *p ++ ;
@@ -186,7 +186,7 @@ static void pls38_00_fall( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			no = pls38_00_burst_tbl[ew->sub_type * 2 + 1] ;
 			for( i = 0 ; i < n ; i ++, no ++ ) pls38_00_child_set( ew, no ) ;
 		}
-	} else if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	} else if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -218,7 +218,7 @@ static void pls38_00_ride( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = ef_w->prio ;
 	if( ef_w->cg_type ){
 		ef_w->cg_type = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -249,7 +249,7 @@ static void pls38_00_keep( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		pl_voice_req( pl_w, 31 ) ;
 	}
 	ew->prio = pl_w->prio ;
-	if( ew->timer0 != pl_w->char_no.w ) work_free( ew ) ;
+	if( ew->timer0 != pl_w->char_no.w ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -277,7 +277,7 @@ static void pls38_00_last( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		pl_char_set( ew, 18, 12 ) ;
 	}
 	ew->prio = pl_w->prio ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 	else if( ew->cg_type ){
 		ew->cg_type = 0 ;
 		pl_w->routine_2 = 3 ;

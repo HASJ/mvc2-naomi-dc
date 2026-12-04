@@ -11,10 +11,10 @@ PLAYER_WORK *sel_port_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ew ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ew ;
 
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_port_main ;
+	ew->jmp_addr = sel_port_main ;
 	ew->master_w = pl_w ;
 	ew->base_mtx = &pl_w->obj_mtx ;
 	ew->sub_type = pl_w->sub_type ;
@@ -36,7 +36,7 @@ void sel_port_fly_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = sel_port_set( pl_w ) ) ) ew->work_func = sel_port_fly ;
+	if( ( ew = sel_port_set( pl_w ) ) ) ew->jmp_addr = sel_port_fly ;
 }
 
 static void sel_port_wait( PLAYER_WORK *ew );
@@ -69,7 +69,7 @@ static void sel_port_wait( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_port_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -79,7 +79,7 @@ static void sel_port_fly( PLAYER_WORK *ew )
 	if( !ew->routine_0 ){
 		if( !ew->disp_flag ) ew->routine_0 ++ ;
 	}
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /*==============================================================*/

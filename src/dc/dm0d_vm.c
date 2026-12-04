@@ -35,13 +35,13 @@ void dm0d_vm_win_parts_set( Uint8 n, Uint16 obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = dm0d_vm_win_move ;
+		w->jmp_addr = dm0d_vm_win_move ;
 		w->obj_flag = OBJ_POS ;
 		w->obj = obj_dm0d->obj[obj] ;
 		w->type = vms_work.vm_msg[0] ;
-		w->sub_no = n ;
+		w->id = n ;
 	}
 }
 
@@ -58,7 +58,7 @@ void dm0d_vm_win_init( PLAYER_WORK *w )
 {
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
-	switch( w->sub_no ){
+	switch( w->id ){
 	case 0 :
 		w->pos.z = -13.0f ;
 		break ;
@@ -84,11 +84,11 @@ void dm0d_vm_msg_parts_set( Uint8 n, Uint16 obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = dm0d_vm_msg_move ;
+		w->jmp_addr = dm0d_vm_msg_move ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL ;
-		w->sub_no = n ;
+		w->id = n ;
 		w->obj = obj_dm0d->obj[obj] ;
 		w->type = vms_work.vm_msg[0] ;
 		w->fade.trnsl = 1.0f ;
@@ -106,7 +106,7 @@ void dm0d_vm_msg_move( PLAYER_WORK *w )
 
 void dm0d_vm_msg_init( PLAYER_WORK *w )
 {
-	if( w->sub_no == 11 ){
+	if( w->id == 11 ){
 		if( vms_work.vm_msg[1] & 0x7f ) w->pos.x = 4.7f ;
 		else w->pos.x = 0.0f ;
 	}
@@ -124,7 +124,7 @@ void dm0d_vm_msg_main( PLAYER_WORK *w )
 		dm0d_vm_msg_nop, dm0d_vm_msg_nop
 	} ;
 
-	dm0d_vm_msg_main_jmp[w->sub_no]( w ) ;
+	dm0d_vm_msg_main_jmp[w->id]( w ) ;
 	if( dm0d_vm_msg_gone( w ) ) w->routine_0 = 2 ;
 }
 
@@ -262,5 +262,5 @@ void dm0d_vm_off( PLAYER_WORK *w )
 
 void dm0d_vm_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

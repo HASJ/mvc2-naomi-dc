@@ -24,8 +24,8 @@ void *shl14_02_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl14_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl14_02_main ;
 		ew->type = no ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -165,7 +165,7 @@ static void shl14_02_fly( PLAYER_WORK *ew )
 		return ;
 	}
 	if( ew->hit_flag ){
-		if( ew->em_w->work_kind ){
+		if( ew->em_w->chain_no ){
 			ew->hit_flag = 0 ;
 			ew->atck_no = pl14_at_pow ;
 			HIT_RESET( ew ) ;
@@ -495,7 +495,7 @@ static void shl14_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl14_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

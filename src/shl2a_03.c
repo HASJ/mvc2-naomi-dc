@@ -12,8 +12,8 @@ PLAYER_WORK *shl2a_03_set( PLAYER_WORK *pl_w )
 	Sint32 i ;
 
 	for( i = 2 ; i > 0 ; i -- ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2a_03_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2a_03_main ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x2a03 ;
 			ew->pl_type = pl_w->pl_type ;
@@ -109,7 +109,7 @@ static void shl2a_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

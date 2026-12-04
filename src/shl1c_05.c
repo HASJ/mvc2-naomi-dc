@@ -17,8 +17,8 @@ void *shl1c_05_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1c_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1c_05_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 	}
@@ -52,8 +52,8 @@ static void shl1c_05_init( PLAYER_WORK *ew )
 		ew->work1 = 0 ;
 		ew->obj_flag = 0 ;
 		ew->work2 = 2 ;
-		if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			tw->work_func = shl1c_05_main ;
+		if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			tw->jmp_addr = shl1c_05_main ;
 			tw->master_w = ew->master_w ;
 			tw->type = 1 ;
 			tw->work1 = 255 ;
@@ -117,8 +117,8 @@ static void shl1c_05_head_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->disp_flag = 0 ;
 		return ;
 	}
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		tw->work_func = shl1c_05_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		tw->jmp_addr = shl1c_05_main ;
 		tw->master_w = ew->master_w ;
 		tw->type = 1 ;
 		tw->obj_flag = 0 ;
@@ -140,7 +140,7 @@ static void shl1c_05_part_char( PLAYER_WORK *ew );
 static void shl1c_05_part_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *rw = ew->ef_w ;
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 
 	if( rw->routine_0 >= 2 || bw->routine_0 >= 2 ){
 		ew->routine_0 = 3 ;
@@ -186,7 +186,7 @@ static void shl1c_05_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1c_05_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

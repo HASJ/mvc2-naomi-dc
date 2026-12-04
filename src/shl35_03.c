@@ -23,8 +23,8 @@ static PLAYER_WORK *shl35_03_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew, *mw ;
 
-	if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl35_03_main ;
+	if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl35_03_main ;
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 		ew->master_w = pl_w ;
@@ -47,8 +47,8 @@ PLAYER_WORK *shl35_03_start( PLAYER_WORK *pl_w )
 	Sint16 i ;
 
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-			ew->work_func = shl35_03_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+			ew->jmp_addr = shl35_03_main ;
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
 			ew->master_w = pl_w ;
@@ -71,8 +71,8 @@ static PLAYER_WORK *shl35_03_set8( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 	Sint16 i ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-			ew->work_func = shl35_03_main ;
+		if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+			ew->jmp_addr = shl35_03_main ;
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
 			ew->master_w = pl_w ;
@@ -489,7 +489,7 @@ static void shl35_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl35_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

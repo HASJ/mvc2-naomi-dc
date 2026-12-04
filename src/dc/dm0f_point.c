@@ -44,9 +44,9 @@ void dm0f_num_set( int num, int keta, VEC3 *pos, Float dx, Float r, Float g, Flo
 		if( !( type || n || f || i == keta - 1 ) ) continue ;
 		f = 1 ;
 		n %= 10 ;
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_num_move ;
+		w->jmp_addr = dm0f_num_move ;
 		w->obj = obj_dm0f->obj[n + 37] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		w->type = type ;

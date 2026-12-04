@@ -18,8 +18,8 @@ PLAYER_WORK *shl2a_00_set( PLAYER_WORK *pl_w )
 	Sint16 i ;
 
 	for( i = 7 ; i >= 0 ; i -- ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2a_00_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2a_00_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->sub_type = i ;
@@ -111,7 +111,7 @@ static void shl2a_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl2a_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

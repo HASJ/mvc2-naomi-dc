@@ -20,14 +20,14 @@ PLAYER_WORK *pls2a_03_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls2a_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2a_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->ef_no = 0x2a03 ;
 	}
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls2a_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2a_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = 1 ;
 		ew->ef_no = 0x2a03 ;
@@ -133,7 +133,7 @@ static void pls2a_03_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2a_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

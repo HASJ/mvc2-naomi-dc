@@ -195,10 +195,10 @@
 0C0270B8 spr_mark_disp
 0C0271C0 vblank_func
 0C0271DE vsync_wait
-0C027228 vib_init
-0C02725C vib_req
-0C02727E vib_stop
-0C027320 vib_move
+0C027228 Vib_init
+0C02725C Vib_req
+0C02727E Vib_stop
+0C027320 Vib_execute
 0C0275A4 light_init
 0C0275BC light_dir_set
 0C0275D0 light_amb_set
@@ -235,7 +235,7 @@
 0C0280F4 obj_col_set
 0C028154 sys_data_load
 0C028394 main
-0C02848C rnd_init
+0C02848C RndInit
 0C02849A Rnd
 0C0284CC SortModeSet
 0C0284D4 get_2d_pos
@@ -276,7 +276,7 @@
 0C02A626 pl_color_trans
 0C02A684 ef_color_set
 0C02A6F8 lz_unpack
-0C02A762 lz_unpack16
+0C02A762 Meltw
 0C02A7E0 fade_init
 0C02A7EA fade_set
 0C02A7FA fade_move
@@ -317,7 +317,7 @@
 0C02B700 start_ck sys_mode
 0C02B858 credit_disp sys_mode
 0C02B8A8 coin_disp sys_mode
-0C02BB60 task_game
+0C02BB60 MainGame
 0C02BBA8 game_00 sys_mode
 0C02BD5C game_01 sys_mode
 0C02BD74 game_01_00 sys_mode
@@ -450,7 +450,7 @@
 0C030190 stage_no_set sel_decide
 0C03024C stage_decide
 0C030280 tex_mem_disp
-0C0302C0 game_main
+0C0302C0 GameMainMove
 0C0302D0 game_pl_set s_play
 0C0304D8 game_cpu_select s_play
 0C030524 game_st_demo s_play
@@ -678,17 +678,17 @@
 0C037252 team_end_ck_all pl_team
 0C03729C hyper_bg_se_ck pl_team
 0C037354 work_init
-0C037396 work_buff_init hit_work
-0C03741E work_list_kill
-0C0374B8 work_list_move
+0C037396 Work_init hit_work
+0C03741E Work_chain_init
+0C0374B8 Work_move
 0C0374DA work_get
-0C0374EE work_get2
-0C03756A work_set_top hit_work
-0C0375A8 work_set_end hit_work
-0C037606 work_set_before hit_work
-0C03762E work_set_behind hit_work
+0C0374EE Pull_work
+0C03756A Pull_work_top hit_work
+0C0375A8 Pull_work_end hit_work
+0C037606 Pull_work_prev hit_work
+0C03762E Pull_work_next hit_work
 0C037656 work_list_disp
-0C037688 work_free
+0C037688 Push_work
 0C037726 disp_prio_set
 0C0377D0 disp_prio_clr
 0C0377FC hit_ck0
@@ -19542,8 +19542,8 @@
 0C283F94 book
 0C283FE2 sys_sw
 0C283FF6 board_sw
-0C284014 task_wait
-0C284018 vsync_count
+0C284014 SystemSleep
+0C284018 OverIntFlag
 0C28401C vsync_flag
 0C284020 SortMode
 0C284024 matrix_stack
@@ -19552,7 +19552,7 @@
 0C2D6F24 sw_work
 0C2D6F74 vib_w
 0C2D6F84 Sys
-0C2D6F88 sys_work
+0C2D6F88 SystemWork
 0C2D7088 pl_work
 0C2D9260 scr_work
 0C2D93D0 fog_work
@@ -19588,14 +19588,14 @@
 0C2D96AC unk_0C2D96AC
 0C2D96BC prio_z
 0C2D96FC unk_0C2D96FC
-0C2D979C work_buff
-0C2F679C free_top
-0C2F67A0 free_end
-0C2F67A4 work_top
-0C2F67DC work_end
-0C2F6814 work_cnt
+0C2D979C Global_work
+0C2F679C Work_free_top
+0C2F67A0 Work_free_end
+0C2F67A4 Work_chain_top
+0C2F67DC Work_chain_end
+0C2F6814 Work_chain_ctr
 0C2F6830 work_rest_cnt
-0C2F6832 free_cnt
+0C2F6832 Work_free_ctr
 0C2F6834 hit_work_w
 0C2F6B24 hit_work_cnt
 0C2F6B26 hit_work_old

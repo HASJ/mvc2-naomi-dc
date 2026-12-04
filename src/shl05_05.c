@@ -28,8 +28,8 @@ void *shl05_05_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_05_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
@@ -37,8 +37,8 @@ void *shl05_05_set( PLAYER_WORK *pl_w, int no )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_05_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = 1 ;
@@ -46,8 +46,8 @@ void *shl05_05_set( PLAYER_WORK *pl_w, int no )
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
 	}
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_05_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = 3 ;
@@ -220,7 +220,7 @@ static void shl05_05_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl05_05_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

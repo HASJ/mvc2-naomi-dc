@@ -37,10 +37,10 @@ PLAYER_WORK *dm0d_frame_set( Uint8 kind, Uint8 type, Uint8 sub_type )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = frame_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = frame_move ;
+		w->id = kind ;
 		w->type = type ;
 		w->sub_type = sub_type ;
 		w->scale = frame_one ;
@@ -126,7 +126,7 @@ void frame_init( PLAYER_WORK *w )
 		frame_parts_init, frame_globe_init, frame_cursor_init, frame_title_init
 	} ;
 
-	frame_init_jmp[w->sub_no]( w ) ;
+	frame_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -165,7 +165,7 @@ void frame_cursor_main( PLAYER_WORK *w )
 /****************************************************************/
 void frame_title_main( PLAYER_WORK *w )
 {
-	w->obj = obj_dm0d->obj[Sys->timer0 + 132] ;
+	w->obj = obj_dm0d->obj[Sys->cnt_0 + 132] ;
 }
 
 /****************************************************************/
@@ -177,7 +177,7 @@ void frame_main( PLAYER_WORK *w )
 		frame_parts_main, frame_globe_main, frame_cursor_main, frame_title_main
 	} ;
 
-	frame_main_jmp[w->sub_no]( w ) ;
+	frame_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -194,7 +194,7 @@ void frame_end( PLAYER_WORK *w )
 /****************************************************************/
 void frame_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/
@@ -237,7 +237,7 @@ void bar_base_init( PLAYER_WORK *w )
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
 	w->pos.x = w->pos.y = w->pos.z = 0.0f ;
-	if( !w->sub_no ){
+	if( !w->id ){
 		w->obj = obj_dm0d->obj[180] ;
 		w->pos.y = -20.0f ;
 	} else {
@@ -280,7 +280,7 @@ void bar_side_init( PLAYER_WORK *w )
 {
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
-	w->pos.x = !Sys->routine_1 ? -3.89f : 3.89f ;
+	w->pos.x = !Sys->r_no_4 ? -3.89f : 3.89f ;
 	w->pos.y = -6.01f ;
 	w->pos.z = -13.02f ;
 	w->scale.x = 1.0f ;
@@ -329,7 +329,7 @@ void bar_init( PLAYER_WORK *w )
 		bar_base_init, bar_base_init, bar_arrow_init, bar_side_init, bar_scroll_init, bar_tag_init
 	} ;
 
-	bar_init_jmp[w->sub_no]( w ) ;
+	bar_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -345,11 +345,11 @@ void bar_base_main( PLAYER_WORK *w )
 		if( ( w->pos.y += 0.625f ) >= 0.0f ){
 			w->routine_1 ++ ;
 			w->pos.y = 0.0f ;
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 		}
 		break ;
 	case 2 :
-		if( Sys->routine_0 >= 4 ){
+		if( Sys->r_no_3 >= 4 ){
 			w->routine_1 ++ ;
 			w->timer0 = 20 ;
 		}
@@ -357,7 +357,7 @@ void bar_base_main( PLAYER_WORK *w )
 	case 3 :
 		if( -- w->timer0 < 0 ){
 			w->routine_1 ++ ;
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 		}
 		break ;
 	}
@@ -370,7 +370,7 @@ void bar_head_main( PLAYER_WORK *w )
 {
 	switch( w->routine_1 ){
 	case 0 :
-		if( Sys->timer0 ){
+		if( Sys->cnt_0 ){
 			w->timer0 = 16 ;
 			w->spd.x = 1.0f / w->timer0 ;
 			if( !w->type ) w->spd.x = -w->spd.x ;
@@ -383,11 +383,11 @@ void bar_head_main( PLAYER_WORK *w )
 			if( !w->type ) w->fade.trnsl = 0.0f ;
 			if( w->type ) w->fade.trnsl = 1.0f ;
 			w->routine_1 ++ ;
-			Sys->timer1 = 0 ;
+			Sys->cnt_1 = 0 ;
 		}
 		break ;
 	case 2 :
-		if( !Sys->timer0 ){
+		if( !Sys->cnt_0 ){
 			w->timer0 = 16 ;
 			w->spd.x = 1.0f / w->timer0 ;
 			if( w->type ) w->spd.x = -w->spd.x ;
@@ -400,7 +400,7 @@ void bar_head_main( PLAYER_WORK *w )
 			if( w->type ) w->fade.trnsl = 0.0f ;
 			if( !w->type ) w->fade.trnsl = 1.0f ;
 			w->routine_1 = 0 ;
-			Sys->timer1 = 0 ;
+			Sys->cnt_1 = 0 ;
 		}
 		break ;
 	}
@@ -413,7 +413,7 @@ void bar_arrow_main( PLAYER_WORK *w )
 {
 	switch( w->routine_1 ){
 	case 0 :
-		if( Sys->timer0 ){
+		if( Sys->cnt_0 ){
 			w->timer0 = 16 ;
 			w->spd.x = 1.0f / w->timer0 ;
 			w->routine_1 ++ ;
@@ -427,7 +427,7 @@ void bar_arrow_main( PLAYER_WORK *w )
 		}
 		break ;
 	case 2 :
-		if( !Sys->timer0 ){
+		if( !Sys->cnt_0 ){
 			w->timer0 = 16 ;
 			w->spd.x = -( 1.0f / w->timer0 ) ;
 			w->routine_1 ++ ;
@@ -448,7 +448,7 @@ void bar_arrow_main( PLAYER_WORK *w )
 /****************************************************************/
 void bar_side_main( PLAYER_WORK *w )
 {
-	if( Sys->timer0 ) w->pos.x = !Sys->routine_1 ? -3.89f : 3.89f ;
+	if( Sys->cnt_0 ) w->pos.x = !Sys->r_no_4 ? -3.89f : 3.89f ;
 	bar_arrow_main( w ) ;
 }
 
@@ -459,7 +459,7 @@ void bar_scroll_main( PLAYER_WORK *w )
 {
 	Float u, v ;
 
-	if( Sys->timer0 ) w->rot[2] = DEG_ANG( 180 ) ;
+	if( Sys->cnt_0 ) w->rot[2] = DEG_ANG( 180 ) ;
 	else w->rot[2] = 0 ;
 	w->timer0 ++ ;
 	if( w->timer0 >= 100 ) w->timer0 = 0 ;
@@ -480,7 +480,7 @@ void bar_main( PLAYER_WORK *w )
 		bar_base_main, bar_head_main, bar_arrow_main, bar_side_main, bar_scroll_main, bar_arrow_main
 	} ;
 
-	bar_main_jmp[w->sub_no]( w ) ;
+	bar_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -499,8 +499,8 @@ void bar_move( PLAYER_WORK *w )
 void bar_work_set( PLAYER_WORK *w, Uint8 kind, Uint8 type, Uint8 sub_type )
 {
 	w->disp_flag = 0 ;
-	w->work_func = bar_move ;
-	w->sub_no = kind ;
+	w->jmp_addr = bar_move ;
+	w->id = kind ;
 	w->type = type ;
 	w->sub_type = sub_type ;
 	w->scale = frame_one ;
@@ -516,31 +516,31 @@ PLAYER_WORK *dm0d_bar_set( void )
 	PLAYER_WORK *mw, *w ;
 	int i ;
 
-	if( ( mw = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( mw = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		bar_work_set( mw, 0, 0, 0 ) ;
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		bar_work_set( w, 1, 0, 0 ) ;
 		w->master_w = mw ;
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		bar_work_set( w, 1, 0, 1 ) ;
 		w->master_w = mw ;
 		for( i = 0 ; i < 5 ; i ++ ){
-			w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+			w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 			bar_work_set( w, 1, 1, i ) ;
 			w->master_w = mw ;
 		}
 		for( i = 0 ; i < 4 ; i ++ ){
-			w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+			w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 			bar_work_set( w, 2, i / 2, i % 2 ) ;
 			w->master_w = mw ;
 		}
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		bar_work_set( w, 3, 0, 0 ) ;
 		w->master_w = mw ;
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		bar_work_set( w, 4, 0, 0 ) ;
 		w->master_w = mw ;
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		bar_work_set( w, 5, 0, 0 ) ;
 		w->master_w = mw ;
 	}

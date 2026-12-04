@@ -79,9 +79,9 @@ void rec_rank_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_rank_move ;
+		w->jmp_addr = rec_rank_move ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[115 - net_rank] ;
@@ -116,9 +116,9 @@ void rec_back_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_back_move ;
+		w->jmp_addr = rec_back_move ;
 		w->obj_flag = OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[142] ;
@@ -149,9 +149,9 @@ void rec_bar_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_bar_move ;
+		w->jmp_addr = rec_bar_move ;
 		w->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[141] ;
@@ -185,9 +185,9 @@ void rec_text_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_text_move ;
+		w->jmp_addr = rec_text_move ;
 		w->obj_flag = OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[143] ;
@@ -220,9 +220,9 @@ void rec_frame0_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_frame0_move ;
+		w->jmp_addr = rec_frame0_move ;
 		w->obj_flag = OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[159] ;
@@ -250,9 +250,9 @@ void rec_frame1_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_frame1_move ;
+		w->jmp_addr = rec_frame1_move ;
 		w->obj_flag = OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[160] ;
@@ -285,18 +285,18 @@ void rec_item_set( Uint8 no )
 	static const Float rec_item_y[5] = { 3.06f, 1.06f, -0.94f, -3.04f, -5.16f } ;
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_item_move ;
+		w->jmp_addr = rec_item_move ;
 		w->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[144] ;
 		w->pos.x = -21.396f ;
 		w->pos.y = rec_item_y[no] ;
 		w->pos.z = -4.404f ;
-		w->sub_no = no ;
+		w->id = no ;
 		w->rot[1] = 0x238e ;
-		w->timer0 = ( w->sub_no + 1 ) * 8 ;
+		w->timer0 = ( w->id + 1 ) * 8 ;
 		rec_part_set( w ) ;
 	}
 }
@@ -351,7 +351,7 @@ void rec_item_slide( PLAYER_WORK *w )
 
 void rec_item_ready( PLAYER_WORK *w )
 {
-	if( rec_item_no == w->sub_no ){
+	if( rec_item_no == w->id ){
 		w->routine_1 ++ ;
 		w->timer0 = 10 ;
 		w->spd.y = -5.0f ;
@@ -373,7 +373,7 @@ void rec_item_turn( PLAYER_WORK *w )
 
 void rec_item_chosen( PLAYER_WORK *w )
 {
-	if( rec_item_no != w->sub_no ){
+	if( rec_item_no != w->id ){
 		w->routine_1 ++ ;
 		w->timer0 = 10 ;
 		w->spd.y = 5.0f ;
@@ -399,9 +399,9 @@ void rec_head_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_head_move ;
+		w->jmp_addr = rec_head_move ;
 		w->obj_flag = OBJ_POS | OBJ_FADE ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[146] ;
@@ -468,9 +468,9 @@ void rec_flow_set( PLAYER_WORK *mw )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_flow_move ;
+		w->jmp_addr = rec_flow_move ;
 		w->obj_flag = OBJ_POS ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[147] ;
@@ -548,12 +548,12 @@ void rec_part_set( PLAYER_WORK *mw )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_part_move ;
+		w->jmp_addr = rec_part_move ;
 		w->obj_flag = OBJ_POS ;
 		w->fade = rec_fade ;
-		w->obj = obj_dm0d->obj[mw->sub_no + 149] ;
+		w->obj = obj_dm0d->obj[mw->id + 149] ;
 		w->base_mtx = &mw->obj_mtx ;
 		w->master_w = mw ;
 	}
@@ -583,9 +583,9 @@ void rec_mark_set( PLAYER_WORK *mw )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_mark_move ;
+		w->jmp_addr = rec_mark_move ;
 		w->obj_flag = OBJ_POS ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[154] ;
@@ -619,9 +619,9 @@ void rec_glow_set( PLAYER_WORK *mw )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = rec_glow_move ;
+		w->jmp_addr = rec_glow_move ;
 		w->obj_flag = OBJ_POS ;
 		w->fade = rec_fade ;
 		w->obj = obj_dm0d->obj[161] ;
@@ -660,14 +660,14 @@ void rec_msg_set( Uint8 no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = rec_msg_move ;
+		w->jmp_addr = rec_msg_move ;
 		w->obj_flag = OBJ_POS ;
 		w->fade = rec_fade ;
 		w->timer0 = 180 ;
 		w->obj = no ? obj_dm0d->obj[269] : obj_dm0d->obj[309] ;
-		w->sub_no = no ;
+		w->id = no ;
 	}
 }
 
@@ -681,7 +681,7 @@ void rec_msg_move( PLAYER_WORK *w )
 void rec_msg_init( PLAYER_WORK *w )
 {
 	w->routine_0 ++ ;
-	if( !w->sub_no ) net_wait = 1 ;
+	if( !w->id ) net_wait = 1 ;
 }
 
 void rec_msg_main( PLAYER_WORK *w )
@@ -689,7 +689,7 @@ void rec_msg_main( PLAYER_WORK *w )
 	if( w->timer0 ) w->timer0 -- ;
 	if( !w->timer0 ){
 		w->routine_0 ++ ;
-		if( !w->sub_no ) net_wait = 0 ;
+		if( !w->id ) net_wait = 0 ;
 	}
 }
 
@@ -736,7 +736,7 @@ void rec_next( PLAYER_WORK *w )
 
 void rec_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/

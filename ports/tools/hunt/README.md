@@ -7,7 +7,7 @@ game frame in both, and reports the first frame each field differs.
   Flycast reads the Lua file only by a relative name from its own folder, with `LuaFileName = hunt.lua`
   in `emu.cfg`. `hunt.py` copies the file there.
 - `menu.py` gets both sides to the fight with the same teams. When the entrances start it sets both
-  random number generators (`nl_random_next`, `rnd_hi`/`rnd_lo`) and the frame counters to the same
+  random number generators (`nl_random_next`, `Krnd0`/`Krnd1`) and the frame counters to the same
   values, and presses nothing until the fight starts.
 - `battery.py` builds a script that does one move after another; `cpu.py` builds a computer-against-
   computer fight; `roster.py` sweeps whole characters; `report.py` summarises a sweep; `idle.py` looks for

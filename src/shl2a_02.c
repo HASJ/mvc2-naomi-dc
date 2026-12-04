@@ -31,8 +31,8 @@ PLAYER_WORK *shl2a_02_set( PLAYER_WORK *pl_w )
 	Uint32 i ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl2a_02_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl2a_02_main ;
 			ew->master_w = pl_w ;
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
@@ -50,8 +50,8 @@ PLAYER_WORK *shl2a_02_set0( PLAYER_WORK *w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2a_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2a_02_main ;
 		ew->master_w = w->master_w ;
 		ew->pos.x = w->pos.x ;
 		ew->pos.y = w->pos.y ;
@@ -138,7 +138,7 @@ static void shl2a_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

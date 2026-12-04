@@ -14,9 +14,9 @@ void at03_ef8_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef8_main ;
+		ew->jmp_addr = at03_ef8_main ;
 		ew->obj = obj_dm07->obj[0] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = at03_ef8_pos ;

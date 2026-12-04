@@ -14,9 +14,9 @@ void dm_obj_set( int no, OBJ_FILE *file )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm_obj_nop ;
+	w->jmp_addr = dm_obj_nop ;
 	w->obj = file->obj[no] ;
 }
 

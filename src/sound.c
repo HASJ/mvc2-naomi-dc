@@ -166,7 +166,7 @@ Sint32 stream_no = -1 ;	/* the file of the song asked for, until it starts */
 /****************************************************************/
 void sound_req( Uint32 code )
 {
-	if( Sys->demo_sound || Sys->play_mode != 64 ){
+	if( Sys->demo_sound || Sys->game_status != 64 ){
 		nlsndSeqRequest( code ) ;
 		snd_w.req_code = code ;
 		req_log_set( code ) ;
@@ -478,7 +478,7 @@ void sound_vsync( void )
 /****************************************************************/
 void stream_req( Sint8 no )
 {
-	if( Sys->demo_sound || Sys->play_mode != 64 ){
+	if( Sys->demo_sound || Sys->game_status != 64 ){
 		if( adxt ) ADXT_Stop( adxt ) ;
 		stream_no = stream_no_tbl[no] ;
 	}
@@ -491,7 +491,7 @@ void stream_start( void )
 {
 	Sint32 vol ;
 
-	if( Sys->demo_sound || Sys->play_mode != 64 ){
+	if( Sys->demo_sound || Sys->game_status != 64 ){
 		if( !dbg_flag_ck( 3, 6 ) && !Sys->no_bgm_flag ){
 			if( stream_no >= 0 ){
 				if( adxt ){
@@ -524,7 +524,7 @@ void stream_req( Sint8 no )
 	register const Sint32 *num ;
 	register const Uint8 *loop ;
 
-	if( Sys->demo_sound || Sys->play_mode != 64 ){
+	if( Sys->demo_sound || Sys->game_status != 64 ){
 		snd_w.s3l_port = 1 ;
 		loop = &stream_loop_tbl[no] ;
 		num = &stream_no_tbl[no] ;
@@ -539,7 +539,7 @@ port_set :
 /****************************************************************/
 void stream_start( void )
 {
-	if( Sys->demo_sound || Sys->play_mode != 64 ){
+	if( Sys->demo_sound || Sys->game_status != 64 ){
 		if( !dbg_flag_ck( 3, 6 ) && !Sys->no_bgm_flag ){
 			s3lStartPort( snd_w.s3l_port ) ;
 			s3l_vol_set( snd_w.s3l_vol ) ;
@@ -729,7 +729,7 @@ void dm_se_req( PLAYER_WORK *pl_w )
 	hd = pl_w->hit_data_adrs ;
 	se = hit_se_tbl[hd->hit_se] ;
 	if( se == 0xff ) return ;
-	if( !pl_w->work_kind ){
+	if( !pl_w->chain_no ){
 		if( ( v = heavy_se( pl_w, se ) ) ) se = v ;
 	}
 	pl_se_req( pl_w, se ) ;

@@ -25,8 +25,8 @@ void *shl0c_00_set( PLAYER_WORK *pl_w, int air )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl0c_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl0c_00_main ;
 		ew->ef_no = 0x0c00 ;
 		ew->type = air ;
 		ew->master_w = pl_w ;
@@ -148,7 +148,7 @@ static void shl0c_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		n = em->work_no >> 1 ;
 		if( !( lw->web_flag[n] & WEB_HOLD ) ){
 			ew->ef_w = em ;
-			ew->sub_no = n ;
+			ew->id = n ;
 			lw->shot_flag = 0 ;
 			lw->web_flag[n] |= WEB_HOLD ;
 			pl_char_set( em, Char_Stand, 0 ) ;
@@ -200,7 +200,7 @@ static void shl0c_00_catch( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->routine_1 ++ ;
 		ew->timer0 = 0 ;
 	} else {
-		n = ew->sub_no ;
+		n = ew->id ;
 		if( em->hit_box_no ){
 			ew->routine_1 = 3 ;
 			ew->timer0 = 0 ;
@@ -232,7 +232,7 @@ static void shl0c_00_hold( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer0 = 0 ;
 	} else {
 		pl_char_move( ew ) ;
-		n = ew->sub_no ;
+		n = ew->id ;
 		em = ew->ef_w ;
 		em->nml_catch_ng_timer = 2 ;
 		ew->pos = em->pos ;
@@ -274,7 +274,7 @@ static void shl0c_00_free_em( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PLAYER_WORK *em = ew->ef_w ;
 
 	em->disp_flag = 1 ;
-	if( em->hit_box_no ) lw->web_flag[ew->sub_no] |= WEB_HIT ;
+	if( em->hit_box_no ) lw->web_flag[ew->id] |= WEB_HIT ;
 	ew->routine_0 = 2 ;
 	ew->disp_flag = 0 ;
 }
@@ -293,7 +293,7 @@ static void shl0c_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PL0C_LOCAL_W *lw = ( PL0C_LOCAL_W * )pl_w->tlocal ;
 
-	lw->web_flag[ew->sub_no] &= ~WEB_HOLD ;
+	lw->web_flag[ew->id] &= ~WEB_HOLD ;
 	ew->routine_0 = 3 ;
 	ew->disp_flag = 0 ;
 }
@@ -301,7 +301,7 @@ static void shl0c_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl0c_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

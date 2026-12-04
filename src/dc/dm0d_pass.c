@@ -38,12 +38,12 @@ void pass_parts_set( Uint8 n, Uint16 obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = pass_move ;
+		w->jmp_addr = pass_move ;
 		w->obj = obj_dm0d->obj[obj] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE ;
-		w->sub_no = n ;
+		w->id = n ;
 		w->scale.x = 1.0f ;
 		w->scale.y = 1.0f ;
 		w->scale.z = 1.0f ;
@@ -60,8 +60,8 @@ void pass_move( PLAYER_WORK *w )
 /* each part's place and size; part 0 writes the text */
 void pass_init( PLAYER_WORK *w )
 {
-	if( !w->sub_no ) pass_put() ;
-	switch( w->sub_no ){
+	if( !w->id ) pass_put() ;
+	switch( w->id ){
 	case 0 :
 	case 1 :
 	case 2 :
@@ -148,8 +148,8 @@ void pass_init( PLAYER_WORK *w )
 /* part 10 is the cursor, on the ID or the password */
 void pass_main( PLAYER_WORK *w )
 {
-	if( !w->sub_no ) pass_put() ;
-	if( w->sub_no == 10 ){
+	if( !w->id ) pass_put() ;
+	if( w->id == 10 ){
 		switch( net_cursor_no ){
 		case 0 :
 			w->scale.x = 1.9f ;
@@ -191,5 +191,5 @@ void pass_off( PLAYER_WORK *w )
 
 void pass_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

@@ -22,7 +22,7 @@ static void land_big_main( PLAYER_WORK *ew )
 {
 	if( ++ ew->timer1 % 4 == 0 ){
 		if( ++ ew->timer0 >= dust_frame_cnt[0] ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		ew->obj = obj_efky->obj[dust_obj_tbl[0][ew->timer0]] ;
@@ -36,9 +36,9 @@ static void land_big_one_set( VEC3 *pos, int no, int i )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_big_main ;
+		ew->jmp_addr = land_big_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_FACE_Y ;
 		ew->pos = *pos ;
 		ew->spd.x = land_spd_tbl[no] * nlSin( LAND_ANG( i ) ) ;
@@ -68,7 +68,7 @@ static void land_ef_main( PLAYER_WORK *ew )
 	ew->obj = obj_efky->obj[dust_obj_tbl[0][ew->timer0]] ;
 	ew->pos.x += ew->spd.x ;
 	ew->pos.z += ew->spd.z ;
-	if( ++ ew->timer0 >= dust_frame_cnt[0] ) work_free( ew ) ;
+	if( ++ ew->timer0 >= dust_frame_cnt[0] ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -76,9 +76,9 @@ static void land_ef_one_set( VEC3 *pos, int no, int i )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = land_ef_main ;
+		ew->jmp_addr = land_ef_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FACE_Y ;
 		ew->pos = *pos ;
 		ew->spd.x = land_spd_tbl[no] * nlSin( LAND_ANG( i ) ) ;
@@ -101,7 +101,7 @@ void land_ef_set( VEC3 *pos, Sint8 no )
 static void dust_main( PLAYER_WORK *ew )
 {
 	ew->obj = obj_efky->obj[dust_obj_tbl[0][ew->timer0]] ;
-	if( ++ ew->timer0 >= dust_frame_cnt[0] ) work_free( ew ) ;
+	if( ++ ew->timer0 >= dust_frame_cnt[0] ) Push_work( ew ) ;
 }
 
 /****************************************************************/
@@ -109,9 +109,9 @@ void dust_set( PLAYER_WORK *pl_w, Uint8 x, Uint8 y, Float a, Float b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = dust_main ;
+		ew->jmp_addr = dust_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
@@ -129,9 +129,9 @@ void dust_ofs_set( PLAYER_WORK *pl_w, VEC3 *ofs, Float a, Float b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = dust_main ;
+		ew->jmp_addr = dust_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
@@ -149,9 +149,9 @@ void slide_dust_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = dust_main ;
+		ew->jmp_addr = dust_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;

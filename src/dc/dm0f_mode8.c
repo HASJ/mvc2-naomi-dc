@@ -1,4 +1,4 @@
-/* DM0F, mode 8's menu: its three sheets' items, the one Sys->routine_1 points at glowing, each
+/* DM0F, mode 8's menu: its three sheets' items, the one Sys->r_no_4 points at glowing, each
    with its frame, its shadow and its name drawn on it. */
 #include "player.h"
 #include "nl.h"
@@ -22,9 +22,9 @@ void dm0f_mode8_set( void )
 	int i ;
 
 	for( i = 0 ; i < 3 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_mode8_move ;
+		w->jmp_addr = dm0f_mode8_move ;
 		w->obj = obj_dm0f->obj[11] ;
 		w->obj_flag = OBJ_POS | OBJ_TRNSL ;
 		w->pos = dm0f_mode8_pos[i] ;
@@ -40,7 +40,7 @@ void dm0f_mode8_set( void )
 /****************************************************************/
 void dm0f_mode8_move( PLAYER_WORK *w )
 {
-	if( Sys->routine_1 == w->type ){
+	if( Sys->r_no_4 == w->type ){
 		w->disp_flag = 1 ;
 		w->timer0 += 9 ;
 		if( w->timer0 >= 360 ) w->timer0 = 0 ;
@@ -58,9 +58,9 @@ void dm0f_mode8_sub_set( PLAYER_WORK *wk, Float z, int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_mode8_nop ;
+	w->jmp_addr = dm0f_mode8_nop ;
 	w->obj = obj_dm0f->obj[n] ;
 	w->obj_flag = OBJ_POS ;
 	w->pos.z = z ;

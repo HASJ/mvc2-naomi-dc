@@ -12,9 +12,9 @@ static void wall_dust_a_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = wall_dust_main ;
+		ew->jmp_addr = wall_dust_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
@@ -82,9 +82,9 @@ static void wall_dust_b_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = wall_dust_star_main ;
+		ew->jmp_addr = wall_dust_star_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_FADE ;
 		switch( pl_w->wall_flag ){
 		case 1:
@@ -156,7 +156,7 @@ static void wall_dust_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void wall_dust_end( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /****************************************************************/
@@ -178,9 +178,9 @@ static void wall_dust_c_set( VEC3 *pos, Uint8 dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = wall_dust_main ;
+		ew->jmp_addr = wall_dust_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
@@ -198,9 +198,9 @@ static void wall_dust_d_set( VEC3 *pos, Uint8 dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = wall_dust_star_main ;
+		ew->jmp_addr = wall_dust_star_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_FADE ;
 		ew->pos = *pos ;
 		ew->fade.r = 1.0f ;

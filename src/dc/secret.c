@@ -14,7 +14,7 @@
 
 typedef struct VS_SHOP_W {
 	PLAYER_WORK	*cursor;	/* 00: the cursor, whose work2 is its shadow */
-	PLAYER_WORK	*msg;		/* 04: the message, by its sub_no */
+	PLAYER_WORK	*msg;		/* 04: the message, by its id */
 	PLAYER_WORK	*subwin;	/* 08: the window asking whether to buy */
 	PLAYER_WORK	*shop;		/* 0c: the shop's frame */
 	Sint16	flag;		/* 10: the first good is a colour, not an extra */
@@ -49,18 +49,18 @@ void secret_factor( void )
 	Uint16 sw ;
 
 	sw = menu_sw_get( 3 ) ;
-	switch( Sys->routine_0 ){
+	switch( Sys->r_no_3 ){
 	case 0 :
 		Palette_Init() ;
 		Texture_Init() ;
 		TexLoad( 18 ) ;
-		Sys->routine_0 ++ ;
-		Sys->routine_1 = 0 ;
+		Sys->r_no_3 ++ ;
+		Sys->r_no_4 = 0 ;
 	case 1 :
-		Sys->routine_0 ++ ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+		Sys->r_no_3 ++ ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		work_init() ;
 		dm0c_wall_paper( 4 ) ;
 		headline_set( 9 ) ;
@@ -72,47 +72,47 @@ void secret_factor( void )
 		fade_set( 0xff000000, 10, FADE_IN ) ;
 		break ;
 	case 2 :
-		if( !fade_cnt() ) Sys->routine_0 ++ ;
+		if( !fade_cnt() ) Sys->r_no_3 ++ ;
 		break ;
 	case 3 :
-		Sys->routine_1 = ud_select_loop( sw, Sys->routine_1, 4 ) ;
+		Sys->r_no_4 = ud_select_loop( sw, Sys->r_no_4, 4 ) ;
 		if( decide_ck() ){
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
-			if( Sys->routine_1 == 4 ){
-				Sys->routine_0 ++ ;
+			if( Sys->r_no_4 == 4 ){
+				Sys->r_no_3 ++ ;
 				return ;
 			}
-			Sys->routine_0 = 5 ;
+			Sys->r_no_3 = 5 ;
 			return ;
 		}
 		if( cancel_ck() ){
-			Sys->routine_0 ++ ;
+			Sys->r_no_3 ++ ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		}
 		break ;
 	case 4 :
 		if( !fade_cnt() ){
-			Sys->routine_0 = 7 ;
-			Sys->routine_3 = Sys->exit_flag = 0 ;
+			Sys->r_no_3 = 7 ;
+			Sys->r_no_6 = Sys->r_no_7 = 0 ;
 		}
 		break ;
 	case 5 :
-		if( !fade_cnt() ) Sys->routine_0 ++ ;
+		if( !fade_cnt() ) Sys->r_no_3 ++ ;
 		break ;
 	case 6 :
-		secret_factor_jmp[Sys->routine_1]( sw, 0 ) ;
+		secret_factor_jmp[Sys->r_no_4]( sw, 0 ) ;
 		break ;
 	case 7 :
-		switch( Sys->routine_3 ){
+		switch( Sys->r_no_6 ){
 		case 0 :
 			if( vms_work.file_flag != 1 ){
-				Sys->task_step = Sys->scene_no = Sys->routine_0 = Sys->routine_1 = Sys->routine_2 = Sys->routine_3 = Sys->exit_flag = 0 ;
+				Sys->r_no_1 = Sys->r_no_2 = Sys->r_no_3 = Sys->r_no_4 = Sys->r_no_5 = Sys->r_no_6 = Sys->r_no_7 = 0 ;
 				if( vms_work.d_point ) d_point_get() ;
 				if( vms_work.v_point ) v_point_get() ;
 				break ;
 			}
-			Sys->routine_3 ++ ;
-			Sys->exit_flag = 0 ;
+			Sys->r_no_6 ++ ;
+			Sys->r_no_7 = 0 ;
 			bright_init() ;
 			fog_init() ;
 			Palette_Init() ;
@@ -120,7 +120,7 @@ void secret_factor( void )
 			TexLoad( 16 ) ;
 			work_init() ;
 			dm0c_wall_paper( 9 ) ;
-			Sys->timer0 = 120 ;
+			Sys->cnt_0 = 120 ;
 			vms_work.card_task_step[0][0] = vms_work.card_task_step[0][1] = 0 ;
 			vms_work.card_task_step[1][0] = vms_work.card_task_step[1][1] = 0 ;
 			if( vms_work.d_point && vms_work.v_point ) vms_work.vm_msg[0] = 3 ;
@@ -135,16 +135,16 @@ void secret_factor( void )
 			fade_set( 0xff000000, 10, FADE_IN ) ;
 			break ;
 		none :
-			Sys->timer0 = 1 ;
+			Sys->cnt_0 = 1 ;
 			fade_set( 0xff000000, 10, FADE_IN ) ;
 			break ;
 		case 1 :
-			if( !fade_cnt() ) Sys->routine_3 ++ ;
+			if( !fade_cnt() ) Sys->r_no_6 ++ ;
 			break ;
 		case 2 :
-			if( cancel_ck() ) Sys->timer0 = 1 ;
-			if( Sys->timer0 -- == 0 ){
-				Sys->routine_3 ++ ;
+			if( cancel_ck() ) Sys->cnt_0 = 1 ;
+			if( Sys->cnt_0 -- == 0 ){
+				Sys->r_no_6 ++ ;
 				vms_work.vm_msg[0] = 4 ;
 				dm0c_vm_msg_set() ;
 				vms_work.vm_msg[1] = 2 ;
@@ -160,31 +160,31 @@ void secret_factor( void )
 				ret = vms_task_save_all( vms_work.file_port, 0 ) ;
 				if( ret == 2 ) return ;
 				if( ret == 1 ){
-					Sys->routine_3 = 4 ;
-					Sys->timer0 = 60 ;
+					Sys->r_no_6 = 4 ;
+					Sys->cnt_0 = 60 ;
 					vms_work.vm_msg[0] = 5 ;
 				} else if( ret == 0 ){
-					Sys->routine_3 = 5 ;
+					Sys->r_no_6 = 5 ;
 					vms_work.vm_msg[0] = 6 ;
 				} else {
 					if( ret != 3 ) break ;
-					Sys->routine_3 = 5 ;
+					Sys->r_no_6 = 5 ;
 					vms_work.vm_msg[0] = 7 ;
 				}
 				dm0c_vm_msg_set() ;
 				return ;
 			}
 		case 4 :
-			if( decide_cancel_ck() ) Sys->timer0 = 1 ;
-			if( Sys->timer0 -- == 0 ){
-				Sys->routine_3 = 6 ;
+			if( decide_cancel_ck() ) Sys->cnt_0 = 1 ;
+			if( Sys->cnt_0 -- == 0 ){
+				Sys->r_no_6 = 6 ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
 			}
 			break ;
 		case 5 :
 			if( decide_cancel_ck() ){
 				vms_work.file_flag = 0 ;
-				Sys->routine_3 = 6 ;
+				Sys->r_no_6 = 6 ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
 			}
 			break ;
@@ -192,8 +192,8 @@ void secret_factor( void )
 			if( fade_cnt() ) break ;
 			else {
 				work_init() ;
-				Sys->task_step = 1 ;
-				Sys->scene_no = Sys->routine_0 = Sys->routine_1 = Sys->routine_2 = Sys->routine_3 = Sys->exit_flag = 0 ;
+				Sys->r_no_1 = 1 ;
+				Sys->r_no_2 = Sys->r_no_3 = Sys->r_no_4 = Sys->r_no_5 = Sys->r_no_6 = Sys->r_no_7 = 0 ;
 				home_menu_set() ;
 				dm0c_wall_paper( 0 ) ;
 			}
@@ -424,16 +424,16 @@ void shop_msg_mv( VS_SHOP_W *shop )
 {
 	switch( shop->cpos ){
 	case 0 :
-		if( shop->flag ) shop->msg->sub_no = 1 ;
-		else shop->msg->sub_no = 2 ;
+		if( shop->flag ) shop->msg->id = 1 ;
+		else shop->msg->id = 2 ;
 		break ;
 	case 1 :
 	case 2 :
-		shop->msg->sub_no = 0 ;
+		shop->msg->id = 0 ;
 		break ;
 	case 3 :
-		if( shop->shop_goods[0] == -1 && shop->shop_goods[1] == -1 && shop->shop_goods[2] == -1 ) shop->msg->sub_no = 6 ;
-		else shop->msg->sub_no = 7 ;
+		if( shop->shop_goods[0] == -1 && shop->shop_goods[1] == -1 && shop->shop_goods[2] == -1 ) shop->msg->id = 6 ;
+		else shop->msg->id = 7 ;
 		break ;
 	}
 	vs_shop_cursor( shop ) ;
@@ -467,7 +467,7 @@ void shop_cursor_mv( VS_SHOP_W *shop, int flag )
 					if( pos == shop->cpos ) break ;
 				}
 			}
-			if( pos != shop->cpos && Sys->routine_2 == 2 ) goto sound ;
+			if( pos != shop->cpos && Sys->r_no_5 == 2 ) goto sound ;
 		}
 	} else if( flag == 2 ){
 		pos = 3 ;
@@ -498,9 +498,9 @@ void secret_factor_0( Uint16 sw, Uint16 sw2 )
 	int dec, can, c ;
 
 	shop = &vs_shop_w ;
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0 :
-		work_list_kill( 11 ) ;
+		Work_chain_init( CHAIN_PIT ) ;
 		dm0f_30_shop_init() ;
 		dm0c_wall_paper( 6 ) ;
 		headline_set( 12 ) ;
@@ -516,9 +516,9 @@ void secret_factor_0( Uint16 sw, Uint16 sw2 )
 		shop_cursor_mv( shop, 1 ) ;
 		shop->subwin = dm0f_30_subwin_set() ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 	case 1 :
-		if( !fade_cnt() ) Sys->routine_2 ++ ;
+		if( !fade_cnt() ) Sys->r_no_5 ++ ;
 		break ;
 	case 2 :
 		if( ( sw & KEY_RIGHT ) && shop->cpos != 3 ) shop_cursor_mv( shop, 0 ) ;
@@ -530,19 +530,19 @@ void secret_factor_0( Uint16 sw, Uint16 sw2 )
 		if( can || ( dec && shop->cpos == 3 ) ){
 			na_req( dec ? 2 : 3 ) ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
-			Sys->routine_2 = 4 ;
+			Sys->r_no_5 = 4 ;
 		} else if( dec ){
 			na_req( 2 ) ;
 			shop->subwin->routine_0 = 1 ;
-			shop->msg->sub_no = 3 ;
-			Sys->routine_2 ++ ;
+			shop->msg->id = 3 ;
+			Sys->r_no_5 ++ ;
 		}
 		break ;
 	case 3 :
 		if( shop->subwin->routine_0 == 0 ){
 			if( shop->subwin->routine_1 == 0 ){
 				if( shop->shop_pts[shop->cpos][0] > CS_Secret_Work.d_pts ){
-					shop->msg->sub_no = 5 ;
+					shop->msg->id = 5 ;
 					na_req( 5 ) ;
 				} else {
 					com_se_req( 42 ) ;
@@ -562,7 +562,7 @@ void secret_factor_0( Uint16 sw, Uint16 sw2 )
 					shop->shop_goods[shop->cpos] = -1 ;
 					shop->empty ++ ;
 					dm0f_30_goods_off( shop->cpos ) ;
-					shop->msg->sub_no = 4 ;
+					shop->msg->id = 4 ;
 					shop_cursor_mv( shop, 0 ) ;
 				}
 			} else {
@@ -570,13 +570,13 @@ void secret_factor_0( Uint16 sw, Uint16 sw2 )
 				if( shop->subwin->work3 ) na_req( 2 ) ;
 				else na_req( 3 ) ;
 			}
-			Sys->routine_2 -- ;
+			Sys->r_no_5 -- ;
 		}
 		break ;
 	case 4 :
 		if( !fade_cnt() ){
-			Sys->routine_0 = 1 ;
-			Sys->routine_2 = 0 ;
+			Sys->r_no_3 = 1 ;
+			Sys->r_no_5 = 0 ;
 		}
 		break ;
 	}

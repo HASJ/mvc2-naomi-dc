@@ -32,7 +32,7 @@ extern Sint8 armor_tbl[][2];	/* each character's own armour */
 
 extern Uint8 pl_guard_ok( PLAYER_WORK *pl_w );
 extern void dm_voice_req( PLAYER_WORK *pl_w );
-extern void vib_req( int pl_no, int no );
+extern void Vib_req( int pl_no, int no );
 extern void dm_se_req( PLAYER_WORK *pl_w );
 extern void hit_flash_set( VEC3 *pos, int no );
 extern void guard_mark_ef_set( VEC3 *pos, int dir );
@@ -164,7 +164,7 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		if( dm_w->cpu_vcounter_cnt ) dm_w->cpu_vcounter_cnt -- ;
 		if( dm_w->cpu_guard_back_cnt ) dm_w->cpu_guard_back_cnt -- ;
 	}
-	if( ( ( Uint16 )at_w->atck_attr & ATR_SHOT_HOLD ) && at_w->work_kind == W_SHL && dm_w->routine_1 == PL_CAUGHT && dm_w->catch_type == 6 ) return ;
+	if( ( ( Uint16 )at_w->atck_attr & ATR_SHOT_HOLD ) && at_w->chain_no == CHAIN_SHL && dm_w->routine_1 == PL_CAUGHT && dm_w->catch_type == 6 ) return ;
 	dm_w->hit_data_adrs = &at_w->hit_data_tbl[dm_w->dm_atck_no & ATCK_NO_MASK] ;
 	hd = dm_w->hit_data_adrs ;
 	if( ABYSS_CK( dm_w ) ){
@@ -312,7 +312,7 @@ static void dm_data_set( register PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( dm_w->dm_at_w->team_no ) dm_w->assist_dm_cnt ++ ;
 	no = 1 ;
 	if( hd->damage > 13 ) no = 3 ;
-	vib_req( dm_w->pl_no, no ) ;
+	Vib_req( dm_w->pl_no, no ) ;
 	dmg = hd->damage ;
 	if( dmg ){
 		if( vs_sys_work.vs_st == VS_FIGHT ) dmg = dm_calc( dm_w, &pl_work[at_w->work_no], hd, dmg ) ;
@@ -351,7 +351,7 @@ static void dm_data_set( register PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( hd->catch_ng_time ){
 		dm_w->catch_ng_timer = hd->catch_ng_time & CATCH_NG_MASK ;
 		dm_w->dm_flag = 0 ;
-		if( at_w->work_kind == W_PL ){
+		if( at_w->chain_no == CHAIN_PL ){
 			at_w->catch_ng_timer = dm_w->catch_ng_timer ;
 			at_w->dm_flag = dm_w->dm_flag ;
 		}
@@ -1107,7 +1107,7 @@ static void guard_mark_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	se = 37 ;
 	if( METAL_CK( dm_w ) ) se = 38 ;
 	pl_se_req( dm_w, se ) ;
-	vib_req( dm_w->pl_no, 2 ) ;
+	Vib_req( dm_w->pl_no, 2 ) ;
 }
 
 /*==============================================================*/
@@ -1156,7 +1156,7 @@ void catch_hitmark( PLAYER_WORK *pl_w )
 	int kind ;
 
 	if( !em ) return ;
-	kind = em->work_kind ;
+	kind = em->chain_no ;
 	if( kind && kind != 1 ) return ;
 	pl_w->hit_data_adrs = &em->hit_data_tbl[pl_w->dm_atck_no & ATCK_NO_MASK] ;
 	if( pl_w->hit_data_adrs ) dm_hitmark_set( pl_w, em ) ;
@@ -1174,7 +1174,7 @@ void catch_hitmark_no_se( PLAYER_WORK *pl_w )
 	Uint8 dir ;
 
 	if( !em ) return ;
-	kind = em->work_kind ;
+	kind = em->chain_no ;
 	if( kind && kind != 1 ) return ;
 	pl_w->hit_data_adrs = &em->hit_data_tbl[pl_w->dm_atck_no & ATCK_NO_MASK] ;
 	if( !pl_w->hit_data_adrs ) return ;
@@ -2116,7 +2116,7 @@ void vital_sub( PLAYER_WORK *pl_w, Sint16 dmg )
 	dmg = -dmg ;
 	lv = 1 ;
 	if( dmg > 13 ) lv = 3 ;
-	vib_req( pl_w->pl_no, lv ) ;
+	Vib_req( pl_w->pl_no, lv ) ;
 	dm_red_set( pl_w, &dmg ) ;
 	if( ( pl_w->vital_new -= dmg ) < 0 ){
 		pl_w->vital_new = 0 ;
@@ -2221,7 +2221,7 @@ static void dm_ko_req( PLAYER_WORK *pl_w )
 	} else
 #endif
 	if( ++ vs_sys_w->ko_cnt[pl_w->pl_no] < 3 ) hyper_ef_set( pl_w, 3 ) ;
-	vib_req( pl_w->pl_no, 6 ) ;
+	Vib_req( pl_w->pl_no, 6 ) ;
 }
 
 /****************************************************************/

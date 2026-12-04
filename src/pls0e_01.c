@@ -18,11 +18,11 @@ int pls0e_01_set( PLAYER_WORK *pl_w )
 	n = pl_w->atck_level * 4 + 1 ;
 	if( work_rest_cnt <= n ) return 0 ;
 	for( i = 0 ; i < n ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 			ew->ef_no = 0xe01 ;
 			ew->type = i ;
 			ew->sub_type = n ;
-			ew->work_func = pls0e_01_main ;
+			ew->jmp_addr = pls0e_01_main ;
 			ew->master_w = pl_w ;
 		}
 	}
@@ -158,7 +158,7 @@ static void pls0e_01_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL0E_LOCAL_W *lw = ( PL0E_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->rush_st >= 0 ){
-		pl_w = ew->before_w ;
+		pl_w = ew->work_prev ;
 		ew->spd.y = pl_w->spd.y ;
 		ew->pos.x = pl_w->pos.x - ew->spd.y ;
 	}
@@ -171,7 +171,7 @@ static void pls0e_01_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls0e_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

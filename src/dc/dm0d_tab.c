@@ -42,9 +42,9 @@ void dm0d_tab_set( Uint16 no )
 
 	p = tab_parts ;
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return ;
 		w->disp_flag = 1 ;
-		w->work_func = tab_move ;
+		w->jmp_addr = tab_move ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 		w->fade = tab_fade ;
 		w->type = i ;
@@ -59,9 +59,9 @@ void dm0d_tab_set( Uint16 no )
 		p ++ ;
 		if( TAB_ONE ) break ;	/* left out of the build */
 	}
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = tab_move ;
+	w->jmp_addr = tab_move ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 	w->fade = tab_fade ;
 	w->scale.x = 0.5f ;
@@ -72,9 +72,9 @@ void dm0d_tab_set( Uint16 no )
 	w->pos = tab_cursor_pos[net_cursor_no] ;
 	w->obj = obj_dm0d->obj[0xaf] ;
 	w->timer1 = 0 ;
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = tab_move ;
+	w->jmp_addr = tab_move ;
 	w->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_FADE ;
 	w->fade = tab_fade ;
 	w->type = 0 ;
@@ -82,8 +82,8 @@ void dm0d_tab_set( Uint16 no )
 	w->pos.x = 0.0f ;
 	w->pos.y = 0.0f ;
 	w->pos.z = 0.0f ;
-	w->sub_no = no ;
-	w->obj = obj_dm0d->obj[tab_title_obj[w->sub_no]] ;
+	w->id = no ;
+	w->obj = obj_dm0d->obj[tab_title_obj[w->id]] ;
 }
 
 /* the cursor follows the tab and pulses; the rest stand still */

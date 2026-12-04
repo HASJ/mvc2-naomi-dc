@@ -19,9 +19,9 @@ void over_main( void )
 		over_init, over_wait, over_exit,
 	} ;
 
-	over_jmp[Sys->routine_0]() ;
-	work_list_move( W_SET ) ;
-	work_list_move( W_SYS ) ;
+	over_jmp[Sys->r_no_3]() ;
+	Work_move( CHAIN_SET ) ;
+	Work_move( CHAIN_PIT ) ;
 	SysTransSet( disp_stage_front ) ;
 }
 
@@ -30,11 +30,11 @@ void over_main( void )
 /*==============================================================*/
 static void over_init( void )
 {
-	Sys->routine_0 ++ ;
+	Sys->r_no_3 ++ ;
 	Sys->entry_stop = 1 ;
 	Sys->name_stop = 0 ;
-	Sys->timer0 = 330 ;
-	Sys->timer3 = 60 ;
+	Sys->cnt_0 = 330 ;
+	Sys->cnt_3 = 60 ;
 	light_init() ;
 	bright_init() ;
 	se_vol_up( 0, 1 ) ;
@@ -72,15 +72,15 @@ static void over_init( void )
 /*==============================================================*/
 static void over_wait( void )
 {
-	if( Sys->timer3 ){
-		Sys->timer3 -- ;
-		fog_work.len = Sys->timer3 * 32 / 60 + 10 ;
-		fog_work.density = 8994.0f / ( 2 << ( 60 - Sys->timer3 ) ) + 6.0f ;
+	if( Sys->cnt_3 ){
+		Sys->cnt_3 -- ;
+		fog_work.len = Sys->cnt_3 * 32 / 60 + 10 ;
+		fog_work.density = 8994.0f / ( 2 << ( 60 - Sys->cnt_3 ) ) + 6.0f ;
 		fog_work.r -= 4 ;
 		fog_work.g -= 4 ;
 		fog_work.b -= 4 ;
 		if( fog_work.density < 6.0f ){
-			Sys->timer3 = 0 ;
+			Sys->cnt_3 = 0 ;
 			fog_work.len = 10 ;
 			fog_work.density = 6.0f ;
 			fog_work.r = 0 ;
@@ -90,9 +90,9 @@ static void over_wait( void )
 	}
 	light_dummy() ;
 	fog_set() ;
-	if( Sys->timer0 ) Sys->timer0 -- ;
+	if( Sys->cnt_0 ) Sys->cnt_0 -- ;
 	if( Sys->event_flag || !Sys->entry_side ){
-		if( ( sw_work[0].now & KEY_START ) || ( sw_work[1].now & KEY_START ) || !Sys->timer0 ) Sys->routine_0 ++ ;
+		if( ( sw_work[0].now & KEY_START ) || ( sw_work[1].now & KEY_START ) || !Sys->cnt_0 ) Sys->r_no_3 ++ ;
 	}
 }
 
@@ -101,8 +101,8 @@ static void over_wait( void )
 /*==============================================================*/
 static void over_exit( void )
 {
-	Sys->scene_no = 6 ;
-	Sys->routine_0 = 0 ;
+	Sys->r_no_2 = 6 ;
+	Sys->r_no_3 = 0 ;
 	sound_all_off() ;
 	se_all_off() ;
 	stream_stop() ;

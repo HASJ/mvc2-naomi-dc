@@ -9,9 +9,9 @@ void pause_bg_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_bg_move ;
+	w->jmp_addr = pause_bg_move ;
 	w->obj = obj_stg->obj[1] ;
 	w->pos.x = 0.0f ;
 	w->pos.y = 0.0f ;
@@ -26,7 +26,7 @@ void pause_bg_move( PLAYER_WORK *w )
 	Float v, u ;
 
 	if( !training_work.menu_disp ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->timer0 ++ ;

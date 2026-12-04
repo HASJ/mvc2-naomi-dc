@@ -12,8 +12,8 @@ PLAYER_WORK *pls05_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls05_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls05_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->ef_no = 0x501 ;
@@ -30,8 +30,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 	PLAYER_WORK *pw ;
 	int i ;
 
-	if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		pw->work_func = pls05_01_main ;
+	if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		pw->jmp_addr = pls05_01_main ;
 		pw->master_w = ew->master_w ;
 		pw->ef_w = ew ;
 		pw->type = 1 ;
@@ -39,8 +39,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 		pw->dir = 0 ;
 		pw->ef_no = 0x501 ;
 	}
-	if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		pw->work_func = pls05_01_main ;
+	if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		pw->jmp_addr = pls05_01_main ;
 		pw->master_w = ew->master_w ;
 		pw->ef_w = ew ;
 		pw->type = 1 ;
@@ -48,8 +48,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 		pw->dir = 1 ;
 		pw->ef_no = 0x501 ;
 	}
-	if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		pw->work_func = pls05_01_main ;
+	if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		pw->jmp_addr = pls05_01_main ;
 		pw->master_w = ew->master_w ;
 		pw->ef_w = ew ;
 		pw->type = 2 ;
@@ -57,8 +57,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 		pw->dir = 0 ;
 		pw->ef_no = 0x501 ;
 	}
-	if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		pw->work_func = pls05_01_main ;
+	if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		pw->jmp_addr = pls05_01_main ;
 		pw->master_w = ew->master_w ;
 		pw->ef_w = ew ;
 		pw->type = 2 ;
@@ -68,8 +68,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 	}
 	i = 0 ;
 	while( i < 3 ){
-		if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			pw->work_func = pls05_01_main ;
+		if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			pw->jmp_addr = pls05_01_main ;
 			pw->master_w = ew->master_w ;
 			pw->ef_w = ew ;
 			pw->type = 3 ;
@@ -77,8 +77,8 @@ static PLAYER_WORK *pls05_01_part_set( PLAYER_WORK *ew )
 			pw->dir = 0 ;
 			pw->ef_no = 0x501 ;
 		}
-		if( ( pw = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			pw->work_func = pls05_01_main ;
+		if( ( pw = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			pw->jmp_addr = pls05_01_main ;
 			pw->master_w = ew->master_w ;
 			pw->ef_w = ew ;
 			pw->type = 3 ;
@@ -294,7 +294,7 @@ static void pls05_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls05_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
