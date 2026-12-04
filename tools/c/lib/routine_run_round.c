@@ -223,6 +223,16 @@ static const RrRoundEntry rr_round_table[] = {
      * What would make it false: a Leaf Shield of an earlier Weapon Activation still circling when the move begins. */
     {true, 0x1c, "shield_flag", 0, {NULL, NULL}, false, false},
     {true, 0x1d, "shield_flag", 0, {NULL, NULL}, false, false},
+    /* pl_w->wall_ng_timer and wall_wide_timer (include/pl_work.h:210,315, offsets 0x1f4 and 0x324) are 0 by
+     * pl_work_init's memset( &act_st, 0, 0x238 ) (src/pl_sub.c:354, act_st at 0x1d0). The common code before the first
+     * action only counts them down while above 0 (src/pl_main.c:295-296); every other common write is a tag or an
+     * assist's change action (src/pl_main.c:1365-1824, src/pl_team.c:489-759), a hit (src/pl_dm.c:621,756) or a bounce
+     * (src/pl_bounce.c:411), none of which the fighter on point meets before its first action; the characters that
+     * set one do it in their own files, which the scan checks. Read by pl_wall_ck (src/pl_sub.c:1095-1096): a flier's
+     * height under the still opponent (still_rival_wall_y, routine_run_float_eval.c). What would make it false: a tag,
+     * a hit or a teleport of the fighter's within the last frames before the move. */
+    {false, -1, "wall_ng_timer", 0, {NULL, NULL}, false, false},
+    {false, -1, "wall_wide_timer", 0, {NULL, NULL}, false, false},
 };
 
 /* `->name = K ;` with K an integer constant, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the

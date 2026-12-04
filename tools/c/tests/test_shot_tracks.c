@@ -1800,6 +1800,62 @@ static void test_brook_flight_2e(const StRows *g)
     move_preview_free(&p);
 }
 
+/* Iron Man's Flight: the fighter's height through the take-off and the first flame's on every tick of the hover.
+ * fly_init sets spd.y DOT_Y( 6 ) and acc.y -DOT_Y( 0.125 ) and calls fly_move, which each frame adds spd.y to pos.y and
+ * acc.y to spd.y (src/s_pl2e.c:1819-1855); after the action pl_wall_ck (src/pl_main.c:299, src/pl_sub.c:1097-1107)
+ * raises a flier by half its depth below ground_y + DOT_Y( 16 ) and lowers it above the still opponent's pos.y (0) +
+ * DOT_Y( 128 ). From the floor that gives 23.571 after the first frame, and fly_move's last call (the end call's frame,
+ * the flames' first tick) leaves 166.339, which the hover keeps (spd.y and acc.y 0, and pl_wall_ck leaves a height
+ * between DOT_Y( 16 ) and DOT_Y( 128 )). The first flame copies pos.y each frame (pls2e_00_fly_move, src/pls2e_00.c:312);
+ * the second stands on ground_y (pls2e_00_fly_ground_init, :488), which is 0. */
+static void test_cove_flight_height_2e(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Specials", "Flight");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(p.total, 13);
+    float h[16], y = 0.0f, v = 6.0f * 2.142857f, a = -(0.125f * 2.142857f);
+    for (int k = 0; k < 14; k++) {
+        y += v;
+        v += a;
+        float d = 0.0f - y + 128.0f * 2.142857f;
+        if (d < 0.0f) y += d / 8.0f;
+        else if ((d = y - 0.0f - 16.0f * 2.142857f) < 0.0f) y -= d / 2.0f;
+        h[k] = y;
+    }
+    CHECK(fabsf(h[0] - 23.571428f) <= 0.001f);
+    CHECK(fabsf(h[13] - 166.339285f) <= 0.001f);
+    size_t known = 0;
+    for (size_t i = 0; i < p.fighter_pos.n; i++) {
+        const MovePreviewPos *fp = &p.fighter_pos.v[i];
+        if (fp->tick < 0 || fp->tick > 13) continue;
+        CHECK(fp->y_known);
+        if (fp->y_known && fabsf(fp->y - h[fp->tick]) > 0.001f)
+            fprintf(stderr, "shot_tracks: Flight: fighter tick %d y %g, the game's %g\n", (int)fp->tick, fp->y, h[fp->tick]);
+        if (fp->y_known) CHECK(fabsf(fp->y - h[fp->tick]) <= 0.001f);
+        known++;
+    }
+    CHECK(known >= 13);
+    size_t air = 0, ground = 0;
+    for (size_t i = 0; i < p.shots.n; i++) {
+        const MovePreviewShot *s = &p.shots.v[i];
+        if (!s->stem || strcmp(s->stem, "pls2e_00") || !s->ticks.n) continue;
+        bool up = s->ticks.v[0].y_known && s->ticks.v[0].y > 1.0f;
+        air += up;
+        ground += !up;
+        CHECK_INT_EQ(s->first_tick, 13);
+        for (size_t k = 0; k < s->ticks.n; k++) {
+            CHECK(s->ticks.v[k].y_known);
+            if (s->ticks.v[k].y_known) CHECK(fabsf(s->ticks.v[k].y - (up ? h[13] : 0.0f)) <= 0.001f);
+        }
+    }
+    CHECK_INT_EQ((long long)air, 1);
+    CHECK_INT_EQ((long long)ground, 1);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2136,5 +2192,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x1d)) test_tarn_item_pickup_1d(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2e)) test_brook_flight_2e(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2e)) test_cove_flight_height_2e(&p2);
     rows_close(&p2);
 }

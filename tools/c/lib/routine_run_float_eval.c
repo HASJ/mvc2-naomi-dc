@@ -3109,6 +3109,44 @@ static RrStatus c_brake_set(const RrCall *self, RrMachine *m, RrWork *w, const C
     return rrf_fset(m, w, "acc.y", calc_f32(0.0f));
 }
 
+/* A flier's height after pl_wall_ck (src/pl_main.c:296-299, src/pl_sub.c:1093-1107) in the ordinary preview, whose
+ * target_w is the still opponent standing on the floor where the round starts it (pos.y 0, routine_run_value.c's
+ * still_rival): with fly_flag set, wall_ng_timer and wall_wide_timer 0 (pl_main.c counts them down before the check,
+ * :295-296) and routine_1 not PL_CAUGHT, d = 0 - pos.y + DOT_Y( 128 ) lowers it by d / 8 above that, else it is raised
+ * by half its depth below ground_y + DOT_Y( 16 ), then held under stage_top - DOT_Y( 96 ) (stage_top is constant,
+ * src/scr.c:364). The opponent's fly_screen_flag, which skips the check (:297), is 0: round start clears it
+ * (src/pl_sub.c:129,148) and only a hit on it sets it (src/pl_dmg.c:1381-1421), which a still opponent does not take
+ * in a whiff. False when any of these is not held: pos.y is then unknown, as before. What would make this false: an
+ * opponent that is not still or not on the floor (a combo, throw, hop or corner target has its own route), or a
+ * fighter the wall timers exempt. */
+static bool still_rival_wall_y(RrMachine *m, RrWork *w, CalcVal fly, float *out)
+{
+    static const char *const zero[] = {"wall_ng_timer", "wall_wide_timer"};
+    CalcVal y = rrf_fget(m, w, "pos.y"), g = rrf_fget(m, w, "ground_y"), v;
+    if (!m->preview || !m->preview_cam_x_ok || m->preview_wall_target || m->preview_combo_target ||
+        m->preview_hop_target || m->preview_throw_target || m->grav || m->bee || fly.kind != CV_INT ||
+        calc_set_has(w->poisoned, calc_sym("fly_flag")) || y.kind != CV_F32 || g.kind != CV_F32 ||
+        calc_set_has(w->poisoned, calc_sym("pos.y")) || calc_set_has(w->poisoned, calc_sym("ground_y")) ||
+        calc_set_has(w->poisoned, calc_sym("pos")))
+        return false;
+    for (size_t i = 0; i < 2; i++) {
+        v = routine_run_work_get(w, calc_sym(zero[i]));
+        if (calc_set_has(w->poisoned, calc_sym(zero[i])) || !routine_run_val_eq(v, calc_int(0))) return false;
+    }
+    v = routine_run_work_get(w, calc_sym("routine_1"));
+    if (calc_set_has(w->poisoned, calc_sym("routine_1")) || v.kind != CV_INT || v.u.i == 2) return false;
+    float d = 0.0f - y.u.f + 128.0f * 2.142857f, z = y.u.f;
+    if (d < 0.0f) z += d / 8.0f;
+    else {
+        d = z - g.u.f - 16.0f * 2.142857f;
+        if (d < 0.0f) z -= d / 2.0f;
+    }
+    float top = 900.0f + 98.4f + 240.0f - 96.0f * 2.142857f;
+    if (z > top) z = top;
+    *out = z;
+    return true;
+}
+
 static RrStatus after_fighter(RrMachine *m, int tick)
 {
     RrWork *w = m->fighter;
@@ -3134,7 +3172,8 @@ static RrStatus after_fighter(RrMachine *m, int tick)
             return rrf_fset(m,w,"pos.y",calc_f32(z));
         }
         RrMoved mv;
-        RrStatus st = rrf_fset(m, w, "pos.y", calc_none());
+        float z;
+        RrStatus st = rrf_fset(m, w, "pos.y", still_rival_wall_y(m, w, fly, &z) ? calc_f32(z) : calc_none());
         if (st != RS_OK) return st;
         mv.tick = tick;
         mv.kind = calc_sym("set");
