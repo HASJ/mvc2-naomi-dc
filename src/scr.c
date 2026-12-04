@@ -5,6 +5,8 @@
 /* degrees to an angle */
 #define DEG_ANG( n )	( ( Sint32 )( ( n ) * 65536.0f / 360.0f + 0.5f ) & 0xffff )
 
+extern PLAYER_WORK *pl_counter_tag_cam_w( Uint8 side ) ;
+
 void scr_work_init( void ) ;
 void scr_matrix_set( void ) ;
 void scr_far_matrix_set( void ) ;
@@ -634,8 +636,13 @@ void scr_demo_set( Uint8 no )
 /****************************************************************/
 void scr_move( void )
 {
+	PLAYER_WORK *hold ;
+
 	scr_pl1w = vs_sys_work.team_w[0][0] ;
 	scr_pl2w = vs_sys_work.team_w[1][0] ;
+	/* a counter-tag partner runs in from off screen: the camera does not follow it before it has control */
+	if( ( hold = pl_counter_tag_cam_w( 0 ) ) ) scr_pl1w = hold ;
+	if( ( hold = pl_counter_tag_cam_w( 1 ) ) ) scr_pl2w = hold ;
 	scr_tbl[scr_work.scr_type]() ;
 }
 

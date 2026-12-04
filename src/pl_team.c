@@ -25,15 +25,24 @@ static Uint8 counter_tag_freeze ;	/* frames of the whole-game freeze left after 
 static Uint8 counter_tag_frozen_now ;	/* set on the frames the freeze holds the game (screen colours inverted) */
 static Sint16 counter_tag_wait[2] ;	/* per side: frames until it may counter-tag again, counted on the frames the game runs */
 
-#define COUNTER_TAG_FREEZE	10	/* frames the game stands still, colours inverted */
+static Uint16 counter_tag_keys_held[2] ;	/* per side: its point's buttons as of the last frame the freeze read them */
+static Uint16 counter_tag_keys_kept[2] ;	/* per side: buttons pressed during the freeze, given to its point on the first frame after */
+
+#define COUNTER_TAG_FREEZE	40	/* frames the game stands still, colours inverted */
 #define COUNTER_TAG_ENTRY	20	/* frames the partner dashes in after the freeze, before it has control */
 #define COUNTER_TAG_WAIT	180	/* frames after the partner has control before that side can counter-tag again */
+#define COUNTER_TAG_START_X	80.0f	/* dots beyond the screen edge the partner starts from (off screen) */
+#define COUNTER_TAG_SPARK_COL	1.0f, 0.1f, 0.1f	/* the counter-tag spark's colour: red (r, g, b times the spark's brightness) */
+#define ACTIVE_TAG_SPARK_COL	0.1f, 0.3f, 1.0f	/* the active tag's spark: blue */
+#define COUNTER_TAG_RUN_X	11.0f	/* dots per frame it runs in: 19 frames of it end about 130 dots inside the edge */
 
 void pl_counter_tag_reset_all( void )
 {
 	counter_tag_freeze = 0 ;
 	counter_tag_frozen_now = 0 ;
 	counter_tag_wait[0] = counter_tag_wait[1] = 0 ;
+	counter_tag_keys_held[0] = counter_tag_keys_held[1] = 0 ;
+	counter_tag_keys_kept[0] = counter_tag_keys_kept[1] = 0 ;
 	memset( counter_tag_req, 0, sizeof( counter_tag_req ) ) ;
 	memset( counter_tag_pos_req, 0, sizeof( counter_tag_pos_req ) ) ;
 	memset( counter_tag_used, 0, sizeof( counter_tag_used ) ) ;
@@ -80,6 +89,60 @@ int pl_counter_tag_wait_ck( Uint8 pl_no )
 	return pl_no < 2 && counter_tag_wait[pl_no] > 0 ;
 }
 
+/* True while the side's new point is still running in after a counter-tag (the freeze and the entry). */
+static int counter_tag_entering_ck( const PLAYER_WORK *w )
+{
+	return w->be_flag && w->routine_1 == PL_NORM && w->act_st == N_CHANGE && w->change_type == 12 ;
+}
+
+/* The camera's stand-in for the side's point while its partner runs in from off screen, so the camera
+   does not chase the partner: the point that was tagged out (it keeps the hit's place), else the opponent's
+   point. NULL when the side's point is not entering. */
+PLAYER_WORK *pl_counter_tag_cam_w( Uint8 side )
+{
+	PLAYER_WORK *w = vs_sys_work.team_w[side][0] ;
+	int i ;
+
+	if( vs_sys_work.vs_st != VS_FIGHT || !w || !counter_tag_entering_ck( w ) ) return NULL ;
+	for( i = 1 ; i < 3 ; i ++ ){
+		PLAYER_WORK *o = vs_sys_work.team_w[side][i] ;
+		if( o->be_flag && counter_tag_out_pending[o->work_no] ) return o ;
+	}
+	return vs_sys_work.team_w[side ^ 1][0] ;
+}
+
+/* The buttons the players press while the game is frozen: a press the game would never see (the stick and
+   buttons are read only on a frame the player moves) is kept for the first frame after. A button held
+   through the freeze is not kept twice: only a button newly down since the last frame read counts. The
+   stick is not kept. */
+static void counter_tag_keys_read( int first )
+{
+	int side ;
+
+	for( side = 0 ; side < 2 ; side ++ ){
+		PLAYER_WORK *w = vs_sys_work.team_w[side][0] ;
+		Uint16 cur ;
+
+		if( !w->be_flag || w->team_no || w->routine_0 != PL_FIGHT ) continue ;
+		if( first ) counter_tag_keys_held[side] = w->pl_new_lvbt & KEY_BUTTON ;	/* what the game last read */
+		cur = w->pad_sw.now & KEY_BUTTON ;
+		counter_tag_keys_kept[side] |= cur & ~counter_tag_keys_held[side] ;
+		counter_tag_keys_held[side] = cur ;
+	}
+}
+
+/* The buttons kept for the player during the freeze, given once (the first frame its stick and buttons are
+   read after). */
+Uint16 pl_counter_tag_keys_take( const PLAYER_WORK *pl_w )
+{
+	Uint16 keys ;
+
+	if( pl_w->team_no || pl_w->pl_no >= 2 ) return 0 ;
+	keys = counter_tag_keys_kept[pl_w->pl_no] ;
+	counter_tag_keys_kept[pl_w->pl_no] = 0 ;
+	return keys ;
+}
+
 /* Run first in every game frame, once vs_sys_work.game_stop holds the hyper combos' stop: stops the whole
    game while the counter-tag freeze lasts, otherwise counts the sides' waits down. */
 void pl_counter_tag_frame( void )
@@ -87,10 +150,12 @@ void pl_counter_tag_frame( void )
 	counter_tag_frozen_now = 0 ;
 	if( vs_sys_work.vs_st != VS_FIGHT ){
 		counter_tag_freeze = 0 ;
+		counter_tag_keys_kept[0] = counter_tag_keys_kept[1] = 0 ;
 		return ;
 	}
 	if( vs_sys_work.game_stop ) return ;	/* a hyper combo's stop: neither the freeze nor the wait goes on */
 	if( counter_tag_freeze ){
+		counter_tag_keys_read( counter_tag_freeze == COUNTER_TAG_FREEZE ) ;
 		counter_tag_freeze -- ;
 		counter_tag_frozen_now = 1 ;
 		vs_sys_work.game_stop |= 3 ;
@@ -385,6 +450,8 @@ static void team_change_ck( void )
 		counter_tag_freeze = 0 ;
 		counter_tag_frozen_now = 0 ;
 		counter_tag_wait[0] = counter_tag_wait[1] = 0 ;
+		counter_tag_keys_held[0] = counter_tag_keys_held[1] = 0 ;
+		counter_tag_keys_kept[0] = counter_tag_keys_kept[1] = 0 ;
 		for( i = 0 ; i < 6 ; i ++ ){
 			active_tag_out_pending[i] = 0 ;
 			was_actively_tagged_out[i] = 0 ;
@@ -567,7 +634,7 @@ static void change_active_tag( PLAYER_WORK *pl_w, Uint8 idx )
 	pos.x = nw->pos.x ;
 	pos.y = nw->pos.y + DOT_Y( 50.0f ) ;
 	pos.z = nw->pos.z ;
-	clash_ef_set( &pos, nw->disp_dir ) ;
+	clash_ef_set_col( &pos, nw->disp_dir, ACTIVE_TAG_SPARK_COL ) ;
 	pl_se_req( nw, 63 ) ;
 }
 
@@ -681,13 +748,13 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	ofs = pl_w->pl_dir ? DOT_X( 14.0f ) : -DOT_X( 14.0f ) ;
 	from_left = ( pl_w->pos.x <= em->pos.x + ofs ) ? 1 : 0 ;
 	if( from_left ){
-		nw->pos.x = scr_work.scr_left - DOT_X( 48.0f ) ;
+		nw->pos.x = scr_work.scr_left - DOT_X( COUNTER_TAG_START_X ) ;
 		nw->pl_dir = nw->disp_dir = 1 ;
-		nw->spd.x = DOT_X( 9.0f ) ;
+		nw->spd.x = DOT_X( COUNTER_TAG_RUN_X ) ;
 	} else {
-		nw->pos.x = scr_work.scr_right + DOT_X( 48.0f ) ;
+		nw->pos.x = scr_work.scr_right + DOT_X( COUNTER_TAG_START_X ) ;
 		nw->pl_dir = nw->disp_dir = 0 ;
-		nw->spd.x = -DOT_X( 9.0f ) ;
+		nw->spd.x = -DOT_X( COUNTER_TAG_RUN_X ) ;
 	}
 	nw->acc.x = 0.0f ;
 	nw->pos.z = pl_w->pos.z ;
@@ -722,7 +789,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	pos.x = pl_w->pos.x ;
 	pos.y = pl_w->pos.y + DOT_Y( 50.0f ) ;
 	pos.z = pl_w->pos.z ;
-	clash_ef_set( &pos, pl_w->disp_dir ) ;
+	clash_ef_set_col( &pos, pl_w->disp_dir, COUNTER_TAG_SPARK_COL ) ;
 	pl_se_req( nw, 63 ) ;
 }
 

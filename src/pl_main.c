@@ -10,6 +10,7 @@
 extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );	/* s_pl14 declares it as an int */
 extern int pl_active_tag_out_ck( PLAYER_WORK *pl_w );
 extern Uint8 pl_counter_tag_in_pos_get( const PLAYER_WORK *pl_w );
+extern Uint16 pl_counter_tag_keys_take( const PLAYER_WORK *pl_w );
 
 static Uint8 nml_atck_frames[2] ;
 
@@ -232,7 +233,19 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	pl_em_dist_set( pl_w ) ;
 	em_near_set( pl_w ) ;
 	if( pl_w->cpu_flag ) em_play( pl_w ) ;
-	if( !pl_w->team_no ) pl_sw_set( pl_w ) ;
+	if( !pl_w->team_no ){
+		Uint16 kept ;
+
+		pl_sw_set( pl_w ) ;
+		/* the buttons pressed during the counter-tag freeze come out now, as if pressed this frame (they
+		   reach the hit stop's buffer, pl_stop_now, below). Buttons are not turned by the facing. */
+		if( ( kept = pl_counter_tag_keys_take( pl_w ) ) ){
+			pl_w->pl_new_lvbt |= kept ;
+			pl_w->pl_sw_new |= kept ;
+			pl_w->pl_now_lvbt |= kept ;
+			pl_w->pl_sw_now |= kept ;
+		}
+	}
 	if( vs_sys_work.ctrl_flag & CTRL_NO_INPUT || vs_sys_work.team_hyper_flag & 1 << pl_w->pl_no ){
 		pl_w->pl_new_lvbt &= KEY_START ;
 		pl_w->pl_sw_now = 0 ;

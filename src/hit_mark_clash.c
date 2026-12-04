@@ -1,7 +1,7 @@
 /* The mark of two attacks that strike each other, or of a fighter set down hard (kind 8 works;
    pl_dmg.c's clash_mark_set and pl_main.c make it through clash_ef_set): six pieces
    made together at the spot: a star that shrinks, four that wait a frame or two, spin and fade, and a
-   ring that grows and fades. */
+   ring that grows and fades. clash_ef_set_col makes the five star pieces in one colour (the tag moves' spark). */
 #include "player.h"
 
 static void clash_hide( PLAYER_WORK *ew ) ;
@@ -15,6 +15,28 @@ static const Float clash0_fade_tbl[14] = { 0.0f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1
 static const Float clash_fade_tbl[6] = { 0.0f, 0.5f, 1.0f, 1.0f, 0.5f, 0.0f, } ;
 /* the alpha of the last piece */
 static const Float clash5_fade_tbl[15] = { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.75f, 0.5f, 0.25f, 0.0f, } ;
+
+/* The colour the pieces being made take (clash_ef_set_col sets it for the call; white otherwise), and
+   each piece keeps its own in acc (r, g, b; the pieces do not move): the fade's alpha tables give the
+   brightness, times the colour. */
+static Float clash_new_col[3] = { 1.0f, 1.0f, 1.0f } ;
+
+static void clash_col_init( PLAYER_WORK *ew )
+{
+	ew->acc.x = clash_new_col[0] ;
+	ew->acc.y = clash_new_col[1] ;
+	ew->acc.z = clash_new_col[2] ;
+	ew->fade.r = 0.0f ;
+	ew->fade.g = 0.0f ;
+	ew->fade.b = 0.0f ;
+}
+
+static void clash_fade_set( PLAYER_WORK *ew, Float v )
+{
+	ew->fade.r = v * ew->acc.x ;
+	ew->fade.g = v * ew->acc.y ;
+	ew->fade.b = v * ew->acc.z ;
+}
 
 static void clash0_main( PLAYER_WORK *ew ) ;
 
@@ -32,9 +54,7 @@ static void clash0_set( VEC3 *pos, int dir )
 		ew->obj = obj_efky->obj[31] ;
 		ew->pos = *pos ;
 		ew->rot[2] = 0 ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -67,9 +87,7 @@ static void clash0_move( PLAYER_WORK *ew )
 	ew->scale.x -= 0.03846154f ;
 	ew->scale.y -= 0.03846154f ;
 	ew->rot[2] += 0x348 ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 13 ) ew->routine_0 ++ ;
 }
 
@@ -88,9 +106,7 @@ static void clash1_set( VEC3 *pos, int dir )
 		ew->obj = obj_efky->obj[34] ;
 		ew->pos = *pos ;
 		ew->rot[2] = 0 ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -125,9 +141,7 @@ static void clash1_move( PLAYER_WORK *ew )
 
 	fade += ew->routine_1 ;
 	ew->rot[2] += 0x2f7 ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 6 ) ew->routine_0 ++ ;
 }
 
@@ -146,9 +160,7 @@ static void clash2_set( VEC3 *pos, int dir )
 		ew->obj = obj_efky->obj[35] ;
 		ew->pos = *pos ;
 		ew->rot[2] = 0x38e ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -183,9 +195,7 @@ static void clash2_move( PLAYER_WORK *ew )
 
 	fade += ew->routine_1 ;
 	ew->rot[2] += 0x2f7 ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 6 ) ew->routine_0 ++ ;
 }
 
@@ -204,9 +214,7 @@ static void clash3_set( VEC3 *pos, int dir )
 		ew->obj = obj_efky->obj[36] ;
 		ew->pos = *pos ;
 		ew->rot[2] = 0x71c ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -241,9 +249,7 @@ static void clash3_move( PLAYER_WORK *ew )
 
 	fade += ew->routine_1 ;
 	ew->rot[2] += 0x2f7 ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 6 ) ew->routine_0 ++ ;
 }
 
@@ -262,9 +268,7 @@ static void clash4_set( VEC3 *pos, int dir )
 		ew->obj = obj_efky->obj[37] ;
 		ew->pos = *pos ;
 		ew->rot[2] = 0x71c ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -299,9 +303,7 @@ static void clash4_move( PLAYER_WORK *ew )
 
 	fade += ew->routine_1 ;
 	ew->rot[2] += 0x2f7 ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 6 ) ew->routine_0 ++ ;
 }
 
@@ -323,9 +325,7 @@ static void clash_ring_set( VEC3 *pos, int dir )
 		ew->scale.y = 1.0f ;
 		ew->scale.z = 1.0f ;
 		ew->rot[1] = clash5_rot_tbl[dir] ;
-		ew->fade.r = 0.0f ;
-		ew->fade.g = 0.0f ;
-		ew->fade.b = 0.0f ;
+		clash_col_init( ew ) ;
 	}
 }
 
@@ -361,9 +361,7 @@ static void clash_ring_move( PLAYER_WORK *ew )
 	fade += ew->routine_1 ;
 	ew->scale.x += 0.35714287f ;
 	ew->scale.y += 0.35714287f ;
-	ew->fade.r = *fade ;
-	ew->fade.g = *fade ;
-	ew->fade.b = *fade ;
+	clash_fade_set( ew, *fade ) ;
 	if( ++ ew->routine_1 > 14 ) ew->routine_0 ++ ;
 }
 
@@ -381,14 +379,31 @@ static void clash_end( PLAYER_WORK *ew )
 }
 
 /****************************************************************/
-void clash_ef_set( VEC3 *pos, int dir )
+static void clash_star_set( VEC3 *pos, int dir )
 {
 	clash0_set( pos, dir ) ;
 	clash1_set( pos, dir ) ;
 	clash2_set( pos, dir ) ;
 	clash3_set( pos, dir ) ;
 	clash4_set( pos, dir ) ;
+}
+
+void clash_ef_set( VEC3 *pos, int dir )
+{
+	clash_star_set( pos, dir ) ;
 	clash_ring_set( pos, dir ) ;
+}
+
+/* The same in one colour: each fade value is times r, g and b (1.0 each is clash_ef_set's). The ring's
+   texture is itself green, so a tint cannot recolour it (red or blue times green is near black): the
+   tinted mark is the five star pieces without the ring. */
+void clash_ef_set_col( VEC3 *pos, int dir, Float r, Float g, Float b )
+{
+	clash_new_col[0] = r ;
+	clash_new_col[1] = g ;
+	clash_new_col[2] = b ;
+	clash_star_set( pos, dir ) ;
+	clash_new_col[0] = clash_new_col[1] = clash_new_col[2] = 1.0f ;
 }
 
 /*==============================================================*/

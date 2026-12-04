@@ -9,6 +9,7 @@ extern void stage_frame( void );
 extern void pl_hit_work_set( void );
 extern void bg_move( void );
 extern void pl_counter_tag_frame( void );
+extern int pl_counter_tag_invert_ck( void );
 
 static Uint8 game_stop_ck( void );
 
@@ -35,7 +36,8 @@ void all_work_move( void )
 			Work_move( CHAIN_SHL_ST ) ;
 		}
 	}
-	if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) ) scr_move() ;
+	/* the camera stands still during the counter-tag freeze */
+	if( !( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) && !pl_counter_tag_invert_ck() ) scr_move() ;
 	if( !vs_sys_work.game_stop ){
 		Work_move( CHAIN_SET ) ;
 		Work_move( CHAIN_BACK ) ;

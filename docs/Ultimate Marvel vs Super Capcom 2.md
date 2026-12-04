@@ -118,6 +118,7 @@ Items that belong to no version yet are under Unscheduled.
   - Touches of Death should not happen unless the player spends a lot of resources
 - [/] Active tag
   - [x] Pressing an assist button while the assist character is on the screen cancels whatever that character is doing, cosmetically the guard cancel effect appears on the character that is being tagged in and switches control to that character
+  - [x] The entry spark is blue: the same spark as a variable counter's, tinted, without its green ring
   - [x] Once the previously on point character goes into neutral state, it will be vulnerable and stay on the screen for 2 seconds then leave
   - [x] Characters that were actively tagged out will remain on lockout for 2 more seconds, they can be called one more time as assists if the opponent is still in a combo, but cannot be actively tagged back in
   - [x] If both assists were called, only one can be actively tagged in
@@ -140,8 +141,11 @@ Items that belong to no version yet are under Unscheduled.
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
-  - [x] On activation, the whole game freezes for 10 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
-  - [x] The tagged partner comes in from the screen edge behind the point character and is controllable 20 frames after the freeze ends
+  - [x] On activation, the whole game freezes for 40 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
+    - Buttons pressed during the freeze are kept (the stick is not): they come out on the first frame after it, so the attacker's next chain link, special or jump cancel still happens and the combo is not broken. A button held through the freeze is not counted twice
+    - The camera does not move during the freeze
+  - [x] The tagged partner runs in from outside the screen, from the edge behind the point character (about 80 dots past it, fully off screen), and is controllable 20 frames after the freeze ends. The camera does not chase the entering partner before then (it stays on the tagged-out point character)
+  - [x] The counter-tag's entry spark is red: the same spark as a variable counter's, tinted, without its green ring
   - [x] The team cannot counter-tag again for 180 frames after the partner is controllable
   - [x] Characters can come from three positions:
     - Ground (DownBack + Tag): a dash in along the ground

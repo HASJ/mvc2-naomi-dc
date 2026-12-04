@@ -60,6 +60,7 @@ extern void guard_wave_set( VEC3 *pos, int dir );
 extern PLAYER_WORK *hyper_ef_set( PLAYER_WORK *pl_w, Uint8 no );
 extern void team_mark_set( PLAYER_WORK *pl_w );
 extern void clash_ef_set( VEC3 *pos, int dir );
+extern void clash_ef_set_col( VEC3 *pos, int dir, Float r, Float g, Float b );
 
 extern PLAYER_WORK *dm00_00_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *dm00_01_set( PLAYER_WORK *pl_w );
