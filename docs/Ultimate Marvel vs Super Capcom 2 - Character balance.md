@@ -131,7 +131,7 @@
 
 - Can cancel even normal double jump rising momentum with superhop (pressing `2`)
 - 5HP
-  - [x] Super Jump cancellable
+  - [x] Jump cancellable on hit: `8` gives a normal jump, a super jump input (`2` then `8`) a super jump
   - [x] Change Launch Angle to 31
 - [] j236x
   - [] Allow Strider to move and attack after the special move
