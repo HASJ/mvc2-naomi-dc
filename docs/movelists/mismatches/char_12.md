@@ -198,13 +198,13 @@ Input `214+KK`, status OK.
 | rec | 59 | 48 | -11 |
 | hit | Wall | Launch |  |
 | blk | -36 | -25 | +11 |
-- code timer: `field_init:179 timer1 {'LK': 1, 'HK': 1}`
-- code timer: `engetsu_init:307 timer0 {'LK': 5, 'HK': 5}`
-- code timer: `engetsu_part_init:328 timer0 {'LK': 6, 'HK': 6}`
-- code timer: `field_grow:410 timer1 {'LK': 1, 'HK': 1}`
-- code timer: `field_grow:426 timer0 {'LK': 35, 'HK': 35}`
-- code timer: `engetsu_thin:572 timer0 {'LK': 8, 'HK': 8}`
-- code timer: `engetsu_part_widen:642 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `field_init:183 timer1 {'LK': 1, 'HK': 1}`
+- code timer: `engetsu_init:311 timer0 {'LK': 5, 'HK': 5}`
+- code timer: `engetsu_part_init:332 timer0 {'LK': 6, 'HK': 6}`
+- code timer: `field_grow:414 timer1 {'LK': 1, 'HK': 1}`
+- code timer: `field_grow:430 timer0 {'LK': 35, 'HK': 35}`
+- code timer: `engetsu_thin:576 timer0 {'LK': 8, 'HK': 8}`
+- code timer: `engetsu_part_widen:646 timer0 {'LK': 6, 'HK': 6}`
 
 ## Hayato (12): Black Hayato `sp_black:*`
 

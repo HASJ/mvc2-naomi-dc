@@ -88,6 +88,8 @@ Harness note: far_clock,keep_rec
 - code timer: `flammeile_init:1864 timer1 {'LP': 0, 'HP': 0}`
 - code timer: `flammeile_next:2040 timer0 {'LP': 30, 'HP': 30}`
 - code timer: `flammeile_auto:2073 timer0 {'LP': 30, 'HP': 30}`
+- code timer: `ef_mille_start:2599 timer0 {'LP': 10, 'HP': 10}`
+- code timer: `ef_mille_end:2640 timer0 {'LP': 10, 'HP': 10}`
 
 ## Ruby Heart (13): Mille Fantomes `sp_mille:*`
 
@@ -102,8 +104,8 @@ Input `214+KK`, status OK.
 | blk | -190 | -73 | +117 |
 
 Harness note: st_from_hit
-- code timer: `ef_mille_start:2596 timer0 {'LK': 10, 'HK': 10}`
-- code timer: `ef_mille_end:2637 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `ef_mille_start:2599 timer0 {'LK': 10, 'HK': 10}`
+- code timer: `ef_mille_end:2640 timer0 {'LK': 10, 'HK': 10}`
 
 ## Ruby Heart (13): Pare-tonn're `sp_paretonnre:*`
 

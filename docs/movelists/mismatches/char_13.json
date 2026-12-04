@@ -172,7 +172,9 @@
       "flammeile_init:1863 timer0 {'LP': 30, 'HP': 30}",
       "flammeile_init:1864 timer1 {'LP': 0, 'HP': 0}",
       "flammeile_next:2040 timer0 {'LP': 30, 'HP': 30}",
-      "flammeile_auto:2073 timer0 {'LP': 30, 'HP': 30}"
+      "flammeile_auto:2073 timer0 {'LP': 30, 'HP': 30}",
+      "ef_mille_start:2599 timer0 {'LP': 10, 'HP': 10}",
+      "ef_mille_end:2640 timer0 {'LP': 10, 'HP': 10}"
     ]
   },
   {
@@ -207,8 +209,8 @@
     },
     "note": "st_from_hit",
     "code_timers": [
-      "ef_mille_start:2596 timer0 {'LK': 10, 'HK': 10}",
-      "ef_mille_end:2637 timer0 {'LK': 10, 'HK': 10}"
+      "ef_mille_start:2599 timer0 {'LK': 10, 'HK': 10}",
+      "ef_mille_end:2640 timer0 {'LK': 10, 'HK': 10}"
     ]
   },
   {

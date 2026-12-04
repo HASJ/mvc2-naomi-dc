@@ -29,11 +29,11 @@ Input `236+LK`, status OK.
 | blk | -41 | -41 |  |
 
 Harness note: st_from_hit,whiffed,unblocked
-- code timer: `shl09_02_block_init:135 timer0 {'LK': 180, 'HK': 180}`
-- code timer: `shl09_02_block_init:136 timer1 {'LK': 20, 'HK': 20}`
-- code timer: `shl09_02_trail_init:189 timer0 {'LK': 16, 'HK': 16}`
-- code timer: `shl09_02_shard_init:218 timer0 {'LK': 30, 'HK': 30}`
-- code timer: `shl09_02_break:287 timer1 {'LK': 10, 'HK': 10}`
+- code timer: `shl09_02_block_init:137 timer0 {'LK': 180, 'HK': 180}`
+- code timer: `shl09_02_block_init:138 timer1 {'LK': 20, 'HK': 20}`
+- code timer: `shl09_02_trail_init:191 timer0 {'LK': 16, 'HK': 16}`
+- code timer: `shl09_02_shard_init:220 timer0 {'LK': 30, 'HK': 30}`
+- code timer: `shl09_02_break:289 timer1 {'LK': 10, 'HK': 10}`
 - code timer: `avalanche_init:970 timer1 {'LK': 2, 'HK': 2}`
 - code timer: `avalanche_init:981 timer1 {'LK': 0, 'HK': 0}`
 
@@ -50,11 +50,11 @@ Input `236+HK`, status OK.
 | blk | -41 | -41 |  |
 
 Harness note: st_from_hit,whiffed,unblocked
-- code timer: `shl09_02_block_init:135 timer0 {'LK': 180, 'HK': 180}`
-- code timer: `shl09_02_block_init:136 timer1 {'LK': 20, 'HK': 20}`
-- code timer: `shl09_02_trail_init:189 timer0 {'LK': 16, 'HK': 16}`
-- code timer: `shl09_02_shard_init:218 timer0 {'LK': 30, 'HK': 30}`
-- code timer: `shl09_02_break:287 timer1 {'LK': 10, 'HK': 10}`
+- code timer: `shl09_02_block_init:137 timer0 {'LK': 180, 'HK': 180}`
+- code timer: `shl09_02_block_init:138 timer1 {'LK': 20, 'HK': 20}`
+- code timer: `shl09_02_trail_init:191 timer0 {'LK': 16, 'HK': 16}`
+- code timer: `shl09_02_shard_init:220 timer0 {'LK': 30, 'HK': 30}`
+- code timer: `shl09_02_break:289 timer1 {'LK': 10, 'HK': 10}`
 - code timer: `avalanche_init:970 timer1 {'LK': 2, 'HK': 2}`
 - code timer: `avalanche_init:981 timer1 {'LK': 0, 'HK': 0}`
 
