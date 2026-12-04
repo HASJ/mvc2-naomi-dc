@@ -1,10 +1,10 @@
 /*
  * dc_gd.c  The Dreamcast's disc (Shinobi's gdFs) over a folder of its files, read at once in whole 2048-byte
- * sectors; a request is complete when gdFsGetStat next looks, and the drive's door never opens. On the 3DS and the
- * PSP with MVC2_GD_ASYNC=1, gdFsReqRd32's reads are done on another thread, and complete after as many frames as a
- * drive would take (MVC2_GD_SEEK, GD_RATE), waited for then if need be: the same frames on every run, whatever the
- * card does. With MVC2_GD_AHEAD=1 too, a ...POL.BIN file so read has its ...TEX.BIN read ahead, for the game's
- * gdFsRead.
+ * sectors; a request is complete when gdFsGetStat next looks, and the drive's door never opens. On the 3DS, the PSP
+ * and the MiSTer with MVC2_GD_ASYNC=1, gdFsReqRd32's reads are done on another thread, and complete after as many
+ * frames as a drive would take (MVC2_GD_SEEK, GD_RATE), waited for then if need be: the same frames on every run,
+ * whatever the card does. With MVC2_GD_AHEAD=1 too, a ...POL.BIN file so read has its ...TEX.BIN read ahead, for the
+ * game's gdFsRead.
  */
 
 #include <errno.h>
@@ -14,17 +14,25 @@
 #include <sys/stat.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "prof.h"
 #include "shinobi.h"
 #include "frame_log.h"
 FRAME_LOG fl;
 
-/* the 3DS and the PSP read the disc on a thread of their own (host_read_start and the rest) */
-#if defined(__3DS__) || defined(__PSP__)
+/* the 3DS, the PSP and the MiSTer read the disc on a thread of their own (host_read_start and the rest) */
+#if defined(__3DS__) || defined(__PSP__) || defined(MVC2_MISTER)
 #define GD_READER 1
 #endif
 
+#ifdef GD_READER
+static int gd_async(void);
+#define GD_BARRIER (STATE_READ | (gd_async() ? STATE_READ_ASYNC : 0))
+#else
+#define GD_BARRIER STATE_READ
+#endif
 #define GD_MAX_OPEN 16
+#define GD_HOST_OPEN 2          /* the music player's, after the game's */
 #define GDD_DRVSTAT_PAUSE 1
 
 struct GDS_FS_HANDLE {
@@ -37,20 +45,21 @@ struct GDS_FS_HANDLE {
 
 static char root[1024];
 static char overlay[1024];
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
 static void list_folder(void);
 #endif
 #if defined(__PSP__)
 static void open_test(void);
 #endif
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
 /* MVC2_GD_NOBUF=1: the files read without stdio's buffer, each read one call to the SD card's service */
 static int no_buf = -1;
 #endif
 static int trace;
-/* the game keeps these handles' addresses, so they sit in a fixed slot (host_handles.c); used on the game thread */
+/* the game keeps these handles' addresses, so they sit in a fixed slot (host_handles.c); used on the game thread.
+   The game's handles first, then the music player's (GD_HOST_OPEN) */
 static struct gd_objects {
-    struct GDS_FS_HANDLE files[GD_MAX_OPEN];
+    struct GDS_FS_HANDLE files[GD_MAX_OPEN + GD_HOST_OPEN];
     struct GDS_FS_HANDLE sys;
 } gd_fallback, *gd_objs;
 
@@ -63,6 +72,9 @@ static struct gd_objects* gd_get(void) {
 }
 #define gd_files (gd_get()->files)
 #define sys_handle (gd_get()->sys)
+static int host_open;
+/* each game handle's file, as the game's state has it and as the host has it open (they differ after a load) */
+static char state_name[GD_MAX_OPEN][32], host_name[GD_MAX_OPEN][32];
 
 /* the USA disc is told by its program's size and a few of the files it reads first */
 static const struct {
@@ -113,7 +125,7 @@ int dc_gd_open(const char* disc_path) {
 #ifdef GD_READER
     trace = getenv("MVC2_TRACE_GD") != NULL;
 #endif
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
     if (!dc_image_mounted() && (getenv("MVC2_GD_LATER") == NULL || atoi(getenv("MVC2_GD_LATER")) != 0)) {
         list_folder();
     }
@@ -139,9 +151,17 @@ void dc_gd_set_overlay_dir(const char* overlay_dir) {
 #include <3ds.h>
 #define ticks_now() svcGetSystemTick()
 #define TICKS_MS (SYSCLOCK_ARM11 / 1000.0)
-#else
+#elif defined(__PSP__)
 #include <pspkernel.h>
 #define ticks_now() ((uint64_t)sceKernelGetSystemTimeWide())
+#define TICKS_MS 1000.0
+#else
+#include <time.h>
+static uint64_t ticks_now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
+}
 #define TICKS_MS 1000.0
 #endif
 
@@ -542,9 +562,18 @@ static void keep_close_all(void) {
 #define async_wait(gd) ((void)0)
 #endif
 
+/* the PC's CHD read in place all the same (its files could not be unpacked) */
+static int chd_in_place;
+
+void dc_gd_chd_in_place(void) {
+    chd_in_place = 1;
+}
+
 /* the disc read in place from its image, when there is one that can be. The handhelds read the folder's files,
    unpacked from an image at the first start, unless MVC2_DISC_IN_PLACE=1 (an image but a CHD) or MVC2_DISC_CHD=1
-   (a CHD too); MVC2_DISC_CHD=0 refuses a CHD elsewhere, and MVC2_DISC_FILES=1 takes the folder's files */
+   (a CHD too). The PC unpacks a CHD too, whose hunks read in place cost a load's frame, unless MVC2_DISC_CHD=1 or
+   its files could not be unpacked; the MiSTer reads it unless MVC2_DISC_CHD=0. MVC2_DISC_FILES=1 takes the folder's
+   files */
 int dc_gd_mount(const char* disc_path) {
     const char* files = getenv("MVC2_DISC_FILES");
     const char* chd = getenv("MVC2_DISC_CHD");
@@ -554,8 +583,10 @@ int dc_gd_mount(const char* disc_path) {
     if (!chd_ok && (in_place == NULL || atoi(in_place) == 0)) {
         files = "1";
     }
-#else
+#elif defined(MVC2_MISTER)
     int chd_ok = chd == NULL || atoi(chd) != 0;
+#else
+    int chd_ok = chd != NULL ? atoi(chd) != 0 : chd_in_place;
 #endif
     if (files != NULL && atoi(files) != 0) {
         dc_image_unmount();
@@ -578,7 +609,7 @@ struct DC_FILE {
     char later[32];             /* a folder's file opened at its first read, on whichever thread reads it */
 };
 
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
 #include <strings.h>
 /* the folder's files and their sizes, listed once: a file opened is opened at its first read, so that a read on the
    reader leaves the game's thread nothing to wait for (an open costs the memory stick 15-20 ms, and the 3DS's SD card
@@ -684,7 +715,7 @@ DC_FILE* dc_file_open(const char* path, long* size) {
         free(d);
         return NULL;
     }
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
     {
         const LISTED* l = list_find(path);
         if (l != NULL) {
@@ -738,7 +769,7 @@ static int file_now(DC_FILE* d, const char* path) {
         return 0;
     }
     __atomic_add_fetch(&files_open, 1, __ATOMIC_RELAXED);
-#if defined(__3DS__) || defined(__PSP__)
+#ifdef GD_READER
     if (no_buf < 0) {
         no_buf = getenv("MVC2_GD_NOBUF") != NULL && atoi(getenv("MVC2_GD_NOBUF")) != 0;
         if (no_buf) {
@@ -753,6 +784,7 @@ static int file_now(DC_FILE* d, const char* path) {
 }
 
 size_t dc_file_read(DC_FILE* d, long off, void* to, size_t want) {
+    state_undo_touch(to, want);     /* the kernel's writes into main RAM are no fault the undo log's watch sees */
     if (d->f == NULL && d->later[0] == 0) {
         return dc_image_read(d->lba, d->size, (uint32_t)off, to, want);
     }
@@ -806,6 +838,16 @@ void dc_file_let_go(DC_FILE* d) {
         __atomic_sub_fetch(&files_open, 1, __ATOMIC_RELAXED);
     }
 }
+#elif defined(MVC2_MISTER)
+/* the MiSTer keeps any number of files open */
+int dc_file_has_handle(const DC_FILE* d) {
+    (void)d;
+    return 0;
+}
+
+void dc_file_let_go(DC_FILE* d) {
+    (void)d;
+}
 #endif
 
 void dc_file_close(DC_FILE* d) {
@@ -857,7 +899,7 @@ void gdFsFinish(void) {
     host_small_drop();
     keep_close_all();
 #endif
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = 0; i < GD_MAX_OPEN + GD_HOST_OPEN; i++) {
         if (gd_files[i].f != NULL) {
             dc_file_close(gd_files[i].f);
             gd_files[i].f = NULL;
@@ -869,9 +911,23 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec);
 GDFS gdFsOpen(const char* fname, void* dirrec) {
     uint64_t t = fl_now();
     GDFS r = gdFsOpen_body(fname, dirrec);
+    state_barrier = GD_BARRIER;
     fl.open_ns += fl_now() - t;
     host_handle_note(r);
     return r;
+}
+
+/* a handle of the host's (the music player's), apart from the game's: its reads are no part of the game's state */
+GDFS dc_gd_open_host(const char* fname) {
+    GDFS r;
+    host_open = 1;
+    r = gdFsOpen_body(fname, NULL);
+    host_open = 0;
+    return r;
+}
+
+static int game_handle(GDFS gd) {
+    return gd == NULL || gd < &gd_files[GD_MAX_OPEN] || gd >= &gd_files[GD_MAX_OPEN + GD_HOST_OPEN];
 }
 
 static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
@@ -891,7 +947,7 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
         host_log("fl open %s (frame %u)", fname, host_frame());
     }
 #endif
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = host_open ? GD_MAX_OPEN : 0; i < GD_MAX_OPEN + (host_open ? GD_HOST_OPEN : 0); i++) {
         if (gd_files[i].f == NULL) {
             GDFS gd = &gd_files[i];
 #ifdef GD_READER
@@ -915,6 +971,10 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
                 return NULL;
             }
             snprintf(gd->name, sizeof gd->name, "%s", fname);
+            if (i < GD_MAX_OPEN) {
+                snprintf(state_name[i], sizeof state_name[i], "%s", fname);
+                memcpy(host_name[i], state_name[i], sizeof host_name[i]);
+            }
             if (getenv("MVC2_TRACE_GD")) {
                 host_log("gd %s %X (frame %u, %d files open)", fname, gd->size, host_frame(), dc_files_open());
             }
@@ -929,6 +989,7 @@ static GDFS gdFsOpen_body(const char* fname, void* dirrec) {
 
 static void gdFsClose_body(GDFS gd);
 void gdFsClose(GDFS gd) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     uint64_t t = fl_now();
     gdFsClose_body(gd);
     fl.open_ns += fl_now() - t;
@@ -947,6 +1008,9 @@ static void gdFsClose_body(GDFS gd) {
 #endif
         gd->f = NULL;
         PROF_STOP(PZ_GD_OPEN, t0);
+    }
+    if (gd != NULL && gd >= gd_files && gd < &gd_files[GD_MAX_OPEN]) {
+        state_name[gd - gd_files][0] = host_name[gd - gd_files][0] = 0;
     }
 }
 
@@ -1016,6 +1080,7 @@ static Sint32 gdFsRead_body(GDFS gd, Sint32 nsct, void* buf) {
 }
 
 Sint32 gdFsRead(GDFS gd, Sint32 nsct, void* buf) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     uint64_t t = fl_now();
     Sint32 r = gdFsRead_body(gd, nsct, buf);
     fl.sync_ns += fl_now() - t;
@@ -1026,6 +1091,7 @@ Sint32 gdFsRead(GDFS gd, Sint32 nsct, void* buf) {
 }
 
 Sint32 gdFsReqRd32(GDFS gd, Sint32 nsct, void* buf) {
+    state_barrier |= game_handle(gd) ? GD_BARRIER : 0;
     if (gd == NULL || gd->f == NULL) {
         return -1;
     }
@@ -1120,12 +1186,15 @@ void gdFsEntryErrFuncAll(GDFS_ERRFUNC func, void* obj) {
     (void)obj;
 }
 
+/* the mod's savestates: every handle, the music player's too (its ADXT keeps one: dc_adx_state_save) */
+#define GD_ALL_OPEN (GD_MAX_OPEN + GD_HOST_OPEN)
+
 typedef struct {
-    uint8_t open[GD_MAX_OPEN];
-    char name[GD_MAX_OPEN][32];
-    Sint32 size[GD_MAX_OPEN];
-    long pos[GD_MAX_OPEN];
-    Sint32 stat[GD_MAX_OPEN];
+    uint8_t open[GD_ALL_OPEN];
+    char name[GD_ALL_OPEN][32];
+    Sint32 size[GD_ALL_OPEN];
+    long pos[GD_ALL_OPEN];
+    Sint32 stat[GD_ALL_OPEN];
     Sint32 sys_stat;
 } DC_GD_STATE;
 
@@ -1134,19 +1203,19 @@ int dc_gd_handle_index(GDFS gd) {
         return -1;
     }
     if (gd == &sys_handle) {
-        return GD_MAX_OPEN;
+        return GD_ALL_OPEN;
     }
-    if (gd >= &gd_files[0] && gd < &gd_files[GD_MAX_OPEN]) {
+    if (gd >= &gd_files[0] && gd < &gd_files[GD_ALL_OPEN]) {
         return (int)(gd - &gd_files[0]);
     }
     return -1;
 }
 
 GDFS dc_gd_handle_at(int idx) {
-    if (idx == GD_MAX_OPEN) {
+    if (idx == GD_ALL_OPEN) {
         return &sys_handle;
     }
-    if (idx >= 0 && idx < GD_MAX_OPEN) {
+    if (idx >= 0 && idx < GD_ALL_OPEN) {
         return &gd_files[idx];
     }
     return NULL;
@@ -1160,7 +1229,7 @@ void dc_gd_state_save(void* out) {
     DC_GD_STATE s;
     int i;
     memset(&s, 0, sizeof s);
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = 0; i < GD_ALL_OPEN; i++) {
         s.open[i] = gd_files[i].f != NULL ? 1 : 0;
         if (s.open[i]) {
             snprintf(s.name[i], sizeof s.name[i], "%s", gd_files[i].name);
@@ -1177,7 +1246,7 @@ void dc_gd_state_load(const void* in) {
     DC_GD_STATE s;
     int i;
     memcpy(&s, in, sizeof s);
-    for (i = 0; i < GD_MAX_OPEN; i++) {
+    for (i = 0; i < GD_ALL_OPEN; i++) {
         if (!s.open[i]) {
             if (gd_files[i].f != NULL) {
                 dc_file_close(gd_files[i].f);
@@ -1216,4 +1285,43 @@ uint64_t dc_gd_state_hash(void) {
         h *= 1099511628211ULL;
     }
     return h;
+}
+
+/* the Dreamcast's part of the game's state: its pads and the disc's handles (not the host's files under them), whose
+   reads complete when looked at */
+void dc_state(STATE_ADD add) {
+    int i;
+    dc_pads_state(add);
+    dc_vmu_state(add);
+    dc_adx_state(add);
+    for (i = 0; i <= GD_MAX_OPEN; i++) {
+        struct GDS_FS_HANDLE* h = i < GD_MAX_OPEN ? &gd_files[i] : &sys_handle;
+        add(&h->size, (size_t)((char*)(&h->stat + 1) - (char*)&h->size), "gd handle");
+    }
+    add(state_name, sizeof state_name, "gd files");
+}
+
+/* after a load: the host's files opened and closed to be the state's, so that a load can go back past the game's
+   opens, reads and closes (a disc read on another thread can't follow: MVC2_GD_ASYNC keeps the barrier) */
+void dc_state_loaded(void) {
+    int i;
+#ifdef GD_READER
+    if (gd_async()) {
+        return;
+    }
+#endif
+    for (i = 0; i < GD_MAX_OPEN; i++) {
+        if (strcmp(state_name[i], host_name[i]) != 0) {
+            Sint32 size;
+            if (gd_files[i].f != NULL) {
+                dc_file_close(gd_files[i].f);
+                gd_files[i].f = NULL;
+            }
+            if (state_name[i][0]) {
+                gd_files[i].f = open_file(state_name[i], &size);
+            }
+            memcpy(host_name[i], state_name[i], sizeof host_name[i]);
+            memcpy(gd_files[i].name, state_name[i], sizeof gd_files[i].name);
+        }
+    }
 }

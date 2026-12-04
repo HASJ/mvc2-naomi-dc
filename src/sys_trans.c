@@ -7,13 +7,20 @@
 #define STR2_MAX	16
 
 /* the C library's */
+#ifdef HOST_PORT
+#include <stdarg.h>	/* a host passes the arguments as its own ABI says, not always on the stack */
+#define VA_START( ap, last )	va_start( ap, last )
+#else
 typedef char *va_list ;
+#endif
 extern int vsprintf( char *s, const char *fmt, va_list ap ) ;
 
+#ifndef HOST_PORT
 /* the arguments after last, kept on the stack and four-byte aligned */
 #define VA_START( ap, last )	( ( ap ) = ( Uint32 )( ( char * )&( last ) + sizeof( last ) ) % 4u \
 	? ( char * )&( last ) + sizeof( last ) + ( 4u - sizeof( last ) % 4u ) \
 	: ( char * )&( last ) + sizeof( last ) )
+#endif
 
 static int trans_cnt ;
 static int str_cnt ;

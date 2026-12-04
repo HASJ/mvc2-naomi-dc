@@ -16,9 +16,23 @@ Compiled from `rd_gpu.hlsl` and `rd_gpu_resolve.hlsl` by Microsoft's fxc and dxc
 
 ## Libraries
 
-The PC build links [SDL](https://libsdl.org), and the Windows release carries `SDL3.dll`. The 3DS build links
-devkitPro's [libctru](https://github.com/devkitPro/libctru) and [citro3d](https://github.com/devkitPro/citro3d).
-All three are under the zlib license.
+The PC build links [SDL](https://libsdl.org), and the Windows and Linux releases carry it (`SDL3.dll`,
+`libSDL3.so.0` in the AppImage). The 3DS build links devkitPro's [libctru](https://github.com/devkitPro/libctru) and
+[citro3d](https://github.com/devkitPro/citro3d). All three are under the zlib license.
+
+The Linux AppImage starts with [AppImage's type-2 runtime](https://github.com/AppImage/type2-runtime) (release
+20251108, unchanged; MIT), which carries libfuse (LGPL-2.1) and squashfuse (BSD-2-Clause); their sources are there.
+It also carries Debian bullseye's [libxkbcommon](https://xkbcommon.org) (MIT), for SDL's Wayland.
+
+`port/ext/libchdr` is [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause), for reading a disc image
+in a CHD, with the decoders it carries: the LZMA SDK's (public domain), miniz (Unlicense), zstd's
+(BSD-3-Clause, or GPLv2) and dr_flac (public domain, or MIT-0). Their licenses are in their files there.
+
+`port/ext/gekkonet` is [GekkoNet](https://github.com/HeatXD/GekkoNet) (BSD-2-Clause, Jamie Meyer), the PC build's
+netplay, with the library it carries, [zpp_bits](https://github.com/eyalz800/zpp_bits) (MIT). Their licenses are
+in their files there; the Windows release carries both in `licenses`. `port/ext/monocypher` is
+[Monocypher](https://monocypher.org) 4.0.2 (CC0 or BSD-2-Clause, Loup Vaillant and others), netplay's encryption;
+its license is in `LICENCE.md` there and in the Windows release's `licenses`.
 
 `port/ext/libchdr` is [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause), for reading a disc image
 in a CHD, with the decoders it carries: the LZMA SDK's (public domain), miniz (Unlicense), zstd's

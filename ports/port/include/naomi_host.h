@@ -45,6 +45,40 @@ typedef struct {
     char* bss_end;
 } HOST_SPAN;
 
+/* a fight as the game holds it, copied by the running program (port/game/fight.c) for the OSC output */
+enum { HOST_SCENE_BOOT, HOST_SCENE_ATTRACT, HOST_SCENE_DEMO, HOST_SCENE_SELECT, HOST_SCENE_VERSUS, HOST_SCENE_FIGHT,
+       HOST_SCENE_RESULT, HOST_SCENE_CONTINUE, HOST_SCENE_ENDING, HOST_SCENE_OVER, HOST_SCENE_MENU };
+typedef struct {
+    int16_t vital, vital_red;   /* 144 full, 0 once beaten; the red part, which comes back, ends at vital_red */
+    uint8_t pl_type;
+    uint8_t team_no;            /* its place in the team: 0 on point */
+    uint8_t assist;             /* its assist type: 0 alpha, 1 beta, 2 gamma */
+    uint8_t be_flag;            /* on the screen: on point, called in, or in a team hyper combo */
+    uint8_t in_hyper;           /* in a hyper combo */
+} HOST_FIGHTER;
+
+typedef struct {
+    HOST_FIGHTER pl[3];         /* as picked */
+    int16_t gauge;              /* the hyper combo gauge within its level, of 144 */
+    int16_t combo;              /* the hits of its combo */
+    int8_t gauge_level;         /* 0 to 5 */
+    int8_t cpu, win_cnt;
+    uint8_t hyper_cnt;          /* the hyper combos chained, 1 to 3 */
+    uint8_t team_hyper;
+} HOST_TEAM;
+
+typedef struct {
+    HOST_TEAM team[2];
+    int8_t scene;               /* a HOST_SCENE_ */
+    int8_t fight;               /* the rest is a fight's: the game's, or the attract demo's */
+    int8_t vs_st;               /* the fight's step (the decomp's VS_): 4 the fight, 5 on after it */
+    int8_t round_cnt;           /* the fights before this one in the match: Abyss's forms */
+    int8_t round_time;          /* seconds left, -1 with no clock */
+    int8_t time_over;
+    int8_t winner_id;           /* from vs_st 5: the side, or -1 for a draw */
+    int8_t stage_no;
+} HOST_FIGHT;
+
 /* port/game/program.c */
 typedef struct {
     void (*main)(void);
@@ -52,6 +86,7 @@ typedef struct {
     HOST_SPAN span;
     const MVC2_MATCH_API* match;
     const MVC2_TRAINING_API* training;
+    void (*fight)(HOST_FIGHT* f);   /* the fight's state (port/game/fight.c), or NULL in a build without OSC */
 } HOST_PROGRAM;
 
 extern const HOST_PROGRAM arc_program;
@@ -75,7 +110,9 @@ typedef struct {
 void naomi_rom_set_reader(const NAOMI_ROM_READER* reader);
 int naomi_rom_make_image(const char* dir, const char* path, void (*progress)(uint32_t done, uint32_t total));
 const char* naomi_rom_image_name(void);
+int naomi_rom_unpack_failed(void);         /* MiSTer: the zip fitted neither its drive nor the SD card */
 int naomi_rom_cached(uint32_t block);
+uint32_t naomi_rom_held(void);              /* the bytes the ROM cache holds */
 void naomi_rom_put(uint32_t block, const void* data);   /* a block read ahead, into the cache */
 /* the set's files from its zip (naomi_zip.c) */
 typedef struct NAOMI_ZIP NAOMI_ZIP;
@@ -106,6 +143,7 @@ void naomi_run_frame(void);         /* until the game waits for the next vertica
 void host_poll(void);               /* from the game's busy waits: the interrupts happen here */
 void host_stub(const char* name);   /* a library routine the port lacks: says so once */
 void host_stub_report(void);
+extern int host_stubs_quiet;    /* the MiSTer: the stubs' first calls not logged */
 unsigned host_frame(void);
 extern uint32_t host_fills;         /* counts the port's writes into the game's memory: ROM and disc reads */
 void host_log(const char* fmt, ...);
@@ -119,12 +157,22 @@ void host_divzero_disallow_module(const void* hmod);
 struct tm;
 void host_clock(struct tm* tm);
 void host_clock_set_override(int on, long long unix_sec);
+/* netplay: the clock both sides read (seconds from 1970, UTC), and the saves they play with (the host's: NULL
+   for none, so the game's defaults), none written */
+extern long long host_shared_clock;
+extern int host_saves_off;     /* netplay: no save read or written; both sides start from the game's defaults */
 extern int host_unlock;             /* unlock = all */
 int host_is_unlocked(void);
 void host_set_netplay_canonical(int on);
 int host_is_netplay_canonical(void);
 void dc_vmu_set_netplay_lock(int locked);
 int dc_vmu_is_netplay_locked(void);
+extern int host_freeplay;           /* freeplay = on */
+extern int host_country;            /* region: the arcade board's NLA_COUNTRY */
+void* host_user_eeprom(void);       /* the game's settings, as the EEPROM keeps them (nl_am.c), or NULL */
+void* host_user_backup(void);       /* and its book-keeping, as the backup memory does */
+void nlaUpdateUserEEPROM(void);     /* each saved to its file */
+void nlaUpdateUserBackup(void);
 
 /* the Dreamcast (port/dc), from the disc's files in a folder */
 int dc_init(const HOST_PROGRAM* program, const char* disc_path);
@@ -139,6 +187,7 @@ long dc_gd_read_file(const char* name, void* buf, long max);  /* a whole file; i
 const char* dc_gd_path(const char* name);   /* a file's path on the host */
 void dc_vmu_flush(void);    /* the memory card written now, if MVC2_VMU_LATER=1 has held it back */
 int dc_gd_mount(const char* disc_path);     /* 1 when the disc is read in place from its image there */
+void dc_gd_chd_in_place(void);              /* a CHD there read in place from now on */
 /* the image read in place (dc_image.c): chd_ok, a CHD too; a file's place; its bytes from off, safe on any thread */
 int dc_image_mount(const char* disc_path, int chd_ok);
 void dc_image_unmount(void);
@@ -169,10 +218,17 @@ uint32_t ctr_stream_times(float* mean, float* most, uint32_t* dropped);   /* the
 int ctr_rom_dma(uint32_t offset, void* dst, uint32_t size);   /* the game's DMA from the ROM, 1 when read (ctr_rom.c) */
 int ctr_save_later(const char* name, const void* data, int size); /* a save written by a thread, 1 when taken */
 void ctr_save_flush(void);                                       /* every save written (ctr_save.c) */
+int mister_save_later(const char* name, const void* data, int size);  /* the same on the MiSTer (mister_save.c) */
+void mister_save_flush(void);
+int sdl_save_later(const char* name, const void* data, int size);     /* the same on the PC (sdl_save.c) */
+void sdl_save_flush(void);
+void mister_log_flush(void);    /* the log's queued lines written (mister_log.c) */
+void mister_log_rescue(void);   /* and from a fatal signal's handler */
 void host_save_file(const char* name, const void* p, int size);  /* written whole or not at all (nl_am.c) */
 int ctr_rom_packed(uint32_t offset, void* dst, uint32_t size); /* and its packed reads, 1 when given */
 void dc_gd_read_elsewhere(const char* name);   /* a file read on another reader, as if by gdFsRead */
-/* the host's disc reader, one read at a time (MVC2_GD_ASYNC): ctr_stream.c on the 3DS, psp_reader.c on the PSP */
+/* the host's disc reader, one read at a time (MVC2_GD_ASYNC): ctr_stream.c on the 3DS, psp_reader.c on the PSP,
+   mister_reader.c on the MiSTer */
 int host_read_start(DC_FILE* f, long off, void* to, size_t want);
 int host_read_busy(void);
 size_t host_read_end(float* ms);
@@ -225,7 +281,11 @@ void* host_keep_block(size_t size); /* memory kept through restarts (the sound's
 void host_present(void);
 int pick_game(int argc, char** argv);   /* start.c: from the data found */
 const char* pick_message(void);         /* why none can run ("" when the player quit) */
+enum { PICK_QUIT, PICK_NO_DATA, PICK_NO_ARCADE, PICK_NO_DC, PICK_BAD_DISC, PICK_NO_ROOM };
+int pick_why(void);                     /* why pick_game or start_game gave up: a PICK_ */
 const char* config_get(const char* key);             /* mvc2.cfg's, or NULL */
+double config_rate(void);                            /* the game's frames a second: rate, or MVC2_FPS; 0 unpaced */
+int config_on(const char* key);                      /* mvc2.cfg's key: 1 on, 0 off, -1 auto or not set */
 const char* host_save_path(const char* name);
 const char* host_config_dir(void);
 const char* host_config_path(const char* name);
@@ -236,6 +296,9 @@ int cli_has_flag(const char* name);
 void config_set(const char* key, const char* value); /* and saves mvc2.cfg */
 int start_game(void);
 int switch_game(void);              /* to the other one, when its data was found */
+int game_is_dc(void);
+int game_take(int dc);              /* netplay: the other side's version, when its data was found */
+uint64_t game_data_id(void);        /* netplay: the running game's data, the same where the data is */
 const char* game_title(void);
 void pace_set_rate_scale(double scale);
 int host_is_headless(void);

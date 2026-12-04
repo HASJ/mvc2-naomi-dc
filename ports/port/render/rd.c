@@ -11,6 +11,7 @@
 
 uint32_t rd_palette[1024];
 uint32_t rd_palette_serial;
+int rd_palette_mode = 2;
 
 static RD_FRAME first_frame;
 RD_FRAME* rd_frame = &first_frame;
@@ -21,6 +22,7 @@ void rd_quality(const char* words) {
     rd_q.fast = words != NULL && strstr(words, "fast") != NULL;
     rd_q.nofog = words != NULL && strstr(words, "nofog") != NULL;
     rd_q.nosort = words != NULL && strstr(words, "nosort") != NULL;
+    rd_q.lite = words != NULL && strstr(words, "lite") != NULL;
 }
 
 #ifdef RD_SHARED_POOL
@@ -377,10 +379,20 @@ static int quad_culled(const RD_STATE* s, const RD_VTX* a, const RD_VTX* b, cons
 #define quad_culled(s, a, b, c) 0
 #endif
 
+int rd_snap_x;
+
 void rd_quad(const RD_STATE* s, const RD_VTX* v) {
+    RD_VTX q[4];
     int st, first;
     if (rd_discard || (st = add_state(s)) < 0) {
         return;
+    }
+    if (rd_snap_x && v[0].x == v[3].x && v[1].x == v[2].x) {
+        /* each side to the first column whose centre is at or past it */
+        memcpy(q, v, sizeof q);
+        q[0].x = q[3].x = ceilf(v[0].x - 0.5f);
+        q[1].x = q[2].x = ceilf(v[1].x - 0.5f);
+        v = q;
     }
 #ifdef __PSP__
     if (rd_items) {

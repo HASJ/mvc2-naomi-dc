@@ -70,6 +70,7 @@ typedef struct {
 
 extern uint32_t rd_palette[1024];
 extern uint32_t rd_palette_serial;
+extern int rd_palette_mode;     /* the palette RAM's format: 0 ARGB1555, 1 RGB565, 2 ARGB4444 */
 
 /* the fog registers; FOG_DENSITY is a 1.7 mantissa in bits 8-15 over a signed exponent */
 void rd_fog_table(const float* table);
@@ -79,6 +80,10 @@ void rd_fog_density(uint32_t reg);
 void rd_begin_frame(void);
 /* set by a front end for a frame it won't show: its strips are dropped, and the library's models not made */
 extern int rd_discard;
+/* set by a front end whose pixels' centres aren't the game's columns' (the 3DS stretched): an upright quad's sides
+   are moved to the game's pixel edges, so that it covers the columns it does at 640 wide and tiles the game puts a
+   fraction apart meet as they do there */
+extern int rd_snap_x;
 extern int rd_invert;
 extern int rd_wide_cull;
 /* three vertices whose plane covers the screen */
@@ -187,5 +192,7 @@ void rd_quality(const char* words);
 
 /* rd_soft.c: the frame into ARGB (ABGR when built with RD_ABGR) */
 void rd_end_frame(uint32_t* frame, int pitch);
+/* and into RGB565, field -1 every row, 0 or 1 only the even or odd rows; frame is only written, in order */
+void rd_end_frame565(uint16_t* frame, int pitch, int field);
 
 #endif

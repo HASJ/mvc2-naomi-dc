@@ -16,6 +16,7 @@
 #include "frame_log.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #include "ctr_front.h"
 #include "ctr_render.h"
@@ -36,10 +37,12 @@ uint32_t aica_ram_size(void);
 #define LINEAR_LARGE (16u << 20)
 #define HEAP_RESERVE (11u << 20)
 #define DC_RAM_SIZE (16u << 20)
+/* and the arcade's sound RAM, and 2.5 MB less 64 KB: hand play takes about 1.3 of it (a fight's least free heap
+   about 4 MB, the ROM's read-ahead included) */
 #ifdef MVC2_PROF
-#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (64u << 10))  /* a profile build's larger program left room */
+#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (128u << 10))  /* a profile build's larger program left room */
 #else
-#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19))  /* and the arcade's sound RAM, and 2.5 MB: hand play takes about 1.3 of it, at least 1.5 kept free */
+#define CACHE_RESERVE (HEAP_RESERVE + (21u << 19) - (64u << 10))
 #endif
 
 extern char* fake_heap_start;
@@ -211,11 +214,10 @@ static void read_input(void) {
         if (down & KEY_Y) {
             dump_req = 1;
         }
-        if (held & (KEY_START | KEY_L | KEY_B | KEY_Y)) {
+        if (held & (KEY_START | KEY_B | KEY_Y)) {
             select_used = 1;
         }
-        input.test = (held & KEY_L) != 0;
-        held &= ~(u32)(KEY_START | KEY_L | KEY_B | KEY_Y);
+        held &= ~(u32)(KEY_START | KEY_B | KEY_Y);
     } else if (hidKeysUp() & KEY_SELECT) {
         input.coin = !select_used;      /* SELECT let go on its own */
         select_used = 0;
@@ -847,11 +849,14 @@ static void set_defaults(void) {
     }
 }
 
+volatile int ctr_ending;
+
 /* the reason on the bottom screen until START, except in a test run (MVC2_FRAMES or MVC2_SHOT), which ends */
 static int render_on;    /* ctr_render_init done, ctr_render_exit not yet */
 
 static int fail(const char* text) {
     int test = getenv("MVC2_FRAMES") != NULL || getenv("MVC2_SHOT") != NULL;
+    ctr_ending = 1;
     host_log("stopped: %s", text);
     if (!test) {
         ctr_tell("Marvel vs. Capcom 2", text);
@@ -883,9 +888,12 @@ void ctr_stop(const char* text) {
    reset for the HOME Menu, which APT is told to bring back. citro3d is left as it is: stopping it waits for the GPU.
    When a thread may be stuck too, the sound is only turned down, as stopping it waits for its thread. The wait reads
    the buttons only: APT's HOME would need the GPU. No stdio or atexit work at the end: another thread may hold its
-   locks. A test run ends at once */
+   locks. A test run ends at once, and so does one already ending, whose buttons, screens and GPU may be gone */
 void ctr_hung(const char* text, int cpu_too) {
     int i;
+    if (ctr_ending || hidSharedMem == NULL) {
+        svcExitProcess();
+    }
     ctr_log_flush();
     fflush(stderr);
     if (getenv("MVC2_FRAMES") != NULL || getenv("MVC2_SHOT") != NULL) {
@@ -962,6 +970,21 @@ static void clear_top(void) {
     }
 }
 
+int ctr_vram_writable;
+
+/* whether the CPU may write VRAM: the CIA maps it so (its .rsf), the Homebrew Launcher's 3dsx process only to be
+   read, where the bottom screen's text in VRAM stopped the program at its first character. MVC2_VRAM_RO=1 runs a
+   CIA the 3dsx's way */
+static int vram_writable(void) {
+    MemInfo mi;
+    PageInfo pi;
+    if (getenv("MVC2_VRAM_RO") != NULL && strcmp(getenv("MVC2_VRAM_RO"), "0") != 0) {
+        return 0;
+    }
+    return !envIsHomebrew() ||
+           (R_SUCCEEDED(svcQueryMemory(&mi, &pi, OS_VRAM_VADDR)) && (mi.perm & MEMPERM_WRITE) != 0);
+}
+
 int main(int argc, char** argv) {
     long frames_left;
     bool n3ds = false;
@@ -993,6 +1016,12 @@ int main(int argc, char** argv) {
              !ctr_ram_mapped ? "not mapped" : host_ram_size < RAM_SIZE ? "mapped (the Dreamcast's 16 MB)" : "mapped");
     /* MVC2_VRAM_FB=1: the screens' framebuffers in VRAM, libctru having no way to move the top's alone */
     vram_fb = getenv("MVC2_VRAM_FB") != NULL && strcmp(getenv("MVC2_VRAM_FB"), "0") != 0;
+    ctr_vram_writable = vram_writable();
+    if (!ctr_vram_writable) {
+        host_log("VRAM: mapped here only to be read, so the screens' framebuffers and textures are written through "
+                 "linear memory (MVC2_VRAM_FB and MVC2_TEX_VRAM=2 off)");
+        vram_fb = 0;
+    }
     if (vram_fb) {
         gfxExit();
         gfxInit(GSP_BGR8_OES, GSP_BGR8_OES, true);
@@ -1097,6 +1126,7 @@ int main(int argc, char** argv) {
     host_keep_start();
     host_restart_hook = restarting;
     rd_begin_frame();
+    state_test_on();
     if (!start_game() || ctr_rom_error != NULL) {
         return fail(ctr_rom_error != NULL ? ctr_rom_error : "The game could not start: see " HOME "/" CTR_LOG ".");
     }
@@ -1147,7 +1177,9 @@ int main(int argc, char** argv) {
             rd_begin_frame();
             ctr_options_show();
         }
+        state_test_before(&input, 0);
         naomi_run_frame();
+        state_test_after(&input);
         if (ctr_alloc_error != NULL) {
             ctr_log_flush();
             fail(ctr_alloc_error);                      /* not ctr_stop: the sound's thread may be the one waiting */
@@ -1160,6 +1192,7 @@ int main(int argc, char** argv) {
             break;
         }
     }
+    ctr_ending = 1;
     exit_tick = svcGetSystemTick();
     if (quit_req) {
         consoleClear();
@@ -1187,6 +1220,7 @@ int main(int argc, char** argv) {
         ram_map("main RAM", (const uint8_t*)NAOMI_RAM_BASE, host_ram_size);
         ram_map("sound RAM", aica_sh4_ptr(0x00800000), aica_ram_size());
     }
+    state_test_report();
     host_log("exit after %u frames", presented);
     exit_step("the reports");
     fl_write();

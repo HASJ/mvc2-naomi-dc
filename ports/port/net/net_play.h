@@ -1,0 +1,54 @@
+/*
+ * net_play.h  Two players over UDP with rollback, and the rollback check (net_play.c), for any front end
+ */
+
+#ifndef NET_PLAY_H
+#define NET_PLAY_H
+
+#include "naomi_input.h"
+
+/* what the front end gives the netplay */
+typedef struct {
+    double (*now_ms)(void);
+    void (*sleep_ms)(int ms);
+    int (*waiting)(void);                   /* while connecting, each few ms: 0 when the player gives up; or NULL */
+    void (*title)(const char* text);        /* the connecting screen's line, then the game's; or NULL */
+    void (*tell)(const char* text);         /* why it could not connect, for the player; or NULL */
+    void (*keep)(unsigned frame);           /* the check: the front end's writes before this frame; or NULL */
+    void (*again)(unsigned frame);          /* the check: those writes again, as the frame is run again; or NULL */
+    int catches_up;                         /* 1: frames this side runs late are made up, run without being shown */
+    int lockstep;                           /* 1: this side can't roll back (no time to run frames again): both
+                                               sides play delay-based */
+    double rate;                            /* the frames a second this side can't change (its display's); 0: any */
+    void (*set_rate)(double hz);            /* the rate both sides agreed (the slower side's); or NULL */
+} NET_FRONT;
+
+int net_args(int* argc, char** argv);   /* takes out --host [PORT], --join CODE|IP:PORT|lan, --net off (mvc2.cfg's
+                                           net_host and net_join left alone) and mvc2://join/CODE: 1 for netplay or
+                                           the check */
+const char* net_link(void);             /* a mvc2://join/CODE link's code, or "" */
+int net_on(void);
+int net_play(void);                     /* two players, not the check */
+int net_start(const NET_FRONT* front);  /* before the game starts: the other side found, and its settings agreed */
+void net_settings(int* unlock, int* freeplay, int* country);   /* the host's, for both */
+int net_frame(HOST_INPUT* in, int test_run);   /* the session's frames: 1 when a new one was shown */
+void net_poll(void);                    /* while waiting between frames, as often as it likes */
+double net_slow(void);                  /* how much longer a frame should take, to let the other side catch up */
+double net_pace(void);                  /* the same, either way (shorter when behind), for a front free to do both */
+double net_step(void);                  /* a fixed-rate front's, added up: a frame left out at +1, one more at -1 */
+int net_wait_holds(void);               /* net_frame waited: 1 when that is a held frame, the front's schedule moved
+                                           on (ahead of a side that doesn't catch up); 0 when the schedule stays */
+int net_over(void);                     /* the other side left, or the session can't go on */
+const char* net_over_text(void);        /* why, for the player */
+int net_ping(void);                     /* ms, -1 unknown */
+const char* net_code(void);             /* this side's room code, or "" */
+const char* net_doing(void);            /* while connecting: hosting, looking on the LAN or joining, as text */
+int net_other_version(void);    /* while connecting: another version seen on this network (never which) */
+int net_hosting(void);
+int net_relayed(void);                  /* hosting through a relay (net_relay): the code is the relay's */
+int net_open_way(const char* code);     /* the host, while waiting: the other side's code; 0 when it isn't one */
+int net_lockstep(void);                 /* 1: delay-based */
+int net_delay(void);
+void net_report(void);
+
+#endif

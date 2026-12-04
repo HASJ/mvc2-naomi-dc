@@ -13,6 +13,8 @@
 #include "ctr_front.h"
 #elif defined(__PSP__)
 #include "psp_front.h"
+#elif defined(MVC2_MISTER)
+#include "mister_front.h"
 #else
 #include "sdl_front.h"
 #endif
@@ -21,6 +23,9 @@
 #if defined(_WIN32) && !defined(__3DS__)
 #include "net_ui.h"
 #include "patch_dll.h"
+#endif
+#ifdef MVC2_NETPLAY
+#include "net_play.h"
 #endif
 
 #define CONFIG "mvc2.cfg"
@@ -138,21 +143,29 @@ static const char* beside_exe(const char* path, char* buf, size_t size) {
         snprintf(buf, size, "%s", path);
         return buf;
     }
-#if defined(__3DS__) || defined(__PSP__)
+#if defined(__3DS__) || defined(__PSP__) || defined(MVC2_MISTER)
     (void)base;
-    snprintf(buf, size, "%s", path);    /* each starts in its data folder, sdmc:/3ds/mvc2 or ms0:/PSP/GAME/MVC2 */
+    /* each starts in its data folder, sdmc:/3ds/mvc2, ms0:/PSP/GAME/MVC2 or /media/fat/games/mvc2 */
+    snprintf(buf, size, "%s", path);
     return buf;
 #else
     if (base[0] == 0) {
+        const char* appimage = getenv("APPIMAGE");
+        const char* slash = appimage != NULL ? strrchr(appimage, '/') : NULL;
+        if (slash != NULL) {
+            /* an AppImage runs from a mount of its own: the folder that holds it */
+            snprintf(base, sizeof base, "%.*s", (int)(slash + 1 - appimage), appimage);
+        } else {
 #ifdef MVC2_SDL3
-        const char* b = SDL_GetBasePath();
+            const char* b = SDL_GetBasePath();
 #else
-        char* b = SDL_GetBasePath();
+            char* b = SDL_GetBasePath();
 #endif
-        snprintf(base, sizeof base, "%s", b != NULL ? b : "");
+            snprintf(base, sizeof base, "%s", b != NULL ? b : "");
 #ifndef MVC2_SDL3
-        SDL_free(b);
+            SDL_free(b);
 #endif
+        }
     }
     snprintf(buf, size, "%s%s", base, path);
     return buf;
@@ -305,6 +318,13 @@ static void read_config(void) {
     }
 }
 
+#ifdef _WIN32
+/* for main_sdl.c's console = yes, before the data is looked for */
+void config_read(void) {
+    read_config();
+}
+#endif
+
 const char* config_get(const char* key) {
     int i;
     for (i = 0; i < config_n; i++) {
@@ -315,11 +335,36 @@ const char* config_get(const char* key) {
     return NULL;
 }
 
+/* rate: arcade (the board at 31 kHz: 852 by 530 at 27 MHz), arcade15 (at 15 kHz: 852 by 537 interlaced at 13.5 MHz,
+   a frame each field), dc (858 by 525 at 27 MHz, the default) or 57 to 61; MVC2_FPS, for a test, any (0 as fast as
+   it goes) */
+double config_rate(void) {
+    const char* fps = getenv("MVC2_FPS");
+    const char* r = config_get("rate");
+    double hz;
+    if (fps != NULL) {
+        return atof(fps);
+    }
+    if (r != NULL && strcmp(r, "arcade") == 0) {
+        return 27000000.0 / (852.0 * 530.0);
+    }
+    if (r != NULL && strcmp(r, "arcade15") == 0) {
+        return 2 * 13500000.0 / (852.0 * 537.0);
+    }
+    hz = r != NULL ? atof(r) : 0;
+    return hz >= 57 && hz <= 61 ? hz : 27000000.0 / (858.0 * 525.0);
+}
+
+int config_on(const char* key) {
+    const char* v = config_get(key);
+    return v != NULL && strcmp(v, "on") == 0 ? 1 : v != NULL && strcmp(v, "off") == 0 ? 0 : -1;
+}
+
 /* the key's line is changed in place, or added */
 void config_set(const char* key, const char* value) {
     char* text = NULL;
     size_t len = 0;
-    char line[1100], copy[1100];
+    char line[1100], copy[1100], tmp[1110];
     int done = 0;
     FILE* f;
     keep(key, value);
@@ -354,17 +399,24 @@ void config_set(const char* key, const char* value) {
     if (f != NULL) {
         fclose(f);
     }
-    f = fopen(config_path, "w");
+    snprintf(tmp, sizeof tmp, "%s.new", config_path);
+    f = fopen(tmp, "w");
     if (f != NULL) {
+        int whole;
         if (len == 0) {
-            fputs("# where each mode's data is (arcade=, dc=), the mode to start in when both are found, and the settings\n", f);
+            whole = fputs("# where each mode's data is (arcade=, dc=), the mode to start in when both are found, and the settings\n", f) >= 0;
         } else {
-            fputs(text, f);
+            whole = fputs(text, f) >= 0;
         }
         if (!done) {
-            fprintf(f, "%s = %s\n", key, value);
+            whole = fprintf(f, "%s = %s\n", key, value) >= 0 && whole;
         }
-        fclose(f);
+        if (fclose(f) == 0 && whole) {
+            remove(config_path);
+            rename(tmp, config_path);
+        } else {
+            remove(tmp);    /* a full disk: the old settings kept */
+        }
     }
     free(text);
 }
@@ -388,6 +440,11 @@ static const char* check(int mode, const char* dir) {
 }
 
 static char told[4000];
+static int why;
+
+int pick_why(void) {
+    return why;
+}
 
 static void front_tell(const char* title, const char* text) {
     fprintf(stderr, "%s\n%s\n", title, text);
@@ -407,7 +464,7 @@ const char* pick_message(void) {
 
 /* -1 to quit */
 static int ask(const char* const path[MODES]) {
-#if !defined(__3DS__) && !defined(__PSP__)
+#if !defined(__3DS__) && !defined(__PSP__) && !defined(MVC2_MISTER)
     static const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, ARCADE, "Arcade" },
         { 0, DC, "Dreamcast" },
@@ -431,6 +488,8 @@ static int ask(const char* const path[MODES]) {
     return ctr_ask(text);
 #elif defined(__PSP__)
     return psp_ask(text);
+#elif defined(MVC2_MISTER)
+    return DC;      /* no menu yet: mode = arcade in mvc2.cfg for the other */
 #else
     if (!SDL_SUCCEEDED(SDL_ShowMessageBox(&box, &chosen))) {
         return -1;
@@ -478,6 +537,7 @@ int pick_game(int argc, char** argv) {
     saved_argv = argv;
     mode = -1;
     told[0] = 0;
+    why = PICK_QUIT;
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--arcade") == 0) {
             flag = ARCADE;
@@ -543,6 +603,7 @@ int pick_game(int argc, char** argv) {
     }
     if (mode < 0 || missing[mode] != NULL) {
         char text[4000];
+        why = mode < 0 ? PICK_NO_DATA : mode == ARCADE ? PICK_NO_ARCADE : PICK_NO_DC;
         int n = snprintf(text, sizeof text, "%s", mode < 0 ? "No game data was found.\n" : "");
         for (i = 0; i < MODES; i++) {
             if (built[i] && (mode < 0 || mode == i) && n < (int)sizeof text) {
@@ -561,7 +622,19 @@ int pick_game(int argc, char** argv) {
 }
 
 #ifdef MVC2_DC
-#if !defined(__3DS__) && !defined(__PSP__)
+#ifdef MVC2_MISTER
+static const char* unpacking;
+
+static void unpack_progress(uint32_t done, uint32_t total) {
+    static uint32_t shown = ~0u;
+    uint32_t pct = total > 0 ? (uint32_t)((uint64_t)done * 100 / total) : 0;
+    if (pct / 10 != shown) {
+        shown = pct / 10;
+        host_log("unpacking the disc's files: %u%%", (unsigned)pct);
+    }
+    mister_unpacking(unpacking, done, total);
+}
+#elif !defined(__3DS__) && !defined(__PSP__)
 /* the window's title says how far it is, and the window keeps answering */
 static void unpack_progress(uint32_t done, uint32_t total) {
     static uint32_t shown = ~0u;
@@ -601,11 +674,21 @@ static int unpack_disc(const char* dir) {
     psp_unpack_screen(text);
     err = dc_image_unpack(dir, psp_unpack_progress);
     psp_unpack_screen(NULL);
+#elif defined(MVC2_MISTER)
+    unpacking = image != NULL ? image : "";
+    err = dc_image_unpack(dir, unpack_progress);
 #else
-    (void)image;
     err = dc_image_unpack(dir, unpack_progress);
     if (SDL_GetKeyboardFocus() != NULL) {
         SDL_SetWindowTitle(SDL_GetKeyboardFocus(), "Marvel vs. Capcom 2");
+    }
+    if (err != NULL && image != NULL) {
+        /* a CHD that can't be unpacked (its folder read-only or full) read in place, as before */
+        dc_gd_chd_in_place();
+        if (dc_gd_mount(dir)) {
+            host_log("disc: %s not unpacked (%s): read in place", image, err);
+            return 1;
+        }
     }
 #endif
     missing = err == NULL ? dc_disc_missing(dir) : NULL;
@@ -620,11 +703,12 @@ static int unpack_disc(const char* dir) {
                  missing);
     }
     host_log("%s", text);
+    why = PICK_BAD_DISC;
 #if defined(__3DS__)
     ctr_rom_error = text;
 #elif defined(__PSP__)
     psp_tell("Marvel vs. Capcom 2", text);
-#else
+#elif !defined(MVC2_MISTER)
     if (getenv("MVC2_FRAMES") == NULL) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Marvel vs. Capcom 2", text, NULL);
     }
@@ -646,10 +730,41 @@ int start_game(void) {
         unlock = getenv("MVC2_FRAMES") == NULL ? config_get("unlock") : NULL;
         host_unlock = unlock != NULL && strcmp(unlock, "all") == 0;
     }
+    {
+        /* the arcade board's country, as its BIOS sets it */
+        static const char* const names[] = { "japan", "usa", "export", "korea", "australia" };
+        const char* region = getenv("MVC2_REGION");
+        int i;
+        if (region == NULL && getenv("MVC2_FRAMES") == NULL) {
+            region = config_get("region");
+        }
+        host_country = 1;
+        for (i = 0; region != NULL && i < 5; i++) {
+            if (strcmp(region, names[i]) == 0) {
+                host_country = i;
+            }
+        }
+    }
+    if (getenv("MVC2_FREEPLAY") != NULL) {
+        host_freeplay = atoi(getenv("MVC2_FREEPLAY")) != 0;
+    } else {
+        host_freeplay = getenv("MVC2_FRAMES") == NULL && config_get("freeplay") != NULL &&
+                        strcmp(config_get("freeplay"), "on") == 0;
+    }
+#ifdef MVC2_NETPLAY
+    net_settings(&host_unlock, &host_freeplay, &host_country);
+#endif
 #ifdef MVC2_ARCADE
     if (mode == ARCADE) {
+        int started;
         host_keep_program(&arc_program);
-        return naomi_init(&arc_program, path[mode]);
+        started = naomi_init(&arc_program, path[mode]);
+#ifdef MVC2_MISTER
+        if (!started && naomi_rom_unpack_failed()) {
+            why = PICK_NO_ROOM;
+        }
+#endif
+        return started;
     }
 #endif
 #ifdef MVC2_DC
@@ -667,6 +782,60 @@ int start_game(void) {
         patch_dll_apply_overlay();
         HOST_CRUMB("dc_init");
         return dc_init(prog, path[mode]);
+    }
+#endif
+    return 0;
+}
+
+int game_is_dc(void) {
+    return mode == DC;
+}
+
+/* the other side's version, when this one has its data */
+int game_take(int dc) {
+    int m = dc ? DC : ARCADE;
+    if (!built[m] || !found[m]) {
+        return 0;
+    }
+    if (m != mode) {
+        mode = m;
+        host_log("%s mode, from %s, as the other side plays", modes[mode].name, path[mode]);
+    }
+    return 1;
+}
+
+/* the running game's data, for netplay: 64 pieces of the arcade's ROM, or the Dreamcast's 1ST_READ.BIN */
+uint64_t game_data_id(void) {
+    static unsigned char buf[4096];
+    uint64_t h = 1469598103934665603ull;
+    uint32_t i, k;
+    if (mode == ARCADE) {
+        uint32_t size = naomi_rom_size();
+        for (i = 0; i < 64; i++) {
+            if (!naomi_rom_read(size / 64 * i, buf, sizeof buf)) {
+                return 0;
+            }
+            for (k = 0; k < sizeof buf; k++) {
+                h = (h ^ buf[k]) * 1099511628211ull;
+            }
+        }
+        return h ^ size;
+    }
+#ifdef MVC2_DC
+    if (mode == DC) {
+        long size = 0, at;
+        DC_FILE* f = dc_file_open(dc_gd_path("1ST_READ.BIN"), &size);
+        if (f == NULL) {
+            return 0;
+        }
+        for (at = 0; at < size; at += (long)sizeof buf) {
+            size_t n = dc_file_read(f, at, buf, sizeof buf);
+            for (k = 0; k < n; k++) {
+                h = (h ^ buf[k]) * 1099511628211ull;
+            }
+        }
+        dc_file_close(f);
+        return h ^ (uint64_t)size;
     }
 #endif
     return 0;

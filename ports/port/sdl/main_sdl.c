@@ -2,6 +2,7 @@
  * main_sdl.c  The PC front end on SDL3 (with the GPU renderer) or SDL2: the window, the frame loop, input
  */
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,10 +18,14 @@
 #endif
 
 #include "naomi_host.h"
+#include "snd.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #ifdef MVC2_SDL3
 #include "rd_gpu.h"
+#include "gl_sdl.h"
+#include "rd_gl1.h"
 #endif
 #include "input_sdl.h"
 #include "menu_sdl.h"
@@ -44,11 +49,25 @@
 #include "playback.h"
 #include "hunt.h"
 #include "mod_version.h"
+#include "test_mode.h"
+#ifdef MVC2_NETPLAY
+#include "netplay.h"
+#include "netmenu_sdl.h"
+#endif
+#ifdef MVC2_OSC
+#include "osc.h"
+#endif
+#ifdef _WIN32
+#include "console_win32.h"
+#include "display_win32.h"
+void config_read(void);             /* start.c */
+#endif
 
 void sdl_audio_open(void);         /* sdl_audio.c */
 void sdl_audio_frame(void);
 void sdl_audio_step_silent(void);
 void sdl_audio_close(void);
+void sdl_audio_event(const SDL_Event* e);   /* an output unplugged */
 void snd_close(void);
 
 static SDL_Window* window;
@@ -58,8 +77,14 @@ static SDL_Texture* screen;
 #ifdef MVC2_SDL3
 static SDL_GPUDevice* gpu;
 static SDL_Texture* gpu_screen;
+static int glr;             /* the OpenGL renderer (gl_sdl.c), where SDL_GPU has neither Vulkan nor Direct3D 12 */
+#define gl_uploads() (glr ? rd_gl1_stats.uploads : 0)
+#define gl_upload_kb() (glr ? rd_gl1_stats.upload_bytes >> 10 : 0)
 #else
 #define gpu 0
+#define glr 0
+#define gl_uploads() 0
+#define gl_upload_kb() 0u
 #endif
 static HOST_INPUT input;
 
@@ -78,6 +103,7 @@ static int switch_req;      /* F9 */
 static int coin_req;
 static int select_req[2];   /* a test run's "select" press */
 static int test_run;        /* MVC2_FRAMES or headless run: no focus steal, press list only */
+static int console_read = 1;    /* stderr outlives the game: a file, a pipe or the terminal it was started from */
 
 int host_is_headless(void) {
     return test_run;
@@ -154,7 +180,6 @@ static void read_input(void) {
         if (key_held(SDL_SCANCODE_9)) {
             input.player[0] |= JVS_SERVICE;
         }
-        input.test = key_held(SDL_SCANCODE_F2);
         if (training_movelist_is_open()) {
             /* the movelist takes the arrow keys to scroll: they are not the fighter's while it is up */
             input.player[0] &= ~(JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT);
@@ -219,12 +244,17 @@ static void save_bmp(const char* name, const uint32_t* argb, int w, int h) {
 /* the GPU's frame read back, at most once a frame */
 #ifdef MVC2_SDL3
 static int frame_read;
+static char window_shot[32];    /* a shot show() takes from the window this frame */
 #endif
 
 static void read_frame(void) {
 #ifdef MVC2_SDL3
     if (gpu && !frame_read) {
         frame_read = rd_gpu_read(frame);
+    }
+    if (glr && !frame_read) {
+        gl_read(renderer, frame);
+        frame_read = 1;
     }
 #endif
 }
@@ -270,6 +300,10 @@ static void screenshot_buf(const uint32_t* custom_buf) {
             save_bmp(name, big, w, h);
         }
         free(big);
+        return;
+    }
+    if (gpu) {
+        snprintf(window_shot, sizeof window_shot, "%s", name);
         return;
     }
 #endif
@@ -321,11 +355,18 @@ static void screenshot(void) {
     screenshot_buf(NULL);
 }
 
-/* both boards: a 27 MHz pixel clock, 858 by 525 */
-static double base_frame_rate = 27000000.0 / (858.0 * 525.0);
-static double frame_rate = 27000000.0 / (858.0 * 525.0);
-static double rate_scale = 1.0;
-static Uint64 next_frame;
+/* the default rate, 59.94 Hz: 858 by 525 at 27 MHz */
+#define BOARD_RATE (27000000.0 / (858.0 * 525.0))
+static double frame_rate = BOARD_RATE;
+static double next_at;      /* the next frame's time, in performance counter ticks */
+static double sync_step;    /* exclusive full screen's (sync_judge): ticks a frame, 0 for frame_rate's */
+static int sync_keep;       /* after a stall, the frames kept on the display's refreshes */
+#ifdef MVC2_SDL3
+static void sync_snap(void);
+#endif
+static double pace_slow;    /* netplay: each frame this much longer (or shorter), to keep in step with the other side */
+static int pace_skip;       /* a frame run outside the schedule: no wait, not shown */
+static double rate_scale = 1.0;    /* GGPO's time sync (ggpo_glue.c): the timer's rate times this, 0.90 to 1.10 */
 
 void pace_set_rate_scale(double scale) {
     if (scale < 0.90) {
@@ -335,43 +376,313 @@ void pace_set_rate_scale(double scale) {
         scale = 1.10;
     }
     rate_scale = scale;
-    if (base_frame_rate > 0.0) {
-        frame_rate = base_frame_rate * rate_scale;
-    }
 }
 
+#ifdef MVC2_NETPLAY
+/* tests: MVC2_NET_FIXED=1 keeps in step as a front at a fixed rate must (the MiSTer's), with frames left out or run
+   extra; MVC2_NET_FIXED=2 as the 3DS does, only leaving frames out and never catching up; MVC2_NET_STALL=every,ms stalls every so many frames, as a busy PC does */
+static int net_fixed, net_held, net_extra, stall_every, stall_ms, net_frames;
+static double net_debt;
+static int net_ui;          /* started by the netplay page (--host or --join, not a test): its end goes back to the game */
+#endif
+
+#ifdef MVC2_NETPLAY
+void net_set_rate(double hz) {
+    if (frame_rate > 0) {
+        frame_rate = hz;    /* a test run stays unpaced */
+        snd_set_rate(frame_rate);
+    }
+}
+#endif
+
+static int netting(void) {
+#ifdef MVC2_NETPLAY
+    return net_on();
+#else
+    return 0;
+#endif
+}
+
+static int holds_only(void) {
+#ifdef MVC2_NETPLAY
+    return net_fixed == 2;
+#else
+    return 0;
+#endif
+}
+
+/* after mvc2.cfg is read: its rate, and each frame's sound as long */
 static void pace_init(void) {
-    const char* fps = getenv("MVC2_FPS");
-    if (fps != NULL) {
-        base_frame_rate = atof(fps);
-    } else if (test_run || getenv("MVC2_FRAMES") != NULL) {
-        base_frame_rate = 0;
-    }
-    frame_rate = base_frame_rate * rate_scale;
+    /* a test run (MVC2_FRAMES, or a headless one) is unpaced unless MVC2_FPS asks */
+    frame_rate = (test_run || getenv("MVC2_FRAMES") != NULL) && getenv("MVC2_FPS") == NULL ? 0 : config_rate();
+    snd_set_rate(frame_rate);
 }
 
-/* sleep most of the way, then spin the last 2 ms */
-static void pace(void) {
-    Uint64 now, freq = SDL_GetPerformanceFrequency(), step;
+/* sleep most of the way, then spin the last 2 ms; 1 when the frame is a whole frame late (behind after a stall) */
+static int pace(void) {
+    double freq = (double)SDL_GetPerformanceFrequency(), step, now;
+    int late;
+    snd_set_rate(frame_rate);   /* again after a restart, which puts the sound's statics back */
+    if (pace_skip) {
+        return 1;
+    }
     if (frame_rate <= 0) {
-        return;
+        return 0;
     }
-    step = (Uint64)(freq / frame_rate);
-    now = SDL_GetPerformanceCounter();
-    if (next_frame == 0 || now > next_frame + step * 4) {
-        next_frame = now;   /* after a stall, don't catch up */
+    if (netting()) {
+        /* netplay keeps the timer's steps, a little longer or shorter to keep in step with the other side */
+        step = freq / frame_rate * (1.0 + pace_slow);
+        now = (double)SDL_GetPerformanceCounter();
+        if (next_at == 0 || now > next_at + step * (holds_only() ? 1 : 30)) {
+            next_at = now;  /* after a stall, don't catch up (up to half a second, unless it holds only) */
+        }
+    } else {
+        /* GGPO's time sync (rate_scale) runs off the timer, not the display's refreshes */
+        step = sync_step > 0 && rate_scale == 1.0 ? sync_step : freq / (frame_rate * rate_scale);
+        now = (double)SDL_GetPerformanceCounter();
+        if (next_at == 0 || (now > next_at + step * 4 && !sync_keep)) {
+            next_at = now;  /* after a stall, don't catch up */
+        } else if (now > next_at + step * 4) {
+            next_at += floor((now - next_at) / step) * step;
+        }
+#ifdef MVC2_SDL3
+        sync_snap();
+#endif
     }
-    while (now < next_frame) {
-        Uint64 left_ms = (next_frame - now) * 1000 / freq;
+    while (now < next_at) {
+        double left_ms = (next_at - now) * 1000 / freq;
+#ifdef MVC2_NETPLAY
+        if (netting()) {
+            static double polled;
+            if (now - polled > freq / 2000) {
+                net_poll();     /* the other side's packets as they come, half a ms apart */
+                polled = now;
+            }
+            left_ms = left_ms > 3 ? 3 : left_ms;
+        }
+#endif
         if (left_ms > 2) {
             SDL_Delay((Uint32)(left_ms - 2));
         }
-        now = SDL_GetPerformanceCounter();
+        now = (double)SDL_GetPerformanceCounter();
     }
-    next_frame += step;
+    late = now >= next_at + step;
+    next_at += step;
+    return late;
 }
 
 static int scaling;     /* 0 aspect, 1 integer, 2 stretch */
+
+#ifdef MVC2_SDL3
+/* The timer paces every renderer; vsync only times each present to a refresh. A display slower than the game's
+   rate (a 50 Hz TV, or 60 Hz for rate = 61) would hold it back, so there vsync is off: from the display's mode, or measured, when the
+   frames come late with it on and in time without (a GL driver waits in the next frame's drawing, not the present) */
+enum { VSYNC_TRUSTED, VSYNC_TRIED_OFF, VSYNC_KEPT_OFF, VSYNC_NOT_THE_CAUSE };
+static int vsync_on = -1, vsync_trial;
+static Uint64 watch_last, watch_with;
+static Uint64 watch_gaps[120];
+static int watch_frames;
+
+/* Exclusive full screen at the board's rate, with vsync. A display with variable refresh (VRR: G-Sync, FreeSync) on
+   follows the timer's 59.94 Hz, each frame shown as it comes. One without shows each frame for a whole number N of
+   its refreshes, and against the timer one frame in every few hundred for one more (at 240 Hz, every 3 s): there the
+   frames are locked to N refreshes (60.02 Hz at 240.08, 60.00 at 60), each present 2 ms before its refresh by the
+   compositor's clock, the sound stretched to match (sdl_audio.c). Locked frames on a VRR display come unevenly (the
+   clock means nothing there), so they are only for a display known to be without. Which: mvc2.cfg's vrr = on or off,
+   else NVIDIA's driver, asked after a second of frames (it says so only for a program presenting), else not known,
+   and the timer stays. At another rate the timer paces whichever, and the log says which. The presents themselves
+   can't tell: SDL's swapchains queue them, not waiting a refresh each */
+enum { SYNC_TIMER, SYNC_ASKING, SYNC_VRR, SYNC_LOCKED };
+static int sync_mode, sync_n, sync_frames;
+static float sync_hz;
+static double sync_lead;    /* ticks before the refresh */
+
+static int vrr_wanted(void) {
+    return config_on("vrr");
+}
+
+/* the last refresh's time and the period, in performance counter ticks */
+static int sync_clock(Uint64* last, Uint64* period) {
+#ifdef _WIN32
+    return display_vblank(last, period);
+#else
+    (void)last, (void)period;
+    return 0;
+#endif
+}
+
+static void sync_say(const char* text) {
+    static char said[320];
+    if (strcmp(said, text) != 0) {
+        snprintf(said, sizeof said, "%s", text);
+        host_log("%s", text);
+    }
+}
+
+/* vrr: 1 on, 0 off, -1 not known; how: who says */
+static void sync_set(int vrr, const char* how) {
+    double freq = (double)SDL_GetPerformanceFrequency();
+    char text[320];
+    Uint64 last, period;
+    sync_mode = SYNC_TIMER, sync_step = 0, sync_keep = 0;
+    if (vrr == 1) {
+        sync_mode = SYNC_VRR;
+        snprintf(text, sizeof text, "pacing: VRR on (%s): the timer at %.2f Hz, the display (%.2f Hz at most) following",
+                 how, frame_rate, sync_hz);
+    } else if (vrr < 0) {
+        snprintf(text, sizeof text, "pacing: VRR not known (%s): the timer at %.2f Hz%s", how, frame_rate,
+                 fabs(frame_rate - BOARD_RATE) > 0.001 ? ""
+                 : " (vrr = off locks the frames to the refreshes, for a display without)");
+    } else if (fabs(frame_rate - BOARD_RATE) > 0.001) {
+        snprintf(text, sizeof text, "pacing: no VRR (%s): the timer at %.2f Hz, each frame shown at the refresh after "
+                 "it (locked to the refreshes only at the default rate)", how, frame_rate);
+    } else if (!sync_clock(&last, &period) || fabs(period * sync_hz / freq - 1) > 0.005) {
+        snprintf(text, sizeof text, "pacing: no VRR (%s), and no clock of the refreshes: the timer at %.2f Hz", how,
+                 frame_rate);
+    } else {
+        double now = (double)SDL_GetPerformanceCounter();
+        sync_mode = SYNC_LOCKED, sync_keep = 1;
+        sync_step = sync_n * (double)period;
+        sync_lead = freq * 0.002 < period / 2.0 ? freq * 0.002 : period / 2.0;
+        next_at = (double)last + ceil((now - (double)last) / (double)period) * (double)period - sync_lead;
+        snprintf(text, sizeof text, "pacing: no VRR (%s): locked to %d refreshes of %.2f Hz a frame, %.3f Hz, each "
+                 "present %.1f ms before its refresh; the sound stretched to match", how, sync_n,
+                 freq / (double)period, freq / sync_step, sync_lead * 1000 / freq);
+    }
+    sync_say(text);
+}
+
+static void sync_judge(void) {
+    const SDL_DisplayMode* m = window != NULL ? SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)) : NULL;
+    int vrr = vrr_wanted();
+    sync_hz = m != NULL ? m->refresh_rate : 0;
+    sync_mode = SYNC_TIMER, sync_step = 0, sync_keep = 0, sync_frames = 0;
+    if (frame_rate <= 0 || vsync_on != 1 || renderer == NULL || fullscreen_kind() != FULL_EXCLUSIVE || sync_hz <= 0 ||
+        (sync_n = (int)(sync_hz / BOARD_RATE + 0.5)) < 1) {
+        char text[100];
+        snprintf(text, sizeof text, "pacing: the timer at %.2f Hz", frame_rate);
+        sync_say(text);
+        return;
+    }
+    if (vrr >= 0) {
+        sync_set(vrr, "mvc2.cfg's vrr");
+        return;
+    }
+    sync_mode = SYNC_ASKING;    /* the timer meanwhile */
+    sync_frames = 0;
+}
+
+/* after each present: NVIDIA's driver asked, a second into exclusive full screen, and if it didn't say yes, once more
+   ten seconds in (a mode just switched to may not have its variable refresh yet); the log has its bits. Its "on" is
+   for presents it sees as the program's own, Direct3D's: with Vulkan's or OpenGL's it said off on a display whose
+   own readout showed its refresh following the game. So there its "off" is not known (the timer, unlocked), unless
+   the display is in VRR mode, which in exclusive full screen only this program's presents can have made it */
+static void sync_presented(void) {
+    if (sync_mode == SYNC_ASKING ? ++sync_frames < 60 : sync_frames <= 0 || ++sync_frames != 600) {
+        return;
+    }
+#ifdef _WIN32
+    {
+        const char* api = gpu != NULL ? SDL_GetGPUDeviceDriver(gpu) : glr ? "opengl" : "";
+        int seen = api != NULL && strcmp(api, "direct3d12") == 0;
+        unsigned bits = 0;
+        int vrr = display_vrr(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER,
+                                                     NULL), &bits);
+        int asked = vrr >= 0;
+        char how[240];
+        snprintf(how, sizeof how, "NVIDIA's driver: on %s, possible %s, requested %s, indicator %s, display in VRR %s%s%s%s",
+                 bits & 1 ? "yes" : "no", bits & 2 ? "yes" : "no", bits & 4 ? "yes" : "no", bits & 8 ? "yes" : "no",
+                 bits & 16 ? "yes" : "no", vrr == 0 && !(bits & 16) && !seen ? "; it may not see " : "",
+                 vrr == 0 && !(bits & 16) && !seen ? api : "",
+                 vrr == 0 && !(bits & 16) && !seen ? "'s presents: the display's own refresh readout tells" : "");
+        if (vrr == 0 && (bits & 16)) {
+            vrr = 1;
+        } else if (vrr == 0 && !seen) {
+            vrr = -1;
+        }
+        if (vrr == 1 && sync_mode == SYNC_VRR) {
+            return;
+        }
+        sync_set(vrr, asked ? how : "no NVIDIA driver to ask");
+        sync_frames = asked && vrr != 1 && sync_frames < 600 ? sync_frames : 0;
+    }
+#else
+    sync_set(-1, "nothing to ask");
+    sync_frames = 0;
+#endif
+}
+
+/* the frame's time on the refreshes' clock: the refresh nearest it, less the lead */
+static void sync_snap(void) {
+    Uint64 last, period;
+    if (sync_mode == SYNC_LOCKED && sync_clock(&last, &period)) {
+        double k = floor((next_at + sync_lead - (double)last) / (double)period + 0.5);
+        next_at = (double)last + k * (double)period - sync_lead;
+    }
+}
+
+static void set_vsync(void) {
+    const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+    float hz = m != NULL ? m->refresh_rate : 0;
+    int off = vsync_trial == VSYNC_TRIED_OFF || vsync_trial == VSYNC_KEPT_OFF;
+    int on = config_on("vsync") >= 0 ? config_on("vsync") : !off && !(frame_rate > 0 && hz > 0 && hz < frame_rate - 0.05);
+    if (on != vsync_on) {
+        if (!SDL_SetRenderVSync(renderer, on)) {
+            host_log("pacing: vsync not set (%s)", SDL_GetError());
+        }
+        vsync_on = on;
+        watch_frames = 0, watch_last = 0;
+        host_log("pacing: a timer at %.2f Hz, vsync %s (the display at %.2f Hz%s)", frame_rate, on ? "on" : "off", hz,
+                 vsync_trial == VSYNC_TRIED_OFF   ? "; frames late with it on: tried off"
+                 : vsync_trial == VSYNC_KEPT_OFF  ? "; in time only with it off"
+                 : vsync_trial == VSYNC_NOT_THE_CAUSE ? "; as late with it off" : "");
+    }
+    sync_judge();
+}
+
+static int by_size(const void* a, const void* b) {
+    Uint64 x = *(const Uint64*)a, y = *(const Uint64*)b;
+    return x < y ? -1 : x > y;
+}
+
+/* each frame: the middle interval of 120, late by 3% with vsync on, tries it off for 120 more; kept off when that
+   is in time, and on again, not tried again, when not */
+static void watch_vsync(void) {
+    Uint64 now = SDL_GetPerformanceCounter(), step, mid;
+    sync_presented();
+    if (frame_rate <= 0 || vsync_trial == VSYNC_KEPT_OFF || vsync_trial == VSYNC_NOT_THE_CAUSE ||
+        sync_mode == SYNC_LOCKED || config_on("vsync") >= 0) {
+        watch_frames = 0, watch_last = 0;
+        return;
+    }
+    if (watch_last != 0) {
+        watch_gaps[watch_frames++] = now - watch_last;
+    }
+    watch_last = now;
+    if (watch_frames < 120) {
+        return;
+    }
+    watch_frames = 0;
+    qsort(watch_gaps, 120, sizeof *watch_gaps, by_size);
+    mid = watch_gaps[60];
+    step = (Uint64)(SDL_GetPerformanceFrequency() / frame_rate);
+    if (vsync_trial == VSYNC_TRUSTED && vsync_on == 1 && mid > step * 103 / 100) {
+        watch_with = mid;
+        vsync_trial = VSYNC_TRIED_OFF;
+        set_vsync();
+    } else if (vsync_trial == VSYNC_TRIED_OFF) {
+        vsync_trial = mid < watch_with * 97 / 100 ? VSYNC_KEPT_OFF : VSYNC_NOT_THE_CAUSE;
+        if (vsync_trial == VSYNC_KEPT_OFF) {
+            host_log("pacing: vsync kept off, the frames in time without it");
+        }
+        set_vsync();
+    }
+}
+#endif
+
+static int scaling;     /* 0 aspect, 1 integer, 2 stretch */
+static int scale_given; /* by mvc2.cfg or F10, else set_scaling's choice */
+static void set_scaling(void);
 
 #ifdef MVC2_SDL3
 static SDL_GPUTexture* gpu_wrapped;     /* gpu_screen's */
@@ -458,33 +769,72 @@ static void view_size(int* w, int* h) {
     }
 }
 
-static SDL_Texture* gpu_frame(void) {
-    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
-    SDL_GPUTexture* t;
-    int w, h;
-    if (cmd == NULL) {
-        return gpu_screen;
-    }
-    view_size(&w, &h);
-    gpu_one_to_one = 0;
+/* rd_gpu_view's resolution and aa, and the size the frame is shown at (w by h); 1 when shown pixel for pixel */
+static int view_args(float* res, int* aa, int* w, int* h) {
+    view_size(w, h);
+    *res = view_res, *aa = view_aa;
     if (view_aspect == RD_ASPECT_4_3 && view_sprites == RD_SPRITES_TEXEL && scaling == 1) {
         /* texel sprites in whole pixels: 2688 by 2016 when it fits, 7 by 9 to a character's pixel, else the largest
            whole multiple of 640 by 480; each shown pixel for pixel */
         int ow, oh, fw, fh;
-        float res = view_res;
         SDL_GetRenderOutputSize(renderer, &ow, &oh);
-        if (res <= 0) {
+        if (*res <= 0) {
             int k = oh / RD_HEIGHT < ow / RD_WIDTH ? oh / RD_HEIGHT : ow / RD_WIDTH;
-            res = ow >= 2688 && oh >= 2016 ? 4.2f : k < 1 ? 1 : (float)k;
+            *res = ow >= 2688 && oh >= 2016 ? 4.2f : k < 1 ? 1 : (float)k;
         }
-        fh = 3 * (int)(RD_HEIGHT * res / 3 + 0.5f), fw = fh / 3 * 4;
+        fh = 3 * (int)(RD_HEIGHT * *res / 3 + 0.5f), fw = fh / 3 * 4;
+        *res *= view_aa < 1 ? 1 : view_aa, *aa = 1;
         if (fw <= ow && fh <= oh) {
-            w = fw, h = fh, gpu_one_to_one = 1;
+            *w = fw, *h = fh;
+            return 1;
         }
-        rd_gpu_view(res * (view_aa < 1 ? 1 : view_aa), 1, w, h, view_sprites);
-    } else {
-        rd_gpu_view(view_res, view_aa, w, h, view_sprites);
     }
+    return 0;
+}
+
+/* the OpenGL renderer's: resolution times the game's 640 by 480, or (auto) enough for h; no aa */
+static void gl_size(int h, int* fw, int* fh) {
+    float k = view_res > 0 ? view_res : h <= 0 ? 1 : (float)((h + RD_HEIGHT - 1) / RD_HEIGHT);
+    k = k < 1 ? 1 : k > RD_GPU_MAX_SCALE ? RD_GPU_MAX_SCALE : k;
+    *fh = 3 * (int)(RD_HEIGHT * k / 3 + 0.5f), *fw = *fh / 3 * 4;
+}
+
+void view_drawn(int* fw, int* fh) {
+    float res;
+    int aa, w, h;
+    if (glr) {
+        view_size(&w, &h);
+        gl_size(h, fw, fh);
+        return;
+    }
+    view_args(&res, &aa, &w, &h);
+    rd_gpu_view_size(res, aa, h, view_sprites, fw, fh);
+}
+
+/* the frame drawn by OpenGL, shown nearest when at the picture's size and filtered when not */
+static SDL_Texture* gl_picture(void) {
+    SDL_Texture* t;
+    int w, h, fw, fh;
+    view_size(&w, &h);
+    gl_size(h, &fw, &fh);
+    t = gl_frame(renderer, fw, fh);
+    if (t == NULL) {
+        return screen;
+    }
+    SDL_SetTextureScaleMode(t, fh == h || h <= 0 ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+    return t;
+}
+
+static SDL_Texture* gpu_frame(void) {
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(gpu);
+    SDL_GPUTexture* t;
+    float res;
+    int aa, w, h;
+    if (cmd == NULL) {
+        return gpu_screen;
+    }
+    gpu_one_to_one = view_args(&res, &aa, &w, &h);
+    rd_gpu_view(res, aa, w, h, view_sprites);
     rd_gpu_hud(view_hud);
     rd_gpu_texel_grid(view_grid);
     rd_gpu_aspect(view_aspect);
@@ -508,6 +858,7 @@ static SDL_Texture* gpu_frame(void) {
         SDL_DestroyProperties(props);
         if (gpu_screen != NULL) {
             SDL_SetTextureScaleMode(gpu_screen, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureBlendMode(gpu_screen, SDL_BLENDMODE_NONE);    /* the frame's alpha isn't shown */
         }
         gpu_wrapped = t, gpu_wrapped_w = w, gpu_wrapped_h = h;
     }
@@ -557,25 +908,72 @@ static void times_update(void) {
     SDL_UpdateTexture(times_tex, NULL, text, TIMES_W * 4);
 }
 
-static void set_scaling(void);
+#ifdef MVC2_SDL3
+/* the game's picture as the window shows it, at r in the window's pixels, each of the 640 by 480 the average of the
+   window's pixels whose centres are in it, saved as window_shot */
+static void shot_window(const SDL_FRect* r) {
+    static uint32_t shot[RD_WIDTH * RD_HEIGHT];
+    SDL_Surface *s, *c = NULL;
+    double sx = r->w / RD_WIDTH, sy = r->h / RD_HEIGHT;
+    int x, y, i, j;
+    SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+    s = SDL_RenderReadPixels(renderer, NULL);
+    set_scaling();
+    if (s != NULL) {
+        c = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888);
+        SDL_DestroySurface(s);
+    }
+    if (c == NULL) {
+        host_log("shot %s: %s", window_shot, SDL_GetError());
+        return;
+    }
+    for (y = 0; y < RD_HEIGHT; y++) {
+        int y0 = (int)ceil(r->y + y * sy - 0.5), y1 = (int)ceil(r->y + (y + 1) * sy - 0.5);
+        y0 = y0 < 0 ? 0 : y0, y1 = y1 > c->h ? c->h : y1;
+        for (x = 0; x < RD_WIDTH; x++) {
+            int x0 = (int)ceil(r->x + x * sx - 0.5), x1 = (int)ceil(r->x + (x + 1) * sx - 0.5);
+            uint32_t sum[3] = { 0, 0, 0 }, n;
+            x0 = x0 < 0 ? 0 : x0, x1 = x1 > c->w ? c->w : x1;
+            n = (uint32_t)((x1 - x0) * (y1 - y0));
+            for (j = y0; j < y1; j++) {
+                const uint32_t* p = (const uint32_t*)((const uint8_t*)c->pixels + (size_t)j * c->pitch);
+                for (i = x0; i < x1; i++) {
+                    sum[0] += p[i] >> 16 & 255, sum[1] += p[i] >> 8 & 255, sum[2] += p[i] & 255;
+                }
+            }
+            /* the window shows no alpha */
+            shot[y * RD_WIDTH + x] = n == 0 ? 0xFF000000u : 0xFF000000u | (sum[0] + n / 2) / n << 16 |
+                                                                (sum[1] + n / 2) / n << 8 | (sum[2] + n / 2) / n;
+        }
+    }
+    SDL_DestroySurface(c);
+    save_bmp(window_shot, shot, RD_WIDTH, RD_HEIGHT);
+}
+#endif
 
 static void show(SDL_Texture* t) {
+#ifdef MVC2_SDL3
+    SDL_FRect r = { 0, 0, 0, 0 };
+#endif
     SDL_RenderClear(renderer);
 #ifdef MVC2_SDL3
     if (gpu && gpu_one_to_one && t != NULL) {
         int ow, oh;
-        SDL_FRect r;
         SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
         SDL_GetRenderOutputSize(renderer, &ow, &oh);
         r.w = (float)t->w, r.h = (float)t->h, r.x = (float)((ow - t->w) / 2), r.y = (float)((oh - t->h) / 2);
         SDL_RenderTexture(renderer, t, NULL, &r);
         set_scaling();
     } else if (gpu && view_aspect == RD_ASPECT_16_9 && t == screen) {
-        SDL_FRect r = { 120.0f, 0.0f, 720.0f, 540.0f };
+        r.x = 120.0f, r.y = 0.0f, r.w = 720.0f, r.h = 540.0f;
         SDL_RenderTexture(renderer, t, NULL, &r);
-    } else
-#endif
+    } else {
+        SDL_GetRenderLogicalPresentationRect(renderer, &r);
+        SDL_RenderTexture(renderer, t, NULL, NULL);
+    }
+#else
     SDL_RenderTexture(renderer, t, NULL, NULL);
+#endif
     {
         int net_hud = net_ui_has_hud() && !net_ui_is_open();
         int tr_hud = (training_has_hud() || training_dummy_has_hud() || trplay_has_hud() ||
@@ -615,8 +1013,20 @@ static void show(SDL_Texture* t) {
     if (times_on && times_tex != NULL) {
         render_at(renderer, times_tex, 4, 4, TIMES_W, TIMES_H);
     }
-    pace();
-    SDL_RenderPresent(renderer);
+#ifdef MVC2_SDL3
+    if (window_shot[0] != 0) {
+        shot_window(&r);
+        window_shot[0] = 0;
+    }
+#endif
+    /* in netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made
+       up, and the side that fell behind catches up */
+    if (!pace() || !netting() || holds_only()) {
+        SDL_RenderPresent(renderer);
+    }
+#ifdef MVC2_SDL3
+    watch_vsync();
+#endif
 }
 
 static Uint64 fl_draw;     /* MVC2_FRAMELOG */
@@ -634,6 +1044,9 @@ void host_present(void) {
     if (gpu) {
         t = gpu_frame();
         frame_read = 0;
+    } else if (glr) {
+        t = gl_picture();
+        frame_read = 0;
     } else
 #endif
     {
@@ -644,7 +1057,7 @@ void host_present(void) {
     training_displays_tick();
     training_movelist_tick();
     screenshot();
-    if (!gpu) {
+    if (!gpu && !glr) {
         SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
     }
     if (getenv("MVC2_FRAMELOG")) {
@@ -683,6 +1096,10 @@ static void set_scaling(void) {
     int lw = (gpu && view_aspect == RD_ASPECT_16_9) ? 960 : RD_WIDTH;
     int lh = (gpu && view_aspect == RD_ASPECT_16_9) ? 540 : RD_HEIGHT;
     SDL_GetCurrentRenderOutputSize(renderer, &w, &h);
+    if (!scale_given) {
+        /* texel sprites full screen: 2688 by 2016 shown pixel for pixel where it fits */
+        scaling = view_sprites == RD_SPRITES_TEXEL && (SDL_GetWindowFlags(window) & FULLSCREEN) && w >= 2688 && h >= 2016;
+    }
     small = w < lw || h < lh;
     SDL_SetRenderLogicalPresentation(renderer, lw, lh, mode[scaling == 1 && small ? 0 : scaling]);
 #else
@@ -722,18 +1139,16 @@ static void first_size(int* w, int* h) {
 }
 
 #ifdef MVC2_SDL3
-/* when a step fails, nothing is kept and the software renderer draws */
-static void open_gpu(void) {
-    /* Respect SDL_GPU_DRIVER when explicitly requested; otherwise try Vulkan first (D3D12 can stall on hyper combos). */
+/* SDL_GPU's renderer; when a step fails, nothing is kept */
+static int open_gpu(void) {
+    /* Vulkan first: Direct3D 12 makes each new texture and buffer on its own, and a hyper combo's can stall a
+       frame by 20 ms or more, enough to run the sound dry */
     const char* env_drv = getenv("SDL_GPU_DRIVER");
-    const char* drivers[2];
+    const char* drivers[2] = { "vulkan", NULL };
     int i;
     if (env_drv != NULL && env_drv[0] != 0) {
-        drivers[0] = NULL;
+        drivers[0] = NULL;      /* SDL_GPU_DRIVER, when it is set, first (SDL reads it) */
         drivers[1] = "vulkan";
-    } else {
-        drivers[0] = "vulkan";
-        drivers[1] = NULL;
     }
     for (i = 0; i < 2; i++) {
         gpu = SDL_CreateGPUDevice(RD_GPU_SHADER_FORMATS | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_SPIRV |
@@ -742,8 +1157,8 @@ static void open_gpu(void) {
             if (rd_gpu_init(gpu)) {
                 renderer = SDL_CreateGPURenderer(gpu, window);
                 if (renderer != NULL) {
-                    host_log("renderer: gpu (%s)", SDL_GetGPUDeviceDriver(gpu));
-                    return;
+                    host_log("renderer: gpu (%s, %s)", SDL_GetGPUDeviceDriver(gpu), SDL_GetCurrentVideoDriver());
+                    return 1;
                 }
             }
             rd_gpu_quit();
@@ -751,7 +1166,20 @@ static void open_gpu(void) {
             gpu = NULL;
         }
     }
-    host_log("renderer: no gpu (%s), soft", SDL_GetError());
+    host_log("renderer: no gpu (%s)", SDL_GetError());
+    return 0;
+}
+
+/* the OpenGL renderer (gl_sdl.c) */
+static int open_gl(void) {
+    renderer = gl_open(window);
+    glr = renderer != NULL;
+    if (glr) {
+        host_log("renderer: gl (%s, %s)", gl_name(), SDL_GetCurrentVideoDriver());
+    } else {
+        host_log("renderer: no gl (%s)", SDL_GetError());
+    }
+    return glr;
 }
 
 /* rd_gpu.c's state starts again with the other program */
@@ -780,10 +1208,14 @@ static void sdl_restart_hook(int after) {
     }
 }
 
-static int make_renderer(int want_gpu) {
+/* want: RENDERER_GPU tries SDL_GPU, then OpenGL; RENDERER_GL OpenGL; and where those fail, or RENDERER_SOFT, rd_soft
+   draws, shown by SDL's own renderer */
+static int make_renderer(int want) {
 #ifdef MVC2_SDL3
-    if (want_gpu) {
-        open_gpu();
+    int up = want == RENDERER_GPU && open_gpu();
+    up = up || (want != RENDERER_SOFT && open_gl());
+    if (!up) {
+        host_log("renderer: soft%s", want == RENDERER_SOFT ? " (as asked)" : "");
     }
     if (renderer == NULL) {
         renderer = SDL_CreateRenderer(window, NULL);
@@ -791,15 +1223,17 @@ static int make_renderer(int want_gpu) {
     if (renderer == NULL) {
         return 0;
     }
-    SDL_SetRenderVSync(renderer, 1);
+    vsync_on = -1;
+    set_vsync();
 #else
-    (void)want_gpu;
+    (void)want;
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (renderer == NULL) {
         return 0;
     }
 #endif
     screen = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, RD_WIDTH, RD_HEIGHT);
+    SDL_SetTextureBlendMode(screen, SDL_BLENDMODE_NONE);
 #ifdef MVC2_SDL3
     SDL_SetTextureScaleMode(screen, SDL_SCALEMODE_NEAREST);     /* SDL3's default is linear */
 #endif
@@ -811,19 +1245,24 @@ int renderer_gpu(void) {
     return gpu != 0;
 }
 
-int renderer_set_gpu(int on) {
+int renderer_kind(void) {
+    return gpu ? RENDERER_GPU : glr ? RENDERER_GL : RENDERER_SOFT;
+}
+
+/* the renderer closed, with what it holds */
+static void close_renderer(void) {
 #ifdef MVC2_SDL3
     SDL_Texture** own[] = { &times_tex, &hud_tex, &screen, &gpu_screen };
     size_t i;
-    if ((gpu != NULL) == on) {
-        return on;
-    }
-    read_frame();
     for (i = 0; i < sizeof own / sizeof own[0]; i++) {
         if (*own[i] != NULL) {
             SDL_DestroyTexture(*own[i]);
             *own[i] = NULL;
         }
+    }
+    if (glr) {
+        gl_close(renderer);
+        glr = 0;
     }
     SDL_DestroyRenderer(renderer);
     renderer = NULL;
@@ -832,16 +1271,172 @@ int renderer_set_gpu(int on) {
         SDL_DestroyGPUDevice(gpu);
         gpu = NULL;
     }
-    if (!make_renderer(on)) {
+#endif
+}
+
+#if defined(MVC2_SDL3) && defined(_WIN32)
+/* Windows gives Vulkan and Direct3D no swapchain in a window that OpenGL has drawn in after one of theirs (access
+   denied), so the renderer after OpenGL gets a new window, as SDL gives OpenGL itself: the same place, size and
+   full screen */
+static void window_again(void) {
+    SDL_Window* old = window;
+    SDL_Window* made;
+    int kind = fullscreen_kind(), x, y, w, h;
+    if (kind != FULL_OFF) {
+        SDL_SetWindowFullscreen(old, false);
+        SDL_SyncWindow(old);
+    }
+    SDL_GetWindowPosition(old, &x, &y);
+    SDL_GetWindowSize(old, &w, &h);
+    made = SDL_CreateWindow(SDL_GetWindowTitle(old), w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN |
+                                                               (SDL_GetWindowFlags(old) & SDL_WINDOW_MAXIMIZED));
+    if (made != NULL) {
+        SDL_SetWindowMinimumSize(made, RD_WIDTH / 2, RD_HEIGHT / 2);
+        SDL_SetWindowPosition(made, x, y);
+        SDL_DestroyWindow(old);
+        window = made;
+    }
+    if (kind != FULL_OFF) {
+        fullscreen_set(kind);
+    }
+    SDL_ShowWindow(window);
+    SDL_SyncWindow(window);
+}
+#else
+#define window_again()
+#endif
+
+int renderer_set(int want) {
+#ifdef MVC2_SDL3
+    int was_gl = glr;
+    if (want == renderer_kind()) {
+        return want;
+    }
+    read_frame();
+    close_renderer();
+    if (was_gl) {
+        window_again();
+    }
+    if (!make_renderer(want)) {
         host_log("no renderer: %s", SDL_GetError());
     }
     frame_read = 1;     /* frame holds the last picture */
-    return gpu != NULL;
+    return renderer_kind();
 #else
-    (void)on;
-    return 0;
+    (void)want;
+    return RENDERER_SOFT;
 #endif
 }
+
+/* full screen: FULL_DESKTOP a window over the whole display at the desktop's mode, FULL_EXCLUSIVE a display mode of
+   its own (SDL3's; SDL restores the desktop's when the window goes, loses the focus or is minimized); full_kind is
+   the one Alt+Enter goes to */
+static int full_kind = FULL_DESKTOP;
+
+static int full_named(const char* v) {
+    return v == NULL                                                       ? -1
+           : strcmp(v, "off") == 0 || strcmp(v, "no") == 0                 ? FULL_OFF
+           : strcmp(v, "desktop") == 0 || strcmp(v, "yes") == 0            ? FULL_DESKTOP
+           : strcmp(v, "exclusive") == 0                                   ? FULL_EXCLUSIVE
+                                                                           : -1;
+}
+
+int fullscreen_kind(void) {
+    return !(SDL_GetWindowFlags(window) & FULLSCREEN) ? FULL_OFF
+#ifdef MVC2_SDL3
+           : SDL_GetWindowFullscreenMode(window) != NULL ? FULL_EXCLUSIVE
+#endif
+                                                         : FULL_DESKTOP;
+}
+
+#ifdef MVC2_SDL3
+/* the exclusive mode: the desktop's size, at the most refreshes a frame of the game's 59.94 Hz that a whole number
+   divides (240 or 120 Hz, nearest a multiple: 59.94 before 60), or at 60 alone with mvc2.cfg's refresh = 60; the
+   desktop's own mode when none is */
+static int exclusive_mode(SDL_DisplayMode* out) {
+    SDL_DisplayID d = SDL_GetDisplayForWindow(window);
+    const SDL_DisplayMode* desk = SDL_GetDesktopDisplayMode(d);
+    const char* r = config_get("refresh");
+    int only60 = r != NULL && strcmp(r, "60") == 0, n = 0, i, best_k = 0;
+    float best_off = 1;
+    SDL_DisplayMode** modes;
+    if (desk == NULL) {
+        return 0;
+    }
+    *out = *desk;
+    modes = SDL_GetFullscreenDisplayModes(d, &n);
+    for (i = 0; modes != NULL && i < n; i++) {
+        const SDL_DisplayMode* m = modes[i];
+        float k = m->refresh_rate / (float)(27000000.0 / (858.0 * 525.0));
+        int whole = (int)(k + 0.5f);
+        float off = fabsf(k - (float)whole) / (float)(whole > 0 ? whole : 1);
+        if (m->w != desk->w || m->h != desk->h || whole < 1 || off > 0.005f || (only60 && whole != 1)) {
+            continue;
+        }
+        if (whole > best_k || (whole == best_k && off < best_off)) {
+            *out = *m, best_k = whole, best_off = off;
+        }
+    }
+    SDL_free(modes);
+    return 1;
+}
+#endif
+
+static const char* const full_names[] = { "off", "desktop", "exclusive" };
+
+/* kind (FULL_OFF, _DESKTOP or _EXCLUSIVE), kept in mvc2.cfg unless a test run's: fullscreen the state, and
+   fullscreen_kind the kind last asked for, which Alt+Enter goes to from a window, at the next start too */
+void fullscreen_set(int kind) {
+    int asked = kind;
+#ifdef MVC2_SDL3
+    SDL_DisplayMode m;
+    if (kind == FULL_EXCLUSIVE && strcmp(SDL_GetCurrentVideoDriver(), "wayland") == 0) {
+        host_log("fullscreen: Wayland has no exclusive mode; the desktop's");
+        kind = FULL_DESKTOP;
+    }
+    if (kind == FULL_EXCLUSIVE && exclusive_mode(&m)) {
+        if (!SDL_SetWindowFullscreenMode(window, &m)) {
+            host_log("fullscreen: no exclusive mode (%s); the desktop's", SDL_GetError());
+            kind = FULL_DESKTOP;
+        } else {
+            host_log("fullscreen: exclusive, %d by %d at %.2f Hz", m.w, m.h, m.refresh_rate);
+        }
+    }
+    if (kind != FULL_EXCLUSIVE) {
+        SDL_SetWindowFullscreenMode(window, NULL);
+    }
+    SDL_SetWindowFullscreen(window, kind != FULL_OFF);
+#else
+    SDL_SetWindowFullscreen(window, kind != FULL_OFF ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+#endif
+    full_kind = asked != FULL_OFF ? asked : full_kind;
+#ifdef MVC2_SDL3
+    sync_judge();
+#endif
+    if (keep_settings) {
+        const char* was = config_get("fullscreen_kind");
+        config_set("fullscreen", full_names[asked]);     /* as asked: exclusive again where it can be */
+        if (asked != FULL_OFF && (was == NULL || strcmp(was, full_names[asked]) != 0)) {
+            config_set("fullscreen_kind", full_names[asked]);
+        }
+    }
+}
+
+/* the desktop's mode back however the game ends: at exit, and (where the system doesn't, as X11) on a crash */
+static void full_restore(void) {
+    if (window != NULL && SDL_WasInit(SDL_INIT_VIDEO) && (SDL_GetWindowFlags(window) & FULLSCREEN)) {
+        SDL_SetWindowFullscreen(window, 0);
+    }
+}
+
+#ifndef _WIN32
+#include <signal.h>
+static void full_crash(int sig) {
+    full_restore();
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+#endif
 
 /* sizes in pixels, so a whole multiple stays sharp at any display scaling */
 /* the game's title and the mod's version */
@@ -856,11 +1451,18 @@ static int open_window(void) {
     const char* full = config_get("fullscreen");
     const char* scale = config_get("scale");
     const char* r;
-    int w, h, i;
+    int w, h, i, kind;
     keep_settings = !test_run;
     if (!keep_settings) {
         full = NULL;
+    } else if (full == NULL && getenv("GAMESCOPE_WAYLAND_DISPLAY") != NULL) {
+        /* Steam's Game Mode scales a window up to the screen: full screen unless mvc2.cfg says */
+        full = "desktop";
     }
+    full = getenv("MVC2_FULLSCREEN") != NULL ? getenv("MVC2_FULLSCREEN") : full;
+    kind = full_named(full) < 0 ? FULL_OFF : full_named(full);
+    full_kind = full_named(config_get("fullscreen_kind")) > FULL_OFF ? full_named(config_get("fullscreen_kind"))
+                                                                     : full_kind;
     if (size == NULL || sscanf(size, "%dx%d", &w, &h) != 2) {
         first_size(&w, &h);
     }
@@ -868,6 +1470,8 @@ static int open_window(void) {
     h = h < RD_HEIGHT / 2 ? RD_HEIGHT / 2 : h;
     host_log("UMvSC2 %s", mvc2_mod_version);
 #ifdef MVC2_SDL3
+    /* hidden until full screen is set, so a window doesn't show first; a test run's stays hidden (minimized off
+       Windows) */
     window = SDL_CreateWindow(
         window_title(), w, h,
 #ifdef _WIN32
@@ -875,28 +1479,45 @@ static int open_window(void) {
 #else
         SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_MINIMIZED : 0) |
 #endif
-            (full != NULL && strcmp(full, "yes") == 0 ? SDL_WINDOW_FULLSCREEN : 0));
+            (kind != FULL_OFF ? SDL_WINDOW_HIDDEN : 0));
     if (window == NULL) {
         return 0;
     }
     SDL_SetWindowMinimumSize(window, RD_WIDTH / 2, RD_HEIGHT / 2);
+    if (kind != FULL_OFF) {
+        fullscreen_set(kind);
+        SDL_ShowWindow(window);
+        SDL_SyncWindow(window);
+    }
 #else
     window = SDL_CreateWindow(window_title(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h,
                               SDL_WINDOW_RESIZABLE | (test_run ? SDL_WINDOW_MINIMIZED : 0) |
-                                  (full != NULL && strcmp(full, "yes") == 0 ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+                                  (kind != FULL_OFF ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
     if (window == NULL) {
         return 0;
     }
     SDL_SetWindowMinimumSize(window, RD_WIDTH / 2, RD_HEIGHT / 2);
 #endif
+    full_kind = kind != FULL_OFF ? kind : full_kind;
+    atexit(full_restore);
+#ifndef _WIN32
+    signal(SIGSEGV, full_crash);
+    signal(SIGABRT, full_crash);
+    signal(SIGBUS, full_crash);
+    signal(SIGFPE, full_crash);
+#endif
     for (i = 0; i < 3; i++) {
         if (scale != NULL && strcmp(scale, scalings[i]) == 0) {
-            scaling = i;
+            scaling = i, scale_given = 1;
         }
     }
-    /* the GPU unless mvc2.cfg or MVC2_RENDERER says soft; a test run draws by rd_soft.c's rules unless told gpu */
+    /* the GPU (or OpenGL) unless mvc2.cfg or MVC2_RENDERER says soft or gl; a test run draws by rd_soft.c's rules
+       unless told gpu or gl */
     r = cfg_or_env("MVC2_RENDERER", "renderer");
-    i = make_renderer(r != NULL ? strcmp(r, "soft") != 0 : !test_run);
+    i = make_renderer(r == NULL ? (test_run ? RENDERER_SOFT : RENDERER_GPU)
+                      : strcmp(r, "soft") == 0 ? RENDERER_SOFT
+                      : strcmp(r, "gl") == 0   ? RENDERER_GL
+                                               : RENDERER_GPU);
 #if defined(MVC2_SDL3) && defined(_WIN32)
     /* A test run's window stays hidden: shots and checks read the frame buffer, and a shown window, even minimized
        without activation, came back restored and in front of the user's work a moment later. MVC2_SHOW_TEST_WINDOW=1
@@ -921,21 +1542,25 @@ static int open_window(void) {
 static int window_key(const SDL_Event* e) {
     if (window_resized(e)) {
         set_scaling();
+#ifdef MVC2_SDL3
+        if (e->type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN || e->type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+            sync_judge();
+        }
+#endif
         return 0;
     }
+#ifdef MVC2_SDL3
+    if (e->type == SDL_EVENT_WINDOW_DISPLAY_CHANGED || e->type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) {
+        vsync_trial = VSYNC_TRUSTED;   /* another display, or another mode: judged again */
+        set_vsync();
+        return 0;
+    }
+#endif
     if (e->type != SDL_EVENT_KEY_DOWN || e->key.repeat) {
         return 0;
     }
     if (key_sym(e) == SDLK_F11 || (key_sym(e) == SDLK_RETURN && key_alt(e))) {
-        int full = !(SDL_GetWindowFlags(window) & FULLSCREEN);
-#ifdef MVC2_SDL3
-        SDL_SetWindowFullscreen(window, full);
-#else
-        SDL_SetWindowFullscreen(window, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-#endif
-        if (keep_settings) {
-            config_set("fullscreen", full ? "yes" : "no");
-        }
+        fullscreen_set(fullscreen_kind() == FULL_OFF ? full_kind : FULL_OFF);
         return 1;
     }
     if (key_sym(e) == SDLK_F3) {
@@ -944,7 +1569,7 @@ static int window_key(const SDL_Event* e) {
         return 1;
     }
     if (key_sym(e) == SDLK_F10) {
-        scaling = (scaling + 1) % 3;
+        scaling = (scaling + 1) % 3, scale_given = 1;
         set_scaling();
         if (keep_settings) {
             config_set("scale", scalings[scaling]);
@@ -992,6 +1617,54 @@ static void save_window(void) {
     if (was == NULL || strcmp(was, size) != 0) {
         config_set("window", size);
     }
+}
+
+/* the arcade's test menu (F2, the arcade only): its 40 by 30 characters, 16 pixels each, on black */
+static int test_open, restart_req;
+
+static int test_key(const SDL_Event* e) {
+    static int axis[2];
+    if (e->type == SDL_EVENT_KEY_DOWN) {
+        SDL_Scancode k = key_scancode(e);
+        int first = !e->key.repeat;
+        return k == SDL_SCANCODE_UP ? TM_UP : k == SDL_SCANCODE_DOWN ? TM_DOWN : k == SDL_SCANCODE_LEFT ? TM_LEFT
+               : k == SDL_SCANCODE_RIGHT ? TM_RIGHT
+               : (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER) && first ? TM_OK
+               : (k == SDL_SCANCODE_ESCAPE || k == SDL_SCANCODE_F2) && first ? TM_BACK : 0;
+    }
+    if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        int b = e->gbutton.button;
+        return b == SDL_GAMEPAD_BUTTON_DPAD_UP ? TM_UP : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? TM_DOWN
+               : b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? TM_LEFT : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? TM_RIGHT
+               : b == SDL_GAMEPAD_BUTTON_SOUTH ? TM_OK : b == SDL_GAMEPAD_BUTTON_EAST ? TM_BACK : 0;
+    }
+    if (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+        (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)) {
+        int y = e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY, way = e->gaxis.value > 24000 ? 1 : e->gaxis.value < -24000 ? -1 : 0;
+        int moved = way != 0 && way != axis[y];
+        axis[y] = way;
+        return !moved ? 0 : y ? (way < 0 ? TM_UP : TM_DOWN) : (way < 0 ? TM_LEFT : TM_RIGHT);
+    }
+    return 0;
+}
+
+static void present_test(void) {
+    static uint32_t shown[RD_WIDTH * RD_HEIGHT];
+    const TEST_SCREEN* s = test_mode_screen();
+    int i, x, y;
+    for (i = 0; i < RD_WIDTH * RD_HEIGHT; i++) {
+        shown[i] = 0xFF000000u;
+    }
+    for (y = 0; y < TM_ROWS; y++) {
+        for (x = 0; x < TM_COLS; x++) {
+            char c[2] = { s->ch[y][x], 0 };
+            if (c[0] != ' ') {
+                menu_text(shown, RD_WIDTH, RD_HEIGHT, x * 16 + 3, y * 16 + 1, c, 0xFF000000u | s->color[y][x], 2);
+            }
+        }
+    }
+    SDL_UpdateTexture(screen, NULL, shown, RD_WIDTH * 4);
+    show(screen);
 }
 
 static void present_menu(void) {
@@ -1076,6 +1749,16 @@ static int draw_wrapped(int x, int y, int cols, const char* text, uint32_t color
     return y;
 }
 
+/* a front end's own screen (netplay's), at the game's size */
+void page_show(const uint32_t* pixels) {
+    SDL_UpdateTexture(screen, NULL, pixels, RD_WIDTH * 4);
+    show(screen);
+}
+
+int page_window_event(const SDL_Event* e) {
+    return window_key(e);
+}
+
 /* what data is missing, until Enter finds it (1) or Escape quits (0) */
 static int missing_screen(int argc, char** argv) {
     if (pick_message()[0] == 0 || getenv("MVC2_FRAMES") != NULL) {
@@ -1098,6 +1781,7 @@ static int missing_screen(int argc, char** argv) {
         SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
         show(screen);
         while (SDL_PollEvent(&e)) {
+            input_event(&e);
             if (window_key(&e)) {
                 continue;
             }
@@ -1125,10 +1809,28 @@ void* host_try_calloc(size_t n, size_t size) {
     return calloc(n, size);
 }
 
+/* why the game stops: on stderr, and in a box where nobody would read that */
+static void stop_box(const char* text) {
+    fprintf(stderr, "%s\n", text);
+    if (!console_read && !test_run) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Marvel vs. Capcom 2", text, window);
+    }
+}
+
+/* a start that failed, unless the player was already told why */
+static void not_started(void) {
+    if (pick_why() == PICK_BAD_DISC) {
+        return;
+    }
+    stop_box(console_read || test_run ? "The game could not start."
+                                      : "The game could not start. With console = yes in mvc2.cfg, the console says why.");
+}
+
 void host_out_of_memory(const char* what, size_t bytes) {
     char text[200];
     snprintf(text, sizeof text, "Out of memory: %s of %lu bytes failed.", what, (unsigned long)bytes);
     host_log("stopped: %s", text);
+    sdl_save_flush();
     if (getenv("MVC2_FRAMES") == NULL) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Marvel vs. Capcom 2", text, NULL);
     }
@@ -1145,6 +1847,22 @@ static int has_arg(int argc, char** argv, const char* flag) {
     return 0;
 }
 
+#ifdef MVC2_NETPLAY
+/* --join names the mod's own link (umvc2:// or umvsc2://), not upstream's PEER */
+static int mod_join_arg(int argc, char** argv) {
+    int i;
+    for (i = 1; i < argc; i++) {
+        const char* v = strncmp(argv[i], "--join=", 7) == 0 ? argv[i] + 7
+                        : strcmp(argv[i], "--join") == 0 && i + 1 < argc ? argv[i + 1]
+                                                                          : NULL;
+        if (v != NULL && (strncmp(v, "umvc2://", 8) == 0 || strncmp(v, "umvsc2://", 9) == 0)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
 /* a command line holds an option starting with the prefix (--name or --name=value) */
 static int has_arg_prefix(int argc, char** argv, const char* prefix) {
     int i;
@@ -1160,16 +1878,13 @@ static void shutdown_front(void) {
     training_dummy_shutdown();
     net_ui_shutdown();
     save_window();
+    sdl_save_flush();
     snd_close();
     sdl_audio_close();
     host_stub_report();
-#ifdef MVC2_SDL3
-    if (gpu) {
-        SDL_DestroyRenderer(renderer);
-        rd_gpu_quit();
-        SDL_DestroyGPUDevice(gpu);
+    if (gpu || glr) {
+        close_renderer();
     }
-#endif
     SDL_Quit();
 }
 
@@ -1196,14 +1911,29 @@ int main(int argc, char** argv) {
                has_arg(argc, argv, "--replay-verify") || has_arg(argc, argv, "--takeover-test") ||
                has_arg(argc, argv, "--ui-smoke-test") ||
                has_arg(argc, argv, "--synctest") || getenv("MVC2_SYNCTEST") != NULL;
-    hunting = test_run && hunt_init();
+#ifdef MVC2_NETPLAY
+    /* upstream's netplay takes --host, --join PEER, --net off and mvc2://join/CODE out of argv; a --join that names
+       the mod's own link (umvc2:// or umvsc2://, GGPO's) stays in argv for uri_ipc.c and net_ui.c */
+    if (!mod_join_arg(argc, argv)) {
+        net_ui = net_args(&argc, argv) && frames_left < 0;
+    }
+    net_fixed = getenv("MVC2_NET_FIXED") != NULL ? atoi(getenv("MVC2_NET_FIXED")) : 0;
+    if (getenv("MVC2_NET_STALL") != NULL) {
+        sscanf(getenv("MVC2_NET_STALL"), "%d,%d", &stall_every, &stall_ms);
+    }
+#endif
+#ifdef _WIN32
+    console_read = console_start();
+#endif
+    hunting = test_run && hunt_init(0);
 
     if (!naomi_map_ram()) {
-        fprintf(stderr, "could not map main RAM at %08X\n", NAOMI_RAM_BASE);
+        char text[100];
+        snprintf(text, sizeof text, "Could not map the game's main RAM at %08X.", NAOMI_RAM_BASE);
+        stop_box(text);
         return 1;
     }
     host_divzero_install();
-    pace_init();
 #ifdef MVC2_SDL3
     if (test_run) {
         SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
@@ -1214,19 +1944,30 @@ int main(int argc, char** argv) {
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | (test_run ? 0 : SDL_INIT_GAMECONTROLLER)) != 0) {
 #endif
-        fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+        char text[300];
+        snprintf(text, sizeof text, "SDL_Init: %s", SDL_GetError());
+        stop_box(text);
         return 1;
     }
+#ifdef _WIN32
+    config_read();
+    if (config_get("console") != NULL && strcmp(config_get("console"), "yes") == 0) {
+        console_open();     /* closed with the game: a stop still shows its box */
+    }
+#endif
     if (!pick_game(argc, argv) && !missing_screen(argc, argv)) {
         return 1;
     }
     rd_quality(config_get("render"));   /* MVC2_RDQUALITY overrides it */
+    pace_init();
 #ifdef MVC2_SDL3
     view_settings();
 #endif
     input_init();
     if (window == NULL && !open_window()) {
-        fprintf(stderr, "SDL: %s\n", SDL_GetError());
+        char text[300];
+        snprintf(text, sizeof text, "No window: %s", SDL_GetError());
+        stop_box(text);
         return 1;
     }
     if (!test_run || getenv("MVC2_FL_AUDIO")) {
@@ -1247,7 +1988,23 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    state_test_on();
+#ifdef MVC2_NETPLAY
+    if (!net_connect(window, net_ui)) {
+        if (!net_ui || net_quit_asked()) {
+            return 1;
+        }
+        net_relaunch(NULL, NULL);   /* given up, or refused: back to the game */
+        if (gpu || glr) {
+            close_renderer();
+        }
+        SDL_Quit();
+        net_relaunch_go(argv);
+        return 0;
+    }
+#endif
     if (!start_game()) {
+        not_started();
         uri_ipc_listen_stop();
         shutdown_front();
         return 1;
@@ -1430,6 +2187,14 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+#ifdef MVC2_NETPLAY
+    if (net_link()[0] != 0 && !test_run) {
+        menu_open_join(net_link());     /* a mvc2://join/CODE link: the player chooses to join */
+    }
+#endif
+#ifdef MVC2_OSC
+    osc_init();
+#endif
     while (!quit) {
         SDL_Event e;
         char uri_buf[1024];
@@ -1443,10 +2208,25 @@ int main(int argc, char** argv) {
                 quit |= e.type == SDL_EVENT_QUIT;
                 continue;
             }
+            sdl_audio_event(&e);
             input_event(&e);
             if (window_key(&e)) {
                 continue;
             }
+            if (test_open && e.type != SDL_EVENT_QUIT) {
+                int r = test_mode_keys(test_key(&e));
+                if (r != TM_OPEN) {
+                    test_open = 0;
+                    restart_req = r == TM_RESTART;
+                }
+                continue;
+            }
+#ifdef MVC2_NETPLAY
+            /* netplay: no menus, test mode or switch, which would stop this side's game */
+            if (net_on() && e.type == SDL_EVENT_KEY_DOWN && (key_sym(&e) == SDLK_F2 || key_sym(&e) == SDLK_F9)) {
+                continue;
+            }
+#endif
             if (training_note_active()) {
                 /* the notes field takes every key and the text typed */
                 if (e.type == SDL_EVENT_TEXT_INPUT) {
@@ -1515,13 +2295,29 @@ int main(int argc, char** argv) {
                     continue;
                 }
             }
+            if (e.type == SDL_EVENT_KEY_DOWN && key_scancode(&e) == SDL_SCANCODE_F2 && !e.key.repeat &&
+                !menu_active() && strstr(game_title(), "Dreamcast") == NULL) {
+                test_mode_open("ENTER", "ESC");
+                test_open = 1;
+                continue;
+            }
             if (menu_active() && menu_event(&e)) {
                 continue;
             }
+#ifdef MVC2_NETPLAY
+            /* upstream's netplay: no menu while it plays, which would stop this side's game */
+            if (net_ui_event(&e) || (!net_on() && menu_event(&e))) {
+#else
             if (net_ui_event(&e) || menu_event(&e)) {
+#endif
                 continue;
             }
             if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_ESCAPE)) {
+#ifdef MVC2_NETPLAY
+                if (e.type != SDL_EVENT_QUIT && net_ui && net_play()) {
+                    net_relaunch(NULL, NULL);   /* leaves the session for the game */
+                }
+#endif
                 quit = 1;
             }
             if (e.type == SDL_EVENT_KEY_DOWN && key_sym(&e) == SDLK_F9 && !e.key.repeat &&
@@ -1546,6 +2342,11 @@ int main(int argc, char** argv) {
         if (test_run && menu_active()) {
             training_inject_keys(presented);
         }
+        if (test_open) {
+            present_test();
+            continue;
+        }
+        sdl_audio_turn(menu_active());
         if (menu_active()) {
             present_menu();
             if (frames_left > 0 && --frames_left == 0) {
@@ -1580,17 +2381,74 @@ int main(int argc, char** argv) {
         if (!trplay_active()) {
             training_filter_input(&input);
         }
-        if (switch_req) {
-            switch_req = 0;
+        if (switch_req || restart_req) {
+            int other = switch_req;
+            switch_req = restart_req = 0;
             trsess_live_end();
             versus_rec_stop();
-            if (!switch_game()) {
+            sdl_save_flush();       /* the GPU stops and starts again in sdl_restart_hook, through host_restart */
+            if (other ? !switch_game() : (host_restart(), !start_game())) {
+                not_started();
                 quit = 1;
                 continue;
             }
             SDL_SetWindowTitle(window, window_title());
             rd_begin_frame();
         }
+#ifdef MVC2_NETPLAY
+        if (net_on()) {
+            int shown;
+            if (net_fixed) {
+                double s = net_step();
+                s = holds_only() && s < 0 ? 0 : s;
+                net_debt = s != 0 ? net_debt + s : 0;
+            }
+            if (net_fixed && net_debt >= 1) {
+                net_debt -= 1;
+                net_held++;
+                pace();     /* a frame left out, as a front at a fixed rate does */
+                continue;
+            }
+            if (net_fixed && net_debt <= -1) {
+                net_debt += 1;
+                net_extra++;
+                pace_skip = 1;  /* and one more run, not shown */
+                if (net_frame(&input, test_run)) {
+                    sdl_audio_frame();
+                }
+                pace_skip = 0;
+            }
+            if (stall_every > 0 && ++net_frames % stall_every == 0) {
+                SDL_Delay((Uint32)stall_ms);
+            }
+            shown = net_frame(&input, test_run);
+            if (shown) {
+                sdl_audio_frame();
+            } else {
+                /* waiting on the other side: the schedule stays, so that the frames the wait cost are made up,
+                   unless the wait is a held frame */
+                if (holds_only() || net_wait_holds()) {
+                    pace();
+                } else {
+                    net_poll();
+                    SDL_Delay(1);
+                }
+            }
+            pace_slow = net_fixed ? 0 : net_pace();
+            if (net_over()) {
+                if (!test_run) {
+                    net_said(net_over_text(), net_ui);
+                    if (net_ui && !net_quit_asked()) {
+                        net_relaunch(NULL, NULL);
+                    }
+                }
+                quit = 1;
+            }
+            if (!shown) {
+                continue;
+            }
+        } else
+#endif
         {
             Uint64 start = SDL_GetPerformanceCounter(), presenting = present_ticks;
             if (ggpo_glue_is_active()) {
@@ -1632,7 +2490,10 @@ int main(int argc, char** argv) {
                     training_dummy_apply_p2_input(&input);
                     versus_rec_before_frame();      /* a local versus match from the menu: one replay per match */
                     trsess_rec_frame();
+                    state_test_before(&input, hunt_poked);
+                    hunt_poked = 0;
                     naomi_run_frame();
+                    state_test_after(&input);
                     trsess_rec_frame_done();
                     versus_rec_after_frame();
                     if (host_is_headless() || training_slow()) {
@@ -1651,16 +2512,20 @@ int main(int argc, char** argv) {
                 double ms = 1000.0 / (double)SDL_GetPerformanceFrequency();
                 if (f == NULL) {
                     f = fopen(getenv("MVC2_FRAMELOG"), "w");
-                    fprintf(f, "frame game_ms draw_ms gd_ms gd_kb sync req open tex_calls conv conv_ms same hash wall_ms\n");
+                    fprintf(f, "frame game_ms draw_ms gd_ms gd_kb sync req open tex_calls conv conv_ms same hash wall_ms gl_up gl_kb\n");
                 }
-                fprintf(f, "%u %.3f %.3f %.3f %u %u %u %u %u %u %.3f %d %08X %.3f\n", presented,
+                fprintf(f, "%u %.3f %.3f %.3f %u %u %u %u %u %u %.3f %d %08X %.3f %d %u\n", presented,
                         (double)(SDL_GetPerformanceCounter() - start - (present_ticks - presenting)) * ms,
                         (double)fl_draw * ms, fl.gd_ns / 1e6, fl.gd_bytes >> 10, fl.gd_sync, fl.gd_req, fl.gd_open,
-                        fl.tex_calls, fl.tex_conv, fl.conv_ns / 1e6, fl_hash == last_hash, fl_hash, (double)SDL_GetPerformanceCounter() * ms);
+                        fl.tex_calls, fl.tex_conv, fl.conv_ns / 1e6, fl_hash == last_hash, fl_hash, (double)SDL_GetPerformanceCounter() * ms,
+                        gl_uploads(), gl_upload_kb());
                 last_hash = fl_hash;
                 memset(&fl, 0, sizeof fl);
             }
         }
+#ifdef MVC2_OSC
+        osc_update();
+#endif
         {
             static uint32_t p2p_wait_start = 0;
             if (frames_left > 0 && net_ui_is_p2p_hosting()) {
@@ -1682,6 +2547,16 @@ int main(int argc, char** argv) {
             }
         }
     }
+#ifdef MVC2_OSC
+    osc_close();
+#endif
+#ifdef MVC2_NETPLAY
+    net_report();
+    if (net_fixed) {
+        host_log("netplay: %d frames left out and %d run extra to keep in step (MVC2_NET_FIXED)", net_held, net_extra);
+    }
+#endif
+    state_test_report();
     if (ggpo_glue_is_active()) {
         ggpo_glue_finish_and_log();
         exit_rc = ggpo_glue_exit_code();
@@ -1692,5 +2567,8 @@ int main(int argc, char** argv) {
     replay_session_close();
     uri_ipc_listen_stop();
     shutdown_front();
+#ifdef MVC2_NETPLAY
+    net_relaunch_go(argv);
+#endif
     return exit_rc;
 }

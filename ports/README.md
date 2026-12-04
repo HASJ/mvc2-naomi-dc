@@ -1,11 +1,11 @@
 # Ports
 
-A port of Marvel vs. Capcom 2, the NAOMI arcade game and the Dreamcast version, to PC, Nintendo 3DS and PSP,
+A port of Marvel vs. Capcom 2, the NAOMI arcade game and the Dreamcast version, to PC, Nintendo 3DS, PSP and MiSTer,
 built on their decompilation, which is the rest of this repository. It is not an emulator: the decompiled
 game is compiled for the host, and the port supplies what the NAOMI board, the Dreamcast and Sega's libraries
 did.
 
-In this fork only the Windows build is switched on. The 3DS, the PSP and Linux ARM ports below are kept, but the build
+In this fork only the Windows build is switched on. The 3DS, the PSP, the MiSTer and the Linux ports below are kept, but the build
 stops with a message for them unless it gets `-DMVC2_OTHER_PORTS=ON`; they are unsupported, and the mod's changes
 have not been run on them.
 
@@ -16,7 +16,8 @@ default.
 
 To play on Windows, unzip a release, put the disc's files in `disc` beside `mvc2dc.exe`, and
 run it; `PLAYING.md` has the keys and settings. For the 3DS, see [3DS.md](3DS.md); for the PSP, which plays the
-Dreamcast version, [PSP.md](PSP.md).
+Dreamcast version, [PSP.md](PSP.md); for the MiSTer, with the Pinedra GPU core,
+[MISTER.md](MISTER.md). [OSC.md](OSC.md) has the fight's state sent over the network, for scoreboards and lights.
 
 For the Dreamcast version, on the PC, the 3DS and the PSP alike, put any one of these in `disc`:
 
@@ -28,7 +29,9 @@ For the Dreamcast version, on the PC, the 3DS and the PSP alike, put any one of 
 | track 3 alone, raw or as an ISO        | `Marvel vs. Capcom 2 (USA) (Track 3).bin`, `mvc2.iso`   |
 | the files already extracted            | `1ST_READ.BIN` and the rest                             |
 
-On the PC an image is read where it is; the 3DS and the PSP unpack it into `disc` at the first start. A CHD made with
+On the PC a GDI, CUE or ISO is read where it is and a CHD is unpacked into `disc` at the first start (read in place, a
+CHD's unpacking holds up each scene's load; it is still read in place when `disc` can't be written); the 3DS and the
+PSP unpack any image. A CHD made with
 zstd (`chdman createcd -c cdzs,cdfl`) unpacks fastest.
 
 Library routines the port lacks are stubs that say so in the log (`port/tools/gen_host.py`).
@@ -116,8 +119,13 @@ keyboard and the IME through SDL's text input, and Backspace removes a whole cha
 self-test of the UTF-8 handling, the glyphs and their placement. The game's own text is pictures in its textures and
 stays as it is.
 
-Both versions run at their boards' own 59.94 frames a second, whatever the monitor's refresh rate (both drive
-VGA from a 27 MHz clock, 858 by 525). `MVC2_FPS=n` sets another rate, and `MVC2_FPS=0` runs as fast as it can.
+Both versions run at 59.94 frames a second by default, the Dreamcast's VGA (858 by 525 at 27 MHz), whatever the
+monitor's refresh rate: a timer paces every renderer, and vsync only times each present to a refresh. The arcade
+board runs a little slower: its Kamui library sets 852 by 530 at 31 kHz (59.79 Hz) and 852 by 537 interlaced at
+15 kHz (59.01 fields a second, a frame each). `rate` in `mvc2.cfg` (`dc`, `arcade`, `arcade15` or 57 to 61) sets the timer and each frame's sound
+together. Where vsync would hold the game back (a display slower than the rate, by its mode or measured: frames
+late with vsync on and in time without), it is turned off and the log says so; `vsync = on` or `off` decides it
+instead. `MVC2_FPS=n` sets any rate for a test, and `MVC2_FPS=0` runs as fast as it can.
 
 The picture is drawn by the GPU through SDL_GPU (Direct3D 12 or Vulkan), by the PowerVR2's rules, at the
 window's resolution: `resolution = 1` to `12` in `mvc2.cfg` sets a multiple of 640 by 480 instead (`4.2`, say), `aa = 2` to `4`
@@ -135,16 +143,20 @@ separate sprites meet without slivers or gaps; `object` keeps each sprite on its
 why, in pictures. `hud = arcade` (the default), `smooth` or `sharp` sets the rest: the game's front (models put
 without the camera's view, and strips: the timer, gauges, words and menus) in the 640 by 480 frame's own pixels,
 each a block, or anything that isn't a sprite read as the game filters it, or all of it as sprites are.
-`renderer = soft`, or a GPU that can't, draws it in software at 640 by 480 instead, on as many threads as the machine
+Where SDL_GPU can't start (a card with neither Vulkan nor Direct3D 12), OpenGL draws the frame's lists with its
+fixed function as the MiSTer's does (`port/render/rd_gl1.c`), in SDL's OpenGL renderer's context
+(`port/sdl/gl_sdl.c`), at the same sizes, without aa or the sprites' and HUD's modes; `renderer = gl` asks for it.
+`renderer = soft`, or neither starting, draws it in software at 640 by 480 instead, on as many threads as the machine
 has (`MVC2_RDTHREADS=n` sets the count; the picture is the same for any count). On a slow machine,
 `MVC2_RDQUALITY=half` draws it at 320 by 240 and shows each pixel as four: about three and a half times faster, but
 small text and sprites lose detail.
 `render =` in `mvc2.cfg` sets the quality for every run, and `MVC2_RDQUALITY` overrides it for one. Its words:
 `exact` (the default, every pixel as the PowerVR2 draws it), `fast` (the nearest texel, one mip level a
-triangle), `half`, `fast+half`, `nofog` (no fog) and `nosort` (translucent triangles not sorted per pixel).
+triangle), `lite` (near the exact pixels, in integers: with `fast`, the quickest at 640 by 480), `half`, `fast+half`,
+`nofog` (no fog) and `nosort` (translucent triangles not sorted per pixel).
 
 The front end is built with SDL3 (`SDL3.dll` beside the executable). When the GPU can't start, it says why and
-draws in software; test runs draw in software unless `mvc2.cfg` names a renderer.
+draws with OpenGL, or in software; test runs draw in software unless `mvc2.cfg` names a renderer.
 `-DMVC2_SDL3=OFF` builds it with SDL2 (`mingw-w64-i686-SDL2`), software only.
 `-DMVC2_FMAC=OFF` rounds the sums the SH-4 fuses into one instruction twice, a multiply and then an add, as
 Flycast Dojo does: for checking against Fightcade's replays. The default rounds them once, as the board does.
@@ -155,7 +167,8 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
 `build/mvc2dc` is the Dreamcast alone, and what this fork builds by default. Test runs show no message boxes and run as fast as they can unless
 `MVC2_FPS` is set:
 
-- `MVC2_FRAMES=n` stops after n frames; `MVC2_SHOT=n,m,...` saves those frames as `shot_n.bmp`; a test run keeps
+- `MVC2_FRAMES=n` stops after n frames; `MVC2_SHOT=n,m,...` saves those frames as `shot_n.bmp` (on the GPU, the
+  window's picture at 640 by 480); a test run keeps
   its window hidden (`MVC2_SHOW_TEST_WINDOW=1` shows it minimized, without taking focus);
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
@@ -281,7 +294,7 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   training sessions are checked with the game's own state (RAM, `.data`, `.bss`), so they check the same on any build
   of the exe;
 - `mvc2.exe` (built with `-DMVC2_ARCADE=ON`) runs the arcade's unless `--dc`, `mvc2dc.exe` the Dreamcast's always; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
-  `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, not `unlock =`;
+  `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, `MVC2_FREEPLAY` and `MVC2_REGION`, not `unlock =`, `freeplay =` or `region =`;
 - after a console versus fight each player answers a prompt above their gauge: REMATCH, CHARACTER SELECT or QUIT.
   Both on REMATCH: the same teams, assists, colours, handicaps and stage, with no select. One on REMATCH and the other
   on CHARACTER SELECT: the select, where the REMATCH side keeps its characters and colours and picks only the assists.
@@ -367,12 +380,12 @@ controllers SDL doesn't know.
 | Key                          |                                                                   |
 |------------------------------|-------------------------------------------------------------------|
 | F1, or Back + right shoulder | the controls screen, over the paused game                         |
-| F2                           | the arcade's test button (its test menu)                          |
+| F2                           | the arcade's test menu (the arcade only)                          |
 | 9                            | the arcade's service button                                       |
 | F3                           | the game's and the drawing's time a frame, and the frame rate     |
 | F9                           | switch to the other version                                       |
 | F10                          | scaling: `aspect` (4:3), `integer` (whole multiples) or `stretch` |
-| F11, Alt+Enter               | full screen                                                       |
+| F11, Alt+Enter               | full screen, `desktop` or `exclusive` (`fullscreen` in mvc2.cfg)  |
 | Escape                       | quit                                                              |
 | Insert                       | training: save state to the selected slot                         |
 | Home                         | training: load the selected slot                                  |
@@ -449,20 +462,39 @@ A measured value wins over the computed one. A move the harness cannot measure k
 An air chain row (j.LP / j.LK, then j.MP / j.MK) whose chained press never touches a standing P2 (the light normal reaches him only on the last frame of the fall) falls back to an airborne P2 (`p2:8`, `tm_air_dummy_chain`): it measures the chained normal's startup only (note `air_dummy`; `chain_whiffed` when the chained box found nothing and its first box is taken without a contact), and its hit and block advantage stay `-` and its active frames and recovery the generator's.
 All 56 playable characters have curated `[FULL]` pages (`full_page: true` in their override file) with in-game `[M]` measurement; the 3 unselectable Abyss forms (18..1a) keep the automatic `[C]` pages. `mvc2dc.exe --movelist-check` is the headless self-test.
 
+F2 opens the arcade's test menu: its game data, and its settings (difficulty, damage, timer, continue, game
+speed and the rest) with free play added. The arrows choose, Enter sets and Escape goes back; SAVE & EXIT
+writes `eeprom.bin` (and `freeplay = on` or `off` in `mvc2.cfg`), and the game starts again with them on
+leaving. On the 3DS, the bottom screen's DIP button opens it.
+
 `unlock = all` in `mvc2.cfg` (or `MVC2_UNLOCK=1`) offers every character, colour and stage. Only the select
 scene sees it (a `HOST_PORT` arm in the decomp's `select.c`), so the saved unlocks stay the game's own.
 
 Saves are kept beside the executable: the Dreamcast's memory card as `vmu_save_A1.bin` (a VMU's 128 KB flash
 image, as Flycast keeps it), the arcade's settings and book-keeping as `eeprom.bin` and `backup.bin`.
 
-## Linux (32-bit ARM)
+## Linux (32-bit x86 and ARM)
 
 Switched off in this fork: the build stops unless it gets `-DMVC2_OTHER_PORTS=ON`, and it is unsupported. Without
 `-DMVC2_ARCADE=ON` it makes the Dreamcast version alone.
 
-It builds for 32-bit ARM Linux (`armhf`: a Raspberry Pi's 32-bit system, MiSTer's Cortex-A9), natively or
-with a cross compiler, against SDL3 or SDL2, but it has not been run yet. 32-bit x86 Linux needs coroutines
-and a division-by-zero handler in `port/sys` first. Cross-building from Debian, with SDL built for `armhf`:
+On x86 it is the PC build for Linux (a Steam Machine, or any x86-64 system with 32-bit libraries): `i686`, as on
+Windows. The release's is built in `tools/linux/Dockerfile`'s image (Debian bullseye's i386 gcc, so glibc 2.31, and
+SDL 3.4.2 built there) by `sh tools/linux/build.sh VERSION OUTDIR`, which writes `mvc2-linux-VERSION.tar.gz`: the
+Windows zip's files, with `MvC2-VERSION-i686.AppImage` for the executables (`mvc2`, its RPATH `$ORIGIN`, beside
+`libSDL3.so.0` and the `libxkbcommon.so.0` that SDL's Wayland needs, with `tools/linux/mvc2.desktop` and the icon,
+behind AppImage's type-2 runtime). Run from an
+AppImage (`$APPIMAGE`), the game keeps its data, `mvc2.cfg` and saves in the AppImage's folder. Elsewhere, with
+gcc's 32-bit libraries and an i686 SDL3:
+
+    cmake -G Ninja -B build-linux -DCMAKE_C_FLAGS=-m32 -DCMAKE_PREFIX_PATH=SDL_PREFIX
+    ninja -C build-linux
+
+Drawn in software, its frames are Windows', bit for bit. It links at 0x400000, as Windows does, so its heap starts far below the
+game's RAM; `port/sys/divzero_i386.c` makes a division by zero give 0 from SIGFPE.
+
+32-bit ARM (`armhf`: a Raspberry Pi's 32-bit system, MiSTer's Cortex-A9) builds natively or with a cross
+compiler, against SDL3 or SDL2. Cross-building from Debian, with SDL built for `armhf`:
 
     cmake -G Ninja -B build-arm -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=armv7l \
           -DCMAKE_C_COMPILER=arm-linux-gnueabihf-gcc -DCMAKE_C_FLAGS="-mcpu=cortex-a9 -mfpu=neon" \
@@ -520,7 +552,7 @@ looks for each version's data, checking that the files are there with the right 
   read in place through a directory of track 3's ISO 9660 file system kept in memory (`port/dc/dc_image.c`): a
   `.chd` (libchdr), a `.gdi` with its tracks, a `.cue` with its `.bin`s, an `.iso` of track 3 or track 3's
   `.bin` alone. The handhelds unpack it into the folder once instead (`MVC2_DISC_IN_PLACE=1` reads it in place,
-  `MVC2_DISC_CHD=1` a CHD too), each file written as `NAME.part` and renamed, `1ST_READ.BIN` last, so a stopped
+  `MVC2_DISC_CHD=1` a CHD too), and the PC a CHD (`MVC2_DISC_CHD=1` reads it in place), each file written as `NAME.part` and renamed, `1ST_READ.BIN` last, so a stopped
   unpack starts again.
 
 With one found, that one runs. With both, it asks which to play, once, and keeps the answer in `mvc2.cfg`

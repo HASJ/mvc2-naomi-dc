@@ -13,6 +13,7 @@
 
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "shinobi.h"
 
 /* ---- start-up, the heap, the boot ROM ---- */
@@ -302,4 +303,10 @@ uint64_t dc_shinobi_state_hash(void) {
         h *= 1099511628211ULL;
     }
     return h;
+}
+
+/* Shinobi's part of the game's state: the pads, whose presses are told from the frame before */
+void dc_pads_state(STATE_ADD add) {
+    struct pd_objects* o = pd_get();     /* the pads sit in a fixed slot (host_handles.c) */
+    add(o->pads, sizeof o->pads, "pads");
 }

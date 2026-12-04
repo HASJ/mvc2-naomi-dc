@@ -9,6 +9,7 @@
 #include <time.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "types.h"
 
 enum {
@@ -157,6 +158,7 @@ static void format(void) {
 static void save_card(void) {
     char tmp[1110];
     FILE* f;
+    int whole;
     if (!keep || netplay_locked) {
         return;
     }
@@ -166,16 +168,26 @@ static void save_card(void) {
     }
     snprintf(tmp, sizeof tmp, "%s.new", path);
     f = fopen(tmp, "wb");
-    if (f == NULL || fwrite(card, sizeof card, 1, f) != 1) {
+    if (f == NULL) {
         host_log("could not save the memory card to %s", tmp);
-        if (f != NULL) {
-            fclose(f);
-        }
         return;
     }
-    fclose(f);
+    whole = fwrite(card, sizeof card, 1, f) == 1;
+    if (fclose(f) != 0 || !whole) {
+        host_log("could not save the memory card to %s", tmp);
+        remove(tmp);    /* a full disk: the old card kept */
+        return;
+    }
     remove(path);
     rename(tmp, path);
+}
+
+void dc_vmu_state(STATE_ADD add) {
+    add(card, sizeof card, "vmu card");
+    add(&present, sizeof present, "vmu present");
+    add(&complete, sizeof complete, "vmu callback");
+    add(done, sizeof done, "vmu done");
+    add(&ndone, sizeof ndone, "vmu done count");
 }
 
 void dc_vmu_flush(void) {
@@ -295,7 +307,7 @@ int buInit(int capacity, int drives, void* work, void (*func)(void)) {
     (void)work;
     ndone = 0;
     complete = NULL;
-    present = !netplay_locked && (drives & 1) && (getenv("MVC2_FRAMES") == NULL || getenv("MVC2_VMU") != NULL);
+    present = !netplay_locked && (drives & 1) && !host_saves_off && (getenv("MVC2_FRAMES") == NULL || getenv("MVC2_VMU") != NULL);
     keep = present;
     later = getenv("MVC2_VMU_LATER") != NULL && atoi(getenv("MVC2_VMU_LATER")) != 0;
     format();

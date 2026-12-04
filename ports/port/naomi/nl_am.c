@@ -11,6 +11,7 @@
 #include "naomi.h"
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 
 static NLA_SYSTEM_FLAG system_flag = {
     NLA_COUNTRY_USA, NLA_ADVSND_ON, NLA_MONITOR_HORIZONTAL, NLA_DISPLAY_31K, { 'B', 'B', 'G', '0' },
@@ -34,11 +35,17 @@ void nlaGetBootFlag(void) {
 void nlaInitSystem(void) {
 }
 
+int host_country = NLA_COUNTRY_USA;
+
 NLA_SYSTEM_FLAG* nlaGetSystemFlag(void) {
+    system_flag.Country = host_country;
     return &system_flag;
 }
 
+int host_freeplay;
+
 NLA_CREDIT_CONF* nlaGetCreditConf(void) {
+    credit_conf_data.CoinFlag = host_freeplay ? NLA_FREEPLAY : NLA_COINOPE;
     return &credit_conf_data;
 }
 
@@ -63,6 +70,7 @@ int nlaJAMMANodes;
 NLA_JAMMA_INFO nlaJAMMAInfo[31];
 char nlaJAMMAInput[31][512];
 int nlaJAMMAAcknowledgeIndex[31][256];
+int nlaJAMMAAcknowError[31][8];
 unsigned char nlaInput6149[16];         /* [5]: test and service, active low */
 
 void nlaJAMMAInit(void) {
@@ -120,23 +128,23 @@ void nlaGetCreditData(NLA_CREDIT_INFO* info) {
     *info = credits;
 }
 
+/* as the board's library: the credits a start or continue costs are taken when there are enough */
 int nlaCheckCreditEnough(int pl, int sequence) {
+    uint32_t need = credit_conf_data.Sequence[sequence & 7];
     if (credit_conf_data.CoinFlag == NLA_FREEPLAY) {
         return 1;
     }
-    return credits.Player[pl & 1].Credit >= credit_conf_data.Sequence[sequence & 7];
+    if (credits.Player[pl & 1].Credit < need) {
+        return 0;
+    }
+    credits.Player[0].Credit -= need;       /* a common chute */
+    credits.Player[1].Credit = credits.Player[0].Credit;
+    return 1;
 }
 
+/* the sequence the next start pays for: it takes nothing */
 void nlaChangeCreditSequence(int pl, int sequence) {
-    uint32_t need = credit_conf_data.Sequence[sequence & 7];
-    if (credit_conf_data.CoinFlag == NLA_FREEPLAY) {
-        return;
-    }
-    if (credits.Player[0].Credit >= need) {
-        credits.Player[0].Credit -= need;
-        credits.Player[1].Credit = credits.Player[0].Credit;
-    }
-    (void)pl;
+    (void)pl, (void)sequence;
 }
 
 static char* user_backup;
@@ -144,9 +152,16 @@ static int user_backup_size;
 static char* user_eeprom;
 static int user_eeprom_size;
 
+long long host_shared_clock;
+int host_saves_off;
+
 static int load_file(const char* name, char* p, int size) {
-    FILE* f = fopen(name, "rb");
+    FILE* f;
     int ok;
+    if (host_saves_off) {
+        return 0;
+    }
+    f = fopen(name, "rb");
     if (f == NULL) {
         return 0;
     }
@@ -159,22 +174,35 @@ static int load_file(const char* name, char* p, int size) {
 void host_save_file(const char* name, const void* p, int size) {
     char tmp[256];
     FILE* f;
+    int whole;
     snprintf(tmp, sizeof tmp, "%s.tmp", name);
     f = fopen(tmp, "wb");
     if (f == NULL) {
         return;
     }
-    if (fwrite(p, 1, (size_t)size, f) == (size_t)size && fclose(f) == 0) {
+    whole = fwrite(p, 1, (size_t)size, f) == (size_t)size;
+    if (fclose(f) == 0 && whole) {
         remove(name);
         rename(tmp, name);
     } else {
-        fclose(f);
+        remove(tmp);    /* a full disk: the old file kept */
     }
 }
 
 static void save_file(const char* name, const char* p, int size) {
+    if (host_saves_off) {
+        return;
+    }
 #ifdef __3DS__
     if (ctr_save_later(name, p, size)) {
+        return;
+    }
+#elif defined(MVC2_MISTER)
+    if (mister_save_later(name, p, size)) {
+        return;
+    }
+#elif !defined(__PSP__)
+    if (sdl_save_later(name, p, size)) {
         return;
     }
 #endif
@@ -212,6 +240,14 @@ void nlaUpdateUserEEPROM(void) {
 }
 
 void nlaUpdateSystemBackup(void) {
+}
+
+void* host_user_eeprom(void) {
+    return user_eeprom;
+}
+
+void* host_user_backup(void) {
+    return user_backup;
 }
 
 void nlaGetBackupData(NLA_BACKUP_BANK* bank) {
@@ -257,8 +293,8 @@ void host_clock(struct tm* out) {
     }
     if (!looked) {
         const char* e = getenv("MVC2_FRAMES") != NULL ? getenv("MVC2_CLOCK") : NULL;
-        fixed = e != NULL;
-        fixed_t = fixed ? (time_t)strtoll(e, NULL, 10) : 0;
+        fixed = e != NULL || host_shared_clock != 0;
+        fixed_t = e != NULL ? (time_t)strtoll(e, NULL, 10) : (time_t)host_shared_clock;
         looked = 1;
     }
     t = fixed ? fixed_t : time(NULL);
@@ -349,4 +385,12 @@ void nl_am_state_load(const void* in) {
     memcpy(nlaInput6149, s.input_6149, sizeof nlaInput6149);
     credits = s.credits;
     backup_credit = s.backup_credit;
+}
+
+/* the I/O board's part of the game's state: the credits and the report the game reads */
+void nla_state(STATE_ADD add) {
+    add(&credits, sizeof credits, "credits");
+    add(&backup_credit, sizeof backup_credit, "backup_credit");
+    add(nlaJAMMAInput[1], sizeof nlaJAMMAInput[1], "nlaJAMMAInput");
+    add(nlaInput6149, sizeof nlaInput6149, "nlaInput6149");
 }

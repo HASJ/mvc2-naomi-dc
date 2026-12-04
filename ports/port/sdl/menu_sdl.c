@@ -1,5 +1,5 @@
 /*
- * menu_sdl.c  The controls screen (F1): each player's keys and buttons, and the renderer, over the paused game
+ * menu_sdl.c  The controls screen (F1): each player's keys and buttons, the renderer, full screen, the sound's output and mode, netplay (netmenu_sdl.c), and exit, over the paused game
  */
 
 #include <math.h>
@@ -19,6 +19,10 @@
 #include "training_dummy_rec.h"
 #include "utf8.h"
 #include "unifont.h"
+#include "menu_font.h"
+#ifdef MVC2_NETPLAY
+#include "netmenu_sdl.h"
+#endif
 
 /* 5 by 7: rows from the top, bit 4 the left column */
 static const struct {
@@ -404,7 +408,17 @@ enum {
     ROW_ANISO,
     ROW_DEFAULTS,
     ROW_DONE,
-    ROWS
+    ROWS,
+    /* upstream's rows (full screen, the sound's output and mode, netplay, exit): page 0 holds 29 rows in 480 pixels
+       and has no room left, so they are past ROWS, neither drawn nor reached, until a page of their own takes them;
+       menu_open_join still opens netplay's menu */
+    ROW_FULL = ROWS,
+    ROW_OUTPUT,
+    ROW_MODE,
+#ifdef MVC2_NETPLAY
+    ROW_NETPLAY,
+#endif
+    ROW_EXIT
 };
 
 enum {
@@ -476,7 +490,7 @@ static int row_line(int a) {
     return 2 + a;
 }
 
-static const char* const pictures[] = { "exact", "fast", "fast+half" };
+static const char* const pictures[] = { "exact", "fast", "lite+fast", "fast+half" };
 enum { PICTURES = sizeof pictures / sizeof pictures[0] };
 
 static const char* picture(void) {
@@ -553,7 +567,7 @@ static void change_hud(int way) {
 static void change_picture(int way) {
     int i, now = -1;
 #ifdef MVC2_SDL3
-    if (renderer_gpu()) {
+    if (renderer_kind() != RENDERER_SOFT) {
         now = gpu_picture();
         now = now < 0 ? 0 : (now + way + GPU_PICTURES) % GPU_PICTURES;
         config_set("resolution", gpu_pictures[now].resolution);
@@ -574,13 +588,18 @@ static void change_picture(int way) {
 
 static const char* renderer_note;
 
-static void change_renderer(void) {
+/* GPU, GL and SOFT in turn (dir 1 or -1); the GPU falls to OpenGL and OpenGL to SOFT where they can't start */
+static void change_renderer(int dir) {
 #ifdef MVC2_SDL3
-    int want = !renderer_gpu();
-    int now = renderer_set_gpu(want);
-    config_set("renderer", now ? "gpu" : "soft");
-    renderer_note = now == want ? NULL : "THE GPU COULD NOT START";
+    int want = (renderer_kind() + (dir < 0 ? 1 : 2)) % 3;
+    int now = renderer_set(want);
+    config_set("renderer", now == RENDERER_SOFT ? "soft" : want == RENDERER_GL ? "gl" : "gpu");
+    renderer_note = now == want           ? NULL
+                    : now == RENDERER_GL  ? "NO VULKAN OR D3D12"
+                    : want == RENDERER_GL ? "NO OPENGL"
+                                          : "NO GPU OR OPENGL";
 #else
+    (void)dir;
     renderer_note = "THE SDL3 BUILD'S";
 #endif
 }
@@ -622,10 +641,39 @@ static void cycle_mode(const char* key, const char* def, const char* const* list
 #endif
 }
 
+/* the sound's output (sdl_audio.c), at once, kept in mvc2.cfg as audio_device: the default, then each output SDL
+   lists, by its name */
+static const char* output(void) {
+    const char* name = config_get("audio_device");
+    return name != NULL && name[0] != 0 ? name : "default";
+}
+
+static void change_output(int way) {
+    int n = sdl_audio_outputs(), i, now = -1;
+    for (i = 0; i < n; i++) {
+        if (strcmp(output(), sdl_audio_output(i)) == 0) {
+            now = i;
+        }
+    }
+    now = (now + 1 + way + n + 1) % (n + 1) - 1;    /* -1, the default */
+    config_set("audio_device", sdl_audio_output(now));
+    sdl_audio_use(output());
+}
+
+/* the sound's mode (sdl_audio.c), at once, kept in mvc2.cfg as audio_exclusive: exclusive (on, the default) or
+   shared; Windows only */
+static void change_mode(void) {
+    if (sdl_audio_mode() >= 0) {
+        config_set("audio_exclusive", sdl_audio_mode() == AUDIO_SHARED ? "on" : "off");
+        sdl_audio_mode_changed();
+    }
+}
+
 static const char* setting(int a, char* buf, size_t size) {
     size_t i;
     if (a == ROW_RENDERER) {
-        snprintf(buf, size, "%s%s%s", renderer_gpu() ? "GPU" : "SOFT", renderer_note != NULL ? "  " : "",
+        static const char* const kinds[] = { "SOFT", "GL", "GPU" };
+        snprintf(buf, size, "%s%s%s", kinds[renderer_kind()], renderer_note != NULL ? "  " : "",
                  renderer_note != NULL ? renderer_note : "");
     } else if (a == ROW_SPRITES) {
         snprintf(buf, size, "%s%s", sprite_modes[sprites()], renderer_gpu() ? "" : "  (GPU ONLY)");
@@ -646,9 +694,29 @@ static const char* setting(int a, char* buf, size_t size) {
     } else if (a == ROW_ANISO) {
         snprintf(buf, size, "%s%s", aniso_modes[find_mode("aniso", "on", aniso_modes, ANISO_MODES)],
                  renderer_gpu() ? "" : "  (GPU ONLY)");
-    } else if (renderer_gpu()) {
-        int i = gpu_picture();
-        snprintf(buf, size, "%s", i >= 0 ? gpu_pictures[i].name : "as mvc2.cfg sets it");
+    } else if (a == ROW_FULL) {
+        static const char* const kinds[] = { "OFF", "DESKTOP", "EXCLUSIVE" };
+        snprintf(buf, size, "%s", kinds[fullscreen_kind()]);
+    } else if (a == ROW_OUTPUT) {
+        /* N/A: not there or didn't open, the default playing; cut to the screen's width */
+        size_t fit = (size_t)((dst_w - LEFT - LEFT / 2) / CW - 13 - 4);
+        snprintf(buf, size, "%s%s", sdl_audio_on_default() ? "N/A: " : "", output());
+        if (fit >= 3 && fit < size && strlen(buf) > fit) {
+            strcpy(buf + fit - 2, "..");
+        }
+        return buf;
+    } else if (a == ROW_MODE) {
+        static const char* const modes[] = { "SHARED", "EXCLUSIVE", "SHARED (EXCLUSIVE REFUSED)" };
+        snprintf(buf, size, "%s", sdl_audio_mode() >= 0 ? modes[sdl_audio_mode()] : "SHARED  (WINDOWS ONLY)");
+    } else if (renderer_kind() != RENDERER_SOFT) {
+        /* OpenGL: the resolution, not the aa */
+        int i = gpu_picture(), w = 0, h = 0;
+        int aa_off = renderer_kind() == RENDERER_GL && i >= 0 && strcmp(gpu_pictures[i].aa, "1") != 0;
+#ifdef MVC2_SDL3
+        view_drawn(&w, &h);
+#endif
+        snprintf(buf, size, "%s: %d by %d%s", i >= 0 ? gpu_pictures[i].name : "mvc2.cfg's", w, h,
+                 aa_off ? "  (AA GPU ONLY)" : "");
     } else {
         snprintf(buf, size, "%s", picture());
     }
@@ -956,6 +1024,13 @@ int menu_active(void) {
     return open_;
 }
 
+#ifdef MVC2_NETPLAY
+void menu_open_join(const char* code) {
+    open_ = 1, player = 0, row = ROW_NETPLAY, waiting = 0;
+    netmenu_open_code(code);
+}
+#endif
+
 /* a controller's buttons by their usual letters */
 static const char* shown(const BINDING* b, char* buf, size_t size) {
     static const char* const buttons[SDL_GAMEPAD_BUTTON_COUNT] = {
@@ -994,6 +1069,12 @@ void menu_draw(uint32_t* frame, int w, int h) {
     SDL_Gamepad* pad = input_pad(player);
     int i, a;
     dst = frame, dst_w = w, dst_h = h;
+#ifdef MVC2_NETPLAY
+    if (netmenu_active()) {
+        netmenu_draw(frame, w, h);
+        return;
+    }
+#endif
     for (i = 0; i < w * h; i++) {
         frame[i] = 0xFF000000u | ((frame[i] >> 2) & 0x3F3F3Fu);
     }
@@ -1059,6 +1140,12 @@ void menu_draw(uint32_t* frame, int w, int h) {
             draw_text(0, row_line(a), "SET TO DEFAULT", color);
             continue;
         }
+#ifdef MVC2_NETPLAY
+        if (a == ROW_NETPLAY) {
+            draw_text(0, row_line(a), "NETPLAY", color);
+            continue;
+        }
+#endif
         if (a == ROW_DONE) {
             draw_text(0, row_line(a), "DONE", color);
             continue;
@@ -1415,7 +1502,13 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     } else if ((left || right || enter) && row == ROW_ANISO) {
         cycle_mode("aniso", "on", aniso_modes, ANISO_MODES, left ? -1 : 1);
     } else if ((left || right || enter) && row == ROW_RENDERER) {
-        change_renderer();
+        change_renderer(left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_FULL) {
+        fullscreen_set((fullscreen_kind() + (left ? 2 : 1)) % 3);     /* off, desktop, exclusive */
+    } else if ((left || right || enter) && row == ROW_OUTPUT) {
+        change_output(left ? -1 : 1);
+    } else if ((left || right || enter) && row == ROW_MODE) {
+        change_mode();
     } else if (enter && row == ROW_PICTURE) {
         change_picture(1);
     } else if (left || right) {
@@ -1441,6 +1534,14 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         dummy_msg[0] = 0;
     } else if (enter && row == ROW_DONE) {
         close_menu();
+    } else if (enter && row == ROW_EXIT) {
+        SDL_Event quit = { SDL_EVENT_QUIT };
+        close_menu();
+        SDL_PushEvent(&quit);
+#ifdef MVC2_NETPLAY
+    } else if (enter && row == ROW_NETPLAY) {
+        netmenu_open();
+#endif
     } else if (enter && row == ROW_DEFAULTS) {
         for (a = 0; a < ACTIONS; a++) {
             input_defaults(player, a);
@@ -2328,6 +2429,11 @@ int menu_event(const SDL_Event* e) {
         }
         return 0;
     }
+#ifdef MVC2_NETPLAY
+    if (netmenu_active()) {
+        return netmenu_event(e);
+    }
+#endif
     if (waiting) {
         BINDING b = { BIND_NONE, 0, 0 };
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat) {

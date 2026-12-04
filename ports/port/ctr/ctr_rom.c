@@ -12,6 +12,7 @@
 #include <3ds.h>
 
 #include "naomi_host.h"
+#include "naomi_state.h"
 #include "ctr_front.h"
 #include "ctr_render.h"
 #include "prof.h"
@@ -132,6 +133,7 @@ static float ms_since(u64 t0) {
 
 static int raw_read(Handle h, uint32_t b, uint32_t n, void* dst) {
     u32 got = 0;
+    state_undo_touch(dst, n * BLOCK_SIZE);     /* the system's writes into main RAM are no fault the undo log sees */
     return R_SUCCEEDED(FSFILE_Read(h, &got, (u64)b * BLOCK_SIZE, dst, n * BLOCK_SIZE)) && got == n * BLOCK_SIZE;
 }
 
@@ -778,6 +780,7 @@ static int give_preload(uint32_t offset, void* dst, uint32_t size) {
     if (done < size) {
         u32 got = 0;
         PROF_START(t);
+        state_undo_touch((uint8_t*)dst + done, size - done);
         if (R_FAILED(FSFILE_Read(fh_main, &got, offset + done, (uint8_t*)dst + done, size - done)) || got != size - done) {
             naomi_rom_read(offset + done, (uint8_t*)dst + done, size - done);
         }

@@ -21,7 +21,13 @@
 
 NL_TEX nl_tex[NL_MAX_TEX];
 int nl_tex_offset;
+int nl_tex_later;
 static uint32_t serials;    /* each change of a texture's texels takes the next */
+static uint32_t drawn;      /* frames given to the renderer */
+
+/* Texels the game has freed, given back once RETIRE_FRAMES more frames have gone to the renderer: a frame in flight
+   may still read them. */
+#define RETIRE_FRAMES 3
 
 /* Kamui's texture types: the kind in bits 8-15, the texel format in 0-7 */
 
@@ -224,6 +230,7 @@ static size_t source_size(int kind, int w, int h);
 
 int nl_tex_sources;
 int nl_tex_sync;
+int nl_tex_fresh;
 
 /* The 3DS tiles a PAL4 texture straight from its source, kept after the texels. A VQ square keeps only its source,
    unpacked when its GPU texture is made. Elsewhere, with nl_tex_sources, a PAL4 or VQ texture keeps only its source,
@@ -273,9 +280,14 @@ static void unpack_kept(const RD_TEXTURE* t, RD_TEXTURE* out) {
     out->unpack = NULL;
 }
 
+static int tex_format(int type) {
+    int kind = type >> 8 & 0xff;
+    return kind >= KM_PAL4 && kind <= KM_PAL8_MM ? (kind <= KM_PAL4_MM ? RD_PAL4 : RD_PAL8) : type & 0xff;
+}
+
 static int unpack_texels(RD_TEXTURE* t, int type, const void* data) {
     int kind = type >> 8 & 0xff, k;
-    t->format = kind >= KM_PAL4 && kind <= KM_PAL8_MM ? (kind <= KM_PAL4_MM ? RD_PAL4 : RD_PAL8) : type & 0xff;
+    t->format = tex_format(type);
     t->unpack = NULL;
     if (!texels_made(type, t->width, t->height)) {
         if (kind == KM_VQ || kind == KM_VQ_MM || nl_tex_sources) {
@@ -348,7 +360,7 @@ static int blob_cow(int idx, size_t min_room, size_t texel_bytes, int copy_old) 
     NL_TEX_BLOB* cur = slot_blobs[idx];
     NL_TEX_BLOB* nb;
     NL_TEX* t = &nl_tex[idx];
-    if (cur != NULL && cur->refcnt == 1 && cur->room >= min_room) {
+    if (cur != NULL && cur->refcnt == 1 && cur->room >= min_room && !nl_tex_fresh) {
         cur->texel_bytes = texel_bytes;
         cur->hash = 0;
         return 1;
@@ -604,11 +616,54 @@ static void kept_let_go_all(void) {
 }
 #endif
 
+/* with nl_tex_later: a texture no frame in flight draws, whose texels can wait for its next draw */
+static int may_wait(const NL_TEX* t, int type, int w, int h, size_t n) {
+#ifdef __3DS__
+    (void)t, (void)type, (void)w, (void)h, (void)n;
+    return 0;       /* ctr_render reads loaded textures ahead of their draws */
+#else
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("MVC2_TEX_LATER");
+        on = e != NULL ? atoi(e) != 0 : nl_tex_later;
+    }
+    return on && n != 0 && texels_made(type, w, h) && drawn - t->used >= RETIRE_FRAMES;
+#endif
+}
+
+/* the source kept after the texels, for the first draw */
+static void wait_source(NL_TEX* t, const void* src, size_t at, size_t n) {
+    memcpy((uint8_t*)t->tex.texels + at, src, n);
+    t->later = at;
+}
+
+static void unpack_waiting(NL_TEX* t) {
+    int idx = (int)(t - nl_tex);
+    uint64_t c0 = fl_now();
+    const uint8_t* src;
+    if (slot_blobs[idx] != NULL) {
+        blob_cow(idx, slot_blobs[idx]->room, slot_blobs[idx]->texel_bytes, 1);     /* a savestate may share them */
+    }
+    src = (const uint8_t*)t->tex.texels + t->later;
+    t->later = 0;
+    unpack_texels(&t->tex, t->type, src);
+    fl.conv_ns += fl_now() - c0;
+    fl.tex_conv++;
+}
+
+void nl_tex_use(NL_TEX* t) {
+    t->used = drawn;
+    if (t->later != 0) {
+        unpack_waiting(t);
+    }
+}
+
 /* the texels are copied, so the game may reuse the memory */
 static int tex_load(NL_TEX* t, const NLthd* thd) {
     int w = thd->width, h = thd->height, kind = thd->type >> 8 & 0xff, levels = 0;
     size_t texel, bytes, room, n;
     uint64_t hash;
+    int wait;
     if (w <= 0 || h <= 0 || w > 1024 || h > 1024) {
         return 0;
     }
@@ -651,14 +706,29 @@ static int tex_load(NL_TEX* t, const NLthd* thd) {
         if (n != 0 && hash_ok[t - nl_tex] && loaded_hash[t - nl_tex] == hash) {
             return 1;                                   /* the same source: the same texels and serial */
         }
+        room = source_at(thd->type, w, h, bytes) + source_kept(thd->type, w, h);
+        if (may_wait(t, thd->type, w, h, n) && t->bytes >= room + n &&
+            blob_cow((int)(t - nl_tex), t->bytes, texel, 1)) {     /* a savestate may share the texels */
+            wait_source(t, thd->address, room, n);
+            keep_source(t, thd->address, bytes);
+            t->tex.serial = ++serials;
+            loaded_hash[t - nl_tex] = hash;
+            hash_ok[t - nl_tex] = 1;
+            return 1;
+        }
+        if (t->later != 0) {
+            unpack_waiting(t);      /* unpack_again compares with the texels there */
+        }
         { uint64_t c0 = fl_now(); t->loaded = unpack_again(t, thd->address, bytes, texel); fl.conv_ns += fl_now() - c0; fl.tex_conv++; }
         loaded_hash[t - nl_tex] = hash;
         hash_ok[t - nl_tex] = n != 0 && t->loaded;
         return t->loaded;
     }
     hash_ok[t - nl_tex] = 0;
+    t->later = 0;
     room = source_at(thd->type, w, h, bytes) + source_kept(thd->type, w, h);
-    if (!blob_cow((int)(t - nl_tex), room, texel, 0)) {
+    wait = may_wait(t, thd->type, w, h, n);
+    if (!blob_cow((int)(t - nl_tex), room + (wait ? n : 0), texel, 0)) {
 #ifdef __3DS__
         if (kept_bytes != 0) {
             kept_let_go_all();
@@ -684,7 +754,17 @@ got_room:
     t->tex.levels = levels;
     set_mips(&t->tex, texel);
     t->type = thd->type;
-    { uint64_t c0 = fl_now(); t->loaded = unpack_texels(&t->tex, thd->type, thd->address); fl.conv_ns += fl_now() - c0; fl.tex_conv++; }
+    if (wait) {
+        t->tex.format = tex_format(thd->type);
+        t->tex.unpack = NULL;
+        wait_source(t, thd->address, room, n);
+        t->loaded = 1;
+    } else {
+        uint64_t c0 = fl_now();
+        t->loaded = unpack_texels(&t->tex, thd->type, thd->address);
+        fl.conv_ns += fl_now() - c0;
+        fl.tex_conv++;
+    }
     keep_source(t, thd->address, bytes);
     t->tex.serial = ++serials;
     loaded_hash[t - nl_tex] = hash;
@@ -834,6 +914,9 @@ static int reload(NL_TEX* t, const void* texels, int side) {
     if (!t->loaded) {
         return 0;
     }
+    if (t->later != 0) {
+        unpack_waiting(t);      /* a reload changes part of them */
+    }
     if (t->tex.corner != side) {
         t->tex.corner = side;
         t->tex.serial = ++serials;
@@ -854,10 +937,6 @@ int nl_tex_reload(NL_TEX* t, const void* texels) {
     return reload(t, texels, 0);
 }
 
-/* Texels the game has freed, given back once RETIRE_FRAMES more frames have gone to the renderer: a frame in flight
-   may still read them. */
-#define RETIRE_FRAMES 3
-
 typedef struct {
     NL_TEX_BLOB* blob;
     uint32_t drawn;
@@ -865,7 +944,6 @@ typedef struct {
 
 static RETIRED* retired;
 static int nretired, retired_room;
-static uint32_t drawn;          /* frames given to the renderer */
 
 static void retire_blob(NL_TEX_BLOB* b) {
     if (b == NULL) {
@@ -942,6 +1020,7 @@ void nl_tex_free(NL_TEX* t) {
     }
 #endif
     t->loaded = 0;
+    t->later = 0;
     retire_blob(slot_blobs[idx]);
     slot_blobs[idx] = NULL;
     t->tex.texels = NULL;
@@ -1029,7 +1108,6 @@ int nlCommonTextureReloadDrawn(int index, const void* texels, int drawn) {
 
 static uint16_t pal_work[1024];
 static int pal_dirty;
-static int pal_mode = 2;    /* NL_PALETTE_4444 */
 int nl_palette_direct;
 
 void nlInitPalette(void* work, int n) {
@@ -1044,7 +1122,7 @@ void nlPaletteDirectMode(int on) {
 }
 
 void nlSetPaletteMode(int mode) {
-    pal_mode = mode;
+    rd_palette_mode = mode;
     pal_dirty = 1;
 }
 
@@ -1065,7 +1143,7 @@ void func_0C1ED250(uint32_t no, const uint16_t* colours, int n) {
 }
 
 static uint32_t argb(uint16_t c) {
-    switch (pal_mode) {
+    switch (rd_palette_mode) {
     case 0:     /* 1555 */
         return (c & 0x8000 ? 0xFF000000u : 0) | (uint32_t)((c >> 10 & 31) * 255 / 31) << 16 |
                (uint32_t)((c >> 5 & 31) * 255 / 31) << 8 | (uint32_t)((c & 31) * 255 / 31);
@@ -1101,6 +1179,7 @@ typedef struct {
     void (*unpack)(const RD_TEXTURE*, RD_TEXTURE*);
     uint64_t loaded_hash;
     uint8_t hash_ok;
+    size_t later;
 } NL_TEX_SLOT_SNAP;
 
 typedef struct {
@@ -1159,11 +1238,12 @@ void nl_tex_state_save(void* buf) {
         dst->unpack = t->tex.unpack;
         dst->loaded_hash = loaded_hash[i];
         dst->hash_ok = hash_ok[i];
+        dst->later = t->later;
     }
     s->tex_offset = nl_tex_offset;
     memcpy(s->pal_work, pal_work, sizeof pal_work);
     s->pal_dirty = pal_dirty;
-    s->pal_mode = pal_mode;
+    s->pal_mode = rd_palette_mode;
     s->palette_direct = nl_palette_direct;
 }
 
@@ -1174,7 +1254,7 @@ void nl_tex_state_load(const void* buf) {
     nl_tex_offset = s->tex_offset;
     memcpy(pal_work, s->pal_work, sizeof pal_work);
     pal_dirty = s->pal_dirty;
-    pal_mode = s->pal_mode;
+    rd_palette_mode = s->pal_mode;
     nl_palette_direct = s->palette_direct;
     for (i = 0; i < NL_MAX_TEX; i++) {
         const NL_TEX_SLOT_SNAP* src = &s->slots[i];
@@ -1183,6 +1263,7 @@ void nl_tex_state_load(const void* buf) {
         int same = slot_blobs[i] == b && t->loaded == src->loaded && t->type == src->type &&
                    t->tex.width == src->width && t->tex.height == src->height && t->tex.format == src->format &&
                    t->tex.levels == src->levels && t->tex.corner == src->corner;
+        t->later = src->later;
         if (same) {
             t->palette = src->palette;
             loaded_hash[i] = src->loaded_hash;
@@ -1278,7 +1359,7 @@ uint64_t nl_tex_state_hash(void) {
     const uint8_t* p;
     size_t k;
     int i;
-    uint32_t hdr[4] = { (uint32_t)nl_tex_offset, (uint32_t)pal_dirty, (uint32_t)pal_mode, (uint32_t)nl_palette_direct };
+    uint32_t hdr[4] = { (uint32_t)nl_tex_offset, (uint32_t)pal_dirty, (uint32_t)rd_palette_mode, (uint32_t)nl_palette_direct };
     p = (const uint8_t*)hdr;
     for (k = 0; k < sizeof hdr; k++) {
         h ^= p[k];

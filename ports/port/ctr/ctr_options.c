@@ -20,16 +20,18 @@
 #include "switch_lz.h"
 #include "controls_lz.h"
 #include "unlock_lz.h"
+#include "dip_lz.h"
 #include "hires_lz.h"
 #include "lores_lz.h"
+#include "test_mode.h"
 
 volatile int ctr_bottom_lost;
 
 enum { BUTTON_W = 116, BUTTON_H = 29, DIM = 110 };
-enum { B_SCALE, B_VERSION, B_CONTROLS, B_UNLOCK, B_WIDE, BUTTONS };
+enum { B_SCALE, B_VERSION, B_CONTROLS, B_UNLOCK, B_DIP, B_WIDE, BUTTONS };
 static struct {
     int x, y;
-} place[BUTTONS] = { { 28, 84 }, { 176, 84 }, { 102, 137 }, { 102, 190 }, { 28, 190 } };
+} place[BUTTONS] = { { 28, 84 }, { 176, 84 }, { 28, 137 }, { 102, 190 }, { 176, 137 }, { 28, 190 } };
 
 static int shown;           /* the screen is ours: drawn once, and again only when it changes */
 static int pressed = -1;    /* the button under a touch held */
@@ -50,7 +52,7 @@ static int arcade(void) {
 }
 
 static int visible(int b) {
-    return b == B_WIDE ? wide >= 0 : b != B_CONTROLS || arcade();
+    return b == B_WIDE ? wide >= 0 : (b != B_CONTROLS && b != B_DIP) || arcade();
 }
 
 static int at_button(int x, int y) {
@@ -63,12 +65,9 @@ static int at_button(int x, int y) {
     return -1;
 }
 
-static u16* bottom(void) {
-    return (u16*)gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, NULL, NULL);
-}
-
-static void flush_bottom(void) {
-    GSPGPU_FlushDataCache(bottom(), 320 * 240 * 2);
+static int button_at(const void* ctx, int x, int y) {
+    (void)ctx;
+    return at_button(x, y);
 }
 
 /* src over dst (0xRRGGBB), a tex3ds texel R G B A, the source dimmed to dim / 256 */
@@ -90,9 +89,10 @@ static u32 get(const u16* fb, int x, int y) {
     return (u32)(p >> 11) << 19 | (u32)(p >> 5 & 0x3F) << 10 | (u32)(p & 0x1F) << 3;
 }
 
-/* the background, made once as the screen has it; 0 when there is no memory for it */
+static u16* back;   /* the background, as the screen has it */
+
+/* the background, made once; 0 when there is no memory for it */
 static int draw_back(u16* fb) {
-    static u16* back;
     if (back == NULL) {
         u16* bg = ctr_art_unpack(options_bg_lz, options_bg_lz_size, 512 * 256 * 2);     /* RGB565 */
         int x, y;
@@ -126,8 +126,8 @@ static void draw_button(u16* fb, int b, int dim) {
         const unsigned int* size;
     } art[] = { { native_lz, &native_lz_size }, { stretch_lz, &stretch_lz_size }, { switch_lz, &switch_lz_size },
                 { controls_lz, &controls_lz_size }, { unlock_lz, &unlock_lz_size },
-                { lores_lz, &lores_lz_size }, { hires_lz, &hires_lz_size } };
-    int i = b == B_SCALE ? stretch : b == B_WIDE ? 5 + wide : b + 1, x, y;
+                { dip_lz, &dip_lz_size }, { lores_lz, &lores_lz_size }, { hires_lz, &hires_lz_size } };
+    int i = b == B_SCALE ? stretch : b == B_WIDE ? 6 + wide : b + 1, x, y;
     u32* px = ctr_art_unpack(art[i].lz, *art[i].size, 128 * 32 * 4);
     if (px == NULL) {
         return;
@@ -142,11 +142,11 @@ static void draw_button(u16* fb, int b, int dim) {
 }
 
 static void draw(void) {
-    u16* fb = bottom();
+    u16* fb = ctr_art_bottom();
     int b;
     if (!draw_back(fb)) {
         consoleClear();
-        printf("Marvel vs. Capcom 2\n\nSELECT coin, SELECT+START other version\nSELECT+L test, SELECT+B quit\n"
+        printf("Marvel vs. Capcom 2\n\nSELECT coin, SELECT+START other version\nSELECT+B quit\n"
                "SELECT+Y the sound's channels to the log\n");
         shown = 0;
         return;
@@ -156,8 +156,31 @@ static void draw(void) {
             draw_button(fb, b, b == pressed || (b == B_UNLOCK && host_unlock) ? DIM : 256);
         }
     }
-    flush_bottom();
+    ctr_art_flush();
     shown = 1;
+}
+
+/* one button again over its own piece of the background */
+static void redraw_button(u16* fb, int b) {
+    int x;
+    for (x = place[b].x; x < place[b].x + BUTTON_W; x++) {
+        memcpy(&fb[x * 240 + 240 - place[b].y - BUTTON_H], &back[x * 240 + 240 - place[b].y - BUTTON_H], BUTTON_H * 2);
+    }
+    draw_button(fb, b, b == pressed || (b == B_UNLOCK && host_unlock) ? DIM : 256);
+}
+
+/* the button let go of and the one touched, those two alone */
+static void redraw_pressed(int now) {
+    u16* fb = ctr_art_bottom();
+    int was = pressed;
+    pressed = now;
+    if (was >= 0 && visible(was)) {
+        redraw_button(fb, was);
+    }
+    if (now >= 0 && visible(now)) {
+        redraw_button(fb, now);
+    }
+    ctr_art_flush();
 }
 
 /* the controls: each of the six buttons on one of the 3DS's, kept in mvc2.cfg (keys = Y,X,L,B,A,R) */
@@ -246,7 +269,7 @@ static void text(u16* fb, int x, int y, const char* s, u32 c) {
 enum { ROW_Y = 64, ROW_H = 18, ROWS_X = 40, ROWS_W = 240 };
 
 static void draw_controls(int chosen) {
-    u16* fb = bottom();
+    u16* fb = ctr_art_bottom();
     int i, x, y;
     draw_back(fb);
     for (y = ROW_Y - 6; y < ROW_Y + ACTIONS * ROW_H + 4; y++) {
@@ -263,11 +286,17 @@ static void draw_controls(int chosen) {
     }
     text(fb, 24, 186, "Choose a row, then press a button", 0xFFFFFF);
     text(fb, 24, 202, "START done   SELECT the first ones", 0xFFFFFF);
-    flush_bottom();
+    ctr_art_flush();
+}
+
+static int row_at(const void* ctx, int x, int y) {
+    (void)ctx, (void)x;
+    return y >= ROW_Y - 5 && y < ROW_Y + ACTIONS * ROW_H - 5 ? (y - ROW_Y + 5) / ROW_H : -1;
 }
 
 static void controls(void) {
-    int chosen = 0, drawn = -1, i, k;
+    CTR_TOUCH touch = { 0 };
+    int chosen = 0, drawn = -1, i, k, row, let_go;
     if (custom < 0) {
         read_keys();
     }
@@ -285,12 +314,9 @@ static void controls(void) {
         if (down & (KEY_UP | KEY_DOWN)) {
             chosen = (chosen + (down & KEY_UP ? ACTIONS - 1 : 1)) % ACTIONS;
         }
-        if (down & KEY_TOUCH) {
-            touchPosition t;
-            hidTouchRead(&t);
-            if (t.py >= ROW_Y - 5 && t.py < ROW_Y + ACTIONS * ROW_H - 5) {
-                chosen = (t.py - ROW_Y + 5) / ROW_H;
-            }
+        row = ctr_touch(&touch, row_at, NULL, &let_go);
+        if (row >= 0 || let_go >= 0) {
+            chosen = row >= 0 ? row : let_go;
         }
         for (k = 0; k < PAD; k++) {
             if (down & pad[k].key) {
@@ -316,6 +342,43 @@ static void controls(void) {
     save_keys();
 }
 
+/* the arcade's test menu: its 40 by 30 characters in the console's font, on black */
+static void draw_test(void) {
+    const TEST_SCREEN* s = test_mode_screen();
+    u16* fb = ctr_art_bottom();
+    int x, y;
+    memset(fb, 0, 320 * 240 * 2);
+    for (y = 0; y < TM_ROWS; y++) {
+        for (x = 0; x < TM_COLS; x++) {
+            char c[2] = { s->ch[y][x], 0 };
+            if (c[0] != ' ') {
+                text(fb, x * 8, y * 8, c, s->color[y][x]);
+            }
+        }
+    }
+    ctr_art_flush();
+}
+
+static int test_menu(void) {
+    int r = TM_OPEN, keys = -1;
+    test_mode_open("A", "B");
+    while (aptMainLoop() && r == TM_OPEN) {
+        u32 down;
+        if (keys != 0 || ctr_bottom_lost) {
+            ctr_bottom_lost = 0;
+            draw_test();
+        }
+        hidScanInput();
+        down = hidKeysDown();
+        keys = (down & KEY_UP ? TM_UP : 0) | (down & KEY_DOWN ? TM_DOWN : 0) | (down & KEY_LEFT ? TM_LEFT : 0) |
+               (down & KEY_RIGHT ? TM_RIGHT : 0) | (down & KEY_A ? TM_OK : 0) | (down & KEY_B ? TM_BACK : 0);
+        r = test_mode_keys(keys);
+        gspWaitForVBlank();
+        ctr_render_alive();
+    }
+    return r == TM_RESTART ? OPT_RESTART : OPT_NONE;
+}
+
 void ctr_options_show(void) {
     if (!apt_hooked) {
         aptHook(&apt_cookie, apt_event, NULL);
@@ -331,26 +394,17 @@ void ctr_options_show(void) {
     draw();
 }
 
-/* a button acts when the touch on it is let go there; the screens it opens hold the game until they close */
+/* a button acts when the touch on it is let go (steadied, ctr_touch); the screens it opens hold the game until they
+   close. A touch redraws only the buttons it changes */
 int ctr_options_input(void) {
-    static int touched = -1;
-    int act = OPT_NONE;
-    if (hidKeysHeld() & KEY_TOUCH) {
-        touchPosition t;
-        int b;
-        hidTouchRead(&t);
-        b = at_button(t.px, t.py);
-        if (hidKeysDown() & KEY_TOUCH) {
-            touched = b;
-        }
-        b = b == touched ? b : -1;
-        if (b != pressed && shown) {
-            pressed = b;
-            draw();
-        }
-        return OPT_NONE;
+    static CTR_TOUCH touch;
+    int act = OPT_NONE, b, touched;
+    b = ctr_touch(&touch, button_at, NULL, &touched);
+    if (b != pressed && shown && back != NULL && !ctr_bottom_lost && touched < 0) {
+        redraw_pressed(b);
     }
-    if (touched >= 0 && pressed == touched) {
+    pressed = b;
+    if (touched >= 0) {
         switch (touched) {
         case B_SCALE:
             stretch = !stretch;
@@ -378,6 +432,11 @@ int ctr_options_input(void) {
             controls();
             wait_release();
             break;
+        case B_DIP:
+            ctr_audio_idle();
+            act = test_menu();
+            wait_release();
+            break;
         case B_UNLOCK:
             if (!host_unlock) {
                 config_set("unlock", "all");
@@ -386,10 +445,8 @@ int ctr_options_input(void) {
             break;
         }
     }
-    touched = -1;
-    if (pressed >= 0 || ctr_bottom_lost) {
+    if (touched >= 0 || ctr_bottom_lost) {
         ctr_bottom_lost = 0;
-        pressed = -1;
         if (shown) {
             draw();
         }

@@ -74,7 +74,8 @@ cbuffer Draw : register(b0, space3) {
     int palette;
     float mip_bias;
     int mode;           /* 0 shade, 1 the nearest 1/w past the last layer, 2 the first place at it,
-                           3 shade that fragment and blend it over under */
+                           3 shade that fragment and blend it over under, 4 under where the last layer's fragment
+                           was, 5 one for each fragment, 6 mip_bias, 7 under */
     int blend;          /* source factor + 16 * destination factor */
     int tex_filter;     /* 0 default, 1 bilinear, 2 cubic, 3 pre-upscaled linear, 4 hw aniso, 5 sw aniso pal */
     float tex_off_x;    /* NNEDI3 texel-center offset correction */
@@ -427,6 +428,12 @@ bool past_last(float q, float order, int2 p) {
 
 float4 ps_main(VOut i) : SV_Target0 {
     int2 p = int2(i.pos.xy);
+    if (mode == 6) {
+        return float4(mip_bias, 0, 0, 0);
+    }
+    if (mode == 7) {
+        return under.Load(int3(p, 0));
+    }
     float2 at = float2(i.pos.x * inv_scale + f_view_x0, i.pos.y * inv_scale);   /* the pixel's centre in the game's pixels */
     float z = i.q;
     /* the helper pixels carry the steps past the edges */
@@ -442,6 +449,12 @@ float4 ps_main(VOut i) : SV_Target0 {
         i.base += base_x * d.x + base_y * d.y;
         i.offs += offs_x * d.x + offs_y * d.y;
         at = c, z = i.q;
+    }
+    if (mode == 4) {
+        if (z != prev_q.Load(int3(p, 0)) || i.order != prev_o.Load(int3(p, 0))) {
+            discard;
+        }
+        return under.Load(int3(p, 0));
     }
     /* the edge test last, as the dearest (fxc's || doesn't skip) */
     if (!(z > 0.0)) {
@@ -464,6 +477,12 @@ float4 ps_main(VOut i) : SV_Target0 {
             discard;
         }
         return float4(i.order, 0, 0, 0);
+    }
+    if (mode == 5) {
+        [branch] if (!INSIDE(at, i)) {
+            discard;
+        }
+        return float4(1, 0, 0, 0);
     }
     if (mode == 3 && (z != min_q.Load(int3(p, 0)) || i.order != min_o.Load(int3(p, 0)))) {
         discard;

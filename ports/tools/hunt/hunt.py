@@ -38,7 +38,7 @@ def port_syms(exe=None):
         t = {}
         for line in subprocess.run([NM, path], capture_output=True, text=True).stdout.splitlines():
             p = line.split()
-            if len(p) == 3 and p[2].lstrip("_") in NAMES:
+            if len(p) == 3 and p[2].lstrip("_") in NAMES + ["hunt_init"]:
                 t.setdefault(p[2].lstrip("_"), []).append(int(p[0], 16))
         return t
     exe = exe or EXE
@@ -56,6 +56,7 @@ def port_syms(exe=None):
             if want in exe.get(n, []):
                 syms[n] = want
         if len(syms) == len(NAMES):
+            syms.update(hunt_init=exe["hunt_init"][0])     # its load address gives the others' (ASLR)
             return syms
     sys.exit("port: the arcade's symbols not found")
 
@@ -167,6 +168,7 @@ def show(fld, raw):
 
 
 BASES = None
+SLIDE = 0
 
 
 def same(fld, a, b):
@@ -177,9 +179,9 @@ def same(fld, a, b):
     if fld[1] == 4 and BASES:       # a pointer kept in an integer (tlocal): the same work in both
         x, y = struct.unpack("<II", a + b)
         for (pb, nb, n) in BASES:
-            if 0 <= x - pb < n and x - pb == y - nb:
+            if 0 <= x - SLIDE - pb < n and x - SLIDE - pb == y - nb:
                 return True
-        if 0x400000 <= x < 0x4000000 and 0x0C000000 <= y < 0x0D000000:
+        if 0x400000 <= x - SLIDE < 0x4000000 and 0x0C000000 <= y < 0x0D000000:
             return True     # another pointer into the program's data (a table): can't be told apart
     if fld[3] == "f" and fld[1] % 4 == 0:
         va = struct.unpack("<%df" % (fld[1] // 4), a)
@@ -191,12 +193,24 @@ def same(fld, a, b):
 IGNORE = {"b", "route_no", "play_time", "score", "old_score", "old_score_hi", "unk_55d", "beat_flag", "cpu_level_pts"}
 
 
+def run_slide(log):
+    """How far the port's executable loaded from its link address (hunt.c's "hunt: slide" line)."""
+    try:
+        for line in open(log, errors="replace"):
+            if line.startswith("hunt: slide "):
+                return int(line.split()[2], 16)
+    except OSError:
+        pass
+    return 0
+
+
 def compare(out, limit=60, sub="port", quiet=False):
     """Each field's first difference, by player, in frame order."""
     a, b = frames(os.path.join(out, sub, "trace.bin")), frames(os.path.join(out, "fc", "trace.bin"))
     if not quiet:
         print("frames: port %d, fc %d" % (len(a), len(b)))
-    global BASES
+    global BASES, SLIDE
+    SLIDE = run_slide(os.path.join(out, sub, "run.log"))
     if BASES is None:
         ps, ns = port_syms(), naomi_syms()
         BASES = [(ps["pl_work"], ns["pl_work"], PLW * 6), (ps["work_buff"], ns["work_buff"], 0x1D0 * 256)]

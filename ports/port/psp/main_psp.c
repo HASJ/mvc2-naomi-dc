@@ -21,6 +21,7 @@
 
 #include "naomi_host.h"
 #include "naomi_input.h"
+#include "naomi_state.h"
 #include "rd.h"
 #include "../nl/nl_port.h"
 #include "psp_front.h"
@@ -1259,6 +1260,7 @@ int main(int argc, char** argv) {
     rd_begin_frame();
     decide_next();
     psp_crumb("start_game", 0);
+    state_test_on();
     if (!start_game()) {
         return fail("The game could not start: see " LOG ".");
     }
@@ -1296,7 +1298,9 @@ int main(int argc, char** argv) {
             options_keys = NULL;
             unsetenv("MVC2_OPTIONS");
         }
+        state_test_before(&input, 0);
         naomi_run_frame();
+        state_test_after(&input);
         if (frames_left > 0 && --frames_left == 0) {
             break;
         }
@@ -1317,6 +1321,7 @@ int main(int argc, char** argv) {
     host_log("heap in use %lu KB, free %lu KB", (unsigned long)psp_mem_in_use() >> 10,
              (unsigned long)psp_mem_free() >> 10);
     fl_write();
+    state_test_report();
     host_log("exit after %u frames", presented);
     psp_exit();
     return 0;
