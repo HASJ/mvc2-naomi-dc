@@ -414,8 +414,11 @@ static void test_shinkuu_hadouken_s_shot_row_plays_its_beam(void)
     app_test_shared_end();
 }
 
-/* Optic Blast (LP) (Cyclops): the run loses both works of shl06_01 after one tick. The row is there all the same, and
- * the canvas says how long the run followed each and why. */
+/* A shot the run loses keeps its row, and the canvas says how long the run followed each lost work and why. The run no
+ * longer loses Cyclops's Optic Blast (LP) (it follows every work of shl06_01 to "freed", as `shot_coverage 06` lists), so
+ * the lost path is tested on a constructed track: the cached preview this row reads is changed to say the run lost every
+ * work of shl06_01 on its last tick, with a reason of the form the runner writes. What the test proves is the row's
+ * wording, its one line per lost work (four at most) and the count of the rest, whatever the runner follows. */
 static void test_a_lost_shot_keeps_its_row_and_says_why(void)
 {
     App *app = app_test_shared_get(0x06);
@@ -431,10 +434,35 @@ static void test_a_lost_shot_keeps_its_row_and_says_why(void)
     }
     select_row(app, e, row);
     CHECK(app_shots_row_active(app));
+    char *before = notes(app); /* as the runner leaves it: for information only, nothing of this shot is lost today */
+    fprintf(stderr, "app_shots: Optic Blast (LP)'s shot row before the forced loss says:\n%s", before);
+    free(before);
+    const FdPlDatCharData *d = NULL;
+    FdPlDatCharData *tmp = NULL;
+    const char *why = NULL;
+    MovePreview *m = (MovePreview *)app_shots_model(app, false, &d, &tmp, &why); /* the cache's own copy, no window open */
+    CHECK(m != NULL);
+    size_t works = 0;
+    for (size_t i = 0; m && i < m->shots.n; i++) {
+        MovePreviewShot *t = &m->shots.v[i];
+        if (!t->stem || strcmp(t->stem, "shl06_01")) continue;
+        t->end = RR_SHOT_LOST;
+        t->why = "shl06_01_set: the run holds no value for `ew->some_field` (s_pl06.c:1)";
+        works++;
+    }
+    CHECK(works >= 1);
+    app_redraw_canvas(app);
     char *nt = notes(app);
     CHECK(strstr(nt, "The run lost a work of this shot after following it") != NULL);
-    CHECK(strstr(nt, "shl06_01_") != NULL); /* the track's why names the routine and the line */
-    fprintf(stderr, "app_shots: Optic Blast (LP)'s shot row says:\n%s", nt);
+    CHECK(strstr(nt, "shl06_01_set: the run holds no value for `ew->some_field` (s_pl06.c:1)") != NULL);
+    /* one line per lost work up to four, then the count of the rest */
+    size_t lines = 0;
+    for (const char *at = nt; (at = strstr(at, "The run lost a work of this shot")) != NULL; at++) lines++;
+    CHECK_INT_EQ(lines, works < 4 ? works : 4);
+    char more[48];
+    snprintf(more, sizeof more, "... and %zu more lost works", works - 4);
+    CHECK(works <= 4 ? strstr(nt, "more lost works") == NULL : strstr(nt, more) != NULL);
+    fprintf(stderr, "app_shots: Optic Blast (LP)'s shot row, %zu works forced lost, says:\n%s", works, nt);
     free(nt);
     go_frame(app, 0);
     app_test_shared_end();

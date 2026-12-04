@@ -18,6 +18,10 @@
     unsigned preview_throw_button; /* explicitly picked ordinary ground throw; 0 = none */
     int64_t preview_throw_no;
     struct AppMovePreview *move_preview; /* owned by app_move_preview.c */
+    /* The dummy's distance D of the "Preview whole move" window, kept for the editor session (every move): set by dragging
+     * the dummy, restored to the game's default by "Reset distance"; unset until then. */
+    bool preview_dummy_distance_set;
+    float preview_dummy_distance;
     const char *live_cells[2][5]; /* live_cells["C"|"M"][APP_LIVE_COLS[i]] (app.py:1865-1871) */
 
     /* Fixed callback contexts for dock buttons (owned by App, no per-refresh heap allocation). */

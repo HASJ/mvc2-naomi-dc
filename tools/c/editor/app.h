@@ -491,6 +491,14 @@ void app_stop_play(App *app);
 void app_dock_free(App *app);
 /* Read-only runtime playback of the selected move. */
 void app_open_move_preview(App *app);
+/* As app_open_move_preview, with the shot file `stem` ("shl00_01") highlighted (its lanes and parts); NULL: none. */
+void app_open_move_preview_shot(App *app, const char *stem);
+/* Highlights the shot file `stem` in the open window (NULL or "" clears it); false when no window of a move with shots is
+ * open for the selected move. app_move_preview_highlighted: the stem now highlighted, NULL for none. */
+bool app_move_preview_highlight(App *app, const char *stem);
+const char *app_move_preview_highlighted(const App *app);
+/* The dummy's distance D of the open window (the dragged one while the mouse holds it); NAN when the window has no dummy. */
+double app_move_preview_distance(const App *app);
 void app_close_move_preview(App *app);
 void app_move_preview_seek(App *app, int64_t tick);
 int64_t app_move_preview_total(const App *app);
@@ -596,6 +604,15 @@ void app_shots_free(App *app);
  * or "shot_note". False when a redraw must stop (a sprite too large). */
 bool app_shots_draw_stage(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
                           const MovePreview *m, const FdPlDatCharData *d, int32_t tick);
+/* What the stage adds to the drawing of the works: contacts fills the attack box (the slot of MovePreviewContact) of each
+ * work that touched the dummy on `tick` (m->contacts), whatever the Boxes switch says, tagged "shot_contact";
+ * highlight_stem outlines every part of the works of that shot file with a heavy line, tagged "shot_highlight" (NULL: none). */
+typedef struct {
+    bool contacts;
+    const char *highlight_stem;
+} AppShotsMarks;
+bool app_shots_draw_stage_marked(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
+                                 const MovePreview *m, const FdPlDatCharData *d, int32_t tick, const AppShotsMarks *marks);
 /* The sprite of fr at canvas (x, y) on `canvas`, as app_canvas_sprite_at on the Move workspace's. */
 bool app_shots_sprite_at(App *app, const char *canvas, const CGFrame *fr, bool flip, double sx, double sy, double x,
                          double y, const char *tags, double bbox[4]);

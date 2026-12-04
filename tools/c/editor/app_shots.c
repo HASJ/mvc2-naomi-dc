@@ -298,11 +298,34 @@ static bool sprite_xform_on(App *app, const CGFrame *fr, bool flip, const AppSpr
     return ok;
 }
 
-static void put_rect(App *app, double x0, double y0, double x1, double y1, const char *color, const char *dash)
+/* What the stage's marks ask for during one app_shots_draw_stage_marked call (NULL otherwise). */
+static const AppShotsMarks *marks_cur;
+static const MovePreview *marks_model;
+static int32_t marks_tick;
+static size_t cur_shot; /* the index in marks_model->shots of the work draw_part is drawing */
+
+/* True when the work being drawn touched the dummy on the stage's tick with attack slot `slot` (1 or 2). */
+static bool contact_slot(int slot)
+{
+    if (!marks_cur || !marks_cur->contacts || !marks_model) return false;
+    for (size_t k = 0; k < marks_model->contacts.n; k++) {
+        const MovePreviewContact *c = &marks_model->contacts.v[k];
+        if (c->tick == marks_tick && (size_t)c->shot == cur_shot && c->attack_slot == slot) return true;
+    }
+    return false;
+}
+
+/* fill: NULL for the outline alone, else the colour the box is filled with (half stippled, so the sprite shows) */
+static void put_rect(App *app, double x0, double y0, double x1, double y1, const char *color, const char *dash,
+                     const char *fill)
 {
     char *a = pyfloat_repr(x0), *b = pyfloat_repr(y0), *c = pyfloat_repr(x1), *e = pyfloat_repr(y1);
-    TKC(app->tk, target_canvas(app), "create", "rectangle", a, b, c, e, "-outline", color, "-width", "2", "-dash", dash,
-        "-tags", "shot shot_box");
+    if (fill)
+        TKC(app->tk, target_canvas(app), "create", "rectangle", a, b, c, e, "-outline", color, "-width", "2", "-dash", dash,
+            "-fill", fill, "-stipple", "gray50", "-tags", "shot shot_box shot_contact");
+    else
+        TKC(app->tk, target_canvas(app), "create", "rectangle", a, b, c, e, "-outline", color, "-width", "2", "-dash", dash,
+            "-tags", "shot shot_box");
     free(a);
     free(b);
     free(c);
@@ -377,8 +400,10 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
     static const char *const slots[2] = {"atck_box", "atck_box2"};
     FrameBox *fb = app_get_frame_box(app, q->box_no);
     for (int i = 0; i < 2; i++) {
-        /* the atk and atk2 layer switches on the canvas; on the stage the Boxes switch (a part with no sprite always) */
-        if (target->stage ? !want_boxes : !tkc_var_get_bool(app->tk, app->var_show_layer[i])) continue;
+        /* the atk and atk2 layer switches on the canvas; on the stage the Boxes switch (a part with no sprite always, and
+         * the box that met the dummy on this tick, filled) */
+        bool met = target->stage && contact_slot(i + 1);
+        if (target->stage ? !(want_boxes || met) : !tkc_var_get_bool(app->tk, app->var_show_layer[i])) continue;
         HitBox *hb = NULL;
         app_resolve_box_for_slot(app, fb, slots[i], &hb);
         if (!hb || (hb->w == 0 && hb->h == 0)) continue;
@@ -387,13 +412,26 @@ static bool draw_part(App *app, const FdPlDatCharData *d, const char *stem, cons
         double ny = (double)hb->y * ky, h = (double)hb->h * ky;
         double x0 = px + fmin(nx - w, nx + w) * sx, y0 = py + fmin(ny - h, ny + h) * sy;
         double x1 = px + fmax(nx - w, nx + w) * sx, y1 = py + fmax(ny - h, ny + h) * sy;
-        put_rect(app, x0, y0, x1, y1, throw2 ? "#e040fb" : APP_BOX_COLORS[i].color, throw2 ? "7 3" : "");
+        const char *color = throw2 ? "#e040fb" : APP_BOX_COLORS[i].color;
+        put_rect(app, x0, y0, x1, y1, color, throw2 ? "7 3" : "", met ? color : NULL);
         if (part.x0 > part.x1) {
             part.x0 = x0, part.y0 = y0, part.x1 = x1, part.y1 = y1;
         } else {
             part.x0 = fmin(part.x0, x0), part.y0 = fmin(part.y0, y0);
             part.x1 = fmax(part.x1, x1), part.y1 = fmax(part.y1, y1);
         }
+    }
+    if (target->stage && marks_cur && marks_cur->highlight_stem && stem && !strcmp(stem, marks_cur->highlight_stem) &&
+        part.x0 <= part.x1) {
+        /* the shot the Projectiles tab picked: a heavy outline round the part */
+        char *a = pyfloat_repr(part.x0 - 4.0), *b = pyfloat_repr(part.y0 - 4.0), *c = pyfloat_repr(part.x1 + 4.0),
+             *e = pyfloat_repr(part.y1 + 4.0);
+        TKC(app->tk, target_canvas(app), "create", "rectangle", a, b, c, e, "-outline", "#ffd167", "-width", "3", "-tags",
+            "shot shot_highlight");
+        free(a);
+        free(b);
+        free(c);
+        free(e);
     }
     if (target->stage && no_sprite && stem) {
         /* a shot with no sprite: its boxes (above) and its name, at its position */
@@ -449,6 +487,7 @@ static bool draw_tick(App *app, const MovePreview *m, const FdPlDatCharData *d, 
         double dx = (double)(q->x - ref->x) / CONST_DOT_X_SCALE * (same ? 1.0 : -1.0);
         double dy = -(double)(q->y - ref->y) / CONST_DOT_Y_SCALE;
         bool mirror = q->dir == fdir ? face_right : !face_right; /* as the fighter when it faces as he does */
+        cur_shot = i;
         if (!draw_part(app, d, m->shots.v[i].stem, q, mirror, ox + dx * sx, oy + dy * sy, sx, sy, &dc)) return false;
     }
     p->unplaced = no_place;
@@ -846,6 +885,12 @@ bool app_shots_sprite_at(App *app, const char *canvas, const CGFrame *fr, bool f
 bool app_shots_draw_stage(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
                           const MovePreview *m, const FdPlDatCharData *d, int32_t tick)
 {
+    return app_shots_draw_stage_marked(app, canvas, ox, oy, sx, sy, boxes, m, d, tick, NULL);
+}
+
+bool app_shots_draw_stage_marked(App *app, const char *canvas, double ox, double oy, double sx, double sy, bool boxes,
+                                 const MovePreview *m, const FdPlDatCharData *d, int32_t tick, const AppShotsMarks *marks)
+{
     AppShots *p = state(app);
     /* the Move workspace's canvas keeps the parts it drew (its clicks read them) and its count of unplaced ones */
     size_t kept_parts = p->parts.n, kept_unplaced = p->unplaced;
@@ -856,8 +901,10 @@ bool app_shots_draw_stage(App *app, const char *canvas, double ox, double oy, do
     DrawTarget stage = {canvas, true, boxes};
     const DrawTarget *keep = target;
     target = &stage;
+    marks_cur = marks, marks_model = m, marks_tick = tick;
     int notes = 0;
     bool ok = draw_tick(app, m, d, NULL, tick, &ref, RUN_FIGHTER_DIR, ox, oy, sx, sy, true, &notes);
+    marks_cur = NULL, marks_model = NULL;
     target = keep;
     p->parts.n = kept_parts;
     p->unplaced = kept_unplaced;

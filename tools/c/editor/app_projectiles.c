@@ -476,7 +476,26 @@ static void go_to_shot(void *ctx)
 static void show_with_move(void *ctx)
 {
     ProjShot *s = ctx;
-    app_open_move_preview(s->app);
+    App *app = s->app;
+    /* the preview refreshes this tab when it opens, which frees the blocks, s with them */
+    char *stem = util_xstrdup(s->stem ? s->stem : "");
+    app_open_move_preview_shot(app, stem);
+    free(stem);
+}
+
+/* A click on a block picks its shot: while the preview of this move is open, that shot's lane and parts are highlighted
+ * there. A shot with no shl or pls file has nothing the preview names, so it highlights none. */
+static bool block_click(void *ctx, const TkcEvent *ev)
+{
+    (void)ev;
+    ProjShot *s = ctx;
+    App *app = s->app;
+    if (s->stem && app_move_preview_highlight(app, s->stem)) {
+        char msg[96];
+        snprintf(msg, sizeof msg, "Preview whole move: %s highlighted.", s->stem);
+        app_set_status(app, msg);
+    }
+    return false;
 }
 
 /* ---- the blocks ---- */
@@ -1002,6 +1021,15 @@ static void build_block(App *app, const char *parent, ProjShot *s, const SgEntry
     text = props_text(app, s);
     line(app, box, text, "proj_props", "3 0");
     free(text);
+    /* a click on the block (its frame or any of its lines) picks the shot */
+    tkc_bind(tk, box, "<Button-1>", true, block_click, s);
+    if (TKC_TRY(tk, "winfo", "children", box)) {
+        StrList kids = tkc_result_list(tk);
+        for (size_t i = 0; i < kids.n; i++)
+            if (TKC_TRY(tk, "winfo", "class", kids.v[i]) && !strcmp(tkc_result(tk), "TLabel"))
+                tkc_bind(tk, kids.v[i], "<Button-1>", true, block_click, s);
+        strlist_free(&kids);
+    }
 
     const char *bar = tkc_widget(tk, "ttk::frame", box, "buttons", (const char *)NULL);
     TKC(tk, "pack", bar, "-fill", "x", "-pady", "4 0");

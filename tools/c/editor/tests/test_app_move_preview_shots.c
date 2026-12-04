@@ -37,6 +37,7 @@ static const EdMove *pick(App *app, const char *label)
 /* The widgets of the open preview window. */
 typedef struct {
     char win[128], stage[160], strip[160], status[160], shots[160], boxes[160];
+    char dist[160], dummy[160], reset[160]; /* the distance label, the dummy's text and "Reset distance" (a move with shots) */
 } Win;
 
 static void walk(App *app, const char *w, Win *out)
@@ -45,12 +46,20 @@ static void walk(App *app, const char *w, Win *out)
     TKC(tk, "winfo", "children", w);
     StrList ch = tkc_result_list(tk);
     for (size_t i = 0; i < ch.n; i++) {
-        const char *cls = R("winfo", "class", ch.v[i]);
+        char cls[64]; /* R's result is valid until the next command */
+        snprintf(cls, sizeof cls, "%s", R("winfo", "class", ch.v[i]));
         if (!strcmp(cls, "Canvas")) {
             if (!out->stage[0]) snprintf(out->stage, sizeof out->stage, "%s", ch.v[i]);
             else if (!out->strip[0]) snprintf(out->strip, sizeof out->strip, "%s", ch.v[i]);
         } else if (!strcmp(cls, "TLabel") && !out->status[0] && strstr(R(ch.v[i], "cget", "-text"), "Tick ")) {
             snprintf(out->status, sizeof out->status, "%s", ch.v[i]);
+        } else if (!strcmp(cls, "TLabel") && !strncmp(R(ch.v[i], "cget", "-text"), "Distance D", 10)) {
+            snprintf(out->dist, sizeof out->dist, "%s", ch.v[i]);
+        } else if (!strcmp(cls, "TLabel") && (!strncmp(R(ch.v[i], "cget", "-text"), "Dummy:", 6) ||
+                                               !strncmp(R(ch.v[i], "cget", "-text"), "No dummy", 8))) {
+            snprintf(out->dummy, sizeof out->dummy, "%s", ch.v[i]);
+        } else if (!strcmp(cls, "TButton") && !strcmp(R(ch.v[i], "cget", "-text"), "Reset distance")) {
+            snprintf(out->reset, sizeof out->reset, "%s", ch.v[i]);
         } else if (!strcmp(cls, "TCheckbutton")) {
             const char *text = R(ch.v[i], "cget", "-text");
             if (!strcmp(text, "Shots")) snprintf(out->shots, sizeof out->shots, "%s", ch.v[i]);
@@ -462,11 +471,486 @@ static void test_a_shot_whose_position_is_not_known_is_never_drawn_at_a_guess(vo
     app_test_shared_end();
 }
 
+/* ---- the dummy, the contacts, the distance drag and the Projectiles highlight ---- */
+
+static const MovePreviewContact *first_contact(const MovePreview *m)
+{
+    const MovePreviewContact *f = NULL;
+    for (size_t i = 0; i < m->contacts.n; i++)
+        if (!f || m->contacts.v[i].tick < f->tick) f = &m->contacts.v[i];
+    return f;
+}
+
+static bool tag_bbox(App *app, const char *canvas, const char *tag, double b[4])
+{
+    Tkc *tk = app->tk;
+    TKC(tk, canvas, "bbox", tag);
+    StrList l = tkc_result_list(tk);
+    bool ok = l.n == 4;
+    for (size_t i = 0; ok && i < 4; i++) b[i] = atof(l.v[i]);
+    strlist_free(&l);
+    return ok;
+}
+
+/* A mouse event on a canvas, as the window system delivers it: bindings run. */
+static void mouse(App *app, const char *canvas, const char *sequence, double x, double y)
+{
+    Tkc *tk = app->tk;
+    char xs[32], ys[32];
+    snprintf(xs, sizeof xs, "%.1f", x), snprintf(ys, sizeof ys, "%.1f", y);
+    TKC(tk, "winfo", "id", canvas); /* the window exists: the event reaches its bindings */
+    TKC(tk, "event", "generate", canvas, sequence, "-x", xs, "-y", ys);
+}
+
+static char *label_text(App *app, const char *label)
+{
+    Tkc *tk = app->tk;
+    return util_xstrdup(R(label, "cget", "-text"));
+}
+
+static bool nearly(double a, double b, double tol)
+{
+    return fabs(a - b) <= tol;
+}
+
+/* Guile's Sonic Boom: the dummy is on the stage at the game's default distance, the contacts are marked on the stage, the
+ * lanes and the status line, the dummy is dragged (horizontal only, rebuilt on release, the distance kept for the
+ * session) and "Reset distance" restores the default. */
+static void test_the_dummy_the_contacts_the_drag_and_the_reset(void)
+{
+    App *app = app_test_shared_get(0x02);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    CHECK(pick(app, "Sonic Boom") != NULL);
+    const EdMove *em = app->current_editor_move;
+    Win w;
+    if (!open_preview(app, &w)) {
+        app_test_shared_end();
+        return;
+    }
+    MovePreview *m = (MovePreview *)app_move_preview_model_of(app, em);
+    CHECK(m != NULL && m->shots.n >= 1);
+    if (!m || !m->shots.n) {
+        app_close_move_preview(app);
+        app_test_shared_end();
+        return;
+    }
+    const double def = move_preview_dummy_default_distance();
+    /* the dummy: placed by the run at the default distance, drawn on the stage as Ryu's sprite or as its boxes named */
+    CHECK(m->dummy.requested && m->dummy.from_run && m->dummy.placed);
+    CHECK(nearly(m->dummy.distance, def, 0.01));
+    CHECK(nearly(app_move_preview_distance(app), def, 0.01));
+    CHECK(!app->preview_dummy_distance_set);
+    app_move_preview_seek(app, 0);
+    size_t sprite = count_tag(app, w.stage, "stage_dummy_sprite"), named = count_tag(app, w.stage, "stage_dummy_name");
+    fprintf(stderr, "app_move_preview_shots: dummy at D %.2f: %zu sprite, %zu name, tracks %zu, contacts %zu, why %s\n",
+            (double)m->dummy.distance, sprite, named, m->shots.n, m->contacts.n, m->dummy.why ? m->dummy.why : "-");
+    CHECK(sprite + named >= 1);
+    CHECK_INT_EQ(sprite, 1); /* Ryu's DAT is on the disc of this tree */
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_fighter"), 1);
+    /* the dummy stands on the ground line, in front of the attacker: the attacker's bounding box is on the side of its facing */
+    double db[4];
+    CHECK(tag_bbox(app, w.stage, "stage_dummy", db));
+    CHECK(fabs(db[3] - 360.0) < 16.0); /* its feet on STAGE_GROUND_Y (the sprite hangs a few pixels below the line) */
+    /* Boxes: the dummy's body boxes in the editor's colours */
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy_box"), 0);
+    CHECK(w.boxes[0] != 0);
+    if (w.boxes[0]) TKC(tk, w.boxes, "invoke");
+    size_t body = count_tag(app, w.stage, "stage_dummy_box");
+    CHECK(body >= 1);
+    TKC(tk, w.stage, "find", "withtag", "stage_dummy_box");
+    StrList bl = tkc_result_list(tk);
+    for (size_t i = 0; i < bl.n; i++) {
+        const char *c = R(w.stage, "itemcget", bl.v[i], "-outline");
+        CHECK(!strcmp(c, "#3898ff") || !strcmp(c, "#00c7be") || !strcmp(c, "#2b6cb0") || !strcmp(c, "#5ac8fa"));
+    }
+    strlist_free(&bl);
+    if (w.boxes[0]) TKC(tk, w.boxes, "invoke");
+    /* the texts: the distance, the dummy's line, "Reset distance" disabled at the default */
+    fprintf(stderr, "  widgets: dist [%s] dummy [%s] reset [%s]; dummy bottom %.1f\n", w.dist, w.dummy, w.reset, db[3]);
+    CHECK(w.dist[0] && w.dummy[0] && w.reset[0]);
+    char *dist = label_text(app, w.dist), *dtext = label_text(app, w.dummy);
+    CHECK(strstr(dist, "(default)") != NULL);
+    CHECK(strstr(dtext, "standing Ryu") != NULL);
+    CHECK_INT_EQ(atoi(R(w.reset, "instate", "disabled")), 1);
+    free(dist);
+    /* the Shots switch hides the dummy with the shots */
+    if (w.shots[0]) TKC(tk, w.shots, "invoke");
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy"), 0);
+    if (w.shots[0]) TKC(tk, w.shots, "invoke");
+    CHECK(count_tag(app, w.stage, "stage_dummy") >= 1);
+
+    /* the contacts */
+    const MovePreviewContact *c0 = first_contact(m);
+    CHECK(c0 != NULL);
+    int32_t t0 = c0 ? c0->tick : -1;
+    size_t n_contacts = m->contacts.n;
+    bool multi = false;
+    for (size_t i = 0; i < m->shots.n; i++) {
+        size_t n = 0;
+        for (size_t k = 0; k < m->contacts.n; k++) n += (size_t)m->contacts.v[k].shot == i;
+        multi |= n > 1;
+    }
+    CHECK((strstr(dtext, "multi-hit") != NULL) == multi);
+    free(dtext);
+    if (c0) {
+        fprintf(stderr, "  first contact: tick %d shot %d (%s) attack slot %d box %d, body slot %d box %d; %zu contacts\n",
+                c0->tick, c0->shot, m->shots.v[c0->shot].stem, c0->attack_slot, c0->attack_box, c0->body_slot,
+                c0->body_box, n_contacts);
+        app_move_preview_seek(app, c0->tick);
+        size_t fill_a = count_tag(app, w.stage, "shot_contact"), fill_b = count_tag(app, w.stage, "stage_dummy_contact");
+        CHECK(fill_a >= 1 && fill_b >= 1);
+        TKC(tk, w.stage, "find", "withtag", "stage_dummy_contact");
+        StrList fl = tkc_result_list(tk);
+        const char *want = APP_BOX_COLORS[1 + c0->body_slot].color;
+        for (size_t i = 0; i < fl.n; i++) CHECK_STR_EQ(R(w.stage, "itemcget", fl.v[i], "-fill"), want);
+        strlist_free(&fl);
+        TKC(tk, w.stage, "find", "withtag", "shot_contact");
+        fl = tkc_result_list(tk);
+        for (size_t i = 0; i < fl.n; i++) CHECK(R(w.stage, "itemcget", fl.v[i], "-fill")[0] == '#');
+        strlist_free(&fl);
+        char *st = status_text(app, &w);
+        char want_text[160];
+        snprintf(want_text, sizeof want_text, "Contact: %s met the dummy: %s", m->shots.v[c0->shot].stem,
+                 APP_BOX_COLORS[c0->attack_slot - 1].label);
+        CHECK(strstr(st, want_text) != NULL);
+        fprintf(stderr, "  status on the contact tick: %s\n", st);
+        free(st);
+        /* the lane of that shot has a mark at the middle of the tick */
+        double sw = strip_w(app, &w), x0 = 0, x1 = 0;
+        int32_t end = model_end(m);
+        size_t marks = count_tag(app, w.strip, "lane_contact");
+        CHECK_INT_EQ(marks, n_contacts);
+        bool found = false;
+        for (size_t i = 0; i < marks; i++)
+            if (item_x(app, w.strip, "lane_contact", i, &x0, &x1) && nearly(x0, ((double)c0->tick + 0.5) * sw / end, 0.01))
+                found = true;
+        CHECK(found);
+        /* a tick with no contact: no fill, nothing said */
+        int32_t quiet = -1;
+        for (int32_t t = 0; t < end && quiet < 0; t++) {
+            bool hit = false;
+            for (size_t k = 0; k < m->contacts.n; k++) hit |= m->contacts.v[k].tick == t;
+            if (!hit) quiet = t;
+        }
+        CHECK(quiet >= 0);
+        app_move_preview_seek(app, quiet);
+        CHECK_INT_EQ(count_tag(app, w.stage, "shot_contact"), 0);
+        CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy_contact"), 0);
+        st = status_text(app, &w);
+        CHECK(strstr(st, "Contact:") == NULL);
+        free(st);
+    }
+
+    /* the drag: press on the dummy, move to the side (and up: ignored), release */
+    app_move_preview_seek(app, 0);
+    CHECK(tag_bbox(app, w.stage, "stage_dummy", db));
+    double cx = (db[0] + db[2]) / 2.0, cy = (db[1] + db[3]) / 2.0;
+    int front = (m->dummy.dir ^ 1) ? 1 : -1;
+    double dx = front * 54.0; /* 54 pixels = 36 dots = 60 game units farther from the attacker */
+    mouse(app, w.stage, "<ButtonPress-1>", cx, cy);
+    mouse(app, w.stage, "<B1-Motion>", cx + dx, cy - 40.0);
+    double mid = app_move_preview_distance(app);
+    fprintf(stderr, "  while dragging 54 px: D %.2f (was %.2f)\n", mid, def);
+    CHECK(nearly(mid, def + 60.0, 0.5));
+    CHECK(nearly(m->dummy.distance, def, 0.01));          /* not rebuilt yet */
+    CHECK_INT_EQ(m->contacts.n, n_contacts);
+    double db2[4];
+    CHECK(tag_bbox(app, w.stage, "stage_dummy_sprite", db2));
+    double sb[4];
+    CHECK(tag_bbox(app, w.stage, "stage_dummy_sprite", sb));
+    CHECK(fabs(db2[3] - sb[3]) < 0.01);
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy_dist"), 1); /* the distance is shown while dragging */
+    TKC(tk, w.stage, "find", "withtag", "stage_dummy_dist");
+    StrList dl = tkc_result_list(tk);
+    if (dl.n) CHECK(strstr(R(w.stage, "itemcget", dl.v[0], "-text"), "D = 4") != NULL);
+    strlist_free(&dl);
+    dist = label_text(app, w.dist);
+    CHECK(strstr(dist, "Distance D: 486") != NULL);
+    free(dist);
+    mouse(app, w.stage, "<ButtonRelease-1>", cx + dx, cy - 40.0);
+    CHECK(nearly(m->dummy.distance, def + 60.0, 0.5)); /* rebuilt on release */
+    CHECK(nearly(app_move_preview_distance(app), def + 60.0, 0.5));
+    CHECK(app->preview_dummy_distance_set && nearly(app->preview_dummy_distance, def + 60.0, 0.5));
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy_dist"), 0);
+    CHECK_INT_EQ(atoi(R(w.reset, "instate", "disabled")), 0);
+    const MovePreviewContact *c1 = first_contact(m);
+    fprintf(stderr, "  after the release: D %.2f, %zu contacts, first at tick %d (was %d)\n", (double)m->dummy.distance,
+            m->contacts.n, c1 ? c1->tick : -1, t0);
+    CHECK(c1 != NULL);
+    if (c1 && c0) CHECK(c1->tick > t0); /* farther away: the shot gets there later */
+    CHECK_INT_EQ(count_tag(app, w.strip, "lane_contact"), m->contacts.n);
+    /* a press beside the dummy does not hold it */
+    CHECK(tag_bbox(app, w.stage, "stage_dummy", db));
+    mouse(app, w.stage, "<ButtonPress-1>", 4.0, 4.0);
+    mouse(app, w.stage, "<B1-Motion>", 100.0, 4.0);
+    CHECK(nearly(app_move_preview_distance(app), def + 60.0, 0.5));
+    mouse(app, w.stage, "<ButtonRelease-1>", 100.0, 4.0);
+    /* the drag stops at the limit */
+    CHECK(tag_bbox(app, w.stage, "stage_dummy", db));
+    cx = (db[0] + db[2]) / 2.0, cy = (db[1] + db[3]) / 2.0;
+    mouse(app, w.stage, "<ButtonPress-1>", cx, cy);
+    mouse(app, w.stage, "<B1-Motion>", cx + front * 20000.0, cy);
+    CHECK(nearly(app_move_preview_distance(app), 1200.0, 0.01));
+    mouse(app, w.stage, "<B1-Motion>", cx, cy); /* back where the press was: the release changes nothing */
+    CHECK(nearly(app_move_preview_distance(app), def + 60.0, 0.5));
+    mouse(app, w.stage, "<ButtonRelease-1>", cx, cy);
+    CHECK(nearly(m->dummy.distance, def + 60.0, 0.5));
+
+    /* the distance is kept for the session: a new window of the same move, then another move, start at it */
+    app_close_move_preview(app);
+    CHECK(open_preview(app, &w));
+    m = (MovePreview *)app_move_preview_model_of(app, em);
+    CHECK(m != NULL && nearly(m->dummy.distance, def + 60.0, 0.5));
+    app_close_move_preview(app);
+    const EdMove *other = pick(app, "Sonic Hurricane");
+    if (other && open_preview(app, &w)) {
+        const MovePreview *mo = app_move_preview_model_of(app, other);
+        CHECK(mo != NULL);
+        if (mo && mo->shots.n) CHECK(nearly(mo->dummy.distance, def + 60.0, 0.5));
+        else fprintf(stderr, "  Sonic Hurricane has no shot in this preview: distance not checked\n");
+        app_close_move_preview(app);
+    }
+    CHECK(pick(app, "Sonic Boom") != NULL);
+    CHECK(open_preview(app, &w));
+    m = (MovePreview *)app_move_preview_model_of(app, app->current_editor_move);
+    CHECK(m != NULL);
+    /* Reset distance: the default again, the first contact where it was */
+    TKC(tk, w.reset, "invoke");
+    m = (MovePreview *)app_move_preview_model_of(app, app->current_editor_move);
+    CHECK(m != NULL && nearly(m->dummy.distance, def, 0.01));
+    CHECK(!app->preview_dummy_distance_set);
+    CHECK(nearly(app_move_preview_distance(app), def, 0.01));
+    const MovePreviewContact *c2 = m ? first_contact(m) : NULL;
+    CHECK(c2 != NULL && c0 != NULL && c2->tick == t0);
+    dist = label_text(app, w.dist);
+    CHECK(strstr(dist, "(default)") != NULL);
+    free(dist);
+    CHECK_INT_EQ(atoi(R(w.reset, "instate", "disabled")), 1);
+    app_close_move_preview(app);
+    CHECK_INT_EQ(app_move_preview_total(app), 0);
+    app_test_shared_end();
+}
+
+/* The preview of a move without shots is what it was: no dummy, no distance, no reset button, no grab, and its spans, total
+ * and countdowns are those of the build that takes no dummy. */
+static void test_a_move_without_shots_has_no_dummy_and_the_same_model(void)
+{
+    App *app = app_test_shared_get(0x02);
+    CHECK(app != NULL);
+    if (!app) return;
+    CHECK(pick(app, "Forward Heavy Punch") != NULL);
+    const EdMove *em = app->current_editor_move;
+    Win w;
+    if (!open_preview(app, &w)) {
+        app_test_shared_end();
+        return;
+    }
+    const MovePreview *m = app_move_preview_model_of(app, em);
+    CHECK(m != NULL && m->shots.n == 0);
+    CHECK(w.dist[0] == 0 && w.dummy[0] == 0 && w.reset[0] == 0);
+    CHECK(isnan(app_move_preview_distance(app)));
+    CHECK_INT_EQ(count_tag(app, w.stage, "stage_dummy"), 0);
+    CHECK_INT_EQ(count_tag(app, w.stage, "shot_highlight"), 0);
+    CHECK(!app_move_preview_highlight(app, "shl02_00")); /* nothing to highlight */
+    FdPlDatCharData data = {0};
+    frame_data_from_char_data(app->char_id, app->char_data, &data);
+    MovePreview plain = {0};
+    char *reason = NULL;
+    const char *source = app->src_stage && app->src_stage->ops.n ? app->src_stage->mirror : app->repo_root;
+    CHECK_INT_EQ(move_preview_build_editor_status(app->repo_root, source, &data, em, &plain, &reason), MOVE_PREVIEW_MODELED);
+    free(reason);
+    if (m) {
+        CHECK_INT_EQ(m->total, plain.total);
+        CHECK_INT_EQ(m->spans.n, plain.spans.n);
+        for (size_t i = 0; i < m->spans.n && i < plain.spans.n; i++) {
+            CHECK_INT_EQ(m->spans.v[i].first_tick, plain.spans.v[i].first_tick);
+            CHECK_INT_EQ(m->spans.v[i].duration, plain.spans.v[i].duration);
+            CHECK_INT_EQ(m->spans.v[i].row, plain.spans.v[i].row);
+        }
+        CHECK_INT_EQ(m->countdowns.n, plain.countdowns.n);
+    }
+    move_preview_free(&plain);
+    frame_data_free(&data);
+    app_close_move_preview(app);
+    app_test_shared_end();
+}
+
+/* ---- the Projectiles tab and the window ---- */
+
+static void tab_walk(Tkc *tk, const char *path, StrList *out)
+{
+    strlist_push(out, path);
+    if (!TKC_TRY(tk, "winfo", "children", path)) return;
+    StrList ch = tkc_result_list(tk);
+    for (size_t i = 0; i < ch.n; i++) tab_walk(tk, ch.v[i], out);
+    strlist_free(&ch);
+}
+
+/* The widgets of the Projectiles tab of class `cls`, in order. */
+static StrList tab_widgets(App *app, const char *cls)
+{
+    Tkc *tk = app->tk;
+    StrList all = {0}, out = {0};
+    if (app->proj_tab) tab_walk(tk, app->proj_tab, &all);
+    for (size_t i = 0; i < all.n; i++)
+        if (TKC_TRY(tk, "winfo", "class", all.v[i]) && !strcmp(tkc_result(tk), cls)) strlist_push(&out, all.v[i]);
+    strlist_free(&all);
+    return out;
+}
+
+static size_t tracks_of(const MovePreview *m, const char *stem)
+{
+    size_t n = 0;
+    for (size_t i = 0; m && i < m->shots.n; i++) n += m->shots.v[i].stem && !strcmp(m->shots.v[i].stem, stem);
+    return n;
+}
+
+/* A tick on which a track of `stem` is placed, else -1. */
+static int32_t placed_tick(const MovePreview *m, const char *stem)
+{
+    for (int32_t t = 0; t < model_end(m); t++)
+        for (size_t i = 0; i < m->shots.n; i++) {
+            const MovePreviewShot *s = &m->shots.v[i];
+            if (!s->stem || strcmp(s->stem, stem) || t < s->first_tick || t > s->last_tick) continue;
+            const MovePreviewShotTick *q = NULL;
+            for (size_t k = 0; k < s->ticks.n && s->ticks.v[k].tick <= t; k++) q = &s->ticks.v[k];
+            if (q && q->x_known && q->y_known && q->dir >= 0 && q->row >= 0) return t;
+        }
+    return -1;
+}
+
+/* The highlighted shot's lane and parts, as the strip and the stage hold them. */
+static void check_highlight(App *app, const Win *w, const MovePreview *m, const char *stem)
+{
+    CHECK(stem != NULL);
+    if (!stem) return;
+    CHECK_INT_EQ(count_tag(app, w->strip, "lane_highlight"), tracks_of(m, stem) < 40 ? tracks_of(m, stem) : 40);
+    int32_t t = placed_tick(m, stem);
+    CHECK(t >= 0);
+    if (t >= 0) {
+        app_move_preview_seek(app, t);
+        CHECK(count_tag(app, w->stage, "shot_highlight") >= 1);
+    }
+}
+
+/* "Show with the move" opens the window with that block's shot highlighted (its lane and its parts); a click on another
+ * block, with the window open, moves the highlight; a click with no window open does nothing. Ryu's Shinkuu Hadouken
+ * spawns the beam's files and sparks, so it has several blocks. */
+static void test_the_projectiles_tab_highlights_its_shot_in_the_window(void)
+{
+    App *app = app_test_shared_get(0x00);
+    CHECK(app != NULL);
+    if (!app) return;
+    Tkc *tk = app->tk;
+    CHECK(pick(app, "Shinkuu Hadouken") != NULL);
+    const EdMove *em = app->current_editor_move;
+    CHECK(app->proj_tab != NULL);
+    StrList boxes = tab_widgets(app, "TLabelframe");
+    fprintf(stderr, "app_move_preview_shots: Shinkuu Hadouken: %zu Projectiles blocks\n", boxes.n);
+    CHECK(boxes.n >= 1);
+    if (!boxes.n) {
+        strlist_free(&boxes);
+        app_test_shared_end();
+        return;
+    }
+    /* a click with no window open does nothing and is not an error */
+    {
+        StrList lab = {0};
+        tab_walk(tk, boxes.v[0], &lab);
+        for (size_t i = 0; i < lab.n; i++)
+            if (TKC_TRY(tk, "winfo", "class", lab.v[i]) && !strcmp(tkc_result(tk), "TLabel")) {
+                TKC(tk, "event", "generate", lab.v[i], "<Button-1>");
+                break;
+            }
+        strlist_free(&lab);
+        CHECK(app_move_preview_highlighted(app) == NULL);
+    }
+    /* the button of the first block */
+    char *show = NULL;
+    {
+        StrList lab = {0};
+        tab_walk(tk, boxes.v[0], &lab);
+        for (size_t i = 0; i < lab.n && !show; i++)
+            if (TKC_TRY(tk, "winfo", "class", lab.v[i]) && !strcmp(tkc_result(tk), "TButton") &&
+                TKC_TRY(tk, lab.v[i], "cget", "-text") && !strcmp(tkc_result(tk), "Show with the move"))
+                show = util_xstrdup(lab.v[i]);
+        strlist_free(&lab);
+    }
+    CHECK(show != NULL);
+    if (!show) {
+        strlist_free(&boxes);
+        app_test_shared_end();
+        return;
+    }
+    char title[256];
+    snprintf(title, sizeof title, "%s", R(boxes.v[0], "cget", "-text")); /* the block's title names its shot */
+    TKC(tk, show, "invoke"); /* the tab is rebuilt: the widgets of the old blocks are gone */
+    free(show);
+    Win w;
+    CHECK(find_window(app, &w));
+    const MovePreview *m = app_move_preview_model_of(app, em);
+    CHECK(m != NULL);
+    const char *first = app_move_preview_highlighted(app);
+    fprintf(stderr, "  Show with the move on block 0 highlights %s\n", first ? first : "(none)");
+    CHECK(first != NULL);
+    if (m && first && w.stage[0]) {
+        CHECK(tracks_of(m, first) >= 1);
+        CHECK(strstr(title, first) != NULL);
+        char *keep_first = util_xstrdup(first);
+        check_highlight(app, &w, m, keep_first);
+        /* a click on another block, with the window open, moves the highlight there */
+        StrList now = tab_widgets(app, "TLabelframe"); /* the tab was refreshed when the window opened */
+        size_t moved = 0;
+        for (size_t b = 1; b < now.n; b++) {
+            char t2[256];
+            snprintf(t2, sizeof t2, "%s", R(now.v[b], "cget", "-text"));
+            StrList lab = {0};
+            tab_walk(tk, now.v[b], &lab);
+            const char *label = NULL;
+            for (size_t i = 0; i < lab.n && !label; i++)
+                if (TKC_TRY(tk, "winfo", "class", lab.v[i]) && !strcmp(tkc_result(tk), "TLabel")) label = lab.v[i];
+            if (label) TKC(tk, "event", "generate", label, "<Button-1>");
+            const char *cur = app_move_preview_highlighted(app);
+            if (cur && strcmp(cur, keep_first) && strstr(t2, cur) != NULL) {
+                moved++;
+                fprintf(stderr, "  a click on block %zu highlights %s\n", b, cur);
+                char *keep_cur = util_xstrdup(cur);
+                CHECK(tracks_of(m, keep_cur) >= 1);
+                check_highlight(app, &w, m, keep_cur);
+                /* the old shot is no longer outlined: the highlighted lanes are the new one's alone */
+                CHECK_INT_EQ(count_tag(app, w.strip, "lane_highlight"), tracks_of(m, keep_cur) < 40 ? tracks_of(m, keep_cur) : 40);
+                free(keep_cur);
+            }
+            strlist_free(&lab);
+            if (moved) break;
+        }
+        fprintf(stderr, "  %zu other blocks in the tab; the highlight moved on a click on one: %s\n", now.n - 1,
+                moved ? "yes" : "no");
+        CHECK(now.n < 2 || moved);
+        strlist_free(&now);
+        free(keep_first);
+        /* clearing it removes the lane's and parts' highlight */
+        CHECK(app_move_preview_highlight(app, NULL));
+        CHECK(app_move_preview_highlighted(app) == NULL);
+        CHECK_INT_EQ(count_tag(app, w.strip, "lane_highlight"), 0);
+        CHECK_INT_EQ(count_tag(app, w.stage, "shot_highlight"), 0);
+    }
+    strlist_free(&boxes);
+    app_close_move_preview(app);
+    CHECK(app_move_preview_highlighted(app) == NULL);
+    app_test_shared_end();
+}
+
 void suite_app_move_preview_shots(void)
 {
     test_a_shot_whose_position_is_not_known_is_never_drawn_at_a_guess();
     test_a_move_without_shots_keeps_its_window();
     test_guile_sonic_boom_has_the_stage_and_its_lanes();
     test_ryu_shinkuu_hadouken_has_the_stage_and_its_lanes();
+    test_the_dummy_the_contacts_the_drag_and_the_reset();
+    test_a_move_without_shots_has_no_dummy_and_the_same_model();
+    test_the_projectiles_tab_highlights_its_shot_in_the_window();
     app_test_shared_close();
 }
