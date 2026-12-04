@@ -76,7 +76,7 @@ from trying the characters in training mode):
 
 - P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws (done 2026-12-04), remove
   unblockable incoming setups and guard breaks
-- P1: pushblock investigation, reverse beat prototype, dash momentum, free movement before the round starts (done 2026-12-04)
+- P1: pushblock investigation (done 2026-12-04), reverse beat prototype (on Strider), dash momentum (done 2026-12-04), free movement before the round starts (done 2026-12-04)
 - P2: the counter-tag costing 100% gauge units during the first 10 seconds (done 2026-12-04)
 - P3: the wall bounce infinites fix (done 2026-12-04)
 
@@ -171,8 +171,8 @@ from trying the characters in training mode):
     - Ground (DownBack + Tag): walks in along the ground
     - Incoming height (Back + Tag)
     - Superjump height (UpBack + Tag)
-- [] (P1) Pushblock
-  - [] Need to be understood how it works
+- [x] (P1) Pushblock
+  - [x] How it works is written down in `HOW_THE_GAME_WORKS.md`, Pushblock (read from the code, 2026-12-04)
 - [x] Allow assist calling during throws
   - [x] The thrower can call an assist during a ground or air throw for 25% of a gauge level.
   - [x] Up or Down + Assist adds the usual 25% extra-assist cost.
