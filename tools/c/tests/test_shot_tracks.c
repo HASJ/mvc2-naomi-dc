@@ -12,6 +12,7 @@
  * disp_dir 1 on every tick. */
 #include "move_preview.h"
 #include "routine_run_effects.h"
+#include "routine_run_victim.h"
 #include "editor_data.h"
 #include "calc_core.h"
 #include "test.h"
@@ -2049,6 +2050,87 @@ static void test_wold_mystic_smash_2d(const StRows *g)
     test_not_lost_on(g, "Assists", "Mystic Smash", "shl2d_02", "pl_turn_ck needs");
 }
 
+/* pl_wall_ck's hold of the fighter's x in the ordinary preview (routine_run_float_eval.c, still_rival_wall_x). The
+ * anchored run's camera is replayed from the recorded places over the move's first ticks, up to its first gap (a flash,
+ * in which the camera steps without the fighter): scr_x_normal follows the fighter and the still opponent at -x0
+ * (src/scr.c:842-866, rrv_cam_x_normal), and pl_wall_ck reads the eye of the frame before (src/all_move.c:18,34). On
+ * each tick the recorded x is one that pl_wall_ck leaves as it is (src/pl_sub.c:1108-1119), and on at least min_edge
+ * ticks it is the edge eye - 285 or eye + 285 itself. */
+static void test_tor_edge(const StRows *g, const char *category, const char *label, int min_edge)
+{
+    const EdMove *m = rows_find(g, category, label);
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    CHECK_INT_EQ(p.shots_anchor, MOVE_PREVIEW_SHOTS_ANCHORED);
+    CHECK(p.fighter_pos.n >= 2 && p.fighter_pos.v[0].x_known);
+    if (p.fighter_pos.n < 2 || !p.fighter_pos.v[0].x_known) { move_preview_free(&p); return; }
+    /* the opponent's round-start place, -x0 (src/pl_data_tbl.c:150-152, routine_run_run.c's round-start camera) */
+    float eye = 0.0f, goal = 0.0f, rival = (p.fighter_pos.v[0].x < 0.0f ? 128.0f : -128.0f) * 1.6666666f;
+    int edge = 0;
+    for (size_t k = 0; k < p.fighter_pos.n; k++) {
+        const MovePreviewPos *q = &p.fighter_pos.v[k];
+        if (k && q->tick != p.fighter_pos.v[k - 1].tick + 1) break;
+        CHECK(q->x_known);
+        if (!q->x_known) break;
+        float x = q->x;
+        int flag = 0;
+        rrv_wall_ck(eye, &x, &flag);
+        if (x != q->x) fprintf(stderr, "shot_tracks: %s: tick %d x %f outside eye %f +- 285\n", label, q->tick, q->x, eye);
+        CHECK(x == q->x);
+        volatile float lo = eye - 285.0f, hi = eye + 285.0f;
+        edge += q->x == lo || q->x == hi;
+        rrv_cam_x_normal(q->x, rival, &goal, &eye);
+    }
+    CHECK(edge >= min_edge);
+    move_preview_free(&p);
+}
+
+/* Storm's Hail Storm walks her back past the screen's left edge (eye - 285): held there, the camera follows her less
+ * far, so the hail, placed from scr_left (src/shl2a_03.c:66) and freed off the screen (:94-112), leaves it 6 ticks
+ * sooner than with her x unheld; every one of its 64 shl2a_03 works still leaves the screen. Sabretooth's Berserker
+ * Claw (HP) and Storm's Lightning Attack reach the right edge the same way. */
+static void test_tor_wall_2a(const StRows *g)
+{
+    test_tor_edge(g, "Hypers", "Hail Storm", 10);
+    test_tor_edge(g, "Command Normals", "Lightning Attack", 1);
+    const EdMove *m = rows_find(g, "Hypers", "Hail Storm");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    size_t left = 0;
+    for (size_t i = 0; i < p.shots.n; i++)
+        left += p.shots.v[i].stem && !strcmp(p.shots.v[i].stem, "shl2a_03") && p.shots.v[i].end == RR_SHOT_LEFT_SCREEN;
+    CHECK_INT_EQ((long long)left, 64);
+    CHECK_INT_EQ(p.tail, 67);
+    move_preview_free(&p);
+}
+
+static void test_tor_wall_2b(const StRows *g)
+{
+    test_tor_edge(g, "Specials", "Berserker Claw (HP)", 1);
+}
+
+/* Captain Commando's Captain Storm holds the camera (scr_excep_set x mode 1, scr_x_stop, src/scr.c:895-903): its eye
+ * stays at the round-start 0, so pl_wall_ck stops him at x 285 exactly, where he stays to the move's end. */
+static void test_tor_wall_38(const StRows *g)
+{
+    const EdMove *m = rows_find(g, "Hypers", "Captain Storm");
+    CHECK(m != NULL);
+    if (!m) return;
+    MovePreview p = {0};
+    CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+    float most = -1.0e9f;
+    for (size_t k = 0; k < p.fighter_pos.n; k++)
+        if (p.fighter_pos.v[k].x_known && p.fighter_pos.v[k].x > most) most = p.fighter_pos.v[k].x;
+    CHECK(most == 285.0f);
+    CHECK(p.fighter_pos.n && p.fighter_pos.v[p.fighter_pos.n - 1].x_known &&
+          p.fighter_pos.v[p.fighter_pos.n - 1].x == 285.0f);
+    move_preview_free(&p);
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2405,5 +2487,11 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x38)) test_marsh_sword_38(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x2d)) test_wold_mystic_smash_2d(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2a)) test_tor_wall_2a(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2b)) test_tor_wall_2b(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x38)) test_tor_wall_38(&p2);
     rows_close(&p2);
 }

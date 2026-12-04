@@ -3148,6 +3148,46 @@ static bool still_rival_wall_y(RrMachine *m, RrWork *w, CalcVal fly, float *out)
     return true;
 }
 
+/* The screen's edges after the fighter's action in the ordinary preview (the anchored run from the round-start places,
+ * whose camera the run follows: preview_cam_x_ok, rrx_preview_cam_step). After the action pl_move_fight runs pl_wall_ck
+ * (src/pl_main.c:297-300), whose second half holds pos.x between the camera's eye[0].x - 285 and eye[0].x + 285 and sets
+ * wall_flag (src/pl_sub.c:1108-1119): it compares the Sint32 values, then puts the Float edge. eye[0].x is the camera's
+ * of the frame before, since scr_move runs after the players' moves (src/all_move.c:18,34): preview_cam_eye_x, which
+ * rrx_after_fighter steps after this hook, the round-start rest 0 on the first frame (src/scr.c:309-368). Only with
+ * wall_ng_timer and wall_wide_timer held at 0 (routine_run_round.c; only the counts of pl_main.c:295-296 come between,
+ * which leave 0): with either set pl_wall_ck returns (:1095-1096) and pl_wall_wide_ck clamps with 293.33334 instead
+ * (:1132-1154), which this leaves as before. The opponent's fly_screen_flag, which skips both checks (pl_main.c:297),
+ * is 0 (still_rival_wall_y). Not in a corner, wall-cling, throw, combo, hop, guard, Hyper Grav, Killer Bee, Maximum
+ * Spider or Carbonadium Coil run (each has its own route or opponent) nor with the dynamic camera (rrx_camera_frame).
+ * pl_push against the still opponent (src/pl_sub.c:589-641, run after both checks by pl_push_ck, src/pl_team.c:223) is
+ * not modelled: the preview holds no contact. What would make it false: an eye the run does not follow (a move's write
+ * of the camera clears preview_cam_x_ok), an opponent that moves, or a hit stop (src/pl_main.c:261-268 skips the
+ * counts, not the checks). */
+static RrStatus still_rival_wall_x(RrMachine *m, RrWork *w)
+{
+    static const char *const zero[] = {"wall_ng_timer", "wall_wide_timer"};
+    if (!m->preview || !m->preview_cam_x_ok || m->preview_cam_throw || m->preview_corner_whiff ||
+        m->preview_wall_action || m->preview_wall_target || m->preview_combo_target || m->preview_hop_target ||
+        m->preview_throw_target || m->grav || m->bee || m->maximum || m->preview_coil || m->has_guard ||
+        m->preview_dynamic_camera)
+        return RS_OK;
+    for (size_t i = 0; i < 2; i++) {
+        CalcVal v = routine_run_work_get(w, calc_sym(zero[i]));
+        if (calc_set_has(w->poisoned, calc_sym(zero[i])) || !routine_run_val_eq(v, calc_int(0))) return RS_OK;
+    }
+    CalcVal x = rrf_fget(m, w, "pos.x");
+    if (x.kind != CV_F32 || !isfinite(x.u.f) || calc_set_has(w->poisoned, calc_sym("pos.x")) ||
+        calc_set_has(w->poisoned, calc_sym("pos")))
+        return RS_OK;
+    float px = x.u.f;
+    int flag = 0;
+    rrv_wall_ck(m->preview_cam_eye_x, &px, &flag);
+    RrStatus st = RS_OK;
+    if (px != x.u.f) st = rrf_fset(m, w, "pos.x", calc_f32(px));
+    if (st == RS_OK) st = routine_run_work_set(m, w, calc_sym("wall_flag"), calc_int(flag));
+    return st;
+}
+
 static RrStatus after_fighter(RrMachine *m, int tick)
 {
     RrWork *w = m->fighter;
@@ -3180,7 +3220,7 @@ static RrStatus after_fighter(RrMachine *m, int tick)
         mv.kind = calc_sym("set");
         VEC_PUSH(&m->moved, mv);
     }
-    return RS_OK;
+    return still_rival_wall_x(m, w);
 }
 
 static void result(RrMachine *m, RrRoutineRun *res)
