@@ -23,9 +23,9 @@ static void clash0_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash0_main ;
+		ew->jmp_addr = clash0_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
@@ -80,9 +80,9 @@ static void clash1_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash1_main ;
+		ew->jmp_addr = clash1_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FADE ;
 		ew->work1 = 2 ;
 		ew->obj = obj_efky->obj[34] ;
@@ -138,9 +138,9 @@ static void clash2_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash2_main ;
+		ew->jmp_addr = clash2_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FADE ;
 		ew->work1 = 3 ;
 		ew->obj = obj_efky->obj[35] ;
@@ -196,9 +196,9 @@ static void clash3_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash3_main ;
+		ew->jmp_addr = clash3_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FADE ;
 		ew->work1 = 4 ;
 		ew->obj = obj_efky->obj[36] ;
@@ -254,9 +254,9 @@ static void clash4_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash4_main ;
+		ew->jmp_addr = clash4_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FADE ;
 		ew->work1 = 5 ;
 		ew->obj = obj_efky->obj[37] ;
@@ -312,9 +312,9 @@ static void clash_ring_set( VEC3 *pos, int dir )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = clash_ring_main ;
+		ew->jmp_addr = clash_ring_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE | OBJ_FACE_Y | OBJ_FADE ;
 		ew->work1 = 5 ;
 		ew->obj = obj_efky->obj[39] ;
@@ -377,7 +377,7 @@ static void clash_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void clash_end( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /****************************************************************/

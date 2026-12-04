@@ -14,8 +14,8 @@ PLAYER_WORK *shl04_03_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl04_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl04_03_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->dir = no ;
@@ -31,8 +31,8 @@ static PLAYER_WORK *shl04_03_body_set( PLAYER_WORK *w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl04_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl04_03_main ;
 		ew->master_w = w->master_w ;
 		ew->ef_w = w ;
 		ew->type = type ;
@@ -273,7 +273,7 @@ static void shl04_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl04_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

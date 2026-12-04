@@ -48,16 +48,16 @@ static const RrForeignCase RR_FOREIGN[] = {
     {0x2C, "hold_flag", 1},
 };
 static const RrShotCase RR_SHOT[] = {
-    {"shl13_00", 1, 6, "sub_no", "shl13_00.c:1434", 0},
-    {"shl13_00", 1, 6, "sub_no", "shl13_00.c:1545", 0},
+    {"shl13_00", 1, 6, "id", "shl13_00.c:1434", 0},
+    {"shl13_00", 1, 6, "id", "shl13_00.c:1545", 0},
     {"shl13_00", 1, 6, "timer0", NULL, 0},
     {"shl13_00", 1, 6, "cg_type", "shl13_00.c:1452", 1},
-    {"shl13_00", 1, 6, "sub_no", "shl13_00.c:2147", 0},
-    {"shl13_00", 1, 6, "sub_no", "shl13_00.c:2300", 0},
-    {"shl13_00", 0, 0, "sub_no", "shl13_00.c:2300", 1},
+    {"shl13_00", 1, 6, "id", "shl13_00.c:2147", 0},
+    {"shl13_00", 1, 6, "id", "shl13_00.c:2300", 0},
+    {"shl13_00", 0, 0, "id", "shl13_00.c:2300", 1},
 };
 static const RrForeignCase RR_MAIN[] = {
-    {0x0D, "sub_no", 1},
+    {0x0D, "id", 1},
     {0x0D, "type", 1},
     {0x0D, "sub_type", 1},
 };

@@ -245,19 +245,19 @@ PLAYER_WORK *option_menu_set( void )
 	int i ;
 
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+		if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 			w->disp_flag = 0 ;
-			w->work_func = option_menu_move ;
-			w->sub_no = 0 ;
+			w->jmp_addr = option_menu_move ;
+			w->id = 0 ;
 			w->type = i ;
 			w->scale = menu_one ;
 			w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 		}
 	}
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = option_menu_move ;
-		w->sub_no = 1 ;
+		w->jmp_addr = option_menu_move ;
+		w->id = 1 ;
 		w->type = 0 ;
 		w->scale = menu_one ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -278,10 +278,10 @@ PLAYER_WORK *option_menu_sub_set( PLAYER_WORK *mw, Uint8 kind, int no )
 	p = option_sub_tbl[no] ;
 	i = 1 ;
 	for( ; ; p ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = option_menu_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = option_menu_move ;
+		w->id = kind ;
 		w->type = mw->type ;
 		w->sub_type = i ++ ;
 		w->base_mtx = &mw->obj_mtx ;
@@ -302,10 +302,10 @@ PLAYER_WORK *headline_obj_set( Uint8 kind, Uint8 no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = headline_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = headline_move ;
+		w->id = kind ;
 		w->type = no ;
 		w->scale = menu_one ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -326,10 +326,10 @@ PLAYER_WORK *headline_item_set( PLAYER_WORK *mw, Uint8 kind, int no )
 	p = headline_item_tbl[no] ;
 	i = 1 ;
 	for( ; ; p ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = headline_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = headline_move ;
+		w->id = kind ;
 		w->type = mw->type ;
 		w->sub_type = i ++ ;
 		w->base_mtx = &mw->obj_mtx ;
@@ -353,10 +353,10 @@ PLAYER_WORK *headline_front_set( Uint8 kind, Uint8 no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_FRONT, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_FRONT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = headline_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = headline_move ;
+		w->id = kind ;
 		w->type = no ;
 		w->scale = menu_one ;
 		w->work2 = 0 ;
@@ -383,7 +383,7 @@ void headline_label_init( PLAYER_WORK *w )
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
 	if( !( p = headline_label_tbl[w->sub_type] ) ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	p += w->type ;
@@ -398,7 +398,7 @@ void headline_label_init( PLAYER_WORK *w )
 	w->fade.r = p->r ;
 	w->fade.g = p->g ;
 	w->fade.b = p->b ;
-	w->work3 = Sys->routine_0 << 8 | Sys->routine_1 ;
+	w->work3 = Sys->r_no_3 << 8 | Sys->r_no_4 ;
 }
 
 /****************************************************************/
@@ -415,7 +415,7 @@ void headline_item_col( PLAYER_WORK *w )
 		no = headline_conf_no[w->type] ;
 		sel = *headline_conf_tbl[no] ;
 		if( no == 2 ) sel ^= 1 ;
-		if( w->type == Sys->timer0 ){
+		if( w->type == Sys->cnt_0 ){
 			if( no >= 0 && sel == w->work1 - 1 ) col = 1.0f ;
 			else col = 0.5f ;
 		} else if( no >= 0 && sel == w->work1 - 1 ){
@@ -425,7 +425,7 @@ void headline_item_col( PLAYER_WORK *w )
 			return ;
 		} else col = 0.19999999f ;
 		goto set ;
-	} else if( w->type == Sys->timer0 ) col = 1.0f ;
+	} else if( w->type == Sys->cnt_0 ) col = 1.0f ;
 	else col = 0.7f ;
 set :
 	w->fade.r = w->fade.g = w->fade.b = col ;
@@ -465,13 +465,13 @@ void headline_cursor_init( PLAYER_WORK *w )
 
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
-	p = &headline_tbl[Sys->timer0] ;
+	p = &headline_tbl[Sys->cnt_0] ;
 	w->obj = obj_dm0c->obj[87] ;
 	w->pos = p->pos ;
 	w->scale = p->scale ;
 	w->obj_flag |= OBJ_TRNSL | OBJ_FADE ;
 	w->fade = menu_fade ;
-	w->work2 = Sys->timer0 ;
+	w->work2 = Sys->cnt_0 ;
 }
 
 /****************************************************************/
@@ -486,7 +486,7 @@ void headline_title_init( PLAYER_WORK *w )
 	w->routine_1 = 2 ;
 	w->disp_flag = 1 ;
 	if( !( p = headline_label_tbl[w->sub_type] ) ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	p += w->type ;
@@ -517,7 +517,7 @@ void headline_level_init( PLAYER_WORK *w )
 	w->routine_0 ++ ;
 	w->disp_flag = 1 ;
 	w->pos = level_pos_tbl[w->type >> 1] ;
-	if( w->type == Sys->timer0 ){
+	if( w->type == Sys->cnt_0 ){
 		w->fade.r = 1.0f ;
 		w->fade.g = 1.0f ;
 		w->fade.b = 1.0f ;
@@ -573,7 +573,7 @@ void headline_select_init( PLAYER_WORK *w )
 /****************************************************************/
 void headline_init( PLAYER_WORK *w )
 {
-	headline_init_jmp[w->sub_no]( w ) ;
+	headline_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -598,9 +598,9 @@ void headline_cursor_main( PLAYER_WORK *w )
 {
 	DM0C_ITEM *p ;
 
-	p = &headline_tbl[Sys->timer0] ;
+	p = &headline_tbl[Sys->cnt_0] ;
 	w->pos = p->pos ;
-	if( Sys->timer0 == 6 ){
+	if( Sys->cnt_0 == 6 ){
 		w->obj = obj_dm0c->obj[125] ;
 		w->pos.z = -12.99f ;
 		w->scale.x = 1.0f ;
@@ -610,11 +610,11 @@ void headline_cursor_main( PLAYER_WORK *w )
 		w->obj = obj_dm0c->obj[205] ;
 		w->pos.z -= 0.01f ;
 		w->scale.y = 0.65f ;
-		if( Sys->timer0 == 5 ) w->scale.x = 3.28f ;
+		if( Sys->cnt_0 == 5 ) w->scale.x = 3.28f ;
 		else w->scale.x = 1.93f ;
 	}
-	if( w->work2 != Sys->timer0 ){
-		w->work2 = Sys->timer0 ;
+	if( w->work2 != Sys->cnt_0 ){
+		w->work2 = Sys->cnt_0 ;
 		w->timer1 = 0 ;
 	}
 	w->timer1 += 9 ;
@@ -631,7 +631,7 @@ void headline_level_main( PLAYER_WORK *w )
 	int i, n ;
 	int lv ;
 
-	if( w->type == Sys->timer0 ){
+	if( w->type == Sys->cnt_0 ){
 		w->fade.r = 1.0f ;
 		w->fade.g = 1.0f ;
 		w->fade.b = 1.0f ;
@@ -662,7 +662,7 @@ void headline_select_main( PLAYER_WORK *w )
 {
 	int sel ;
 
-	if( w->type == Sys->timer0 ){
+	if( w->type == Sys->cnt_0 ){
 		w->timer1 += 9 ;
 		if( w->timer1 >= 360 ) w->timer1 = 0 ;
 		w->fade.trnsl = nlCos( DEG_ANG( w->timer1 ) ) * 0.5f + 0.5f ;
@@ -687,7 +687,7 @@ void headline_select_main( PLAYER_WORK *w )
 /****************************************************************/
 void headline_main( PLAYER_WORK *w )
 {
-	headline_main_jmp[w->sub_no]( w ) ;
+	headline_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -709,15 +709,15 @@ void option_menu_init( PLAYER_WORK *w )
 	w->disp_flag = 1 ;
 	w->obj_flag |= OBJ_TRNSL | OBJ_FADE ;
 	w->fade = menu_fade ;
-	if( !w->sub_no ){
+	if( !w->id ){
 		p = &option_parts_tbl[w->type] ;
 		w->obj = obj_dm0c->obj[p->obj] ;
 		w->pos = p->pos ;
 		option_menu_sub_set( w, 2, w->type ) ;
-	} else if( w->sub_no == 1 ){
-		Sys->timer0 ;	/* read, not used */
+	} else if( w->id == 1 ){
+		Sys->cnt_0 ;	/* read, not used */
 		w->obj = obj_dm0c->obj[142] ;
-		w->work2 = Sys->timer0 ;
+		w->work2 = Sys->cnt_0 ;
 		w->timer1 = 0 ;
 	}
 }
@@ -730,13 +730,13 @@ void option_menu_main( PLAYER_WORK *w )
 {
 	DM0C_PARTS *p ;
 
-	if( !w->sub_no ) w->disp_flag = 1 ;
-	else if( w->sub_no == 1 ){
-		p = &option_parts_tbl[Sys->timer0] ;
+	if( !w->id ) w->disp_flag = 1 ;
+	else if( w->id == 1 ){
+		p = &option_parts_tbl[Sys->cnt_0] ;
 		w->pos = p->pos ;
 		w->pos.z += 0.01f ;
-		if( w->work2 != Sys->timer0 ){
-			w->work2 = Sys->timer0 ;
+		if( w->work2 != Sys->cnt_0 ){
+			w->work2 = Sys->cnt_0 ;
 			w->timer1 = 0 ;
 		}
 		w->timer1 += 9 ;
@@ -788,12 +788,12 @@ void menu_nop( PLAYER_WORK *w )
 /****************************************************************/
 void dm0c_work_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 void dm0c_work_free2( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/

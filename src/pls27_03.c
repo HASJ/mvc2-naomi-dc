@@ -13,8 +13,8 @@ PLAYER_WORK *pls27_03_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls27_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls27_03_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2703 ;
 		ew->routine_0 = 0 ;
@@ -54,7 +54,7 @@ static void pls27_03_main( PLAYER_WORK *ew )
 
 	if( pl_w->routine_1 != PL_NORM || pl_w->act_st != N_AIR_DASH || pl_w->pl_type != PL_KEN ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_0 ){

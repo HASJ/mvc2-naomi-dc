@@ -12,12 +12,12 @@ void *shl17_06_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = shl17_06_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = shl17_06_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1705 ;
 		ew->disp_dir = ew->master_w->disp_dir ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		shl17_06_hit_set( ew, pl_w ) ;
 		return ew ;
 	}
@@ -48,15 +48,15 @@ static void shl17_06_pos_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	Float x ;
 
-	if( ew->sub_no >= 6 ){
-		work_free( ew ) ;
+	if( ew->id >= 6 ){
+		Push_work( ew ) ;
 		return ;
 	}
-	x = shl17_06_ofs_x[ew->sub_no] ;
+	x = shl17_06_ofs_x[ew->id] ;
 	if( !ew->disp_dir ) x = -x ;
 	ew->pos.x = pl_w->pos.x + x ;
-	ew->pos.y = pl_w->pos.y + shl17_06_ofs_y[ew->sub_no] ;
-	if( ew->sub_no == 1 ) ew->rot[2] = 0xe4fb ;
+	ew->pos.y = pl_w->pos.y + shl17_06_ofs_y[ew->id] ;
+	if( ew->id == 1 ) ew->rot[2] = 0xe4fb ;
 }
 
 /*==============================================================*/
@@ -76,10 +76,10 @@ static void shl17_06_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->routine_0 ++ ;
 	ew->disp_flag = 1 ;
 	shl17_06_pos_set( ew, pl_w ) ;
-	pl_char_set( ew, Char_Effect, shl17_06_char[ew->sub_no] ) ;
+	pl_char_set( ew, Char_Effect, shl17_06_char[ew->id] ) ;
 	ew->prio = pl_w->prio ;
 	ew->sub_prio = -1 ;
-	if( ew->sub_no >= 4 ) ew->alpha = 0.4f ;
+	if( ew->id >= 4 ) ew->alpha = 0.4f ;
 	shl17_06_move( ew, pl_w ) ;
 }
 
@@ -107,7 +107,7 @@ static void shl17_06_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl17_06_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl17_06_hit_main( PLAYER_WORK *ew );
@@ -119,12 +119,12 @@ static void shl17_06_hit_set( PLAYER_WORK *fw, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SHL, LIST_END ) ) ) return ;
-	ew->work_func = shl17_06_hit_main ;
+	if( !( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ) return ;
+	ew->jmp_addr = shl17_06_hit_main ;
 	ew->master_w = pl_w ;
 	ew->ef_no = 0x1705 ;
 	ew->disp_dir = ew->master_w->disp_dir ;
-	ew->sub_no = fw->sub_no ;
+	ew->id = fw->id ;
 }
 
 static void shl17_06_hit_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -162,7 +162,7 @@ static void shl17_06_hit_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->sub_prio = -1 ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 3:
 		ew->atck_no = pl17_at_snapback ;
 		HIT_RESET( ew ) ;
@@ -176,13 +176,13 @@ static void shl17_06_hit_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		HIT_RESET( ew ) ;
 		break ;
 	default:
-		ew->atck_no = ew->sub_no + 70 ;
+		ew->atck_no = ew->id + 70 ;
 		HIT_RESET( ew ) ;
 		break ;
 	}
 	ew->hit_box_no = 0 ;
 	ew->routine_1 = 0 ;
-	if( ew->sub_no == 1 ){
+	if( ew->id == 1 ){
 		ew->spd.x = ew->disp_dir ? nlCos( 0x1b06 ) * 23.333334f : -( nlCos( 0x1b06 ) * 23.333334f ) ;
 		ew->spd.y = nlSin( 0x1b06 ) * 23.333334f ;
 	} else ew->spd.x = ew->disp_dir ? 23.333334f : -23.333334f ;

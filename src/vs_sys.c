@@ -544,8 +544,8 @@ static void vs_move_bonus( VS_SYS_WORK *vs_w )
 	vs_w->vs_st = VS_EXIT ;
 	if( Sys->ending_flag ){
 		vs_w->vs_timer = 390 ;
-		work_list_kill( W_SYS ) ;
-		work_list_kill( W_FRONT ) ;
+		Work_chain_init( CHAIN_PIT ) ;
+		Work_chain_init( CHAIN_FRONT ) ;
 	}
 }
 
@@ -555,7 +555,7 @@ static void vs_move_bonus( VS_SYS_WORK *vs_w )
 static void vs_move_exit( VS_SYS_WORK *vs_w )
 {
 	if( -- vs_w->vs_timer > 0 ) return ;
-	Sys->routine_1 = 3 ;
+	Sys->r_no_4 = 3 ;
 }
 
 /*==============================================================*/

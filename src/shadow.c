@@ -14,9 +14,9 @@ void pl_shadow_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_BACK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_BACK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = shadow_main ;
+		ew->jmp_addr = shadow_main ;
 		ew->obj = obj_efky->obj[11] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FACE_Y | OBJ_BRIGHT ;
 		ew->master_w = pl_w ;
@@ -37,7 +37,7 @@ static void shadow_main( PLAYER_WORK *ew )
 	if( pl_w->routine_0 >= 2 ){
 		if( 1 ) ew->disp_flag = 0 ;
 		else ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !pl_w->be_flag || pl_w->cg_shadow == 0xff ){

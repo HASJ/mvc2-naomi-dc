@@ -56,11 +56,11 @@ void ef05_card_set( Uint8 side, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->type = side ;
 	ew->sub_type = no ;
-	ew->work_func = ef05_card_main ;
+	ew->jmp_addr = ef05_card_main ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
 	ew->obj = obj_dm01->obj[side * 2 + 151] ;
 	ew->rot[0] = 0 ;
@@ -152,7 +152,7 @@ static void ef05_card_out( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_card_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -196,8 +196,8 @@ void ef05_card_rewind( Uint8 side, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	for( ew = work_top[W_SET] ; ew ; ew = ew->behind_w ){
-		if( ew->work_func != ef05_card_main || ew->type != side || ew->routine_0 > 1 ) continue ;
+	for( ew = Work_chain_top[CHAIN_SET] ; ew ; ew = ew->work_next ){
+		if( ew->jmp_addr != ef05_card_main || ew->type != side || ew->routine_0 > 1 ) continue ;
 		ew->sub_type = no ;
 		ew->pl_type = 0xff ;
 		return ;

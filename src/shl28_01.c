@@ -35,8 +35,8 @@ PLAYER_WORK *shl28_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl28_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl28_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x2801 ;
@@ -53,8 +53,8 @@ static PLAYER_WORK *shl28_01_part_set( PLAYER_WORK *hw, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( hw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl28_01_main ;
+	if( ( ew = work_get( hw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl28_01_main ;
 		ew->master_w = hw ;
 		ew->type = type ;
 		ew->ef_no = 0x2801 ;
@@ -137,8 +137,8 @@ static void shl28_01_init( PLAYER_WORK *ew )
 		ew->pos.y = pw->pos.y ;
 		ew->disp_dir = pw->disp_dir ;
 		for( i = 0 ; i < 7 ; i ++ ){
-			if( ( pw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-				pw->work_func = shl28_01_main ;
+			if( ( pw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+				pw->jmp_addr = shl28_01_main ;
 				pw->type = 1 ;
 				pw->sub_type = i ;
 				pw->master_w = ew->master_w ;
@@ -155,11 +155,11 @@ static void shl28_01_init( PLAYER_WORK *ew )
 		ew->size_bottom = 32 ;
 		ew->size_front = 80 ;
 		ew->size_back = 80 ;
-		ew->pos.x = ew->before_w->pos.x ;
-		ew->pos.y = ew->before_w->pos.y ;
-		ew->disp_dir = ew->before_w->disp_dir ;
+		ew->pos.x = ew->work_prev->pos.x ;
+		ew->pos.y = ew->work_prev->pos.y ;
+		ew->disp_dir = ew->work_prev->disp_dir ;
 		ofs = shl28_01_ofs_tbl[0] ;
-		if( ew->before_w->type ) ofs += 2 ;
+		if( ew->work_prev->type ) ofs += 2 ;
 		if( ew->disp_dir ) ew->pos.x += -( *ofs * 1.6666666f / 256.0f ) ;
 		else ew->pos.x += *ofs * 1.6666666f / 256.0f ;
 		ofs ++ ;
@@ -189,10 +189,10 @@ static void shl28_01_move( PLAYER_WORK *ew )
 	else if( !ew->type ){
 		if( ew->routine_2 ) return ;
 		for( p = ew, i = 0 ; i < lw->cnt ; i ++ ){
-			if( ( hit = p->behind_w->hit_flag ) ){
+			if( ( hit = p->work_next->hit_flag ) ){
 				for( p = ew, i = 0 ; i < lw->cnt ; i ++ ){
 					p->hit_flag = hit ;
-					p = p->behind_w ;
+					p = p->work_next ;
 				}
 				ew->routine_2 ++ ;
 			}
@@ -350,7 +350,7 @@ static void shl28_01_end( PLAYER_WORK *ew )
 static void shl28_01_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

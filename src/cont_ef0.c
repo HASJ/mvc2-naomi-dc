@@ -42,9 +42,9 @@ void cont_ef0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = cont_ef0_main ;
+		ew->jmp_addr = cont_ef0_main ;
 		ew->obj = obj_dm0b->obj[6] ;
 		ew->pos = cont_ef0_pos_tbl[0] ;
 		ew->rot[0] = DEG_ANG( cont_ef0_rot_tbl[0].x ) ;
@@ -64,8 +64,8 @@ static void cont_ef0_main( PLAYER_WORK *ew )
 		cont_ef0_in, cont_ef0_shake, cont_ef0_scroll,
 	} ;
 
-	if( Sys->scene_no != 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	cont_ef0_jmp[ew->routine_0]( ew ) ;

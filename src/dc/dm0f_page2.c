@@ -70,7 +70,7 @@ void dm0f_page2_main( PLAYER_WORK *w )
 	switch( w->routine_0 ){
 	case 0 :
 		w->pos.x = -10.5f ;
-		w->pos.y = dm0f_page2_y[w->sub_no] ;
+		w->pos.y = dm0f_page2_y[w->id] ;
 		w->pos.z = -13.12f ;
 		w->routine_0 = 1 ;
 		w->timer0 = 0 ;
@@ -78,36 +78,36 @@ void dm0f_page2_main( PLAYER_WORK *w )
 		dm0f_page2_w[1]->routine_1 = 1 ;
 		break ;
 	case 1 :
-		if( ( sw & KEY_DOWN ) && w->sub_no < 4 ){
-			if( w->sub_no == 2 ) w->timer0 = 0 ;
+		if( ( sw & KEY_DOWN ) && w->id < 4 ){
+			if( w->id == 2 ) w->timer0 = 0 ;
 			w->dir = 0 ;
-			w->spd.y = SLIDE_SPD( dm0f_page2_y[w->sub_no + 1] - dm0f_page2_y[w->sub_no] ) ;
+			w->spd.y = SLIDE_SPD( dm0f_page2_y[w->id + 1] - dm0f_page2_y[w->id] ) ;
 			goto start ;
 		}
-		if( ( sw & KEY_UP ) && w->sub_no ){
-			if( w->sub_no == 2 ) w->timer0 = 0 ;
+		if( ( sw & KEY_UP ) && w->id ){
+			if( w->id == 2 ) w->timer0 = 0 ;
 			w->dir = 1 ;
-			w->spd.y = SLIDE_SPD( dm0f_page2_y[w->sub_no - 1] - dm0f_page2_y[w->sub_no] ) ;
+			w->spd.y = SLIDE_SPD( dm0f_page2_y[w->id - 1] - dm0f_page2_y[w->id] ) ;
 			goto start ;
 		}
 		break ;
 	case 2 :
 		if( w->spd.x > 180.0f ){
-			if( w->dir == 0 ) w->sub_no ++ ;
-			else w->sub_no -- ;
-			w->pos.y = dm0f_page2_y[w->sub_no] ;
+			if( w->dir == 0 ) w->id ++ ;
+			else w->id -- ;
+			w->pos.y = dm0f_page2_y[w->id] ;
 			w->routine_0 = 1 ;
-			if( w->sub_no == 0 ){
+			if( w->id == 0 ){
 				dm0f_page2_w[0]->routine_1 = 0 ;
 				dm0f_page2_w[1]->routine_1 = 1 ;
-			} else if( w->sub_no == 4 ){
+			} else if( w->id == 4 ){
 				dm0f_page2_w[0]->routine_1 = 1 ;
 				dm0f_page2_w[1]->routine_1 = 0 ;
 			} else {
 				dm0f_page2_w[0]->routine_1 = 1 ;
 				dm0f_page2_w[1]->routine_1 = 1 ;
 			}
-			if( w->sub_no == 2 ) w->timer0 = 1 ;
+			if( w->id == 2 ) w->timer0 = 1 ;
 		} else {
 			d = w->spd.y / 30.0f ;
 			d *= nlSin( DEG_ANG( w->spd.x ) ) ;
@@ -155,9 +155,9 @@ void dm0f_page2_set( int n )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = dm0f_page2_nop ;
+	w->jmp_addr = dm0f_page2_nop ;
 	w->obj = obj_dm0f->obj[dm0f_page2_obj[n]] ;
 	w->type = n ;
 	w->obj_flag = OBJ_POS ;
@@ -166,18 +166,18 @@ void dm0f_page2_set( int n )
 	w->pos.z = dm0f_page2_pos[n].z ;
 	switch( n ){
 	case 2 :
-		w->work_func = dm0f_page2_main ;
+		w->jmp_addr = dm0f_page2_main ;
 		break ;
 	case 6 :
 		EF_WK( w )->work[0] |= OBJ_TRNSL ;	/* obj_flag, through the work's own view (the ROM's code) */
-		w->work_func = dm0f_page2_glow ;
+		w->jmp_addr = dm0f_page2_glow ;
 		w->routine_1 = 0 ;
 		dm0f_page2_w[0] = w ;
 		break ;
 	case 7 :
 		w->obj_flag = w->obj_flag | OBJ_TRNSL | OBJ_ROT_Z ;
 		w->rot[2] = DEG_ANG( 180 ) ;
-		w->work_func = dm0f_page2_glow ;
+		w->jmp_addr = dm0f_page2_glow ;
 		w->routine_1 = 1 ;
 		dm0f_page2_w[1] = w ;
 		break ;
@@ -187,7 +187,7 @@ void dm0f_page2_set( int n )
 		dm0f_page2_w[2] = w ;
 		break ;
 	case 9 :
-		w->work_func = dm0f_page2_wall ;
+		w->jmp_addr = dm0f_page2_wall ;
 		break ;
 	case 10 :
 	case 11 :

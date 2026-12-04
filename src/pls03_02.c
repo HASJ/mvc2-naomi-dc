@@ -268,10 +268,10 @@ PLAYER_WORK *pls03_02_set( PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
+		if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
 			PLS03_02_LOCAL_W *lw = PLS03_02_LW( ew ) ;
 
-			ew->work_func = pls03_02_main ;
+			ew->jmp_addr = pls03_02_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->sub_type = i ;
@@ -1323,7 +1323,7 @@ static void pls03_02_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls03_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /****************************************************************/

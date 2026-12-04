@@ -265,12 +265,12 @@ static int ev_ck_em_atck( PLAYER_WORK *pl_w, int mode )
 	if( mode > 3 ) return 0 ;
 	if( !pl_w->fly_flag && pl_w->pl_stance != STANCE_AIR && ( ew = em_atck_near( pl_w ) ) ){
 		if( ew == pl_w->em_atck_w &&( ew->atck_no & ATCK_NO_MASK ) == pl_w->em_atck_no ) return 1 ;
-		if( ew->work_kind == W_SHL || ew->work_kind == W_PLS ){
+		if( ew->chain_no == CHAIN_SHL || ew->chain_no == CHAIN_PLS ){
 			pl_w->em_atck_w = ew ;
 			pl_w->em_atck_no = ew->atck_no & ATCK_NO_MASK ;
 			return em_mode_set( pl_w, 13, 3 ) ;
 		}
-		if( !ew->work_kind && ( ew->act_st == N_NML_ATCK || ew->act_st == N_SPECIAL ) ){
+		if( !ew->chain_no && ( ew->act_st == N_NML_ATCK || ew->act_st == N_SPECIAL ) ){
 			pl_w->em_atck_w = ew ;
 			pl_w->em_atck_no = ew->atck_no & ATCK_NO_MASK ;
 			return em_mode_set( pl_w, 13, 3 ) ;

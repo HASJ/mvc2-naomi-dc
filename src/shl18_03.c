@@ -34,8 +34,8 @@ void *shl18_03_set( PLAYER_WORK *pl_w, Uint8 no, Float x, Float y )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl18_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl18_03_main ;
 		ew->type = no ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1803 ;
@@ -59,8 +59,8 @@ static void shl18_03_set_all( PLAYER_WORK *pl_w )
 
 	n = 0 ;
 	for( i = 0 ; i < 10 ; i ++ ){
-		if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-			ew->work_func = shl18_03_main ;
+		if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+			ew->jmp_addr = shl18_03_main ;
 			ew->type = 1 ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x1803 ;
@@ -305,7 +305,7 @@ static void shl18_03_c_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl18_03_c_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -405,7 +405,7 @@ static void shl18_03_p_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl18_03_p_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

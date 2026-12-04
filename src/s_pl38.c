@@ -1353,7 +1353,7 @@ static void storm_last( PLAYER_WORK *pl_w )
 		pl_w->hyper_bg = 0 ;
 		pl_w->hyper_bg_tm = 0 ;
 		em = pl_w->em_w ;
-		if( !em->work_kind ) em->ukemi_flag = 0 ;
+		if( !em->chain_no ) em->ukemi_flag = 0 ;
 		pl_char_set( pl_w, Char_Super, 29 ) ;
 		Shl38_01_set( pl_w, 0, 2 ) ;
 	}
@@ -1386,7 +1386,7 @@ static void storm_hit( PLAYER_WORK *pl_w )
 
 	if( pl_w->hit_flag && !PL38_LW( pl_w )->unk_02 ){
 		em = pl_w->em_w ;
-		if( em->work_kind == W_PL && !em->armor_flag && !( pl_w->hit_flag & ( HR_GUARD | HR_ARMOR ) ) ){
+		if( em->chain_no == CHAIN_PL && !em->armor_flag && !( pl_w->hit_flag & ( HR_GUARD | HR_ARMOR ) ) ){
 			if( ++ PL38_LW( pl_w )->hit_cnt < 5 ){
 				pl_w->atck_no = pl38_at_storm ;
 				HIT_RESET( pl_w ) ;

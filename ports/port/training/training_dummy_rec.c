@@ -135,7 +135,7 @@ static uint32_t next_rand(uint32_t hint) {
 static int* opt_ptr(TDRecOpt opt) {
     switch (opt) {
     case TDREC_OPT_SLOT:    return &tdrec_cfg.active_slot;
-    case TDREC_OPT_MODE:    return &tdrec_cfg.play_mode;
+    case TDREC_OPT_MODE:    return &tdrec_cfg.game_status;
     case TDREC_OPT_TIMING:  return &tdrec_cfg.timing;
     case TDREC_OPT_TRIGGER: return &tdrec_cfg.trigger;
     default:                return NULL;
@@ -385,16 +385,16 @@ static int plan_slot(int slot, int* out_start, int* out_len, int* out_act) {
     return 1;
 }
 
-/* the slot a pass plays, by play_mode; -1 when there is none */
+/* the slot a pass plays, by game_status; -1 when there is none */
 static int pick_slot(uint32_t hint) {
     int cand[TDREC_SLOTS];
     int w[TDREC_SLOTS];
     int n = 0, i, total = 0;
 
-    if (tdrec_cfg.play_mode == TDREC_MODE_ONCE || tdrec_cfg.play_mode == TDREC_MODE_LOOP) {
+    if (tdrec_cfg.game_status == TDREC_MODE_ONCE || tdrec_cfg.game_status == TDREC_MODE_LOOP) {
         return tdrec_len[tdrec_cfg.active_slot] > 0 ? tdrec_cfg.active_slot : -1;
     }
-    if (tdrec_cfg.play_mode == TDREC_MODE_RANDOM) {
+    if (tdrec_cfg.game_status == TDREC_MODE_RANDOM) {
         for (i = 0; i < TDREC_SLOTS; i++) {
             if (tdrec_len[i] > 0 && tdrec_cfg.slot_weight[i] > 0) {
                 cand[n++] = i;
@@ -402,7 +402,7 @@ static int pick_slot(uint32_t hint) {
         }
     }
     if (n == 0) {   /* RANDOM with no weighted slot, or WEIGHTED with no weight: every non-empty slot */
-        int weighted = (tdrec_cfg.play_mode == TDREC_MODE_WEIGHTED);
+        int weighted = (tdrec_cfg.game_status == TDREC_MODE_WEIGHTED);
         for (i = 0; i < TDREC_SLOTS; i++) {
             if (tdrec_len[i] > 0 && (!weighted || tdrec_cfg.slot_weight[i] > 0)) {
                 cand[n] = i;
@@ -537,7 +537,7 @@ int training_dummy_rec_play(void) {
         return 0;
     }
     rt.pending = 0;
-    return begin_play(slot, tdrec_cfg.play_mode != TDREC_MODE_ONCE);
+    return begin_play(slot, tdrec_cfg.game_status != TDREC_MODE_ONCE);
 }
 
 int training_dummy_rec_toggle_play(void) {

@@ -67,7 +67,7 @@ static PyRe *rr_type_table_re(const char *name)
 
 static PyRe *rr_part_set_re(void) { return pyre_cached("\\b(\\w+_part_set\\w*)\\s*\\(\\s*\\w+\\s*,\\s*(\\d+)\\b", 0); }
 static PyRe *rr_type_param_re(void) { return pyre_cached("\\w+\\s*->\\s*type\\s*=\\s*(\\w+)\\s*;", 0); }
-static PyRe *rr_work_func_re(void) { return pyre_cached("->\\s*work_func\\s*=\\s*(\\w+)\\s*;", 0); }
+static PyRe *rr_work_func_re(void) { return pyre_cached("->\\s*jmp_addr\\s*=\\s*(\\w+)\\s*;", 0); }
 static PyRe *rr_define_re(void) { return pyre_cached("^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\\w*)[ \t]+(\\S.*?)\\s*$", PYRE_M); }
 PyRe *rr_ident_call_re(void) { return pyre_cached("\\b([A-Za-z_]\\w*)\\s*\\(", 0); }
 

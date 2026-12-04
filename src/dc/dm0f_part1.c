@@ -20,9 +20,9 @@ void dm0f_part_set( int n )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0f_part_nop ;
+		w->jmp_addr = dm0f_part_nop ;
 		w->obj = obj_dm0f->obj[dm0f_part_obj[n]] ;
 		w->obj_flag = OBJ_POS ;
 		w->pos = dm0f_part_pos[n] ;

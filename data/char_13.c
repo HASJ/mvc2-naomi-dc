@@ -656,7 +656,7 @@ const Sint32 pl13_special_14[] = {
 	CG_NEXT( pl13_special_14 ),
 };
 
-/* Char_Special 15: rafale_shot (Rafale Cannon, 15 + sub_no), rafale_shot (Rafale Cannon) */
+/* Char_Special 15: rafale_shot (Rafale Cannon, 15 + id), rafale_shot (Rafale Cannon) */
 const Sint32 pl13_special_15[] = {
 	CG_FRAME(    0,    0,   1,           0,   315, 0x80,   0x00,  ATE,  0x00,    0,    0,   0,     0,      0,  73 ),
 	CG_FRAME(    0,   10,   2,           0,   315, 0x80,   0x00,  ATE,  0x00,    0,    0,   0,     0,      0,  73 ),

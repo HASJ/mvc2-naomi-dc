@@ -13,8 +13,8 @@ PLAYER_WORK *pls3a_02_set( PLAYER_WORK *pl_w, Uint32 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls3a_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls3a_02_main ;
 		ew->master_w = pl_w ;
 		ew->obj_flag = pl_w->char_no.w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -75,7 +75,7 @@ static void pls3a_02_appear_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos = pl_w->pos ;
 	ew->timer0 = 180 ;
 	ew->timer1 = 130 ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 	ef_char_set( ew, 27, 13 ) ;
 	ew->be_flag = 1 ;
 	ew->cg_shadow = 0 ;
@@ -101,7 +101,7 @@ static void pls3a_02_appear_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->disp_flag = 1 ;
 		if( ew->timer0 & 1 ) ew->disp_flag = 0 ;
 	} else {
-		if( !( ew->sub_no = ew->sub_no + 32 ) ){
+		if( !( ew->id = ew->id + 32 ) ){
 			if( ( sp_w = pls3a_02_set( pl_w, 2 ) ) ){
 				pos.x = DOT_X( 20.0f ) ;
 				if( ew->disp_dir ) pos.x = -pos.x ;
@@ -282,7 +282,7 @@ static void pls3a_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls3a_02_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

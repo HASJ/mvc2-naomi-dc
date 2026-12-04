@@ -1,4 +1,4 @@
-/* routine_run_effects_walk: engine calls of the effects (`work_get`, `work_free`, `EF_WK`, `CHAR_PART_COPY`, `CHAR_ANIM_COPY`,
+/* routine_run_effects_walk: engine calls of the effects (`work_get`, `Push_work`, `EF_WK`, `CHAR_PART_COPY`, `CHAR_ANIM_COPY`,
  * `hit_work_set`, `HIT_RESET`, `scr_in_x_ck`, `_wrap_set`) and the hooks (`_on_start`, `_on_spawn`, `_walk`,
  * `_frame`, `_after_fighter`, `_result`). */
 #include <ctype.h>
@@ -18,7 +18,7 @@
 #include "routine_run_victim.h"
 #include <math.h>
 
-/* all_move.c: W_DM runs after the ordinary shot lists, not in freeze. */
+/* all_move.c: CHAIN_DM runs after the ordinary shot lists, not in freeze. */
 static const int WALK_FREE[] = {RRX_W_PLS, RRX_W_PLS_ST, RRX_W_SHL, RRX_W_SHL_ST, RRX_W_DM};
 static const int WALK_STOP[2] = {RRX_W_PLS_ST, RRX_W_SHL_ST};
 
@@ -91,7 +91,7 @@ RrStatus rrx_c_work_free(const RrCall *self, RrMachine *m, RrWork *w, const Calc
         *out = calc_none();
         return RS_OK;
     }
-    return rr_unknown("work_free of a work the run does not hold");
+    return rr_unknown("Push_work of a work the run does not hold");
 }
 
 RrStatus rrx_c_ef_wk(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal *args, size_t n, CalcVal *out)
@@ -601,7 +601,7 @@ static void rrx_tail_note(RrMachine *m, const RrxFx *fx, StrBuf *why)
 
 static RrStatus rrx_walk(RrMachine *m, RrxFx *fx, const int *lists, size_t nlists)
 {
-    CalcSym s_wf = calc_sym("work_func");
+    CalcSym s_wf = calc_sym("jmp_addr");
     for (size_t li = 0; li < nlists; li++) {
         RrWork *w = fx->top[lists[li]];
         while (w) {
@@ -692,7 +692,7 @@ static bool rrx_fighter_box(const RrMachine *m)
 /* scr.c:461-473 resets rise_y on every fight-camera frame. Modes 0,3,4
  * select the body height, mode 7 returns to base; all use divisor 4.
  * The corner's stationary rival pins the ordinary X goal at the stage end.
- * all_move.c:34 puts the camera after the shot lists, before W_DM. */
+ * all_move.c:34 puts the camera after the shot lists, before CHAIN_DM. */
 static RrStatus rrx_camera_frame(RrMachine *m, unsigned mode)
 {
     CalcVal y=rrf_fget(m,m->fighter,"pos.y");

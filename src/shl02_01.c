@@ -11,8 +11,8 @@ void *shl02_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl02_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl02_01_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x201 ;
 		ew->type = no ;
@@ -27,8 +27,8 @@ static void *shl02_01_part_set( PLAYER_WORK *hw, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( hw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl02_01_main ;
+	if( ( ew = work_get( hw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl02_01_main ;
 		ew->master_w = hw->master_w ;
 		ew->ef_w = hw ;
 		ew->ef_no = 0x201 ;
@@ -254,7 +254,7 @@ static void shl02_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl02_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

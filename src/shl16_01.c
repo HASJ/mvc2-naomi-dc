@@ -48,8 +48,8 @@ void *shl16_01_set( PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 0 ; i < 16 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl16_01_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl16_01_main ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x1601 ;
 			ew->sub_type = i ;
@@ -199,7 +199,7 @@ static void shl16_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl16_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

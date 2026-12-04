@@ -78,9 +78,9 @@ void set08_02_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = set08_02_main ;
+		ew->jmp_addr = set08_02_main ;
 		ew->obj = obj_stg->obj[10] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FACE_Y | OBJ_FADE | OBJ_BRIGHT ;
 		ew->pos = set08_02_pos ;

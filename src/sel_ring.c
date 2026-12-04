@@ -17,9 +17,9 @@ void sel_ring_make( void )
 	Uint8 i ;
 
 	for( i = 0 ; i < 17 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		ew->disp_flag = 1 ;
-		ew->work_func = sel_ring_main ;
+		ew->jmp_addr = sel_ring_main ;
 		ew->type = i ;
 		ew->pos.x = 0.0f ;
 		ew->pos.y = 400.0f ;
@@ -51,7 +51,7 @@ static void sel_ring_main( PLAYER_WORK *ew )
 /*==============================================================*/
 static void sel_ring_turn( PLAYER_WORK *ew )
 {
-	if( Sys->routine_0 >= 2 ){
+	if( Sys->r_no_3 >= 2 ){
 		ew->routine_0 ++ ;
 		ew->disp_flag = 0 ;
 	}
@@ -67,7 +67,7 @@ static void sel_ring_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_ring_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

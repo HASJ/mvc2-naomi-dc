@@ -43,8 +43,8 @@ PLAYER_WORK *pls36_02_set( PLAYER_WORK *w, Uint16 no )
 		n = 9 ;
 	}
 	for( i = 0 ; i < n ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			ew->work_func = pls36_02_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			ew->jmp_addr = pls36_02_main ;
 			ew->master_w = w ;
 			ew->pl_type = w->pl_type ;
 			ew->type = no ;
@@ -167,7 +167,7 @@ static void pls36_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -207,7 +207,7 @@ static void ef12_hit_digit( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) ;
 /****************************************************************/
 void ef12_init( void )
 {
-	if( Sys->play_mode != 64 ){
+	if( Sys->game_status != 64 ){
 		ef12_set( 0 ) ;
 		ef12_set( 1 ) ;
 	}
@@ -220,9 +220,9 @@ static void ef12_set( int no )
 	Sint32 *p ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_FRONT, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_FRONT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = ef12_main ;
+		ew->jmp_addr = ef12_main ;
 		ew->obj = 0 ;
 		ew->obj_flag = 0 ;
 		ew->pl_no = no ;
@@ -300,7 +300,7 @@ static void ef12_first_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	int side ;
 
-	if( Sys->scene_no != 2 ) return ;
+	if( Sys->r_no_2 != 2 ) return ;
 	if( vs_sys_work.vs_st >= VS_END_WAIT ) return ;
 	if( vs_sys_work.vs_st < VS_FIGHT ) return ;
 	side = vs_sys_work.first_hit ;
@@ -544,7 +544,7 @@ static void ef12_over( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void ef12_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* the checks return 1 to go on, 0 once they have moved the work to another type */

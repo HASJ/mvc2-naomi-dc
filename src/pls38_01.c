@@ -18,8 +18,8 @@ PLAYER_WORK *pls38_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls38_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls38_01_main ;
 		ew->type = ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -33,8 +33,8 @@ PLAYER_WORK *pls38_01_sword_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls38_01_sword_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls38_01_sword_main ;
 		ew->type = ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -51,7 +51,7 @@ static void pls38_01_main( PLAYER_WORK *ew )
 	Uint16 no ;
 
 	if( ew->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_0 ){
@@ -67,8 +67,8 @@ static void pls38_01_main( PLAYER_WORK *ew )
 		ew->col_cnt = pl_w->col_cnt ;
 		ew->scale = pl_w->scale ;
 		ew->prio = pl_w->prio ;
-		if( Sys->routine_0 == 4 ){
-			work_free( ew ) ;
+		if( Sys->r_no_3 == 4 ){
+			Push_work( ew ) ;
 			return ;
 		}
 		ew->pos.x = pl_w->pos.x ;
@@ -105,7 +105,7 @@ static void pls38_01_sword_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( ew->routine_0 >= 2 || ew->obj_flag != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_0 ){

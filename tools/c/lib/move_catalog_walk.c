@@ -576,7 +576,7 @@ bool move_catalog_resolve_spawn(const CEvent *ev, const McSrc *src, const McDefs
         bindings[nextra] = extra[nextra];
         nextra++;
     }
-    tm = pyre_search(pyre_cached("work_func\\s*=\\s*(\\w+)\\s*;", 0), text, 0, PYRE_END);
+    tm = pyre_search(pyre_cached("jmp_addr\\s*=\\s*(\\w+)\\s*;", 0), text, 0, PYRE_END);
     if (!tm) goto done;
     wfn = pyre_m_group(tm, 1);
     pyre_match_free(tm);

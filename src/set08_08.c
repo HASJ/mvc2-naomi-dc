@@ -28,9 +28,9 @@ static void set08_08_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_08_main ;
+		ew->jmp_addr = set08_08_main ;
 		ew->obj = obj_stg->obj[no + 37] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = set08_08_pos_tbl[no] ;

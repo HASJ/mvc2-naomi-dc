@@ -37,8 +37,8 @@ PLAYER_WORK *shl36_04_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) != 0 ){
-		ew->work_func = shl36_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) != 0 ){
+		ew->jmp_addr = shl36_04_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x3604 ;
@@ -255,7 +255,7 @@ static void shl36_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl36_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	pl_w->timer0 = 50 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl36_04_part_main( PLAYER_WORK *ew );
@@ -270,8 +270,8 @@ static void shl36_04_part_set( PLAYER_WORK *gw, int no )
 {
 	PLAYER_WORK *nw ;
 
-	if( ( nw = work_get( gw, W_SHL, LIST_BEHIND ) ) != 0 ){
-		nw->work_func = shl36_04_part_main ;
+	if( ( nw = work_get( gw, CHAIN_SHL, LIST_BEHIND ) ) != 0 ){
+		nw->jmp_addr = shl36_04_part_main ;
 		nw->master_w = gw ;
 		nw->pl_type = gw->pl_type ;
 		nw->type = no ;
@@ -310,7 +310,7 @@ static void shl36_04_part_main( PLAYER_WORK *ew )
 	ew->cg_zoom = ( gw->dir & 31 ) >> 1 ;
 	if( gw->routine_0 > 1 ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -319,8 +319,8 @@ static void shl36_04_root_set( PLAYER_WORK *gw )
 {
 	PLAYER_WORK *nw ;
 
-	if( ( nw = work_get( gw, W_SHL, LIST_BEHIND ) ) != 0 ){
-		nw->work_func = shl36_04_root_main ;
+	if( ( nw = work_get( gw, CHAIN_SHL, LIST_BEHIND ) ) != 0 ){
+		nw->jmp_addr = shl36_04_root_main ;
 		nw->master_w = gw ;
 		nw->pl_type = gw->pl_type ;
 		nw->ef_no = 0x3604 ;
@@ -351,7 +351,7 @@ static void shl36_04_root_main( PLAYER_WORK *ew )
 	gw = ew->master_w ;
 	if( gw->routine_0 > 1 ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -362,8 +362,8 @@ static void shl36_04_flash_set( PLAYER_WORK *gw )
 {
 	PLAYER_WORK *nw ;
 
-	if( ( nw = work_get( 0, W_SHL, LIST_TOP ) ) != 0 ){
-		nw->work_func = shl36_04_flash_main ;
+	if( ( nw = work_get( 0, CHAIN_SHL, LIST_TOP ) ) != 0 ){
+		nw->jmp_addr = shl36_04_flash_main ;
 		nw->master_w = gw ;
 		nw->pl_type = gw->pl_type ;
 		nw->ef_no = 0x3604 ;
@@ -392,7 +392,7 @@ static void shl36_04_flash_main( PLAYER_WORK *ew )
 	ew->pos.y = ( y + 3.0f * ew->pos.y ) / 4.0f ;
 	if( pl_char_move( ew ) < 0 ){
 		ew->disp_flag = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 

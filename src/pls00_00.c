@@ -10,8 +10,8 @@ PLAYER_WORK *pls00_00_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls00_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls00_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0 ;
 	}
@@ -100,7 +100,7 @@ static void pls00_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls00_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

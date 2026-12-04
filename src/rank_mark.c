@@ -39,11 +39,11 @@ void rank_mark_set( int no, int a )
 	PLAYER_WORK *ew ;
 	VEC3 *pos, *rot ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = no ;
 		RANK_MARK_NO( ew ) = a ;
-		ew->work_func = rank_mark_main ;
+		ew->jmp_addr = rank_mark_main ;
 		ew->obj = obj_dm06->obj[rank_mark_obj_tbl[no]] ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
@@ -84,11 +84,11 @@ static void rank_mark_main( PLAYER_WORK *ew )
 		rank_mark_slide, rank_mark_grow, rank_mark_blink, rank_mark_slide,
 	} ;
 
-	if( Sys->routine_0 != 4 || Sys->join_flag ){
-		work_free( ew ) ;
+	if( Sys->r_no_3 != 4 || Sys->join_flag ){
+		Push_work( ew ) ;
 		return ;
 	}
-	if( Sys->timer3 == 3 ) rank_mark_jmp[ew->type]( ew ) ;
+	if( Sys->cnt_3 == 3 ) rank_mark_jmp[ew->type]( ew ) ;
 }
 
 /*==============================================================*/

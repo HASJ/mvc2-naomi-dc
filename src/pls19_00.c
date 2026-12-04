@@ -32,8 +32,8 @@ PLAYER_WORK *pls19_00_set2( PLAYER_WORK *pl_w, VEC3 *pos, Uint8 no )
 	PL19_LOCAL_W *lw = PL19_LW( pl_w ) ;
 
 	if( lw->ef_cnt >= 5 ) return 0 ;
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls19_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls19_00_main ;
 		ew->master_w = pl_w ;
 		ew->spd = *pos ;
 		ew->type = no ;
@@ -47,8 +47,8 @@ PLAYER_WORK *pls19_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls19_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls19_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 	}
@@ -351,7 +351,7 @@ static void pls19_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls19_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

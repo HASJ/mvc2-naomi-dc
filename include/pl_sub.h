@@ -11,7 +11,7 @@ extern Sint8 ef_char_move( PLAYER_WORK *ef_w );
 extern Uint16 *get_pl_col_adrs( PLAYER_WORK *pl_w );
 extern void cg_se_req( PLAYER_WORK *pl_w );
 extern int lz_unpack( Sint8 *src, int size, Uint8 *dst );
-extern void lz_unpack16( Sint16 *src, Uint16 *dst );
+extern void Meltw( Uint16 *s, Uint16 *d );
 extern Uint32 Rnd( void );
 extern void act_st_set( PLAYER_WORK *pl_w, Uint8 act );
 

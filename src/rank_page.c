@@ -55,10 +55,10 @@ void rank_page_set( int no, int a )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = no ;
-		ew->work_func = rank_page_main ;
+		ew->jmp_addr = rank_page_main ;
 		RANK_PAGE_OBJ( ew ) = rank_page_obj_tbl[a] ;
 		ew->obj = obj_dm06->obj[RANK_PAGE_OBJ( ew )] ;
 		ew->pos = rank_page_pos_tbl[no] ;
@@ -99,12 +99,12 @@ static void rank_page_main( PLAYER_WORK *ew )
 		rank_page_nop, rank_page_nop, rank_page_nop, rank_page_nop,
 	} ;
 
-	if( Sys->routine_0 != 4 || Sys->join_flag ){
-		work_free( ew ) ;
+	if( Sys->r_no_3 != 4 || Sys->join_flag ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_0 ){
-		if( !Sys->timer3 ) return ;
+		if( !Sys->cnt_3 ) return ;
 		ew->disp_flag = 1 ;
 		if( ew->timer0 >= 30 ){
 			ew->routine_0 ++ ;
@@ -147,7 +147,7 @@ static void rank_page_count( PLAYER_WORK *ew )
 	obj_uv_begin( obj_dm06->obj[RANK_PAGE_OBJ( ew ) + 1], ew->obj ) ;
 	while( obj_uv_next() == 0 ){
 		obj_uv_get( &px, &py ) ;
-		py += ( Sys->timer1 * 8 + Sys->timer2 ) * 1.0f / 64.0f ;
+		py += ( Sys->cnt_1 * 8 + Sys->cnt_2 ) * 1.0f / 64.0f ;
 		obj_uv_put( &px, &py ) ;
 	}
 }

@@ -216,10 +216,10 @@ PLAYER_WORK *dm0c_menu_set( Uint8 kind, Uint8 no, Uint8 n )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = dm0c_menu_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = dm0c_menu_move ;
+		w->id = kind ;
 		w->type = no ;
 		w->sub_type = n ;
 		w->scale = dm0c_one ;
@@ -237,10 +237,10 @@ PLAYER_WORK *dm0c_menu_sub_set( PLAYER_WORK *mw, Sint8 kind, int no )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = dm0c_menu_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = dm0c_menu_move ;
+		w->id = kind ;
 		w->type = mw->type ;
 		w->base_mtx = &mw->obj_mtx ;
 		w->obj = obj_dm0c->obj[no] ;
@@ -259,7 +259,7 @@ void dm0c_line_move( PLAYER_WORK *w )
 
 	if( !w->routine_0 ){
 		if( w->type == HOME_NETWORK ){
-			work_free( w ) ;
+			Push_work( w ) ;
 			return ;
 		}
 		w->routine_0 ++ ;
@@ -397,8 +397,8 @@ void wall_paper_scroll( PLAYER_WORK *w, OBJ_FILE *file, Uint32 no )
 	if( w->sub_type != 1 ) return ;
 	switch( w->routine_1 ){
 	case 0 :
-		if( 0 ) if( Sys->routine_0 ) break ;	/* left out of the build */
-		if( Sys->routine_0 == 3 && Sys->routine_1 == 1 ){
+		if( 0 ) if( Sys->r_no_3 ) break ;	/* left out of the build */
+		if( Sys->r_no_3 == 3 && Sys->r_no_4 == 1 ){
 			w->routine_1 ++ ;
 			w->work2 = 30 ;
 			w->spd.x = ( wall_col_tbl[2].x - w->fade.r ) / 30.0f ;
@@ -418,7 +418,7 @@ void wall_paper_scroll( PLAYER_WORK *w, OBJ_FILE *file, Uint32 no )
 		}
 		break ;
 	case 2 :
-		if( Sys->routine_0 != 3 && Sys->routine_1 != 1 ){
+		if( Sys->r_no_3 != 3 && Sys->r_no_4 != 1 ){
 			w->routine_1 ++ ;
 			w->work2 = 30 ;
 			w->spd.x = ( wall_col_tbl[1].x - w->fade.r ) / 30.0f ;
@@ -444,7 +444,7 @@ void wall_paper_move( PLAYER_WORK *w )
 	no = w->type * 2 ;
 	if( !w->routine_0 ) wall_paper_init( w, file, no ) ;
 	else if( w->routine_0 == 1 ) wall_paper_scroll( w, file, no ) ;
-	else work_free( w ) ;
+	else Push_work( w ) ;
 }
 
 /****************************************************************/
@@ -466,7 +466,7 @@ void dm0c_mark_move( PLAYER_WORK *w )
 /****************************************************************/
 void dm0c_menu_move( PLAYER_WORK *w )
 {
-	dm0c_menu_jmp[w->sub_no]( w ) ;
+	dm0c_menu_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/

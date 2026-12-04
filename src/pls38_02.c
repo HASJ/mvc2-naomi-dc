@@ -11,8 +11,8 @@ PLAYER_WORK *pls38_02_set( PLAYER_WORK *pl_w, Sint16 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls38_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls38_02_main ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -36,7 +36,7 @@ static void pls38_02_main( PLAYER_WORK *ew )
 	Float x ;
 
 	if( ew->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( !ew->routine_0 ){

@@ -11,8 +11,8 @@ void *shl0f_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl0f_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl0f_00_main ;
 		ew->ef_no = 0x0f00 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -126,7 +126,7 @@ static void shl0f_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->atck_no = pl0f_at_cage ;
 		HIT_RESET( ew ) ;
 		em = ew->em_w ;
-		if( em->work_kind ) return ;
+		if( em->chain_no ) return ;
 		ew->routine_1 ++ ;
 		pl_char_set( ew, Char_Effect, 1 ) ;
 		ew->timer0 = 90 ;
@@ -205,7 +205,7 @@ static void shl0f_00_end_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl0f_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

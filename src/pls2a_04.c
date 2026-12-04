@@ -10,8 +10,8 @@ PLAYER_WORK *pls2a_04_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2a_04_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2a_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2a04 ;
 		ew->dir = pl_w->dir ;
@@ -81,7 +81,7 @@ end:
 static void pls2a_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

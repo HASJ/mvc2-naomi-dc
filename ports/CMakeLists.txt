@@ -331,10 +331,10 @@ if(NINTENDO_3DS AND MVC2_PROF)
     if(MVC2_PROF_GAMEZ)
         add_compile_definitions(MVC2_PROF_GAMEZ)
         # the calls between the game's modules to these go through port/ctr/ctr_gamez_wrap.c, inside each program
-        foreach(fn System_Main SysTrans SysTrans2 load_main sound_vsync key_repeat vms_check col_send game_main
+        foreach(fn System_Main SysTrans SysTrans2 load_main sound_vsync key_repeat vms_check col_send GameMainMove
                    all_work_move pl_work_move scr_move stage_frame pl_hit_work_set bg_move fog_set hit_ck0 vs_sys_move
                    flash_move disp_prio_clr pl_work_disp game_disp sprite_disp sprite_tex_set lz_unpack
-                   work_list_move work_list_disp)
+                   Work_move work_list_disp)
             list(APPEND PROGRAM_WRAPS -Wl,--wrap=${fn})
         endforeach()
         set(PROGRAM_WRAP_SOURCES ${PORT}/ctr/ctr_gamez_wrap.c)

@@ -626,7 +626,7 @@ static RrStatus jin_corner_hold(RrMachine *m, int64_t grip)
     put(e,"wall_flag",ex==1245.0f?1:0);
     calc_set_add(f->poisoned,calc_sym("prio"));
     calc_set_add(e->poisoned,calc_sym("prio"));
-    /* all_move.c: the W_PLS list runs after the player works. In
+    /* all_move.c: the CHAIN_PLS list runs after the player works. In
      * pls37_00_init15 the first approach step runs on the spawn tick.
      * pls37_00_edge15/run15/pos15/come15: signed-short distance,
      * reverse-facing effect at the right screen edge, then proximity.

@@ -29,7 +29,7 @@ void hit_mark_1_set( VEC3 *pos, Uint16 dir, int no, Uint8 b, Sint8 list )
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		vs_sys_work.hit_mark_cnt ++ ;
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_mark_1_main ;
+		ew->jmp_addr = hit_mark_1_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_X | OBJ_FACE_Y ;
 		if( no == 1 ){
@@ -52,7 +52,7 @@ void hit_mark_1_plain_set( VEC3 *pos, Uint16 dir, int no, int b, Sint8 list )
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		vs_sys_work.hit_mark_cnt ++ ;
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_mark_1_main ;
+		ew->jmp_addr = hit_mark_1_main ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_X | OBJ_FACE_Y ;
 		if( no == 1 ){
@@ -71,7 +71,7 @@ static void hit_mark_1_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 10 ){
 		vs_sys_work.hit_mark_cnt -- ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -86,7 +86,7 @@ static void hit_mark_1_a_set( PLAYER_WORK *master, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_1_a_main ;
+		ew->jmp_addr = hit_mark_1_a_main ;
 		ew->obj = obj_efky->obj[82] ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &master->obj_mtx ;
@@ -97,7 +97,7 @@ static void hit_mark_1_a_set( PLAYER_WORK *master, Uint8 list )
 static void hit_mark_1_a_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 4 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.r = get_motion( hit_mark_1_a_fade_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -115,7 +115,7 @@ static void hit_mark_1_b_set( PLAYER_WORK *master, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_1_b_main ;
+		ew->jmp_addr = hit_mark_1_b_main ;
 		ew->obj = obj_efky->obj[83] ;
 		ew->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &master->obj_mtx ;
@@ -126,7 +126,7 @@ static void hit_mark_1_b_set( PLAYER_WORK *master, Uint8 list )
 static void hit_mark_1_b_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 5 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_mark_1_b_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -146,7 +146,7 @@ static void hit_mark_1_c_set( PLAYER_WORK *master, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_1_c_main ;
+		ew->jmp_addr = hit_mark_1_c_main ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &master->obj_mtx ;
 	}
@@ -156,7 +156,7 @@ static void hit_mark_1_c_set( PLAYER_WORK *master, Uint8 list )
 static void hit_mark_1_c_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 6 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[hit_mark_1_c_obj_tbl[ew->timer0]] ;
@@ -174,7 +174,7 @@ static void hit_mark_1_d_set( PLAYER_WORK *master, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_mark_1_d_main ;
+		ew->jmp_addr = hit_mark_1_d_main ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &master->obj_mtx ;
 	}
@@ -184,7 +184,7 @@ static void hit_mark_1_d_set( PLAYER_WORK *master, Uint8 list )
 static void hit_mark_1_d_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 7 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[hit_mark_1_d_obj_tbl[ew->timer0]] ;

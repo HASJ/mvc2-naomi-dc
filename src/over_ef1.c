@@ -72,11 +72,11 @@ void over_ef1_set( int no )
 	PLAYER_WORK *ew ;
 	int half ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		half = ( no >= 7 ) ? 1 : 0 ;
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = over_ef1_main ;
+		ew->jmp_addr = over_ef1_main ;
 		ew->dir = over_ef1_obj_tbl[no] ;
 		ew->obj = obj_dm0b->obj[ew->dir] ;
 		ew->pos = over_ef1_pos_tbl[no * 2] ;
@@ -98,8 +98,8 @@ static void over_ef1_main( PLAYER_WORK *ew )
 {
 	Float py, px ;
 
-	if( Sys->scene_no != 5 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 5 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 != 90 ){

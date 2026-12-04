@@ -22,9 +22,9 @@ void sel_plate_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sel_plate_main ;
+		ew->jmp_addr = sel_plate_main ;
 		ew->obj = obj_dm01->obj[6] ;
 		ew->pos = sel_plate_pos ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;

@@ -491,7 +491,7 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
             calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(1));
         /* Amingo's assist: the partner's team_no is its slot, 1 or 2 (vs_sys_work.team_w[pl_no][idx], idx 1..2, which
          * the call-in does not write: change_delay, src/pl_team.c:952-989). shl15_00_set copies it into the shot's
-         * sub_no (src/shl15_00.c:19), shl15_00_part_set copies that (:37), and the shot only compares the two
+         * id (src/shl15_00.c:19), shl15_00_part_set copies that (:37), and the shot only compares the two
          * (src/shl15_00.c:131,209,283), so slot 1 and slot 2 give the same track; the preview shows the first partner,
          * one version. Nothing else an assist's preview reaches branches on the slot: Amingo's own files read team_no
          * only in shl15_00 (:344 reads the opponent's), the run's press check takes any team_no but 0 alike
@@ -970,7 +970,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         if (m->preview_coil && rr_coil_engine_read(m, w, name, out)) return RS_OK; /* routine_run_coil.c */
         if (routine_run_is_engine_field(name) ||
             (m->preview_corner_whiff && m->data->char_id == 0x34 && w->fx &&
-             !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"behind_w")))
+             !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"work_next")))
             return routine_run_work_engine_read(m, w, name, out);
         if (calc_set_has(w->poisoned, name)) {
             *out = calc_none();
@@ -1006,10 +1006,10 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
             *out = routine_run_val_opaque(routine_run_opaque_new(m->arena,calc_sym("strike_frame_box_table")));
             return RS_OK;
         }
-        /* hit_work.c:174-195 preserves the freed node's behind_w. The
+        /* hit_work.c:174-195 preserves the freed node's work_next. The
          * Strike retract routines explicitly free a pair in that order. */
         if (m->preview && m->data->char_id == 0x30 && w->fx && !w->fx->linked &&
-            !strcmp(w->fx->stem,"shl30_03") && !strcmp(name,"behind_w") && m->cur_func &&
+            !strcmp(w->fx->stem,"shl30_03") && !strcmp(name,"work_next") && m->cur_func &&
             (!strcmp(m->cur_func,"shl30_03_head_wind") || !strcmp(m->cur_func,"shl30_03_part_wind"))) {
             RrWork *next = w->fx->behind;
             if (!next || !next->fx || !next->fx->linked || strcmp(next->fx->stem,"shl30_03"))
@@ -1019,8 +1019,8 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
         }
         /* hit_work.c:98-155: a live work's neighbours in its list are the run's own links. */
         if (m->preview && w->fx && w->fx->linked &&
-            (!strcmp(name,"before_w") || !strcmp(name,"behind_w"))) {
-            bool before = !strcmp(name,"before_w");
+            (!strcmp(name,"work_prev") || !strcmp(name,"work_next"))) {
+            bool before = !strcmp(name,"work_prev");
             RrWork *neighbor = before ? w->fx->before : w->fx->behind;
             /* A lost neighbour is still in the game's list: that link is not known. */
             if (before ? w->fx->before_unknown : w->fx->behind_unknown) *out = calc_none();
@@ -1031,7 +1031,7 @@ RrStatus routine_run_read(RrMachine *m, CalcVal obj, CalcSym name, CalcVal *out)
          * retained behind pointer. Only the same head's live parts
          * may be reached through this otherwise dead node. */
         if (m->preview && m->data->char_id == 0x30 && w->fx && !w->fx->linked &&
-            !strcmp(w->fx->stem,"shl30_01") && !strcmp(name,"behind_w") &&
+            !strcmp(w->fx->stem,"shl30_01") && !strcmp(name,"work_next") &&
             m->cur_func && !strcmp(m->cur_func,"shl30_01_end")) {
             RrWork *next = w->fx->behind;
             CalcVal head = routine_run_work_get(w,calc_sym("master_w"));
@@ -2364,7 +2364,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
         }
         /* s_pl0c.c:2400 only compares the system task with the attract demo's 1. The connecting route is a round
          * being played from the menus: task 2 (sys_mode.c:720, select.c:420). */
-        if (m->maximum && fn && !strcmp(fn->name, "maximum_turn") && !strcmp(n->s, "task_no") && n->a &&
+        if (m->maximum && fn && !strcmp(fn->name, "maximum_turn") && !strcmp(n->s, "r_no_0") && n->a &&
             n->a->kind == RX_ID && !strcmp(n->a->s, "Sys")) {
             *out = calc_int(2);
             return RS_OK;
@@ -4238,7 +4238,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
             return RS_OK;
         }
     }
-    /* burst_ef.c:368-420: burst_set only allocates W_EF works (burst_smoke/ring/flash/spark_set, which
+    /* burst_ef.c:368-420: burst_set only allocates CHAIN_EF works (burst_smoke/ring/flash/spark_set, which
      * write the new work), counts them in vs_sys_work.burst_cnt and draws nlRand; its first argument is
      * only read (burst_ef.c:373-379, 191-192). Nothing of the fighter or of the shot changes, so in a
      * preview every caller (pl_main.c:2799, pl_appear.c:80, shl13_00.c, shl33_02.c:189) can skip it. */
@@ -4395,7 +4395,7 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* shadow.c:13-72: the shadow is a W_BACK sprite that only reads its master (and frees itself once the master's
+    /* shadow.c:13-72: the shadow is a CHAIN_BACK sprite that only reads its master (and frees itself once the master's
      * routine_0 reaches 2); it never writes the master, so a shot's shadow changes nothing the preview follows. */
     if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_shadow_set") &&
         n == 1 && routine_run_is_work(args[0]) && args[0].u.work->fx) {
@@ -4429,14 +4429,14 @@ RrStatus routine_run_call_named(RrMachine *m, CalcSym name, const CalcVal *args,
         *out = calc_none();
         return RS_OK;
     }
-    /* Preview only: dm_ef2_set makes W_EF lightning sparks; it reads the master, writes only the sparks,
+    /* Preview only: dm_ef2_set makes CHAIN_EF lightning sparks; it reads the master, writes only the sparks,
      * and does not affect the fighter's pose/clock (src/dm_ef2.c:38-179). Do not change timing-generator coverage. */
     /* pl_land_ef_set emits dust and audio only (src/pl_sub.c:1648-1657). */
     if (m->preview && (!strcmp(name, "dm_ef2_set") || !strcmp(name, "pl_land_ef_set"))) {
         *out = calc_none();
         return RS_OK;
     }
-    /* ef_dust.c:dust_ofs_set writes exclusively to a newly allocated W_EF
+    /* ef_dust.c:dust_ofs_set writes exclusively to a newly allocated CHAIN_EF
      * dust object; it cannot alter the fighter's animation or attack state. */
     if (m->preview && !strcmp(name, "dust_ofs_set") && n == 4 &&
         routine_run_is_work(args[0]) && args[0].u.work == m->fighter) {

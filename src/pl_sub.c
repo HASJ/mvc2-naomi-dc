@@ -62,7 +62,7 @@ extern void pls38_01_set( PLAYER_WORK *pl_w );
 extern void hyper_wave_start( PLAYER_WORK *pl_w, VEC3 *ofs );
 extern void pl_gauge_sub( PLAYER_WORK *pl_w, Sint8 no );
 extern void hyper_flash_set( VEC3 *pos, Sint16 dir, int a, int b );
-extern void vib_req( int pl_no, int no );
+extern void Vib_req( int pl_no, int no );
 extern void hyper_se_req( PLAYER_WORK *pl_w, Uint8 no );
 extern void pl_pic_set( PLAYER_WORK *pl_w, Uint8 no );
 extern void snap_flash_set( VEC3 *pos, Sint16 dir, int a, int b );
@@ -687,12 +687,12 @@ void pl_prio_set( PLAYER_WORK *pl_l, PLAYER_WORK *ef_l )
 	int n, i, j ;
 
 	n = 0 ;
-	for( ew = pl_l ; ew ; ew = ew->behind_w ){
+	for( ew = pl_l ; ew ; ew = ew->work_next ){
 		w[n] = ew ;
 		old[ew->work_no] = ew->prio ;
 		n ++ ;
 	}
-	for( ew = ef_l ; ew ; ew = ew->behind_w ){
+	for( ew = ef_l ; ew ; ew = ew->work_next ){
 		w[n] = ew ;
 		old[ew->work_no] = ew->prio ;
 		n ++ ;
@@ -733,7 +733,7 @@ void pl_prio_set( PLAYER_WORK *pl_l, PLAYER_WORK *ef_l )
 		}
 	}
 	for( i = 0 ; i < n ; i ++ ) w[i]->prio = 6 - i ;
-	for( ew = ef_l ; ew ; ew = ew->behind_w ){
+	for( ew = ef_l ; ew ; ew = ew->work_next ){
 		em = ew->catch_w ;
 		if( old[ew->work_no] < old[em->work_no] ){
 			if( ew->prio > em->prio ){
@@ -1409,7 +1409,7 @@ void pl_hyper_start( PLAYER_WORK *pl_w, VEC3 *ofs, Sint8 no )
 		pl_gauge_sub( pl_w, no ) ;
 		pl_w->delay_flag = 0xff ;
 		pl_w->delay_timer = 16 ;
-		vib_req( pl_w->pl_no, 5 ) ;
+		Vib_req( pl_w->pl_no, 5 ) ;
 		hyper_se_req( pl_w, vs_sys_w->hyper_cnt[pl_w->pl_no] - 1 ) ;
 		return ;
 	} else if( pl_w->team_type > 2 ) return ;
@@ -1441,7 +1441,7 @@ void pl_hyper_flash( PLAYER_WORK *pl_w, VEC3 *ofs, Sint8 no )
 	if( !pl_w->disp_dir ) pos.x += ofs->x ;
 	else pos.x -= ofs->x ;
 	hyper_flash_set( &pos, pl_w->disp_dir, 0, 0 ) ;
-	vib_req( pl_w->pl_no, 5 ) ;
+	Vib_req( pl_w->pl_no, 5 ) ;
 	hyper_se_req( pl_w, 0 ) ;
 	pl_se_req( pl_w, 30 ) ;
 	pl_voice_req( pl_w, 43 ) ;
@@ -1480,7 +1480,7 @@ static void team_hyper_flash( PLAYER_WORK *pl_w, VEC3 *ofs )
 	if( !pl_w->disp_dir ) pos.x += ofs->x ;
 	else pos.x -= ofs->x ;
 	hyper_flash_set( &pos, pl_w->disp_dir, 0, 0 ) ;
-	vib_req( pl_w->pl_no, 7 ) ;
+	Vib_req( pl_w->pl_no, 7 ) ;
 	hyper_se_req( pl_w, pl_w->v_combi_cnt - 1 ) ;
 	pl_se_req( pl_w, 30 ) ;
 	pl_voice_req( pl_w, 43 ) ;
@@ -1529,7 +1529,7 @@ void pl_hyper_flash3( PLAYER_WORK *pl_w, VEC3 *ofs )
 	if( !pl_w->disp_dir ) pos.x += ofs->x ;
 	else pos.x -= ofs->x ;
 	hyper_flash_set( &pos, pl_w->disp_dir, 0, 0 ) ;
-	vib_req( pl_w->pl_no, 5 ) ;
+	Vib_req( pl_w->pl_no, 5 ) ;
 	hyper_se_req( pl_w, 0 ) ;
 	pl_se_req( pl_w, 30 ) ;
 	pl_voice_req( pl_w, 43 ) ;

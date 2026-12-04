@@ -1,6 +1,6 @@
 /* Morrigan's Mirror Image (hyper combo, 22PP on the ground): an install that gives her a double,
    Lilith, on the far side of the opponent's point character. The double is a work of the
-   stop-proof shot list (W_SHL_ST) that each frame takes her animation, colours and attack as they
+   stop-proof shot list (CHAIN_SHL_ST) that each frame takes her animation, colours and attack as they
    are, mirrored about the opponent: the same distance from him on his other side, at her height,
    turned to face him, held at neither the screen's edge nor the stage's wall. When it starts,
    Lilith comes out of Morrigan and flies across to her place (the end's flight to her, the other
@@ -96,7 +96,7 @@ static PLAYER_WORK *mirror_copy_get( PLAYER_WORK *pl_w )
 	PL03_MIRROR_W *mw = PL03_MIRROR( pl_w ) ;
 	PLAYER_WORK *ew = mw->copy_w ;
 
-	if( ew && ( ew->work_func != mirror_copy_main || ew->master_w != pl_w || ew->work_kind != W_SHL_ST ) ){
+	if( ew && ( ew->jmp_addr != mirror_copy_main || ew->master_w != pl_w || ew->chain_no != CHAIN_SHL_ST ) ){
 		ew = 0 ;
 		mw->copy_w = 0 ;
 	}
@@ -112,8 +112,8 @@ static PLAYER_WORK *mirror_copy_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 
 	if( ( ew = mirror_copy_get( pl_w ) ) ) return ew ;
-	if( !( ew = work_get( 0, W_SHL_ST, LIST_END ) ) ) return 0 ;
-	ew->work_func = mirror_copy_main ;
+	if( !( ew = work_get( 0, CHAIN_SHL_ST, LIST_END ) ) ) return 0 ;
+	ew->jmp_addr = mirror_copy_main ;
 	ew->master_w = pl_w ;
 	ew->pl_type = pl_w->pl_type ;
 	ew->pl_no = pl_w->pl_no ;
@@ -378,15 +378,15 @@ static void mirror_shot_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PLAYER_WORK *sw
 	PLAYER_WORK *tw ;
 	Float d ;
 
-	if( !( tw = work_get( 0, W_SHL, LIST_END ) ) ) return ;
-	tw->work_func = sw->work_func ;
+	if( !( tw = work_get( 0, CHAIN_SHL, LIST_END ) ) ) return ;
+	tw->jmp_addr = sw->jmp_addr ;
 	tw->master_w = pl_w ;
 	tw->pl_type = pl_w->pl_type ;
 	tw->type = sw->type < sizeof( mirror_shot_type ) ? mirror_shot_type[sw->type] : sw->type ;
 	tw->sub_type = sw->sub_type ;
 	tw->ef_no = sw->ef_no ;
 	tw->mirror_mark = 2 ;	/* 2: a twin (shl03_00 keeps it while it flies in from off the screen) */
-	tw->work_func( tw ) ;	/* its start, now, from her as she fired hers */
+	tw->jmp_addr( tw ) ;	/* its start, now, from her as she fired hers */
 	d = tw->pos.x - pl_w->pos.x ;
 	tw->pos.x = ew->pos.x - d ;
 	tw->pos.y += ew->pos.y - pl_w->pos.y ;
@@ -405,7 +405,7 @@ static void mirror_shots( PLAYER_WORK *ew, PLAYER_WORK *pl_w, int twin )
 {
 	PLAYER_WORK *sw ;
 
-	for( sw = work_top[W_SHL] ; sw ; sw = sw->behind_w ){
+	for( sw = Work_chain_top[CHAIN_SHL] ; sw ; sw = sw->work_next ){
 		if( sw->ef_no != MIRROR_SHOT_EF_NO || sw->master_w != pl_w ) continue ;
 		if( MIRROR_ONLY_DOUBLE && sw->mirror_mark == 1 ) sw->atck_flag = 0 ;	/* a test: her own shots never strike either */
 		if( sw->mirror_mark ) continue ;
@@ -436,7 +436,7 @@ static void mirror_twin_trace( PLAYER_WORK *pl_w )
 	PLAYER_WORK *sw ;
 
 	if( !MIRROR_TRACE ) return ;
-	for( sw = work_top[W_SHL] ; sw ; sw = sw->behind_w ){
+	for( sw = Work_chain_top[CHAIN_SHL] ; sw ; sw = sw->work_next ){
 		if( sw->ef_no != MIRROR_SHOT_EF_NO || sw->master_w != pl_w || sw->mirror_mark != 2 ) continue ;
 		host_log( "MIRROR_TW f=%u type=%d pos=(%.1f,%.1f) spd=(%.2f,%.2f) r0=%d r1=%d hit=%02x box=%d eye=%.1f in=%d",
 			host_frame(), sw->type, sw->pos.x, sw->pos.y, sw->spd.x, sw->spd.y, sw->routine_0, sw->routine_1,
@@ -654,7 +654,7 @@ static void mirror_copy_main( PLAYER_WORK *ew )
 		ew->routine_0 = MIRROR_FREE ;
 		break ;
 	default:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

@@ -11,13 +11,13 @@ PLAYER_WORK *pls2b_02_set( PLAYER_WORK *pl_w, int type, int kind )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0x2b00 ;
 		ew->type = type ;
 		ew->sub_type = kind ;
 		ew->dir = pl_w->act_st ;
 		ew->timer0 = pl_w->pl_sp_type ;
-		ew->work_func = pls2b_02_main ;
+		ew->jmp_addr = pls2b_02_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -66,9 +66,9 @@ static void pls2b_02_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PLAYER_WORK *em_w ;
 
 	if( pl_w->act_st == ew->dir && !pl_w->routine_1 && pl_w->pl_sp_type == ew->timer0 ){
-		if( pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) && !ew->sub_no ){
+		if( pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) && !ew->id ){
 			ew->disp_flag = 1 ;
-			ew->sub_no = 1 ;
+			ew->id = 1 ;
 			em_w = pl_w->em_w ;
 			ew->pos = em_w->pos ;
 		}
@@ -90,7 +90,7 @@ static void pls2b_02_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2b_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -37,8 +37,8 @@ PLAYER_WORK *shl3a_01_burst_set( PLAYER_WORK *pl_w )
 	int spd ;
 
 	for( i = 0 ; i < 20 ; i ++ ){
-		if( ew = work_get( 0, W_SHL, LIST_END ) ){
-			ew->work_func = shl3a_01_main ;
+		if( ew = work_get( 0, CHAIN_SHL, LIST_END ) ){
+			ew->jmp_addr = shl3a_01_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->ef_no = 0x3a01 ;
@@ -72,8 +72,8 @@ PLAYER_WORK *shl3a_01_burst_set( PLAYER_WORK *pl_w )
 		}
 	}
 	for( i = 0 ; i < 80 ; i += 4 ){
-		if( ew = work_get( 0, W_SHL, LIST_END ) ){
-			ew->work_func = shl3a_01_main ;
+		if( ew = work_get( 0, CHAIN_SHL, LIST_END ) ){
+			ew->jmp_addr = shl3a_01_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->ef_no = 0x3a01 ;
@@ -108,8 +108,8 @@ PLAYER_WORK *shl3a_01_line_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ew = work_get( 0, W_SHL, LIST_END ) ){
-		ew->work_func = shl3a_01_line_main ;
+	if( ew = work_get( 0, CHAIN_SHL, LIST_END ) ){
+		ew->jmp_addr = shl3a_01_line_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x3a01 ;
@@ -126,8 +126,8 @@ PLAYER_WORK *shl3a_01_set( PLAYER_WORK *pl_w, int type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ew = work_get( 0, W_SHL, LIST_END ) ){
-		ew->work_func = shl3a_01_main ;
+	if( ew = work_get( 0, CHAIN_SHL, LIST_END ) ){
+		ew->jmp_addr = shl3a_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x3a01 ;
@@ -156,8 +156,8 @@ PLAYER_WORK *shl3a_01_piece_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ew = work_get( 0, W_SHL, LIST_END ) ){
-		ew->work_func = shl3a_01_main ;
+	if( ew = work_get( 0, CHAIN_SHL, LIST_END ) ){
+		ew->jmp_addr = shl3a_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x3a01 ;
@@ -257,7 +257,7 @@ static void shl3a_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl3a_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* the opponent's front, for the piece that holds him */
@@ -306,7 +306,7 @@ static void shl3a_01_mode_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w, Uint32 no )
 		ew->pos.y = pl_w->ground_y ;
 		ew->spd.x = spd ;
 		ew->acc.x = 0.0f ;
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 		ew->timer0 = 600 ;
 		if( !( ew->type & 3 ) ) ew->timer1 = 1 ;
 		i = Rnd() % 15 ;
@@ -595,10 +595,10 @@ static void shl3a_01_mode_lunch( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	Float d ;
 	int v ;
 
-	if( ew->timer0 > 0 && -- ew->timer0 <= 0 ) ew->sub_no = 1 ;
+	if( ew->timer0 > 0 && -- ew->timer0 <= 0 ) ew->id = 1 ;
 	if( !scr_in_x_ck( ew ) ){
 		ew->disp_flag = 0 ;
-		if( ew->sub_no ){
+		if( ew->id ){
 			shl3a_01_end( ew, pl_w ) ;
 			return ;
 		}
@@ -623,7 +623,7 @@ static void shl3a_01_mode_lunch( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( d < 0.0f && ew->cg_type ){
 		v = 20 ;
 		if( !ew->type ) v = 2 ;
-		ew->sub_no = 1 ;
+		ew->id = 1 ;
 		pl_w->timer0 = v ;
 		pl_char_set( ew, Char_Effect, ew->char_no.b.no + 1 ) ;
 	}
@@ -1200,7 +1200,7 @@ static void shl3a_01_line_main( PLAYER_WORK *ew )
 		ew->ef_w = part_w ;
 		if( -- ew->timer1 >= 0 ) return ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

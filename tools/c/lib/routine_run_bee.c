@@ -135,7 +135,7 @@ RrStatus rr_bee_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
     rrv_put_int(w, "pl_type", 0);
     rrv_put_int(w, "pl_no", 1);
     rrv_put_int(w, "team_no", 0);
-    rrv_put_int(w, "work_kind", 0);
+    rrv_put_int(w, "chain_no", 0);
     rrv_put_int(w, "be_flag", 1);
     rrv_put_int(w, "catch_type", 0);
     rrv_put_int(w, "atck_no", 0);

@@ -27,7 +27,7 @@ static Uint8 pls18_01_timer_tbl[] = {
 	49, 49, 65, 65, 59, 59, 10, 10, 41, 41, 14, 14, 36, 36, 27, 27, 24, 24, 100, 100, 81, 76, 96, 90, 65, 59,
 } ;
 
-/* the kind of pls18_00 each kind sets off on arrival, and its sub_no (none where 0) */
+/* the kind of pls18_00 each kind sets off on arrival, and its id (none where 0) */
 static Uint8 pls18_01_mark_tbl[][2] = {
 	{ 20, 0 }, { 0, 0 }, { 20, 1 }, { 0, 0 }, { 20, 2 }, { 0, 0 }, { 20, 3 }, { 0, 0 }, { 20, 4 }, { 0, 0 }, { 20, 5 }, { 0, 0 }, { 20, 6 }, { 0, 0 }, { 20, 7 }, { 0, 0 }, { 20, 8 }, { 0, 0 }, { 20, 9 }, { 0, 0 }, { 15, 10 }, { 15, 11 }, { 15, 12 }, { 15, 13 }, { 0, 0 }, { 0, 0 },
 } ;
@@ -39,8 +39,8 @@ PLAYER_WORK *pls18_01_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls18_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls18_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 	}
@@ -142,7 +142,7 @@ static void pls18_01_move( PLAYER_WORK *ew )
 		if( pls18_01_mark_tbl[ew->type][0] ){
 			if( ( mw = pls18_00_set( pl_w, pls18_01_mark_tbl[ew->type][0] ) ) ){
 				mw->ef_w = ew ;
-				mw->sub_no = pls18_01_mark_tbl[ew->type][1] ;
+				mw->id = pls18_01_mark_tbl[ew->type][1] ;
 			}
 		}
 	}
@@ -163,7 +163,7 @@ static void pls18_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls18_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

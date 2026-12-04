@@ -220,7 +220,7 @@ static void set08_00_piece_a_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 3 :
-		if( ++ ew->timer0 >= 15 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= 15 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -232,9 +232,9 @@ void set08_00_piece_a_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_piece_a_main ;
+		ew->jmp_addr = set08_00_piece_a_main ;
 		ew->obj = *( obj_stg->obj + no + 1 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -277,7 +277,7 @@ static void set08_00_piece_b_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 3 :
-		if( ++ ew->timer0 >= 15 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= 15 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -287,9 +287,9 @@ void set08_00_piece_b_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_piece_b_main ;
+		ew->jmp_addr = set08_00_piece_b_main ;
 		ew->obj = *( obj_stg->obj + no + 42 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -383,9 +383,9 @@ void set08_00_glow_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_glow_main ;
+		ew->jmp_addr = set08_00_glow_main ;
 		ew->obj = obj_stg->obj[5] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->pos = set08_00_glow_pos_tbl[0] ;
@@ -411,7 +411,7 @@ static void set08_00_cover_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 2 :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -421,9 +421,9 @@ void set08_00_cover_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_cover_main ;
+		ew->jmp_addr = set08_00_cover_main ;
 		ew->obj = *( obj_stg->obj + no + 34 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -462,7 +462,7 @@ static void set08_00_part_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 3 :
-		if( ++ ew->timer0 >= 15 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= 15 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -472,9 +472,9 @@ void set08_00_part_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_part_main ;
+		ew->jmp_addr = set08_00_part_main ;
 		ew->obj = *( obj_stg->obj + no + 50 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -512,7 +512,7 @@ static void set08_00_burst_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 3 :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -522,9 +522,9 @@ void set08_00_burst_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_burst_main ;
+		ew->jmp_addr = set08_00_burst_main ;
 		ew->obj = *( obj_stg->obj + no + 58 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = no ;
@@ -545,7 +545,7 @@ static void set08_00_chip_main( PLAYER_WORK *ew )
 		ew->routine_0 ++ ;
 		break ;
 	case 1 :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -555,9 +555,9 @@ void set08_00_chip_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_chip_main ;
+		ew->jmp_addr = set08_00_chip_main ;
 		ew->obj = *( obj_stg->obj + ( no * 3 + nlRand() % 3 + 28 ) ) ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = *pos ;
@@ -583,7 +583,7 @@ static void set08_00_scroll_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 1 :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -593,9 +593,9 @@ void set08_00_scroll_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_scroll_main ;
+		ew->jmp_addr = set08_00_scroll_main ;
 		ew->obj = *( obj_stg->obj + no * 2 + 72 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = set08_00_scroll_pos_tbl[no] ;
@@ -611,9 +611,9 @@ void set08_00_block_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_block_main ;
+		ew->jmp_addr = set08_00_block_main ;
 		ew->obj = obj_stg->obj[set08_00_block_obj_tbl[no]] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->pos = set08_00_block_pos_tbl[no] ;
@@ -652,7 +652,7 @@ static void set08_00_block_main( PLAYER_WORK *ew )
 		pos = set08_00_block_pos_tbl[ew->type] ;
 		pos.y = set08_00_block_y_tbl[ew->type] ;
 		land_ef_set( &pos, 0 ) ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -693,7 +693,7 @@ static void set08_00_lamp_main( PLAYER_WORK *ew )
 		break ;
 	case 2 :
 		ew->fade.trnsl -= 0.01f ;
-		if( ++ ew->timer0 >= 100 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= 100 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -703,9 +703,9 @@ static void set08_00_lamp_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_00_lamp_main ;
+		ew->jmp_addr = set08_00_lamp_main ;
 		ew->obj = *( obj_stg->obj + no + 86 ) ;
 		ew->obj_flag = OBJ_POS | OBJ_TRNSL | OBJ_BRIGHT ;
 		ew->pos = set08_00_lamp_pos_tbl[no] ;
@@ -793,8 +793,8 @@ void set08_00_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
-		ew->work_func = set08_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
+		ew->jmp_addr = set08_00_main ;
 	}
 }
 

@@ -42,9 +42,9 @@ static void set08_01_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_01_main ;
+		ew->jmp_addr = set08_01_main ;
 		ew->obj = obj_stg->obj[no + 6] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FACE_X | OBJ_FACE_Y | OBJ_BRIGHT ;
 		ew->pos = set08_01_pos_tbl[no] ;
@@ -81,7 +81,7 @@ static void set08_01_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.033333335f ;
 		ew->fade.g -= 0.033333335f ;
 		ew->fade.b -= 0.033333335f ;
-		if( ++ ew->timer1 >= 30 ) work_free( ew ) ;
+		if( ++ ew->timer1 >= 30 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -93,9 +93,9 @@ static void set08_01_sub_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_01_sub_main ;
+		ew->jmp_addr = set08_01_sub_main ;
 		ew->obj = obj_stg->obj[set08_01_sub_obj_tbl[0] + 64] ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_X | OBJ_FACE_Y | OBJ_BRIGHT ;
 		ew->pos = set08_01_sub_pos_tbl[no] ;
@@ -122,7 +122,7 @@ static void set08_01_sub_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.033333335f ;
 		ew->fade.g -= 0.033333335f ;
 		ew->fade.b -= 0.033333335f ;
-		if( ++ ew->timer1 >= 30 ) work_free( ew ) ;
+		if( ++ ew->timer1 >= 30 ) Push_work( ew ) ;
 		break ;
 	}
 }

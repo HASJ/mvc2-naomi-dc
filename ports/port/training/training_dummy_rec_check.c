@@ -574,7 +574,7 @@ int training_dummy_rec_run_check_cli(void) {
     } else {
         host_log("DUMMY_REC_CHECK PASS reversal_motion");
     }
-    /* ON_HIT reversal (even with LOOP play_mode: trigger plays once per recovery) */
+    /* ON_HIT reversal (even with LOOP game_status: trigger plays once per recovery) */
     if (rc_trigger_test(api, "reversal_on_hit", MVC2_TRAINING_PLACE_LEFT, TDREC_TRIG_ON_HIT, TDUMMY_GUARD_OFF,
                         JVS_B1, lp, 1, TDREC_TIMING_INSTANT, RC_N_NML_ATCK, RC_N_NML_ATCK, &delta, &act, &fire) != 0) {
         return 1;

@@ -243,7 +243,7 @@ static void model_file14( void )
 		file_load( FILE_DM0EPOL, ( void * )DM0A_OBJ_ADRS, 0 ) ;
 		file_load( FILE_TEX( FILE_DM0EPOL ), ( void * )DM0A_TEX_ADRS, 0 ) ;
 	}
-	lz_unpack16( ( Sint16 * )DM0A_TEX_ADRS, ( Uint16 * )TEX_ADRS ) ;
+	Meltw( ( Uint16 * )DM0A_TEX_ADRS, ( Uint16 * )TEX_ADRS ) ;
 #else
 	Uint16 *dst ;
 
@@ -251,7 +251,7 @@ static void model_file14( void )
 	dst = ( Uint16 * )TEX_ADRS ;
 	if( Sys->cpu_level_type == 0 ){ }	/* tested, and nothing done either way */
 	*( Uint16 ** )( DM0A_OBJ_ADRS + 0x20 ) = dst ;
-	lz_unpack16( ( Sint16 * )DM0A_TEX_ADRS, dst ) ;
+	Meltw( ( Uint16 * )DM0A_TEX_ADRS, dst ) ;
 #endif
 }
 

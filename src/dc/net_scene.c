@@ -46,8 +46,8 @@ void net_scene_init( void )
 	Texture_Init() ;
 	work_init() ;
 	TexLoad( 16 ) ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
 	unk_8C212F0C = unk_8C212F0D = unk_8C212F0E = unk_8C212F0F = 0 ;
 }
 

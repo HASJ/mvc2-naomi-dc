@@ -74,11 +74,11 @@ static void obj_calc_list( Uint8 list )
 {
 	PLAYER_WORK *w ;
 
-	w = work_top[list] ;
+	w = Work_chain_top[list] ;
 	if( !w ) return ;
 	do {
 		obj_calc( w, list ) ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -148,14 +148,14 @@ static void obj_disp_list( Uint8 list )
 {
 	PLAYER_WORK *w ;
 
-	w = work_top[list] ;
+	w = Work_chain_top[list] ;
 	if( !w ) return ;
 	do {
 		if( w->disp_flag && w->obj ){
 			if( w->disp_func ) obj_func( w ) ;
 			obj_disp( w, list ) ;
 		}
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -259,7 +259,7 @@ void disp_all( void )
 	vs_record_disp() ;
 #else
 	sys = Sys ;
-	if( ( Sys->cpu_level_type || sys->vms_mode ) && sys->scene_no == 1 && !sys->heart_step ){
+	if( ( Sys->cpu_level_type || sys->vms_mode ) && sys->r_no_2 == 1 && !sys->heart_step ){
 		sel_mes_disp() ;
 		spr_num_disp( vms_work.point_lv, vms_work.point ) ;
 	}
@@ -304,11 +304,11 @@ void disp_front_spr( void )
 	obj_disp_list( 11 ) ;
 	nlDispStripTrnsl( 4, scene_vtx ) ;
 	nlSetCommonTextureOffset( 0 ) ;
-	w = work_top[W_BACK] ;
+	w = Work_chain_top[CHAIN_BACK] ;
 	if( !w ) return ;
 	do {
 		nlSprPut( &w->tile_top ) ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -386,11 +386,11 @@ void disp_menu( void )
 		obj_disp_list( 12 ) ;
 		return ;
 	}
-	w = work_top[12] ;
+	w = Work_chain_top[12] ;
 	if( !w ) return ;
 	do {
 		if( w->disp_flag ) menu_obj_disp( w ) ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -404,14 +404,14 @@ void disp_pause( void )
 
 	scr_2d_matrix_set() ;
 	obj_calc_list( 13 ) ;
-	w = work_top[13] ;
+	w = Work_chain_top[13] ;
 	if( !w ) return ;
 	do {
 		if( w->disp_flag ){
 			if( w->work2 ) pause_obj_disp( w ) ;
 			else obj_disp( w, 13 ) ;
 		}
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -476,7 +476,7 @@ static void prio_disp( void )
 	for( i = 0 ; i < PRIO_MAX ; i ++ ){
 		for( j = 0 ; j < disp_prio_cnt[i] ; j ++ ){
 			w = disp_prio_w[i][j] ;
-			if( w->work_kind == W_PL ) pl_disp( w ) ;
+			if( w->chain_no == CHAIN_PL ) pl_disp( w ) ;
 			else ef_disp( w ) ;
 		}
 	}
@@ -535,8 +535,8 @@ static void ef_disp( PLAYER_WORK *w )
 	int prio ;
 
 	if( !w->disp_flag ) return ;
-	if( w->work_kind <= 0 ) return ;
-	if( w->work_kind >= 5 ) return ;
+	if( w->chain_no <= 0 ) return ;
+	if( w->chain_no >= 5 ) return ;
 	prio = w->prio ;
 	nlScreenPoint( w->pos.x, w->pos.y, w->pos.z, &sx, &sy, &sz ) ;
 	w->disp_x = sx ;
@@ -628,11 +628,11 @@ static void front_ef_disp( void )
 {
 	PLAYER_WORK *w ;
 
-	w = work_top[W_FRONT] ;
+	w = Work_chain_top[CHAIN_FRONT] ;
 	if( !w ) return ;
 	do {
 		if( w->disp_flag ) ef12_disp( w ) ;
-		w = w->behind_w ;
+		w = w->work_next ;
 	} while( w ) ;
 }
 
@@ -642,7 +642,7 @@ static void front_disp( void )
 	scr_2d_matrix_set() ;
 	obj_calc_list( 11 ) ;
 	obj_disp_list( 11 ) ;
-	if( Sys->play_mode == 64 ) return ;
+	if( Sys->game_status == 64 ) return ;
 	front_ef_disp() ;
 }
 

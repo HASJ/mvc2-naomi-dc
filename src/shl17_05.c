@@ -18,8 +18,8 @@ void *shl17_05_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl17_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl17_05_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1705 ;
 		ew->disp_dir = ew->master_w->disp_dir ;
@@ -100,7 +100,7 @@ static void shl17_05_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		return ;
 	}
 	if( ew->hit_flag ){
-		if( ew->em_w->work_kind ){
+		if( ew->em_w->chain_no ){
 			ew->atck_no = pl17_at_timeflip ;
 			HIT_RESET( ew ) ;
 		} else {
@@ -247,7 +247,7 @@ static void shl17_05_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl17_05_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	pl_w->team_ng_timer = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

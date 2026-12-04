@@ -143,14 +143,14 @@ void col_send( void )
 	/* The count picks which half of the textures is loaded and which drawn, so while it stands still (a
 	   player joining) what is loaded is never drawn. The select scene's live previews load their sprites
 	   afresh each frame, and are drawn from the other half, so for them the count goes on. */
-	if( !Sys->task_stop && ( !Sys->join_flag || sel_preview_shown( 0 ) || sel_preview_shown( 1 ) ) ){
+	if( !Sys->stop_flag && ( !Sys->join_flag || sel_preview_shown( 0 ) || sel_preview_shown( 1 ) ) ){
 #else
-	if( !Sys->task_stop && !Sys->join_flag ){
+	if( !Sys->stop_flag && !Sys->join_flag ){
 #endif
 		spr_frame_cnt ++ ;
 		if( ( unk_0C283058 += 0.01f ) > 1.0f ) unk_0C283058 = 0.5f ;
 	}
-	if( ( Sys->task_stop + spr_frame_cnt ) & 1 ){
+	if( ( Sys->stop_flag + spr_frame_cnt ) & 1 ){
 		tile_load_top = 400 ;
 		tile_disp_top = 16 ;
 	} else {
@@ -468,7 +468,7 @@ void hit_box_disp( PLAYER_WORK *w )
 	hb = &w->frame_box_tbl[( ( CHAR_DATA * )w->cg_adrs )->frame_box_no] ;
 	box_arg.z = w->disp_z ;
 	box_arg.trnsl = 1.0f ;
-	if( w->work_kind != W_PL && w->work_kind != W_SHL ) goto mark ;
+	if( w->chain_no != CHAIN_PL && w->chain_no != CHAIN_SHL ) goto mark ;
 	scale = scr_work.eye[1].z / 812.3573f ;
 	if( hb->body_box0 ){
 		box_arg.sprno = 5 ;
@@ -494,7 +494,7 @@ void hit_box_disp( PLAYER_WORK *w )
 		box_arg.sprno = 10 ;
 		box_disp( w, &w->hit_box_tbl[( Uint8 )hb->atck_box2], scale ) ;
 	}
-	if( w->work_kind == W_PL ){
+	if( w->chain_no == CHAIN_PL ){
 		box_arg.sprno = 9 ;
 		box = ( w->hit_box_tbl + w->pl_stance )[PUSH_BOX] ;
 		box.y = -box.y ;
@@ -515,7 +515,7 @@ void hit_box_sel_disp( PLAYER_WORK *w, int sel )
 
 	hb = &w->frame_box_tbl[( ( CHAR_DATA * )w->cg_adrs )->frame_box_no] ;
 	box_arg.z = w->disp_z ;
-	if( w->work_kind == W_PL || w->work_kind == W_SHL ){
+	if( w->chain_no == CHAIN_PL || w->chain_no == CHAIN_SHL ){
 		if( hb->body_box0 ){
 			if( sel == 2 ) box_arg.trnsl = 1.0f ;
 			else box_arg.trnsl = 0.5f ;
@@ -558,7 +558,7 @@ void hit_box_sel_disp( PLAYER_WORK *w, int sel )
 			box_arg.sprno = 10 ;
 			box_disp( w, &w->hit_box_tbl[( Uint8 )hb->atck_box2], 1.0f ) ;
 		}
-		if( w->work_kind == W_PL ){
+		if( w->chain_no == CHAIN_PL ){
 			box_arg.sprno = 9 ;
 			box = ( w->hit_box_tbl + w->pl_stance )[PUSH_BOX] ;
 			box.y = -box.y ;

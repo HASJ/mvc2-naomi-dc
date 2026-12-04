@@ -33,7 +33,7 @@ PLAYER_WORK *sel_name_set( PLAYER_WORK *pl_w, Uint8 flag )
 	PLAYER_WORK *ew ;
 
 	if( flag && Sys->stage_cnt == 7 ) return ;
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->master_w = pl_w ;
 	ew->type = pl_w->pl_index ;
@@ -50,8 +50,8 @@ PLAYER_WORK *sel_name_set( PLAYER_WORK *pl_w, Uint8 flag )
 	else ew->pos = sel_name_pos_tbl[pl_w->pl_index][sel_w.join_flag] ;
 	ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 	ew->work3 = sel_w.join_flag ;
-	if( flag ) ew->work_func = sel_dummy_1 ;
-	else ew->work_func = sel_name_main ;
+	if( flag ) ew->jmp_addr = sel_dummy_1 ;
+	else ew->jmp_addr = sel_name_main ;
 	return ew ;
 }
 
@@ -95,7 +95,7 @@ static void sel_name_out( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_name_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

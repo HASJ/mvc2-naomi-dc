@@ -22,8 +22,8 @@ static void halo_ring_main( PLAYER_WORK *ew )
 		ew->rot[1] = HALO_ANG( ( ew->timer0 + ew->timer1 ) * 2 ) ;
 		ew->rot[2] = HALO_ANG( ( ew->timer0 + ew->timer1 ) * 3 ) ;
 	}
-	if( ew->ef_w->routine_0 ) work_free( ew ) ;
-	if( ew->ef_w->pl_type != PL_ABYSS1 ) work_free( ew ) ;
+	if( ew->ef_w->routine_0 ) Push_work( ew ) ;
+	if( ew->ef_w->pl_type != PL_ABYSS1 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -31,9 +31,9 @@ static void halo_ring_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = halo_ring_main ;
+		ew->jmp_addr = halo_ring_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_SCALE | OBJ_TRNSL ;
 		ew->obj = obj_stg->obj[90] ;
 		ew->ef_w = pl_w ;
@@ -59,8 +59,8 @@ static void halo_glow_main( PLAYER_WORK *ew )
 		ew->fade.r = 0.5f + 0.5f * nlSin( HALO_ANG( ew->timer0 % 360 ) ) ;
 		ew->fade.g = 0.5f + 0.5f * nlCos( HALO_ANG( ew->timer0 % 360 ) ) ;
 	}
-	if( ew->ef_w->routine_0 ) work_free( ew ) ;
-	if( ew->ef_w->pl_type != PL_ABYSS1 ) work_free( ew ) ;
+	if( ew->ef_w->routine_0 ) Push_work( ew ) ;
+	if( ew->ef_w->pl_type != PL_ABYSS1 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -68,9 +68,9 @@ static void halo_glow0_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = halo_glow_main ;
+		ew->jmp_addr = halo_glow_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE ;
 		ew->obj = obj_stg->obj[88] ;
 		ew->ef_w = pl_w ;
@@ -87,9 +87,9 @@ static void halo_glow1_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = halo_glow_main ;
+		ew->jmp_addr = halo_glow_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_SCALE | OBJ_FADE ;
 		ew->obj = obj_stg->obj[89] ;
 		ew->ef_w = pl_w ;

@@ -11,9 +11,9 @@ void *shl0e_00_set( PLAYER_WORK *wk, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		ew->ef_no = 0x0e00 ;
-		ew->work_func = shl0e_00_main ;
+		ew->jmp_addr = shl0e_00_main ;
 		ew->ef_w = wk ;
 		ew->master_w = pl_w ;
 	}
@@ -99,7 +99,7 @@ vanish :
 /*--------------------------------------------------------------*/
 static void shl0e_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

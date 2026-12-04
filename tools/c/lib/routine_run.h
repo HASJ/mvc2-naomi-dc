@@ -422,7 +422,7 @@ struct RrWork {
     const CalcSet *foreign; /* Work.foreign: a cached set or one in the run's arena; never written */
     CalcSet *poisoned;    /* Work.poisoned */
     int32_t cur;          /* Work.cur, -1 at start */
-    CalcSym work_func;    /* NULL for None */
+    CalcSym jmp_addr;    /* NULL for None */
     int32_t lists_pos;
     CalcMap *floats;      /* routine_run_float's w.__dict__["floats"]; NULL while it does not exist */
     bool zero_default;    /* _Zero: a missing field reads 0 through get (an effect work) */

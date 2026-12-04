@@ -28,11 +28,11 @@ PLAYER_WORK *shl2b_01_set( PLAYER_WORK *ef_w, PLAYER_WORK *pl_w, int type, int n
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		ew->ef_no = 0x2b01 ;
 		ew->type = type ;
 		ew->sub_type = no ;
-		ew->work_func = shl2b_01_main ;
+		ew->jmp_addr = shl2b_01_main ;
 		ew->ef_w = ef_w ;
 		ew->master_w = pl_w ;
 	}
@@ -130,7 +130,7 @@ static void shl2b_01_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl2b_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

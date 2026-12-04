@@ -11,10 +11,10 @@ void st_demo_ef3_set( int no, VEC3 pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = st_demo_ef3_main ;
+		ew->jmp_addr = st_demo_ef3_main ;
 		ew->obj = obj_dm02->obj[no + 19] ;
 		ew->scale = st_demo_ef3_one ;
 		ew->pos = pos ;
@@ -26,12 +26,12 @@ void st_demo_ef3_set( int no, VEC3 pos )
 /*==============================================================*/
 static void st_demo_ef3_main( PLAYER_WORK *ew )
 {
-	if( Sys->routine_0 == 2 && ew->timer0 != 8 ){
+	if( Sys->r_no_3 == 2 && ew->timer0 != 8 ){
 		ew->timer0 ++ ;
 		ew->scale.x = 1.0f + ew->timer0 * 0.375f ;
 		ew->scale.y = ew->scale.x ;
 	} else {
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 

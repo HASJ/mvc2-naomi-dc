@@ -42,9 +42,9 @@ static void name_set( int no )
 	PLAYER_WORK *ew, *pl_w ;
 	int i ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = name_main ;
+		ew->jmp_addr = name_main ;
 		ew->obj = obj_dm00->obj[name_obj_tbl[no]] ;
 		pl_w = &pl_work[no] ;
 		i = name_team_idx_tbl[pl_w->pl_no * 3 + pl_w->team_no] ;

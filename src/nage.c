@@ -36,9 +36,9 @@ static void nage_spark_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = nage_spark_main ;
+		ew->jmp_addr = nage_spark_main ;
 		ew->obj = obj_efky->obj[121 + no] ;
 		ew->pos = *pos ;
 		ew->spd.x = nlRand() % 30 - 15 ;
@@ -58,7 +58,7 @@ static void nage_spark_main( PLAYER_WORK *ew )
 {
 	ew->timer0 ++ ;
 	if( ew->timer0 > 30 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	move_pos_spd( ew ) ;

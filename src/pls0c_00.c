@@ -24,8 +24,8 @@ int pls0c_00_set( PLAYER_WORK *pl_w, int no )
 	int cnt = 0 ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-			ew->work_func = pls0c_00_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+			ew->jmp_addr = pls0c_00_main ;
 			ew->ef_no = 0xc00 ;
 			ew->type = no ;
 			ew->sub_type = i >> 1 ;
@@ -101,7 +101,7 @@ static void pls0c_00_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls0c_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

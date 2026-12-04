@@ -2652,7 +2652,7 @@ static int catch_hit_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->hit_flag & HR_HIT ) ) return 0 ;
-	if( pl_w->em_w->work_kind ) return 0 ;
+	if( pl_w->em_w->chain_no ) return 0 ;
 	if( pl_w->hit_flag & ( HR_GUARD | HR_ARMOR ) ) return 0 ;
 	if( pl_w != pl_w->em_w->dm_hit_w ) return 0 ;
 	em = pl_w->em_w ;

@@ -11,16 +11,16 @@ typedef struct SCR_POS {
 	Float	y;		/* 004 */
 } SCR_POS;
 
-static Uint8 rnd_hi ;
-static Uint8 rnd_lo ;
+static Uint8 Krnd0 ;
+static Uint8 Krnd1 ;
 
 /****************************************************************/
 /*			Start the random numbers							*/
 /****************************************************************/
-void rnd_init( void )
+void RndInit( void )
 {
-	rnd_hi = 1 ;
-	rnd_lo = 0xc3 ;
+	Krnd0 = 1 ;
+	Krnd1 = 0xc3 ;
 }
 
 void rnd_set( Uint32 seed )
@@ -28,9 +28,9 @@ void rnd_set( Uint32 seed )
 	Uint32 steps ;
 
 	/* Rnd() is a bijection with 86 length-1 fixed points (0x0000..0x0055, including seed=1u used by
-	   canonical training/replay boots) and 2,086 states in short cycles. Starting from rnd_init()
+	   canonical training/replay boots) and 2,086 states in short cycles. Starting from RndInit()
 	   (0x01c3) and stepping deterministically keeps every 32-bit seed on the 43,534-state main cycle. */
-	rnd_init() ;
+	RndInit() ;
 	steps = ( seed ^ ( seed >> 11 ) ^ ( seed >> 22 ) ) & 0x3ffu ;
 	while( steps -- ) Rnd() ;
 }
@@ -40,14 +40,13 @@ void rnd_set( Uint32 seed )
 /****************************************************************/
 Uint32 Rnd( void )
 {
-	Uint16 seed ;
-	int n ;
+	Uint16 tmp ;
 
-	seed = ( rnd_hi << 8 ) + rnd_lo ;
-	n = seed * 3 / 256 ;
-	rnd_lo += n ;
-	rnd_hi = n ;
-	return rnd_lo ;
+	tmp = ( Krnd0 << 8 ) + Krnd1 ;
+	tmp = tmp * 3 / 256 ;
+	Krnd1 += tmp ;
+	Krnd0 = tmp ;
+	return Krnd1 ;
 }
 
 /****************************************************************/

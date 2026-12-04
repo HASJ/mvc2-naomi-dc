@@ -11,21 +11,21 @@ static PLAYER_WORK *page1_w ;	/* secret_factor_1's frame */
 /****************************************************************/
 void secret_factor_1( Uint16 sw, Uint16 sw2 )
 {
-	switch( Sys->routine_2 ){
+	switch( Sys->r_no_5 ){
 	case 0 :
-		work_list_kill( 11 ) ;
+		Work_chain_init( CHAIN_PIT ) ;
 		dm0c_wall_paper( 5 ) ;
 		headline_set( 11 ) ;
 		page1_w = dm0f_page1_set( vms_work.stage_ex_cnt ) ;
 		dm0f_page1_icon_set() ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
-		Sys->routine_2 ++ ;
+		Sys->r_no_5 ++ ;
 	case 1 :
-		if( !fade_cnt() ) Sys->routine_2 ++ ;
+		if( !fade_cnt() ) Sys->r_no_5 ++ ;
 		break ;
 	case 2 :
 		if( decide_ck_nose() ){
-			if( page1_w->sub_no ){
+			if( page1_w->id ){
 				if( page1_w->routine_1 != 0 ) goto close ;
 			} else if( page1_w->routine_1 == 7 ) goto close ;
 		}
@@ -33,8 +33,8 @@ void secret_factor_1( Uint16 sw, Uint16 sw2 )
 		break ;
 	case 3 :
 		if( !fade_cnt() ){
-			Sys->routine_0 = 1 ;
-			Sys->routine_2 = 0 ;
+			Sys->r_no_3 = 1 ;
+			Sys->r_no_5 = 0 ;
 		}
 		break ;
 	}
@@ -43,5 +43,5 @@ close :
 	if( decide_ck_nose() ) na_req( 2 ) ;
 	else na_req( 3 ) ;
 	fade_set( 0xff000000, 10, FADE_OUT ) ;
-	Sys->routine_2 ++ ;
+	Sys->r_no_5 ++ ;
 }

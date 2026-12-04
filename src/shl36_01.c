@@ -20,8 +20,8 @@ PLAYER_WORK *shl36_01_set( PLAYER_WORK *pl_w )
 	x = -224 ;
 	if( pl_w->disp_dir ) x = 224 ;
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-			ew->work_func = shl36_01_main ;
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+			ew->jmp_addr = shl36_01_main ;
 			ew->master_w = pl_w ;
 			ew->pl_type = pl_w->pl_type ;
 			ew->ef_no = 0x3601 ;
@@ -261,7 +261,7 @@ static void shl36_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl36_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -36,13 +36,13 @@ static Float clock_dot_x[4] = { 3.32f, 4.08f, 4.85f, 5.62f } ;
 static Float clock_dot_x2[4] = { 2.07f, 2.86f, 3.63f, 4.4f } ;
 
 /****************************************************************/
-/*			A piece: sub_no is its kind							*/
+/*			A piece: id is its kind							*/
 /****************************************************************/
 void clock_work_set( PLAYER_WORK *w, Sint8 no, Sint8 type, Sint8 sub_type )
 {
 	w->disp_flag = 1 ;
-	w->work_func = clock_move ;
-	w->sub_no = no ;
+	w->jmp_addr = clock_move ;
+	w->id = no ;
 	w->type = type ;
 	w->sub_type = sub_type ;
 	w->scale = clock_scale ;
@@ -58,11 +58,11 @@ PLAYER_WORK *dm0d_lamp_set( Sint8 type )
 	PLAYER_WORK *mw, *w ;
 	int i, j, n ;
 
-	if( ( mw = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( mw = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		clock_work_set( mw, 0, type, 0 ) ;
 		mw->master_w = mw ;
 		for( i = 0 ; i < 2 ; i ++ ){
-			w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+			w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 			clock_work_set( w, 1, i, 0 ) ;
 			w->master_w = mw ;
 			w->base_mtx = &mw->obj_mtx ;
@@ -75,7 +75,7 @@ PLAYER_WORK *dm0d_lamp_set( Sint8 type )
 			n = 3 ;
 		}
 		for( j = i ; j < n ; j ++ ){
-			w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+			w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 			clock_work_set( w, 2, j, 0 ) ;
 			w->master_w = mw ;
 			w->base_mtx = &mw->obj_mtx ;
@@ -91,29 +91,29 @@ void dm0d_id_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 60 ;
 	w->pos.z = -13.3f ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 59 ;
 	w->pos.z = -13.2f ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 61 ;
 	w->pos.x = -13.0f ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 0x89 ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 0x8a ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 6, 0, 0 ) ;
 	w->ef_no = 0x81 ;
 	w->pos.z = -185.0f ;
-	w = work_get( 0, W_SYS, LIST_TOP ) ;
+	w = work_get( 0, CHAIN_PIT, LIST_TOP ) ;
 	clock_work_set( w, 7, 0, 0 ) ;
 }
 
@@ -128,16 +128,16 @@ void clock_top_init( PLAYER_WORK *w )
 	w->routine_0 ++ ;
 	w->disp_flag = 0 ;
 	w->dir = 0 ;
-	cw = work_get( w, W_SYS, LIST_BEHIND ) ;
+	cw = work_get( w, CHAIN_PIT, LIST_BEHIND ) ;
 	clock_work_set( cw, 3, w->type, 0 ) ;
 	cw->master_w = w ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		cw = work_get( w, W_SYS, LIST_BEHIND ) ;
+		cw = work_get( w, CHAIN_PIT, LIST_BEHIND ) ;
 		clock_work_set( cw, 4, i, 0 ) ;
 		cw->master_w = w ;
 	}
 	if( !w->type ){
-		cw = work_get( w, W_SYS, LIST_BEHIND ) ;
+		cw = work_get( w, CHAIN_PIT, LIST_BEHIND ) ;
 		clock_work_set( cw, 5, w->type, 0 ) ;
 		cw->master_w = w ;
 		cw->ef_no = 78 ;
@@ -218,7 +218,7 @@ void clock_init( PLAYER_WORK *w )
 		clock_dot_init, clock_model_init, clock_model_init, clock_id_put
 	} ;
 
-	clock_init_jmp[w->sub_no]( w ) ;
+	clock_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -315,7 +315,7 @@ void clock_main( PLAYER_WORK *w )
 		clock_dot_main, clock_tip_main, clock_model_main, clock_id_put
 	} ;
 
-	clock_main_jmp[w->sub_no]( w ) ;
+	clock_main_jmp[w->id]( w ) ;
 }
 
 void clock_off( PLAYER_WORK *w )
@@ -326,7 +326,7 @@ void clock_off( PLAYER_WORK *w )
 
 void clock_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /* the pieces go when their lamp goes */
@@ -334,7 +334,7 @@ void clock_move( PLAYER_WORK *w )
 {
 	static void ( *clock_jmp[4] )( PLAYER_WORK *w ) = { clock_init, clock_main, clock_off, clock_free } ;
 
-	if( w->sub_no < 6 ){
+	if( w->id < 6 ){
 		if( w->master_w->routine_0 >= 2 ) w->routine_0 = 2 ;
 	}
 	clock_jmp[w->routine_0]( w ) ;
@@ -347,10 +347,10 @@ void dm0d_clock_set( int type )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 1 ;
-		w->work_func = clock_put ;
-		w->sub_no = 0 ;
+		w->jmp_addr = clock_put ;
+		w->id = 0 ;
 		w->type = type ;
 		w->sub_type = 0 ;
 		w->scale = clock_scale ;

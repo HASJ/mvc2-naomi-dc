@@ -13,8 +13,8 @@ void *pls2f_00_set( PLAYER_WORK *pl_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2f_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2f_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x2f00 ;
@@ -126,7 +126,7 @@ static void pls2f_00_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls2f_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

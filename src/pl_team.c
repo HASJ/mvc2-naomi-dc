@@ -202,13 +202,13 @@ void pl_work_move( void )
 				vs_sys_work.move_bit &= ~( 1 << w->work_no ) ;
 				player_move( w ) ;
 				if( vs_sys_work.move_again_flag ) player_move( w ) ;
-				w = w->behind_w ;
+				w = w->work_next ;
 			} while( w ) ;
 			/* those a player's move left out */
 			w = pl_list_top ;
 			do {
 				if( vs_sys_work.move_bit & 1 << w->work_no ) player_move( w ) ;
-				w = w->behind_w ;
+				w = w->work_next ;
 			} while( w ) ;
 		}
 		w = pl_list2_top ;
@@ -217,7 +217,7 @@ void pl_work_move( void )
 				vs_sys_work.move_again_flag = 0 ;
 				player_move( w ) ;
 				if( vs_sys_work.move_again_flag ) player_move( w ) ;
-				w = w->behind_w ;
+				w = w->work_next ;
 			} while( w ) ;
 		}
 		pl_prio_set( pl_list_top, pl_list2_top ) ;
@@ -245,14 +245,14 @@ void pl_hit_work_set( void )
 	if( ( w = pl_list_top ) ){
 		do {
 			hit_work_set( w ) ;
-			w = w->behind_w ;
+			w = w->work_next ;
 		} while( w ) ;
 	}
 	w = pl_list2_top ;
 	if( w ){
 		do {
 			hit_work_set( w ) ;
-			w = w->behind_w ;
+			w = w->work_next ;
 		} while( w ) ;
 	}
 }
@@ -278,11 +278,11 @@ static void pl_list_set( void )
 			if( vs_sys_work.team_w[side][j]->be_flag ){
 				if( w->routine_1 != PL_CAUGHT ){
 					if( !pl_list_top ) pl_list_top = w ;
-					else end->behind_w = w ;
+					else end->work_next = w ;
 					end = w ;
 				} else {
 					if( !pl_list2_top ) pl_list2_top = w ;
-					else end2->behind_w = w ;
+					else end2->work_next = w ;
 					end2 = w ;
 				}
 			}
@@ -291,8 +291,8 @@ static void pl_list_set( void )
 		side ^= 1 ;
 	}
 	pl_list_end = end ;
-	if( end ) end->behind_w = 0 ;
-	if( pl_list2_end = end2 ) end2->behind_w = 0 ;
+	if( end ) end->work_next = 0 ;
+	if( pl_list2_end = end2 ) end2->work_next = 0 ;
 	if( 0 ) pl_list_top = 0 ;
 }
 

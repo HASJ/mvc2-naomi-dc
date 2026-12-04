@@ -55,7 +55,7 @@ static void shl18_04_init( PLAYER_WORK *ew )
 	ew->size_bottom = 16 ;
 	ew->size_front = 16 ;
 	ew->size_back = 16 ;
-	ew->sub_no = shl18_04_char_tbl[ew->type][ew->sub_type] ;
+	ew->id = shl18_04_char_tbl[ew->type][ew->sub_type] ;
 	ew->spd.x = shl18_04_spd_tbl[ew->type] * nlSin( ( int )( ( ew->sub_type * 15 + 60 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ) ;
 	ew->spd.y = shl18_04_spd_tbl[ew->type] * nlCos( ( int )( ( ew->sub_type * 15 + 60 ) * 65536.0f / 360.0f + 0.5f ) & 0xffff ) ;
 	if( !ew->disp_dir ) ew->spd.x = -ew->spd.x ;
@@ -63,9 +63,9 @@ static void shl18_04_init( PLAYER_WORK *ew )
 	ew->acc.y = 0 ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	ew->atck_no = ew->sub_no + 55 ;
+	ew->atck_no = ew->id + 55 ;
 	HIT_RESET( ew ) ;
-	pl_char_set( ew, Char_Effect, ew->sub_no + 4 ) ;
+	pl_char_set( ew, Char_Effect, ew->id + 4 ) ;
 	shl18_04_trail_set( ew ) ;
 	shl18_04_move( ew ) ;
 }
@@ -102,7 +102,7 @@ static void shl18_04_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl18_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -114,7 +114,7 @@ static void shl18_04_trail( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( pl_w->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos = pl_w->pos ;
@@ -125,15 +125,15 @@ static void shl18_04_trail_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1804 ;
 		ew->disp_flag = 1 ;
-		ew->work_func = shl18_04_trail ;
+		ew->jmp_addr = shl18_04_trail ;
 		ew->obj_flag = 31 ;
 		ew->rot[2] = nlRand() % 0x4000 ;
 		ew->scale = shl18_04_scale ;
-		ew->obj = obj_stg->obj[shl18_04_obj_tbl[pl_w->sub_no]] ;
+		ew->obj = obj_stg->obj[shl18_04_obj_tbl[pl_w->id]] ;
 	}
 }
 
@@ -142,9 +142,9 @@ static void shl18_04_set( PLAYER_WORK *pl_w, VEC3 *pos, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
 		ew->master_w = pl_w ;
-		ew->work_func = shl18_04_main ;
+		ew->jmp_addr = shl18_04_main ;
 		ew->pos = *pos ;
 		ew->type = type ;
 		ew->sub_type = no ;

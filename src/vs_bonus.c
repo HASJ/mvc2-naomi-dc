@@ -223,9 +223,9 @@ static PLAYER_WORK *bonus_line_set( PLAYER_WORK *prev_w, int no )
 	int list = 3 ;
 
 	if( !prev_w ) list = 1 ;
-	if( ( ew = work_get( prev_w, W_FRONT, list ) ) ){
+	if( ( ew = work_get( prev_w, CHAIN_FRONT, list ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = bonus_line_main ;
+		ew->jmp_addr = bonus_line_main ;
 		ew->obj = 0 ;
 		ew->obj_flag = 0 ;
 		ew->ef_no = 8 ;
@@ -310,8 +310,8 @@ static void bonus_line_stay( PLAYER_WORK *ew )
 		if( ew->ef_w ){
 			flag = 1 ;
 			while( flag ){
-				if( !ew->behind_w->ef_w ) flag = 0 ;
-				bonus_line_free( ew->behind_w ) ;
+				if( !ew->work_next->ef_w ) flag = 0 ;
+				bonus_line_free( ew->work_next ) ;
 			}
 		}
 		bonus_line_free( ew ) ;
@@ -322,7 +322,7 @@ static void bonus_line_stay( PLAYER_WORK *ew )
 static void bonus_line_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

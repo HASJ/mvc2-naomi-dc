@@ -102,7 +102,7 @@ static void elem3_ef_off( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void elem3_ef_end( PLAYER_WORK *pl_w, PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -134,14 +134,14 @@ static void elem3_ef_set( PLAYER_WORK *pl_w )
 
 	i = 0 ;
 	do {
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) break ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) break ;
 		ew->disp_flag = 0 ;
-		ew->work_func = elem3_ef_main ;
+		ew->jmp_addr = elem3_ef_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_TRNSL ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->scale.x = 1.0f ;
 		ew->scale.y = 1.0f ;
-		EF_WK( ew )->work[2] = ew->sub_no * 8 ;
+		EF_WK( ew )->work[2] = ew->id * 8 ;
 		ew->master_w = pl_w ;
 		ew->rot[1] = pl_w->disp_dir ? 0 : 0x8000 ;
 		EF_WK( ew )->work[3] = Rnd() ;

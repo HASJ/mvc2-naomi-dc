@@ -19,16 +19,16 @@ void *shl09_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl09_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl09_01_main ;
 		ew->type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x901 ;
 		ew->timer0 = pl_w->char_no.w ;
 	}
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl09_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl09_01_main ;
 		ew->type = 0 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -45,8 +45,8 @@ static void shl09_01_part_set( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pw ;
 
-	if( ( pw = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		pw->work_func = shl09_01_main ;
+	if( ( pw = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		pw->jmp_addr = shl09_01_main ;
 		pw->type = 1 ;
 		pw->master_w = ew->master_w ;
 		pw->ef_w = ew ;
@@ -184,7 +184,7 @@ static void shl09_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl09_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

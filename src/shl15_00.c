@@ -11,12 +11,12 @@ void *shl15_00_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl15_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl15_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x1500 ;
-		ew->sub_no = pl_w->team_no ;
+		ew->id = pl_w->team_no ;
 	}
 	return ew ;
 }
@@ -28,13 +28,13 @@ static PLAYER_WORK *shl15_00_part_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl15_00_main ;
+	if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl15_00_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x1500 ;
-		ew->sub_no = pl_w->sub_no ;
+		ew->id = pl_w->id ;
 	}
 	return ew ;
 }
@@ -128,7 +128,7 @@ static Sint8 shl15_00_ck( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( pl_w->team_no != ew->sub_no ){
+	if( pl_w->team_no != ew->id ){
 		ew->routine_1 = 4 ;
 		pl_char_set( ew, Char_Effect, 3 ) ;
 		return 1 ;
@@ -152,7 +152,7 @@ static void shl15_00_stay( PLAYER_WORK *ew )
 	if( !shl15_00_ck( ew ) ){
 		if( ew->timer0 ) ew->timer0 -- ;
 		if( ew->hit_flag ) ew->routine_1 ++ ;
-		else if( ew->behind_w->hit_box_no || !ew->timer0 ){
+		else if( ew->work_next->hit_box_no || !ew->timer0 ){
 			ew->routine_1 = 4 ;
 			pl_char_set( ew, Char_Effect, 3 ) ;
 		}
@@ -206,7 +206,7 @@ static void shl15_00_dm_main( PLAYER_WORK *ew )
 		ew->dm_flag = HIT_ON | HIT_OBJ ;
 	}
 	pl_w = ew->master_w ;
-	if( pl_w->team_no != ew->sub_no ){
+	if( pl_w->team_no != ew->id ){
 		shl15_00_free( ew ) ;
 		return ;
 	}
@@ -280,7 +280,7 @@ static void shl15_00_head_move( PLAYER_WORK *ew )
 		shl15_00_rise, shl15_00_fly, shl15_00_bite, shl15_00_bite_end,
 	} ;
 
-	if( pl_w->team_no != ew->sub_no ){
+	if( pl_w->team_no != ew->id ){
 		ew->routine_0 = 2 ;
 		return ;
 	}
@@ -395,7 +395,7 @@ static void shl15_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl15_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

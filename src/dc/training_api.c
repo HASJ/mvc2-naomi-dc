@@ -40,7 +40,7 @@ extern void speed_up_set( PLAYER_WORK *pl_w, int time ) ;
 extern void Timer_Gauge_Set( PLAYER_WORK *pl_w, Sint16 *timer, int no ) ;
 extern void pl_color_set( PLAYER_WORK *pl_w, int no ) ;
 extern void pl_gauge_add( PLAYER_WORK *pl_w, Sint16 no ) ;
-extern void work_free( PLAYER_WORK *w ) ;
+extern void Push_work( PLAYER_WORK *w ) ;
 extern void *shl05_00_set( PLAYER_WORK *pl_w ) ;
 extern void *pls2f_01_set( PLAYER_WORK *pl_w ) ;
 extern void *pls2f_02_set( PLAYER_WORK *pl_w ) ;
@@ -83,10 +83,10 @@ static int dc_training_reset_pending( void )
 
 static int dc_training_state( void )
 {
-	if( Sys == NULL || Sys->home_mode != HOME_TRAINING || Sys->task_no != 2 ){
+	if( Sys == NULL || Sys->home_mode != HOME_TRAINING || Sys->r_no_0 != 2 ){
 		return MVC2_TRAINING_OFF ;
 	}
-	if( Sys->task_step == 1 && Sys->scene_no == 2 && Sys->routine_0 == 3 &&
+	if( Sys->r_no_1 == 1 && Sys->r_no_2 == 2 && Sys->r_no_3 == 3 &&
 	    vs_sys_work.vs_st == VS_FIGHT && pause_work.pause_flag == 0 &&
 	    !dc_training_reset_pending() ){
 		return MVC2_TRAINING_FIGHT ;
@@ -148,7 +148,7 @@ static void training_place_points( int place, int swap )
 
 int training_host_frame( void )
 {
-	if( Sys == NULL || Sys->home_mode != HOME_TRAINING || Sys->task_no != 2 ){
+	if( Sys == NULL || Sys->home_mode != HOME_TRAINING || Sys->r_no_0 != 2 ){
 		tr_req = 0 ;
 		tr_swap = 0 ;
 		tr_place_pending = 0 ;
@@ -505,11 +505,11 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 	TR_MTX mtx ;
 	int i, s, l ;
 	unsigned char proj_atck[6] ;
-	int lists[4] = { W_SHL, W_SHL_ST, W_PLS, W_PLS_ST } ;
+	int lists[4] = { CHAIN_SHL, CHAIN_SHL_ST, CHAIN_PLS, CHAIN_PLS_ST } ;
 
 	if( out == NULL ) return 0 ;
 	memset( out, 0, sizeof( *out ) ) ;
-	if( Sys == NULL || Sys->scene_no != 2 || vs_sys_work.vs_st != VS_FIGHT ) return 0 ;
+	if( Sys == NULL || Sys->r_no_2 != 2 || vs_sys_work.vs_st != VS_FIGHT ) return 0 ;
 
 	tr_build_view_proj_conv( &mtx ) ;
 
@@ -522,7 +522,7 @@ static int dc_training_get_snapshot( MVC2_TRAINING_SNAPSHOT *out )
 	memset( proj_atck, 0, sizeof( proj_atck ) ) ;
 	for( l = 0 ; l < 4 ; l ++ ){
 		const PLAYER_WORK *w ;
-		for( w = work_top[lists[l]] ; w != NULL ; w = w->behind_w ){
+		for( w = Work_chain_top[lists[l]] ; w != NULL ; w = w->work_next ){
 			const FRAME_BOX *fb ;
 			int owner ;
 			unsigned short no ;
@@ -855,7 +855,7 @@ static int dc_training_get_dummy_info( MVC2_TR_DUMMY_INFO *out )
 	int dummy_side, player_side ;
 	int i, l ;
 	int opp_atk = 0 ;
-	static const int lists[4] = { W_SHL, W_SHL_ST, W_PLS, W_PLS_ST } ;
+	static const int lists[4] = { CHAIN_SHL, CHAIN_SHL_ST, CHAIN_PLS, CHAIN_PLS_ST } ;
 
 	if( out == NULL || Sys == NULL ) return 0 ;
 	{
@@ -925,7 +925,7 @@ static int dc_training_get_dummy_info( MVC2_TR_DUMMY_INFO *out )
 	if( !opp_atk ){
 		for( l = 0 ; l < 4 && !opp_atk ; l++ ){
 			const PLAYER_WORK *ew ;
-			for( ew = work_top[lists[l]] ; ew != NULL ; ew = ew->behind_w ){
+			for( ew = Work_chain_top[lists[l]] ; ew != NULL ; ew = ew->work_next ){
 				if( ew->pl_no == player_side && ew->atck_flag != 0 && !ew->hit_flag ){
 					opp_atk = 1 ;
 					break ;
@@ -990,13 +990,13 @@ static void tr_clear_rogue_buff( PLAYER_WORK *w )
 
 static void tr_clear_strider_orbs( PLAYER_WORK *w )
 {
-	PLAYER_WORK *ew = work_top[W_SHL] ;
+	PLAYER_WORK *ew = Work_chain_top[CHAIN_SHL] ;
 	while( ew != NULL ){
-		PLAYER_WORK *next = ew->behind_w ;
+		PLAYER_WORK *next = ew->work_next ;
 		if( ew->master_w == w && ew->ef_no == 0x500 ){
 			ew->timer0 = 0 ;
 			ew->disp_flag = 0 ;
-			work_free( ew ) ;
+			Push_work( ew ) ;
 		}
 		ew = next ;
 	}
@@ -1008,8 +1008,8 @@ static void tr_clear_strider_orbs( PLAYER_WORK *w )
 static int tr_fight_or_held( void )
 {
 	if( dc_training_state() == MVC2_TRAINING_FIGHT ) return 1 ;
-	return Sys != NULL && Sys->home_mode == HOME_TRAINING && Sys->task_no == 2 && Sys->task_step == 1 &&
-	       Sys->scene_no == 2 && Sys->routine_0 == 3 && vs_sys_work.vs_st == VS_FIGHT && pause_work.pause_flag &&
+	return Sys != NULL && Sys->home_mode == HOME_TRAINING && Sys->r_no_0 == 2 && Sys->r_no_1 == 1 &&
+	       Sys->r_no_2 == 2 && Sys->r_no_3 == 3 && vs_sys_work.vs_st == VS_FIGHT && pause_work.pause_flag &&
 	       !dc_training_reset_pending() ;
 }
 
@@ -1360,7 +1360,7 @@ static int dc_training_get_char_state( int side, int kind, int *out_a, int *out_
 			PLAYER_WORK *ew ;
 			a = 1 ;
 			b = 240 ;
-			for( ew = work_top[W_SHL] ; ew != NULL ; ew = ew->behind_w ){
+			for( ew = Work_chain_top[CHAIN_SHL] ; ew != NULL ; ew = ew->work_next ){
 				if( ew->master_w == w && ew->ef_no == 0x500 && ew->timer0 > 0 ){
 					b = ew->timer0 ;
 					break ;

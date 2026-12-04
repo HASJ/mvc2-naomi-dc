@@ -419,7 +419,7 @@ CtInitStep *code_timing_init_step(const StrMap *funcs, const char *setter, const
 
 static PyRe *work_func_re(void)
 {
-    return pyre_cached("\\bwork_func\\s*=(?!=)([^;]*);", 0);
+    return pyre_cached("\\bjmp_addr\\s*=(?!=)([^;]*);", 0);
 }
 static PyRe *work_func_target_re(void)
 {
@@ -477,7 +477,7 @@ static CtStatus work_entries(FuncTexts *ft, StrMap *out)
             char *target = t ? pyre_m_group(t, 1) : NULL;
             if (!target || !csrc_func_get(ft->funcs, target)) {
                 char *s = util_py_strip(g1);
-                st = ct_unsupported("%s gives a work_func the reader cannot place: %s", fname, s);
+                st = ct_unsupported("%s gives a jmp_addr the reader cannot place: %s", fname, s);
                 free(s);
             } else {
                 SmapVal ev;

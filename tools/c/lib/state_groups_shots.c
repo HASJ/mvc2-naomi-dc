@@ -146,7 +146,7 @@ typedef VEC(Todo) TodoVec;
 
 /* The set routines of shot files `fn` calls ("shl00_01_set( ... )", "pls1c_02_part_set( ... )", as the catalog's
  * ATCK_USE_RE reads a spawn): for each one of a file the walk did not enter, the routines its work goes through (the
- * `work_func` the set routine gives the new work, and every routine that one reaches by calls and jump tables). The
+ * `jmp_addr` the set routine gives the new work, and every routine that one reaches by calls and jump tables). The
  * routines added are queued to be read in turn. */
 static void follow_set_calls(const CFunc *fn, ShotFiles *files, TodoVec *todo)
 {
@@ -172,8 +172,8 @@ static void follow_set_calls(const CFunc *fn, ShotFiles *files, TodoVec *todo)
             }
             CalcSet *reach = routine_run_reach_of(&src->funcs, set_name);
             char *text = csrc_func_text(v.p);
-            const char *wf = strstr(text, "work_func");
-            while (wf) { /* `ew->work_func = X ;`: the routine the new work runs */
+            const char *wf = strstr(text, "jmp_addr");
+            while (wf) { /* `ew->jmp_addr = X ;`: the routine the new work runs */
                 const char *p = wf + 9;
                 while (*p == ' ' || *p == '\t') p++;
                 if (*p == '=' && p[1] != '=') {
@@ -189,7 +189,7 @@ static void follow_set_calls(const CFunc *fn, ShotFiles *files, TodoVec *todo)
                     calc_set_free(more);
                     free(wfn);
                 }
-                wf = strstr(wf + 9, "work_func");
+                wf = strstr(wf + 9, "jmp_addr");
             }
             free(text);
             size_t it = 0;

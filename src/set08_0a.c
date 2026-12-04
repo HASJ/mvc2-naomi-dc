@@ -26,9 +26,9 @@ void set08_0a_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_0a_main ;
+		ew->jmp_addr = set08_0a_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_BRIGHT ;
 		ew->obj = obj_stg->obj[set08_0a_obj_tbl[0]] ;
 		ew->pos = set08_0a_pos_tbl[0] ;

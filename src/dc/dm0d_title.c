@@ -24,11 +24,11 @@ void dm0d_title_set( int no )
 	pos = title_pos ;
 	obj = title_obj ;
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( !( w = work_get( 0, W_SYS, LIST_END ) ) ) break ;
+		if( !( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ) break ;
 		w->disp_flag = 1 ;
-		w->work_func = title_move ;
+		w->jmp_addr = title_move ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
-		w->sub_no = no ;
+		w->id = no ;
 		w->type = i ;
 		w->pos = *pos ++ ;
 		w->obj = obj_dm0d->obj[*obj] ;
@@ -44,7 +44,7 @@ void title_move( PLAYER_WORK *w )
 
 	switch( w->type ){
 	case 0 :
-		w->obj = obj_dm0d->obj[w->timer0 + w->sub_no] ;
+		w->obj = obj_dm0d->obj[w->timer0 + w->id] ;
 		break ;
 	case 1 :
 	case 3 :

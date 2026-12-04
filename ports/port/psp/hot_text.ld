@@ -7,7 +7,7 @@
     *mvc2dc_host.o(.text.unlikely.record)    /* record */
     *mvc2dc_host.o(.text.nlSpriteChangePalette)    /* nlSpriteChangePalette */
     *mvc2dc_host.o(.text.nlUnitVector)    /* nlUnitVector */
-    *dc.o(.text.work_list_move)    /* work_list_move */
+    *dc.o(.text.Work_move)    /* Work_move */
     *mvc2dc_host.o(.text.mul)    /* mul */
     *psp_render.c.obj(.text.take_group)    /* take_group */
     *mvc2dc_host.o(.text.nlTranslateV)    /* nlTranslateV */
@@ -161,9 +161,9 @@
     *dc.o(.text.em_near_set)    /* em_near_set */
     *mvc2dc_host.o(.text.sin_cos)    /* sin_cos */
     *mvc2dc_host.o(.text.rd_background_plane)    /* rd_background_plane */
-    *dc.o(.text.game_move)    /* game_move */
+    *dc.o(.text.game_root_main)    /* game_root_main */
     *dc.o(.text.com_nml_start)    /* com_nml_start */
-    *dc.o(.text.game_main)    /* game_main */
+    *dc.o(.text.GameMainMove)    /* GameMainMove */
     *mvc2dc_host.o(.text.host_stub)    /* host_stub */
     *libm.a:libm_a-sf_finite.o(.text)    /* finitef */
     *dc.o(.text.set01_02_main)    /* set01_02_main */
@@ -219,7 +219,7 @@
     *dc.o(.text.pl_disp.part.0)    /* pl_disp.part.0 */
     *dc.o(.text.entry_play)    /* entry_play */
     *mvc2dc_host.o(.text.ADXT_ExecServer)    /* ADXT_ExecServer */
-    *dc.o(.text.game_play)    /* game_play */
+    *dc.o(.text.game_main)    /* game_main */
     *mvc2dc_host.o(.text.nlRotateAZ)    /* nlRotateAZ */
     *dc.o(.text.shl0b_00_nop)    /* shl0b_00_nop */
     *mvc2dc_host.o(.text.nlFogTableSet)    /* nlFogTableSet */
@@ -229,7 +229,7 @@
     *dc.o(.text.pl_list_set)    /* pl_list_set */
     *dc.o(.text.mark_partner_b1_main)    /* mark_partner_b1_main */
     *dc.o(.text.level_set)    /* level_set */
-    *dc.o(.text.task_game)    /* task_game */
+    *dc.o(.text.MainGame)    /* MainGame */
     *dc.o(.text.game_stop_ck)    /* game_stop_ck */
     *dc.o(.text.team_change_ck)    /* team_change_ck */
     *dc.o(.text.mark_a_main)    /* mark_a_main */
@@ -316,7 +316,7 @@
     *dc.o(.text.nlSetFontSize)    /* nlSetFontSize */
     *libpspgu.a:sceGuSignal.o(.text)    /* sceGuSignal */
     *dc.o(.text.mark_point_b_main)    /* mark_point_b_main */
-    *dc.o(.text.vib_move)    /* vib_move */
+    *dc.o(.text.Vib_execute)    /* Vib_execute */
     *dc.o(.text.pl_prio_set)    /* pl_prio_set */
     *dc.o(.text.act_change)    /* act_change */
     *dc.o(.text.act_special)    /* act_special */
@@ -371,7 +371,7 @@
     *dc.o(.text.shl0b_00_pose_set)    /* shl0b_00_pose_set */
     *dc.o(.text.play_time_ck)    /* play_time_ck */
     *dc.o(.text.pl_hit_work_set)    /* pl_hit_work_set */
-    *dc.o(.text.work_set_end)    /* work_set_end */
+    *dc.o(.text.Pull_work_end)    /* Pull_work_end */
     *dc.o(.text.mark_b_main)    /* mark_b_main */
     *dc.o(.text.obj_mat_load)    /* obj_mat_load */
     *dc.o(.text.nml_move)    /* nml_move */

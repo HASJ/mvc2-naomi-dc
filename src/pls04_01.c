@@ -11,15 +11,15 @@ PLAYER_WORK *pls04_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls04_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls04_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->sub_type = 0 ;
 		ew->ef_no = 0x401 ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls04_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls04_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->sub_type = 1 ;
@@ -122,7 +122,7 @@ static void pls04_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls04_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

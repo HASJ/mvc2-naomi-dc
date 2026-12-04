@@ -21,13 +21,13 @@ PLAYER_WORK *pls17_02_set( PLAYER_WORK *pl_w, PLAYER_WORK *ef_w )
 	Sint32 i = 0 ;
 
 	do {
-		if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-			ew->work_func = pls17_02_main ;
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+			ew->jmp_addr = pls17_02_main ;
 			ew->master_w = pl_w ;
 			ew->ef_w = ef_w ;
 			ew->disp_dir = ew->master_w->disp_dir ;
 			ew->ef_no = 0x1700 ;
-			ew->sub_no = i ;
+			ew->id = i ;
 			pls17_02_char_no_p = &PLS17_02_LW( ew )->char_no ;
 			*pls17_02_char_no_p = ew->master_w->char_no.w ;
 		}
@@ -68,7 +68,7 @@ static void pls17_02_init( PLAYER_WORK *ew )
 	ew->col_cnt = ew->ef_w->col_cnt ;
 	ew->scale = ew->ef_w->scale ;
 	ew->prio = ew->ef_w->prio ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 0:
 		ew->prio = 0 ;
 		break ;
@@ -80,7 +80,7 @@ static void pls17_02_init( PLAYER_WORK *ew )
 		break ;
 	}
 	ew->pos = ew->ef_w->pos ;
-	ef_char_set( ew, 27, ew->sub_no ) ;
+	ef_char_set( ew, 27, ew->id ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -108,7 +108,7 @@ static void pls17_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls17_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

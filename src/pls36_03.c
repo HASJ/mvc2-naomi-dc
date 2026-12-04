@@ -21,7 +21,7 @@ PLAYER_WORK *pls36_03_set( PLAYER_WORK *pl_w, Uint16 no )
 	list = 3 ;
 	if( no >= 3 ) list = 4 ;
 	if( ( ew = work_get( 0, list, LIST_TOP ) ) ){
-		ew->work_func = pls36_03_main ;
+		ew->jmp_addr = pls36_03_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = no ;
@@ -141,7 +141,7 @@ static void pls36_03_nop( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls36_03_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

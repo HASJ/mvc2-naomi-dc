@@ -10,7 +10,7 @@ static VEC3 set08_05_pos_tbl[2] = {
 /*==============================================================*/
 static void set08_05_main( PLAYER_WORK *ew )
 {
-	if( stage_work.event >= 1 ) work_free( ew ) ;
+	if( stage_work.event >= 1 ) Push_work( ew ) ;
 	switch( ew->routine_0 ){
 	case 0 :
 		ew->disp_flag = 1 ;
@@ -35,8 +35,8 @@ static void set08_05_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
-		ew->work_func = set08_05_main ;
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
+		ew->jmp_addr = set08_05_main ;
 		ew->obj_flag = OBJ_POS | OBJ_FACE_Y | OBJ_BRIGHT ;
 		ew->pos = set08_05_pos_tbl[no] ;
 		ew->type = no ;

@@ -13,8 +13,8 @@ PLAYER_WORK *pls1c_04_set( PLAYER_WORK *pl_w, Uint8 no )
 	PLAYER_WORK *ew ;
 	PL1C_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1c_04_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1c_04_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		lw = PL1C_LW( pl_w ) ;
@@ -370,7 +370,7 @@ static void pls1c_04_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls1c_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

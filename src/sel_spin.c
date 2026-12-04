@@ -15,13 +15,13 @@ void sel_spin_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->master_w = pl_w ;
 	ew->base_mtx = &pl_w->obj_mtx ;
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
-	ew->work_func = sel_spin_main ;
+	ew->jmp_addr = sel_spin_main ;
 	ew->obj = obj_dm01->obj[pl_w->type + 2] ;
 	ew->pos = sel_spin_pos_tbl[pl_w->type] ;
 	ew->rot[2] = 0 ;
@@ -74,7 +74,7 @@ static void sel_spin_show( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_spin_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

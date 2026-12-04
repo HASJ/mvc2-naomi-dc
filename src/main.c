@@ -12,7 +12,7 @@ extern void system_init( void );
 extern void gd_door_ck( void );
 extern void net_vsync_wait( void );
 extern void system_exit( void );
-extern void vib_stop( void );
+extern void Vib_stop( void );
 #else
 extern void system_init( int a );
 extern void warning_disp( void );
@@ -40,7 +40,7 @@ void main( void )
 	cr = get_fpscr() ;
 	cr &= ~3 ;	/* round to nearest */
 	set_fpscr( cr ) ;
-	Sys = &sys_work ;
+	Sys = &SystemWork ;
 #ifdef TARGET_DC
 	system_init() ;
 	sys_data_load() ;
@@ -62,7 +62,7 @@ void main( void )
 		/* the console goes back to its menu when the door opens, once a card save is over */
 		gd_door_ck() ;
 		if( exit_req == 1 && vms_work.save_busy != 1 ){
-			vib_stop() ;
+			Vib_stop() ;
 			nlWaitVSync() ;
 			net_vsync_wait() ;
 			system_exit() ;
@@ -74,7 +74,7 @@ void main( void )
 #endif
 		sound_vsync() ;
 		vsync_flag = 0 ;
-		vsync_count = 0 ;
+		OverIntFlag = 0 ;
 		System_Main() ;
 		vms_check() ;
 		SysTrans() ;

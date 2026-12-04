@@ -5,36 +5,36 @@ extern void entry_main( void ) ;
 extern void total_vol_set( int vol ) ;
 extern void pl_sw_copy( void ) ;
 extern void SelectMainMove_yu( void ) ;
-extern void game_main( void ) ;
+extern void GameMainMove( void ) ;
 extern void cont_main( void ) ;
 extern void over_main( void ) ;
 extern void staff_main( void ) ;
 
-static void game_init( void ) ;
-static void game_move( void ) ;
-static void game_start( void ) ;
-static void game_select( void ) ;
-static void game_play( void ) ;
-static void game_cont( void ) ;
-static void game_staff( void ) ;
-static void game_over( void ) ;
-static void game_end( void ) ;
+static void game_root_init( void ) ;
+static void game_root_main( void ) ;
+static void initialize( void ) ;
+static void select_main( void ) ;
+static void game_main( void ) ;
+static void continue_main( void ) ;
+static void ending_main( void ) ;
+static void game_over_main( void ) ;
+static void game_exit( void ) ;
 
 /****************************************************************/
 /*			Task 2: the game									*/
 /****************************************************************/
-void task_game( void )
+void MainGame( void )
 {
-	static void ( *game_jmp[] )( void ) = {
-		game_init,
-		game_move,
+	static void ( *main_game_jmp[] )( void ) = {
+		game_root_init,
+		game_root_main,
 	} ;
 
 	entry_main() ;
 #ifndef TARGET_DC
 	Sys->game_timer ++ ;
 	pl_sw_copy() ;
-	game_jmp[Sys->task_step]() ;
+	main_game_jmp[Sys->r_no_1]() ;
 	test_sw_ck() ;
 #else
 	/* a network game reads its buttons itself; the reset keys end the game */
@@ -42,7 +42,7 @@ void task_game( void )
 		Sys->game_timer ++ ;
 		pl_sw_copy() ;
 	}
-	if( !soft_reset_ck( 1 ) ) game_jmp[Sys->task_step]() ;
+	if( !soft_reset_ck( 1 ) ) main_game_jmp[Sys->r_no_1]() ;
 #endif
 }
 
@@ -50,16 +50,16 @@ void task_game( void )
 /*			The game's set-up: the 3D view, and the six			*/
 /*			player works										*/
 /*==============================================================*/
-static void game_init( void )
+static void game_root_init( void )
 {
 	int i ;
 
 #ifdef TARGET_DC
 	reset_lock = 0 ;
 #endif
-	Sys->task_step ++ ;
+	Sys->r_no_1 ++ ;
 	Sys->entry_stop = 1 ;
-	memset( &sys_work.game_timer, 0, SYS_HALF ) ;
+	memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 	memset( &vs_sys_work, 0, sizeof( vs_sys_work ) ) ;
 	Sys->new_side = Sys->entry_side ;
 	Sys->cpu_level_max = 0 ;
@@ -118,31 +118,31 @@ static void game_init( void )
 /*==============================================================*/
 /*			The game's scenes									*/
 /*==============================================================*/
-static void game_move( void )
+static void game_root_main( void )
 {
-	static void ( *game_move_jmp[] )( void ) = {
-		game_start,
-		game_select,
-		game_play,
-		game_cont,
-		game_staff,
-		game_over,
-		game_end,
+	static void ( *gm_root_m_jmp[] )( void ) = {
+		initialize,
+		select_main,
+		game_main,
+		continue_main,
+		ending_main,
+		game_over_main,
+		game_exit,
 	} ;
 
-	game_move_jmp[Sys->scene_no]() ;
+	gm_root_m_jmp[Sys->r_no_2]() ;
 	light_dummy() ;
 }
 
 /*==============================================================*/
-static void game_start( void )
+static void initialize( void )
 {
-	Sys->scene_no = 1 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_2 = 1 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->sel_done_flag = 1 ;
 	Sys->quit_flag = 0 ;
 	Sys->new_side_keep = Sys->new_side ;
@@ -182,31 +182,31 @@ static void game_start( void )
 }
 
 /*==============================================================*/
-static void game_select( void )
+static void select_main( void )
 {
 	SelectMainMove_yu() ;
 }
 
 /*==============================================================*/
-static void game_play( void )
+static void game_main( void )
 {
-	game_main() ;
+	GameMainMove() ;
 }
 
 /*==============================================================*/
-static void game_cont( void )
+static void continue_main( void )
 {
 	cont_main() ;
 }
 
 /*==============================================================*/
-static void game_over( void )
+static void game_over_main( void )
 {
 	over_main() ;
 }
 
 /*==============================================================*/
-static void game_staff( void )
+static void ending_main( void )
 {
 	staff_main() ;
 }
@@ -214,21 +214,21 @@ static void game_staff( void )
 /*==============================================================*/
 /*			The game is over: back to the attract				*/
 /*==============================================================*/
-static void game_end( void )
+static void game_exit( void )
 {
-	Sys->play_mode = 64 ;
-	Sys->task_no = 1 ;
-	Sys->task_step = 0 ;
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	Sys->timer0 = 0 ;
-	Sys->timer1 = 0 ;
-	Sys->timer2 = 0 ;
-	Sys->timer3 = 0 ;
+	Sys->game_status = 64 ;
+	Sys->r_no_0 = 1 ;
+	Sys->r_no_1 = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	Sys->cnt_0 = 0 ;
+	Sys->cnt_1 = 0 ;
+	Sys->cnt_2 = 0 ;
+	Sys->cnt_3 = 0 ;
 #ifdef TARGET_DC
 	if( Sys->home_mode == HOME_SCORE ) Sys->demo_no = 2 ;	/* the score attack's ranking */
 #endif

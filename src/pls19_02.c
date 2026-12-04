@@ -11,8 +11,8 @@ PLAYER_WORK *pls19_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls19_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls19_02_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -83,7 +83,7 @@ static void pls19_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls19_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -32,9 +32,9 @@ void set05_04_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set05_04_main ;
+		ew->jmp_addr = set05_04_main ;
 		ew->obj = obj_stg->obj[17] ;
 		ew->obj_flag = OBJ_POS | OBJ_FADE | OBJ_BRIGHT ;
 	}

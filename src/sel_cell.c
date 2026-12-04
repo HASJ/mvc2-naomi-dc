@@ -29,8 +29,8 @@ void sel_cell_make_all( void )
 	Uint8 j ;
 	Sint32 bit ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
-	ew->work_func = sel_cell_watch ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
+	ew->jmp_addr = sel_cell_watch ;
 	SEL_CELL_LW( ew )->mask[0] = SEL_CELL_LW( ew )->mask[1] = 0 ;
 	if( Sys->entry_side & 1 ){
 		SEL_CELL_LW( ew )->mask[0] |= sel_w.char_ex[0][0] ;
@@ -57,10 +57,10 @@ static void sel_cell_make( Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
-	ew->work_func = sel_cell_main ;
+	ew->jmp_addr = sel_cell_main ;
 	ew->sub_type = no ;
 	ew->pos = ef05_pos_tbl[no] ;
 	ew->timer1 = ef05_cell_tbl[no].row * 2 ;
@@ -123,7 +123,7 @@ static void sel_cell_main( PLAYER_WORK *ew )
 		ew->scale.z = 1.0f ;
 		ew->pos.z = ef05_pos_tbl[ew->sub_type].z + 0.5f ;
 		ew->pos.x = ef05_pos_tbl[ew->sub_type].x ;
-		if( Sys->exit_flag ){
+		if( Sys->r_no_7 ){
 			ew->routine_0 ++ ;
 			ew->disp_flag = 0 ;
 			break ;
@@ -161,7 +161,7 @@ static void sel_cell_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 1:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

@@ -772,7 +772,7 @@ const Sint32 pl18_effect_03[] = {
 	CG_NEXT( pl18_effect_03 ),
 };
 
-/* Char_Effect 4: shl18_04_init (4 + sub_no) */
+/* Char_Effect 4: shl18_04_init (4 + id) */
 const Sint32 pl18_effect_04[] = {
 	CG_FRAME(   0,    0,   1, END_OF_DATA,    -1, 0x40,   0x00,  ATK,  0x00,          0,    0,   0,     0,      0,  72 ),
 	CG_NEXT( pl18_effect_04 ),

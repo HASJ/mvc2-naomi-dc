@@ -17,12 +17,12 @@ void *shl2f_03_set( PLAYER_WORK *pl_w, PLAYER_WORK *em )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2f_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2f_03_main ;
 		ew->master_w = pl_w ;
 		SHL2F_03_LW( ew )->src_w = em ;
 		ew->ef_no = 0x2f03 ;
-		if( !pl_w->work_kind ) ew->type = 0 ;
+		if( !pl_w->chain_no ) ew->type = 0 ;
 		else ew->type = pl_w->type + 1 ;
 	}
 	return ew ;
@@ -102,7 +102,7 @@ static void shl2f_03_end( PLAYER_WORK *ew )
 static void shl2f_03_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

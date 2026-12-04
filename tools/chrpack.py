@@ -2,7 +2,7 @@
 
 Each character has nine parts, each a file of data/ linked alone at 0 (DIR/NAME.bin). A part is
 padded with zeros to 32 bytes; a table of 16 offsets goes before the nine, and the whole is packed
-with Capcom's LZ (lz_unpack16 unpacks it) and padded to 32 bytes. A table of 64 offsets goes before
+with Capcom's LZ (Meltw unpacks it) and padded to 32 bytes. A table of 64 offsets goes before
 the packs, and 0xFF after them to the length the program reads, 0xF0000 bytes.
 The packer is greedy, as Capcom's was: at each word the longest run of two words or more that
 starts in the 0x7FF words before, the nearest of them if several are as long, else the word itself.

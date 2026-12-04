@@ -26,9 +26,9 @@ static void snap_flash0_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = snap_flash0_main ;
+		ew->jmp_addr = snap_flash0_main ;
 		ew->obj = obj_efky->obj[220] ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
@@ -45,9 +45,9 @@ static void snap_flash1_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = snap_flash1_main ;
+		ew->jmp_addr = snap_flash1_main ;
 		ew->obj = obj_efky->obj[221] ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE | OBJ_TRNSL ;
@@ -67,9 +67,9 @@ static void snap_flash2_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = snap_flash2_main ;
+		ew->jmp_addr = snap_flash2_main ;
 		ew->obj = obj_efky->obj[222] ;
 		ew->pos = *pos ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_TRNSL ;
@@ -99,7 +99,7 @@ static Float snap_flash2_alpha[22] = {
 static void snap_flash0_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 40 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->fade.trnsl = snap_flash0_alpha[ew->timer0] ;
@@ -110,7 +110,7 @@ static void snap_flash0_main( PLAYER_WORK *ew )
 static void snap_flash1_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 40 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 >= 28 ){
@@ -126,7 +126,7 @@ static void snap_flash1_main( PLAYER_WORK *ew )
 static void snap_flash2_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= 22 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[snap_flash2_obj_tbl[ew->timer0]] ;

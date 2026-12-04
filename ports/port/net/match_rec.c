@@ -76,7 +76,7 @@ int match_rec_end_kind(const MVC2_MATCH_INFO* mi, int seen_fight) {
     if (seen_fight && mi->in_select) {
         return MATCH_END_SELECT;
     }
-    if ((mi->has_home_mode && mi->home_mode != MATCH_HOME_VERSUS) || (mi->has_carry && mi->task_no != MATCH_TASK_GAME)) {
+    if ((mi->has_home_mode && mi->home_mode != MATCH_HOME_VERSUS) || (mi->has_carry && mi->r_no_0 != MATCH_TASK_GAME)) {
         return MATCH_END_LEFT;
     }
     return MATCH_END_NONE;

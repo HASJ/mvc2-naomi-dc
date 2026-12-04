@@ -21,11 +21,11 @@ PLAYER_WORK *shl19_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl19_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl19_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = a ;
-		ew->sub_no = no ;
+		ew->id = no ;
 	}
 	return ew ;
 }
@@ -71,7 +71,7 @@ static void shl19_00_init( PLAYER_WORK *ew )
 	ew->type = 0 ;
 	ew->spd.z = ew->scale.x ;
 	ew->acc.z = ew->scale.y ;
-	x = DOT_X( shl19_00_x_tbl[ew->sub_no] ) ;
+	x = DOT_X( shl19_00_x_tbl[ew->id] ) ;
 	if( pl_w->disp_dir ) x = -x ;
 	ew->pos.x = scr_work.eye[0].x + x ;
 	ew->pos.y = pl_w->ground_y ;
@@ -132,12 +132,12 @@ static void shl19_00_start( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer0 = 180 ;
 		ew->pos.x += 25.0f ;
 		ew->pos.y += DOT_Y( 115.0f ) ;
-		spd = shl19_00_spd_tbl[ew->sub_no].x ;
-		if( ew->sub_no == 0 ){
+		spd = shl19_00_spd_tbl[ew->id].x ;
+		if( ew->id == 0 ){
 			if( ew->pos.x < pl_w->target_w->pos.x ) spd = -spd ;
 		} else if( pl_w->disp_dir ) spd = -spd ;
 		ew->spd.x = spd ;
-		ew->spd.y = shl19_00_spd_tbl[ew->sub_no].y ;
+		ew->spd.y = shl19_00_spd_tbl[ew->id].y ;
 		ew->acc.x = 0.0f ;
 		ew->acc.y = -DOT_Y( 0.125f ) ;
 		pl_char_set( ew, Char_Effect, 4 ) ;
@@ -259,7 +259,7 @@ static void shl19_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl19_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

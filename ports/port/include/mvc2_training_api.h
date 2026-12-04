@@ -21,8 +21,8 @@ typedef enum MVC2_TR_BOX_KIND {
     MVC2_TR_BOX_THROW     = 2,  /* negative atck_box2 (& BOX_MASK) */
     MVC2_TR_BOX_CATCH     = 3,  /* catch_box, positive catch_box2 */
     MVC2_TR_BOX_PUSH      = 4,  /* PUSH_BOX + pl_stance */
-    MVC2_TR_BOX_PROJ_ATCK = 5,  /* W_SHL / W_SHL_ST / W_PLS / W_PLS_ST attack box */
-    MVC2_TR_BOX_PROJ_HURT = 6   /* W_SHL / W_SHL_ST / W_PLS / W_PLS_ST body box */
+    MVC2_TR_BOX_PROJ_ATCK = 5,  /* CHAIN_SHL / CHAIN_SHL_ST / CHAIN_PLS / CHAIN_PLS_ST attack box */
+    MVC2_TR_BOX_PROJ_HURT = 6   /* CHAIN_SHL / CHAIN_SHL_ST / CHAIN_PLS / CHAIN_PLS_ST body box */
 } MVC2_TR_BOX_KIND;
 
 typedef struct MVC2_TR_BOX {

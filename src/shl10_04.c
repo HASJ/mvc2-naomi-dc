@@ -31,8 +31,8 @@ void *shl10_04_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl10_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl10_04_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 	}
@@ -47,12 +47,12 @@ static void *shl10_04_part_set( PLAYER_WORK *pl_w, PLAYER_WORK *hw, Uint8 kind, 
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl10_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl10_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = hw ;
 		ew->type = kind ;
-		ew->sub_no = no ;
+		ew->id = no ;
 	}
 	return ew ;
 }
@@ -279,12 +279,12 @@ static void shl10_04_ring_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->scale.x = 0.1f ;
 	ew->scale.y = 0.1f ;
 	for( i = 0 ; i < 4 ; i ++ ){
-		if( ( rw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			rw->work_func = shl10_04_main ;
+		if( ( rw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			rw->jmp_addr = shl10_04_main ;
 			rw->master_w = pl_w ;
 			rw->ef_w = ew ;
 			rw->type = 1 ;
-			rw->sub_no = i ;
+			rw->id = i ;
 		}
 	}
 	pl_voice_req( pl_w, 46 ) ;
@@ -325,7 +325,7 @@ static void shl10_04_ring_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		shl10_04_ring_init, shl10_04_ring_shrink, shl10_04_ring_out, shl10_04_ring_in,
 	} ;
 
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 
 	if( bw->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
@@ -347,7 +347,7 @@ static void shl10_04_ring_init( PLAYER_WORK *ew )
 	ew->pos = hw->pos ;
 	ew->scale.x = 1.5f ;
 	ew->scale.y = 1.5f ;
-	dt = &shl10_04_ring_tbl[ew->sub_no] ;
+	dt = &shl10_04_ring_tbl[ew->id] ;
 	ew->prio = 8 ;
 	ew->sub_prio = dt->sub_prio ;
 	ew->dir = dt->dir ;
@@ -440,11 +440,11 @@ static void shl10_04_bot_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->disp_dir = 0 ;
 	ew->prio = 8 ;
 	ew->sub_prio = -2 ;
-	if( !ew->sub_no ) ew->pos.x = scr_work.scr_right + DOT_X( 32.0f ) ;
+	if( !ew->id ) ew->pos.x = scr_work.scr_right + DOT_X( 32.0f ) ;
 	else ew->pos.x = scr_work.scr_left + -DOT_X( 32.0f ) ;
 	ew->pos.y = scr_work.scr_top + -DOT_Y( 64.0f ) ;
 	hw = ew->ef_w ;
-	if( !ew->sub_no ) tgt.x = hw->pos.x - ew->pos.x + DOT_X( 16.0f ) ;
+	if( !ew->id ) tgt.x = hw->pos.x - ew->pos.x + DOT_X( 16.0f ) ;
 	else tgt.x = hw->pos.x - ew->pos.x + -DOT_X( 16.0f ) ;
 	tgt.y = hw->pos.y + -DOT_Y( 16.0f ) ;
 	ew->spd.y = DOT_Y( 2.0f ) ;
@@ -453,10 +453,10 @@ static void shl10_04_bot_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->spd.x = tgt.x / cnt ;
 	ew->acc.x = 0.0f ;
 	ew->timer0 = cnt ;
-	pl_char_set( ew, Char_Effect, ew->sub_no + 71 ) ;
+	pl_char_set( ew, Char_Effect, ew->id + 71 ) ;
 	ew->be_flag = 1 ;
 	pl_shadow_set( ew ) ;
-	if( ew->sub_no == 0 ) pl_voice_req( ew, 27 ) ;
+	if( ew->id == 0 ) pl_voice_req( ew, 27 ) ;
 	shl10_04_bot_jump( ew, pl_w ) ;
 }
 
@@ -472,7 +472,7 @@ static void shl10_04_bot_jump( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->be_flag = 0 ;
 		return ;
 	}
-	if( !ew->sub_no ) d.x = hw->pos.x - ew->pos.x + DOT_X( 16.0f ) ;
+	if( !ew->id ) d.x = hw->pos.x - ew->pos.x + DOT_X( 16.0f ) ;
 	else d.x = hw->pos.x - ew->pos.x + -DOT_X( 16.0f ) ;
 	d.y = hw->pos.y - ew->pos.y + -DOT_Y( 16.0f ) ;
 	ew->spd.x = d.x / ew->timer0 ;
@@ -485,7 +485,7 @@ static void shl10_04_bot_jump( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer0 = 0 ;
 		SHL10_04_LW( ew )->bounce = 0 ;
 		pl_se_req( ew, 35 ) ;
-		pl_char_set( ew, Char_Effect, ew->sub_no + 73 ) ;
+		pl_char_set( ew, Char_Effect, ew->id + 73 ) ;
 	}
 }
 
@@ -496,12 +496,12 @@ static void shl10_04_bot_ride( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->timer0 ++ ;
 	pl_char_move( ew ) ;
-	if( !ew->sub_no ) ew->pos.x = hw->pos.x + DOT_X( 16.0f ) ;
+	if( !ew->id ) ew->pos.x = hw->pos.x + DOT_X( 16.0f ) ;
 	else ew->pos.x = hw->pos.x + -DOT_X( 16.0f ) ;
 	ew->pos.y = hw->pos.y + -DOT_Y( 16.0f ) ;
 	if( hw->routine_0 >= 2 ){
 		ew->routine_1 ++ ;
-		ew->disp_dir = ew->sub_no ;
+		ew->disp_dir = ew->id ;
 		if( ew->timer0 >= 90 ) SHL10_04_LW( ew )->bounce = 1 ;
 		ew->spd.x = ew->acc.x = ew->spd.y = 0.0f ;
 		ew->acc.y = -DOT_Y( 0.375f ) ;
@@ -532,7 +532,7 @@ static void shl10_04_bot_land( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( pl_char_move( ew ) < 0 ){
 		ew->routine_1 ++ ;
 		ew->pos.y = pl_w->ground_y ;
-		if( SHL10_04_LW( ew )->bounce && !ew->sub_no ) pl_voice_req( ew, 26 ) ;
+		if( SHL10_04_LW( ew )->bounce && !ew->id ) pl_voice_req( ew, 26 ) ;
 		if( ew->pos.x >= pl_w->pos.x ){
 			ew->disp_dir = 0 ;
 			ew->spd.x = -DOT_X( 4.0f ) ;
@@ -591,7 +591,7 @@ static void shl10_04_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl10_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

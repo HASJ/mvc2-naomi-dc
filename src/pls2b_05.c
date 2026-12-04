@@ -10,10 +10,10 @@ PLAYER_WORK *pls2b_05_set( PLAYER_WORK *pl_w, int type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0x2b05 ;
 		ew->type = type ;
-		ew->work_func = pls2b_05_main ;
+		ew->jmp_addr = pls2b_05_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -71,7 +71,7 @@ static void pls2b_05_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2b_05_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

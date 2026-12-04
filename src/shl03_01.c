@@ -22,16 +22,16 @@ int shl03_01_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew, *tw ;
 
 	if( work_rest_cnt < 2 ) return 0 ;
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl03_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl03_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
 		ew->sub_type = 0 ;
 		ew->ef_no = 0x301 ;
 	}
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) && ew ){
-		tw->work_func = shl03_01_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) && ew ){
+		tw->jmp_addr = shl03_01_main ;
 		tw->master_w = pl_w ;
 		tw->ef_w = ew ;
 		tw->pl_type = pl_w->pl_type ;
@@ -50,8 +50,8 @@ int shl03_01_ef_set( PLAYER_WORK *w )
 	PLAYER_WORK *ew, *tw ;
 
 	if( work_rest_cnt < 2 ) return 0 ;
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl03_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl03_01_main ;
 		ew->master_w = w->master_w ;
 		ew->ef_w = w ;
 		ew->pl_type = w->pl_type ;
@@ -59,8 +59,8 @@ int shl03_01_ef_set( PLAYER_WORK *w )
 		ew->sub_type = 0 ;
 		ew->ef_no = 0x301 ;
 	}
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) && ew ){
-		tw->work_func = shl03_01_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) && ew ){
+		tw->jmp_addr = shl03_01_main ;
 		tw->master_w = w->master_w ;
 		tw->ef_w = ew ;
 		tw->pl_type = w->pl_type ;
@@ -78,8 +78,8 @@ static PLAYER_WORK *shl03_01_burst_set( PLAYER_WORK *w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl03_01_main ;
+	if( ( ew = work_get( w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl03_01_main ;
 		ew->master_w = w->master_w ;
 		ew->ef_w = w ;
 		ew->pl_type = w->pl_type ;
@@ -97,8 +97,8 @@ static PLAYER_WORK *shl03_01_ef_burst_set( PLAYER_WORK *w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl03_01_main ;
+	if( ( ew = work_get( w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl03_01_main ;
 		ew->master_w = w->master_w ;
 		ew->ef_w = w ;
 		ew->pl_type = w->pl_type ;
@@ -650,7 +650,7 @@ static void shl03_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl03_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -14,16 +14,16 @@ static void shl3a_04_main( PLAYER_WORK *ew );
 
 /****************************************************************/
 /*			No: type in the low byte, then sub_type and			*/
-/*			sub_no; a negative one is not tied to pl_w			*/
+/*			id; a negative one is not tied to pl_w			*/
 /****************************************************************/
 PLAYER_WORK *shl3a_04_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( no < 0 ) ew = work_get( 0, W_SHL, LIST_END ) ;
-	else ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ;
+	if( no < 0 ) ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
+	else ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ;
 	if( ew ){
-		ew->work_func = shl3a_04_main ;
+		ew->jmp_addr = shl3a_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = pl_w->master_w ;
 		SHL3A_04_LW( ew )->char_no = pl_w->char_no.w ;
@@ -31,7 +31,7 @@ PLAYER_WORK *shl3a_04_set( PLAYER_WORK *pl_w, int no )
 		ew->ef_no = 0x3a04 ;
 		ew->type = no ;
 		ew->sub_type = no >> 8 ;
-		ew->sub_no = no >> 16 ;
+		ew->id = no >> 16 ;
 	}
 	return ew ;
 }
@@ -146,7 +146,7 @@ static void shl3a_04_item_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->scale = ew->ef_w->scale ;
 	ew->prio = ew->ef_w->prio ;
 	ew->prio = 8 ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 	ew->pos = ew->ef_w->pos ;
 	ew->timer0 = ( Rnd() & 31 ) + 180 ;
 	x = shl3a_04_spd_tbl[ew->sub_type] ;
@@ -185,7 +185,7 @@ static void shl3a_04_item_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->acc.y = 0.0f ;
 		}
 		ew->pos.y = mw->ground_y ;
-		ew->sub_no = 1 ;
+		ew->id = 1 ;
 	}
 	if( ew->timer0 <= 60 ){
 		ew->disp_flag = 0 ;
@@ -205,7 +205,7 @@ static void shl3a_04_item_hit( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em_w ;
 
-	if( !ew->sub_no ) return ;
+	if( !ew->id ) return ;
 	if( ew->hit_flag ){
 		em_w = ew->em_w ;
 		if( !em_w->team_no ){
@@ -251,7 +251,7 @@ static void shl3a_04_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl3a_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

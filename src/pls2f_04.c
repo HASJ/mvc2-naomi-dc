@@ -27,8 +27,8 @@ void *pls2f_04_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls2f_04_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls2f_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2f04 ;
 		ew->type = 0 ;
@@ -45,8 +45,8 @@ static PLAYER_WORK *pls2f_04_mark_set( PLAYER_WORK *ef_w, PLAYER_WORK *pl_w )
 	Sint16 x, y ;
 	Uint8 front ;
 
-	if( ( ew = work_get( ef_w, W_PLS, LIST_BEHIND ) ) ){
-		ew->work_func = pls2f_04_main ;
+	if( ( ew = work_get( ef_w, CHAIN_PLS, LIST_BEHIND ) ) ){
+		ew->jmp_addr = pls2f_04_main ;
 		ew->master_w = ef_w ;
 		ew->ef_no = 0x2f04 ;
 		ew->type = 1 ;
@@ -54,7 +54,7 @@ static PLAYER_WORK *pls2f_04_mark_set( PLAYER_WORK *ef_w, PLAYER_WORK *pl_w )
 		ew->dir = EF_WK( ef_w )->work[2] ;
 		front = 0 ;
 		if( pl_w->cg_atck_flag & CG_ATCK_ALL ) front = 1 ;
-		ew->sub_no = front ;
+		ew->id = front ;
 		PLS2F_04_LW( ew )->owner = pl_w ;
 		pos = ( Sint16 * )pl_w->ef_pos_tbl ;
 		pos += ( pl_w->cg_rival * 6 + EF_WK( ef_w )->work[2] ) * 2 ;
@@ -77,7 +77,7 @@ static PLAYER_WORK *pls2f_04_mark_set( PLAYER_WORK *ef_w, PLAYER_WORK *pl_w )
 void pls2f_04_step( PLAYER_WORK *ew )
 {
 	if( pl_char_move( ew ) < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 
@@ -165,7 +165,7 @@ static void pls2f_04_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->disp_flag = ( Sys->game_timer0 + ew->dir ) & 1 ;
 			if( ew->disp_flag ){
 				ew->prio = 8 ;
-				if( !ew->sub_no ) ew->prio = own_w->prio ;
+				if( !ew->id ) ew->prio = own_w->prio ;
 				if( EF_WK( pl_w )->work[3] == 1 ){
 					ew->disp_dir = Rnd() & 1 ;
 					PLS2F_04_LW( ew )->unk_04 = own_w->cg_atck_flag ;
@@ -187,7 +187,7 @@ static void pls2f_04_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls2f_04_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

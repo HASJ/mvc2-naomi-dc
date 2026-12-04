@@ -1,5 +1,5 @@
 /* The continue scene's count (kind 11 works): the number, a model of
-   obj_dm0b that slides in and then swings to the place of the count Sys->timer2 shows (the spring
+   obj_dm0b that slides in and then swings to the place of the count Sys->cnt_2 shows (the spring
    of step_1), the two fading copies that trail it, and the ring that grows and fades round a
    change of the count. */
 #include "player.h"
@@ -60,11 +60,11 @@ static void cont_ef1_step_init( PLAYER_WORK *ew )
 	ew->routine_1 ++ ;
 	switch( ew->routine_2 ){
 	case 0:
-		p += Sys->timer2 ;
+		p += Sys->cnt_2 ;
 		ew->timer0 = 25 ;
 		break ;
 	case 1:
-		p += Sys->timer2 ;
+		p += Sys->cnt_2 ;
 		ew->timer0 = 10 ;
 		break ;
 	}
@@ -97,9 +97,9 @@ void cont_ef1_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = cont_ef1_main ;
+	ew->jmp_addr = cont_ef1_main ;
 	ew->obj = obj_dm0b->obj[8] ;
 	ew->pos = cont_ef1_pos_tbl[0] ;
 	ew->rot[0] = DEG_ANG( cont_ef1_rot.x ) ;
@@ -120,11 +120,11 @@ static void cont_ef1_trail_set( PLAYER_WORK *master )
 	int i ;
 
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( !( ew = work_get( 0, W_SYS, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ) return ;
 		ew->master_w = master ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->disp_flag = 1 ;
-		ew->work_func = cont_ef1_trail_main ;
+		ew->jmp_addr = cont_ef1_trail_main ;
 		ew->obj = obj_dm0b->obj[8] ;
 		ew->pos = *p ;
 		ew->rot[0] = DEG_ANG( cont_ef1_rot.x ) ;
@@ -132,7 +132,7 @@ static void cont_ef1_trail_set( PLAYER_WORK *master )
 		ew->rot[2] = DEG_ANG( cont_ef1_rot.z ) ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_TRNSL | OBJ_BRIGHT ;
 		ew->timer0 = 0 ;
-		ew->fade.trnsl = 1.0f - ( ew->sub_no + 1 ) * 0.2f ;
+		ew->fade.trnsl = 1.0f - ( ew->id + 1 ) * 0.2f ;
 		ew->scale = ew->pos ;
 	}
 }
@@ -140,8 +140,8 @@ static void cont_ef1_trail_set( PLAYER_WORK *master )
 /*==============================================================*/
 static void cont_ef1_trail_main( PLAYER_WORK *ew )
 {
-	if( Sys->scene_no != 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->master_w->routine_2 == 0 ){
@@ -150,7 +150,7 @@ static void cont_ef1_trail_main( PLAYER_WORK *ew )
 			if( !ew->timer0 ){
 				ew->pos = ew->scale ;
 				ew->rot[0] = DEG_ANG( ew->spd.x ) ;
-				ew->timer0 = ew->sub_no + 1 ;
+				ew->timer0 = ew->id + 1 ;
 				ew->scale = ew->master_w->pos ;
 				ew->spd.x = ew->master_w->spd.x ;
 			}
@@ -170,10 +170,10 @@ static void cont_ef1_ring_set( PLAYER_WORK *master )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->master_w = master ;
 		ew->disp_flag = 1 ;
-		ew->work_func = cont_ef1_ring_main ;
+		ew->jmp_addr = cont_ef1_ring_main ;
 		ew->obj = obj_dm0b->obj[9] ;
 		ew->pos = cont_ef1_ring_pos ;
 		ew->rot[0] = DEG_ANG( cont_ef1_ring_rot.x ) ;
@@ -198,13 +198,13 @@ static void cont_ef1_ring_main( PLAYER_WORK *ew )
 		cont_ef1_ring_init, cont_ef1_ring_fast, cont_ef1_ring_slow,
 	} ;
 
-	if( Sys->scene_no != 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->master_w->timer0 ){
 		ew->master_w->work2 = 0 ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	cont_ef1_ring_jmp[ew->routine_0]( ew ) ;
@@ -216,11 +216,11 @@ static void cont_ef1_ring_init( PLAYER_WORK *ew )
 	ew->disp_flag = 1 ;
 	ew->rot[0] = DEG_ANG( cont_ef1_ring_rot.x ) ;
 	ew->spd.x = cont_ef1_ring_rot.x ;
-	ew->acc.x = ( cont_ef1_turn_tbl[1] - ew->spd.x ) / ( Sys->timer3 / 10 ) ;
-	ew->acc.y = 0.7f / ( Sys->timer3 / 10 ) ;
-	ew->acc.z = 0.5f / ( Sys->timer3 / 10 ) ;
+	ew->acc.x = ( cont_ef1_turn_tbl[1] - ew->spd.x ) / ( Sys->cnt_3 / 10 ) ;
+	ew->acc.y = 0.7f / ( Sys->cnt_3 / 10 ) ;
+	ew->acc.z = 0.5f / ( Sys->cnt_3 / 10 ) ;
 	ew->routine_0 ++ ;
-	ew->timer1 = Sys->timer3 / 10 ;
+	ew->timer1 = Sys->cnt_3 / 10 ;
 	cont_ef1_ring_fast( ew ) ;
 }
 
@@ -230,9 +230,9 @@ static void cont_ef1_ring_fast( PLAYER_WORK *ew )
 	if( ew->timer1 > 0 ) ew->timer1 -- ;
 	else{
 		ew->routine_0 ++ ;
-		ew->acc.y = 0.5f / ( Sys->timer3 / 3 ) ;
-		ew->acc.z = 0.5f / ( Sys->timer3 / 3 ) ;
-		ew->timer1 = Sys->timer3 / 3 ;
+		ew->acc.y = 0.5f / ( Sys->cnt_3 / 3 ) ;
+		ew->acc.z = 0.5f / ( Sys->cnt_3 / 3 ) ;
+		ew->timer1 = Sys->cnt_3 / 3 ;
 		return ;
 	}
 	ew->scale.x += ew->acc.y ;
@@ -266,8 +266,8 @@ static void cont_ef1_main( PLAYER_WORK *ew )
 		cont_ef1_in, cont_ef1_count,
 	} ;
 
-	if( Sys->scene_no != 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_2 != 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	cont_ef1_main_jmp[ew->routine_0]( ew ) ;
@@ -282,7 +282,7 @@ static void cont_ef1_in( PLAYER_WORK *ew )
 		ew->routine_0 ++ ;
 		ew->timer0 = 0 ;
 		ew->pos = cont_ef1_pos_tbl[1] ;
-		ew->work3 = Sys->timer2 ;
+		ew->work3 = Sys->cnt_2 ;
 		ew->routine_2 = 1 ;
 	}
 }
@@ -290,16 +290,16 @@ static void cont_ef1_in( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void cont_ef1_count( PLAYER_WORK *ew )
 {
-	if( ew->work3 != Sys->timer2 ){
+	if( ew->work3 != Sys->cnt_2 ){
 		ew->routine_1 = 0 ;
-		if( ew->work3 > Sys->timer2 ){
+		if( ew->work3 > Sys->cnt_2 ){
 			ew->routine_2 = 0 ;
 			na_req( 63 ) ;
 		}
-		if( ew->work3 < Sys->timer2 ) ew->routine_2 = 1 ;
+		if( ew->work3 < Sys->cnt_2 ) ew->routine_2 = 1 ;
 	}
 	cont_ef1_step( ew ) ;
-	ew->work3 = Sys->timer2 ;
+	ew->work3 = Sys->cnt_2 ;
 }
 
 /*==============================================================*/

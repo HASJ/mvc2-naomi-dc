@@ -28,8 +28,8 @@ PLAYER_WORK *shl23_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 	PLAYER_WORK *ew ;
 	SHL23_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = shl23_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = shl23_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = no ;
@@ -430,7 +430,7 @@ static void shl23_00_end( PLAYER_WORK *ew )
 static void shl23_00_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

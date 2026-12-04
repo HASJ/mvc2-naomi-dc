@@ -44,10 +44,10 @@ int shl2d_00_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt <= 6 ) return 0 ;
 	for( type = 0 ; type < 6 ; type ++ ){
-		if( ( ew = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
+		if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
 			ew->ef_no = 0x2d00 ;
 			ew->type = type ;
-			ew->work_func = shl2d_00_main ;
+			ew->jmp_addr = shl2d_00_main ;
 			ew->master_w = pl_w ;
 		}
 	}
@@ -169,7 +169,7 @@ static void shl2d_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw )
 	if( lw->orb_cnt == 0 ){
 		ew->pos.x += ew->spd.x + ew->acc.x ;
 		ew->pos.y += ew->spd.y + ew->acc.y ;
-		if( -- ew->sub_no == 0 ){
+		if( -- ew->id == 0 ){
 			ew->timer1 = ( ew->timer1 + ew->timer0 ) % 12 ;
 			if( ew->timer1 < 0 ) ew->timer1 = 11 ;
 			shl2d_00_acc_set( ew ) ;
@@ -194,14 +194,14 @@ static void shl2d_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw )
 			burst_set( ew, &ew->pos, 1, 0x88 ) ;
 		} else {
 			em_w = ew->em_w ;
-			if( em_w->work_kind != W_PL ){
+			if( em_w->chain_no != CHAIN_PL ){
 				ew->routine_0 = 2 ;
 				ew->disp_flag = 0 ;
 				burst_set( ew, &ew->pos, 1, 0x88 ) ;
 			} else {
 				ew->routine_1 ++ ;
 				ew->col_flag = 1 ;
-				ew->sub_no = ew->col_no ;
+				ew->id = ew->col_no ;
 				ew->timer0 = 0x1e0 ;
 				ew->timer1 = 8 ;
 				ew->sub_type = 0 ;
@@ -238,13 +238,13 @@ stop :
 		ew->timer1 = 1 ;
 	}
 	ew->col_flag = 1 ;
-	ew->col_no = ew->sub_no ;
+	ew->col_no = ew->id ;
 	if( -- ew->timer1 == 0 ){
 		ew->timer1 = ew->timer0 / 8 * 4 ;
 		ew->sub_type = 3 ;
 	}
 	if( ew->sub_type ){
-		ew->col_no = ew->sub_no + 1 ;
+		ew->col_no = ew->id + 1 ;
 		ew->sub_type -- ;
 	}
 	if( pl_w->routine_1 == PL_CAUGHT || lw->power_step ) goto stop ;
@@ -287,7 +287,7 @@ static void shl2d_00_stop( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw 
 static void shl2d_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw )
 {
 	lw->orb_fire_flag &= ~( 1 << ew->type ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -312,7 +312,7 @@ static void shl2d_00_acc_set( PLAYER_WORK *ew )
 	ny = *q * DOT_Y( 1.0f ) ;
 	ew->acc.x = ( nx - x ) / 4.0f ;
 	ew->acc.y = ( ny - y ) / 4.0f ;
-	ew->sub_no = 4 ;
+	ew->id = 4 ;
 }
 
 /*==============================================================*/

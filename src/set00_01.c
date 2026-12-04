@@ -31,9 +31,9 @@ static void set00_01_obj_set( Sint32 no )
 	VEC3 *pos ;
 #endif
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set00_01_main ;
+		ew->jmp_addr = set00_01_main ;
 		if( no < 2 ) ew->obj = obj_stg->obj[2] ;
 		else ew->obj = obj_stg->obj[13] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;

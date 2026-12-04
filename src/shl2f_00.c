@@ -15,8 +15,8 @@ void *shl2f_00_set( PLAYER_WORK *pl_w, int no )
 	Float ofs ;
 	Uint8 type = no ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl2f_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl2f_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x2f00 ;
@@ -90,7 +90,7 @@ static void shl2f_00_init( PLAYER_WORK *ew )
 	if( PL2F_LW( pl_w )->elem == 2 ) time *= 4 ;
 	ew->timer0 = time ;
 	ew->timer1 = 100 ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 	no = ew->type ;
 	if( no ) no = 4 ;
 	no += PL2F_LW( pl_w )->elem ;
@@ -233,10 +233,10 @@ static void shl2f_00_hit( PLAYER_WORK *ew )
 
 	if( ew->hit_flag ){
 	if( !( ew->hit_flag & ( HR_GUARD | HR_ARMOR ) ) ){
-		ofs.x = DOT_X( shl2f_00_mark_tbl[ew->sub_no][0] ) ;
-		ofs.y = DOT_Y( shl2f_00_mark_tbl[ew->sub_no][1] ) ;
-		hit_mark_set( ew, &ofs, ew->sub_no ++ + 9 ) ;
-		ew->sub_no &= 7 ;
+		ofs.x = DOT_X( shl2f_00_mark_tbl[ew->id][0] ) ;
+		ofs.y = DOT_Y( shl2f_00_mark_tbl[ew->id][1] ) ;
+		hit_mark_set( ew, &ofs, ew->id ++ + 9 ) ;
+		ew->id &= 7 ;
 	}
 	}
 }
@@ -251,7 +251,7 @@ static void shl2f_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl2f_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

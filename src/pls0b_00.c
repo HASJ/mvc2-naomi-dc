@@ -21,8 +21,8 @@ PLAYER_WORK *pls0b_00_set( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 	PLAYER_WORK *ew ;
 	PLS0B_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls0b_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls0b_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = a ;
 		ew->sub_type = b ;
@@ -40,8 +40,8 @@ PLAYER_WORK *pls0b_00_set3( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 	PLAYER_WORK *ew ;
 	PLS0B_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_END ) ) ){
-		ew->work_func = pls0b_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_END ) ) ){
+		ew->jmp_addr = pls0b_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = a ;
 		ew->sub_type = b ;
@@ -61,8 +61,8 @@ PLAYER_WORK *pls0b_00_set2( PLAYER_WORK *pl_w, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls0b_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls0b_00_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
 		ew->type = a ;
@@ -209,8 +209,8 @@ static void pls0b_00_mark_init( PLAYER_WORK *ew, PLS0B_00_LOCAL_W *lw )
 		if( !pl_w->pl_no ) ew->char_no.b.no = 35 ;
 		else ew->char_no.b.no = 36 ;
 		pl_char_set( ew, Char_Effect, ew->char_no.b.no ) ;
-		if( ( nw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-			nw->work_func = pls0b_00_main ;
+		if( ( nw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+			nw->jmp_addr = pls0b_00_main ;
 			nw->master_w = ew->master_w ;
 			nw->ef_w = ew ;
 			nw->type = 5 ;
@@ -704,7 +704,7 @@ static void pls0b_00_end( PLAYER_WORK *ew, PLS0B_00_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void pls0b_00_free( PLAYER_WORK *ew, PLS0B_00_LOCAL_W *lw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

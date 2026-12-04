@@ -45,9 +45,9 @@ void at03_ef4_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef4_main ;
+		ew->jmp_addr = at03_ef4_main ;
 		ew->obj = obj_dm07->obj[0] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_SCALE | OBJ_FADE | OBJ_BRIGHT ;
 		ew->pos = at03_ef4_pos_tbl[0] ;
@@ -92,7 +92,7 @@ static void at03_ef4_main( PLAYER_WORK *ew )
 	}
 	switch( ew->routine_1 ){
 	case 0:
-		if( Sys->timer1 >= 380 ) ew->routine_1 ++ ;
+		if( Sys->cnt_1 >= 380 ) ew->routine_1 ++ ;
 		break ;
 	case 1:
 		ew->fade.r += 0.1f ;
@@ -118,9 +118,9 @@ static void at03_ef4_glow0( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef4_glow_main ;
+		ew->jmp_addr = at03_ef4_glow_main ;
 		ew->obj = obj_dm07->obj[32] ;
 		ew->obj_flag = OBJ_FADE | OBJ_BRIGHT | OBJ_ENV ;
 		ew->ef_w = pl_w ;
@@ -136,7 +136,7 @@ static void at03_ef4_glow_main( PLAYER_WORK *ew )
 {
 	switch( ew->routine_0 ){
 	case 0:
-		if( Sys->timer1 >= 400 ) ew->routine_0 ++ ;
+		if( Sys->cnt_1 >= 400 ) ew->routine_0 ++ ;
 		break ;
 	case 1:
 		ew->fade.r -= 0.01f ;
@@ -150,7 +150,7 @@ static void at03_ef4_glow_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 2:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -162,9 +162,9 @@ static void at03_ef4_glow1( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = at03_ef4_glow1_main ;
+		ew->jmp_addr = at03_ef4_glow1_main ;
 		ew->obj = obj_dm07->obj[33] ;
 		ew->obj_flag = OBJ_FADE | OBJ_BRIGHT ;
 		ew->ef_w = pl_w ;
@@ -180,7 +180,7 @@ static void at03_ef4_glow1_main( PLAYER_WORK *ew )
 {
 	switch( ew->routine_0 ){
 	case 0:
-		if( Sys->timer1 >= 400 ) ew->routine_0 ++ ;
+		if( Sys->cnt_1 >= 400 ) ew->routine_0 ++ ;
 		break ;
 	case 1:
 		ew->fade.r -= 0.01f ;
@@ -194,7 +194,7 @@ static void at03_ef4_glow1_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 2:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

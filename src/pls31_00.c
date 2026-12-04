@@ -18,8 +18,8 @@ PLAYER_WORK *pls31_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 kind )
 	PLAYER_WORK *ew ;
 	PLS31_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls31_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls31_00_main ;
 		ew->ef_no = 0x3100 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -37,8 +37,8 @@ PLAYER_WORK *pls31_00_set2( PLAYER_WORK *pl_w, Uint8 type, Uint8 kind )
 	PLAYER_WORK *ew ;
 	PLS31_00_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls31_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls31_00_main ;
 		ew->ef_no = 0x3100 ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
@@ -273,7 +273,7 @@ static void pls31_00_next( PLAYER_WORK *ew )
 static void pls31_00_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -11,8 +11,8 @@ PLAYER_WORK *pls1e_00_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls1e_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1e_00_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1e00 ;
 	}

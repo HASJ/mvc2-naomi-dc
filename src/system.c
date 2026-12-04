@@ -242,11 +242,11 @@ void key_repeat( SW_WORK *kw )
 /****************************************************************/
 Sint32 VBlankInIrq( void )
 {
-	Sys->vblank_cnt ++ ;
-	vsync_count ++ ;
+	Sys->system_timer ++ ;
+	OverIntFlag ++ ;
 	stream_start_flag = 0 ;
-	if( task_wait ) task_wait -- ;
-	nlaPutLED( Sys->vblank_cnt ) ;
+	if( SystemSleep ) SystemSleep -- ;
+	nlaPutLED( Sys->system_timer ) ;
 	if( !rom_dma_flag ) pdExecPeripheralServer() ;
 	jamma_read() ;
 	return 0 ;
@@ -367,15 +367,15 @@ int test_sw_ck( void )
 	int ret = 0 ;
 
 	if( ( sys_sw.now & 0x80 ) || ( board_sw.now & 0x10 ) ){
-		task_wait = 3 ;
-		Sys->play_mode = 0x80 ;
-		Sys->task_no = 3 ;
-		Sys->task_step = 0 ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
+		SystemSleep = 3 ;
+		Sys->game_status = 0x80 ;
+		Sys->r_no_0 = 3 ;
+		Sys->r_no_1 = 0 ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
 		stream_stop() ;
 		sound_all_off() ;
 		se_all_off() ;

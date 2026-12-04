@@ -29,8 +29,8 @@ PLAYER_WORK *shl30_00_set( PLAYER_WORK *pl_w )
 
 	if( work_rest_cnt < 2 ) return 0 ;
 	for( type = 0 ; type < 2 ; type ++ ){
-		ew = work_get( 0, W_SHL, LIST_TOP ) ;
-		ew->work_func = shl30_00_main ;
+		ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ;
+		ew->jmp_addr = shl30_00_main ;
 		ew->master_w = pl_w ;
 		ew->timer0 = pl_w->char_no.w ;
 		ew->type = type ;
@@ -118,7 +118,7 @@ static void shl30_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl30_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -23,24 +23,24 @@ PLAYER_WORK *shl34_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew, *tw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl34_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl34_01_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = ew ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
 		ew->ef_no = 0x3401 ;
 	}
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		tw->work_func = shl34_01_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		tw->jmp_addr = shl34_01_main ;
 		tw->master_w = pl_w ;
 		tw->ef_w = ew ;
 		tw->type = no ;
 		tw->sub_type = 1 ;
 		tw->ef_no = 0x3401 ;
 	}
-	if( ( tw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-		tw->work_func = shl34_01_main ;
+	if( ( tw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+		tw->jmp_addr = shl34_01_main ;
 		tw->master_w = pl_w ;
 		tw->ef_w = ew ;
 		tw->type = no ;
@@ -336,7 +336,7 @@ static void shl34_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL34_LOCAL_W *tl = ( PL34_LOCAL_W * )pl_w->tlocal ;
 
 	tl->drone_cnt -- ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

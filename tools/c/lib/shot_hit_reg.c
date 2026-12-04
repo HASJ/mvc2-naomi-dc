@@ -597,7 +597,7 @@ static CtStatus hook_opaque(void *ctx, CtInterp *it, const char *name, const Str
     CtStatus st = CT_OK;
     memset(out, 0, sizeof *out);
     for (size_t i = 0; i < args->n && !on_obj; i++) on_obj = is_obj_stripped(fr, args->v[i]);
-    if (on_obj && !strcmp(name, "work_free")) {
+    if (on_obj && !strcmp(name, "Push_work")) {
         CtStates nw = {0};
         for (size_t i = 0; i < cur.n; i++) {
             CtState *t = ct_state_copy(it, cur.v[i]);

@@ -12,8 +12,8 @@ void *shl08_00_set( PLAYER_WORK *pl_w, Sint8 no )
 	PLAYER_WORK *ew ;
 	PL08_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl08_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl08_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x800 ;
@@ -225,7 +225,7 @@ static void shl08_00_free( PLAYER_WORK *ew )
 
 	lw->shot_flag = 0 ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -20,8 +20,8 @@ PLAYER_WORK *pls1a_00_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1a_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->ef_no = 0x1a00 ;
@@ -38,8 +38,8 @@ void pls1a_00_set2( PLAYER_WORK *pl_w, VEC3 *pos, Uint8 type )
 	PLAYER_WORK *ew ;
 
 	if( PL1A_LW( pl_w )->spark_cnt > 5 ) return ;
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls1a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1a_00_main ;
 		ew->master_w = pl_w ;
 		CHAR_PART_COPY( ew, pl_w ) ;
 		ew->disp_flag = 1 ;
@@ -397,7 +397,7 @@ static void pls1a_00_free( PLAYER_WORK *ew )
 
 		PL1A_LW( pl_w )->spark_cnt -- ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

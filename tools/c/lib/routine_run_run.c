@@ -612,7 +612,7 @@ static RrStatus rr_run_ticks(RrMachine *m, CalcSym entry, const char *normal_ini
         if (st == RS_OK && m->preview_coil) st = rr_coil_after_main(m); /* routine_run_coil.c */
         if (st == RS_MOVE_END) {
             /* Hyper Grav: the fighter's move is over, the magnets (and the held opponent) are not. Run the
-             * surviving effect works to work_free; this does not change the fighter's busy time. */
+             * surviving effect works to Push_work; this does not change the fighter's busy time. */
             if (m->grav && (st = rr_grav_tail(m, t, limit)) != RS_OK) return st;
             if (m->bee && (st = rr_bee_end(m, t)) != RS_OK) return st;
             if (m->preview_heal_partner) {

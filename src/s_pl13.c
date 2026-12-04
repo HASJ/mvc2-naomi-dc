@@ -1262,10 +1262,10 @@ static void schwarz_init( PLAYER_WORK *pl_w )
 	spd = schwarz_spd ;
 	pl_char_set( pl_w, Char_Special, 0 ) ;
 	if( pl_w->atck_level && pl_w->pl_stance != STANCE_AIR ){
-		pl_w->sub_no = pl_w->disp_dir ? 9 : 10 ;
+		pl_w->id = pl_w->disp_dir ? 9 : 10 ;
 		spd += pl_w->disp_dir ? 9 * 7 : 10 * 7 ;
 	} else {
-		pl_w->sub_no = pl_w->disp_dir ? 1 : 2 ;
+		pl_w->id = pl_w->disp_dir ? 1 : 2 ;
 		spd += pl_w->disp_dir ? 1 * 7 : 2 * 7 ;
 	}
 	if( pl_w->pl_stance != STANCE_AIR ) pl_sp_ef_set( pl_w ) ;
@@ -1438,7 +1438,7 @@ static void schwarz_next( PLAYER_WORK *pl_w )
 
 	if( pl_w->timer1 < 2 ){
 	spd = schwarz_spd ;
-	pl_w->sub_no = no = pl_w->pl_new_lvbt >> 10 ;
+	pl_w->id = no = pl_w->pl_new_lvbt >> 10 ;
 	spd += no * 7 ;
 	if( spd[4] ){
 	pl_w->routine_2 ++ ;
@@ -1539,7 +1539,7 @@ static void sublimation_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_char_set( pl_w, Char_Special, 10 ) ;
 }
 
@@ -1605,7 +1605,7 @@ static void rafale_init( PLAYER_WORK *pl_w )
 		rafale_throw_init( pl_w ) ;
 		return ;
 	}
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_w->timer0 = 0 ;
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
@@ -1626,9 +1626,9 @@ static void rafale_shot( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		shl13_00_set( pl_w, 6, 19, 6 ) ;
 	}
-	if( pl_w->sub_no > 0 ){
+	if( pl_w->id > 0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, pl_w->sub_no + 15 ) ;
+		pl_char_set( pl_w, Char_Special, pl_w->id + 15 ) ;
 		return ;
 	}
 	if( pl_w->cg_end_flag < 0 ){
@@ -1642,7 +1642,7 @@ static void rafale_shot( PLAYER_WORK *pl_w )
 static void rafale_back( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_end_flag < 0 ){
-		if( pl_w->sub_no > 0 && !pl_w->timer0 ){
+		if( pl_w->id > 0 && !pl_w->timer0 ){
 			pl_w->routine_2 ++ ;
 			pl_char_set( pl_w, Char_Special, 26 ) ;
 		} else {
@@ -1852,7 +1852,7 @@ static void flammeile_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	spd = flammeile_spd ;
 	pl_char_set( pl_w, Char_Super, 0 ) ;
-	pl_w->sub_no = pl_w->disp_dir ? 1 : 2 ;
+	pl_w->id = pl_w->disp_dir ? 1 : 2 ;
 	spd += pl_w->disp_dir ? 1 * 7 : 2 * 7 ;
 	if( pl_w->pl_stance != STANCE_AIR ) pl_sp_ef_set( pl_w ) ;
 	ef_color_set( pl_w, 4, 7, 1 ) ;
@@ -2032,8 +2032,8 @@ static void flammeile_next( PLAYER_WORK *pl_w )
 	if( pl_w->timer1 < 4 ){
 		spd = flammeile_spd ;
 		no = pl_w->pl_new_lvbt >> 10 ;
-		pl_w->sub_no = no ;
-		pl_w->sub_type = pl_w->sub_no ;
+		pl_w->id = no ;
+		pl_w->sub_type = pl_w->id ;
 		spd += no * 7 ;
 		if( spd[4] ){
 			pl_w->routine_2 ++ ;
@@ -2064,10 +2064,10 @@ static void flammeile_auto( PLAYER_WORK *pl_w )
 
 	dir = flammeile_auto_tbl ;
 	if( pl_w->timer1 < 4 ){
-		pl_w->sub_no = caldir_pos_256( &pl_w->pos, &pl_w->target_w->pos ) >> 3 ;
+		pl_w->id = caldir_pos_256( &pl_w->pos, &pl_w->target_w->pos ) >> 3 ;
 		spd = flammeile_spd ;
-		pl_w->sub_no = dir[pl_w->sub_no] ;
-		no = pl_w->sub_no ;
+		pl_w->id = dir[pl_w->id] ;
+		no = pl_w->id ;
 		spd += no * 7 ;
 		pl_w->routine_2 ++ ;
 		pl_w->timer0 = 30 ;
@@ -2186,7 +2186,7 @@ static void paretonnre_init( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_dir_set( pl_w ) ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_w->timer1 = 0 ;
 	lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
 	lw->shot_on = 1 ;
@@ -2333,7 +2333,7 @@ static void magie_init( PLAYER_WORK *pl_w )
 		pl_w->stop_move_timer = 16 ;
 	}
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_w->sub_type = 0 ;
 	pl_w->timer0 = 0 ;
 	pl_w->timer1 = 0 ;
@@ -2465,7 +2465,7 @@ static void magie_result( PLAYER_WORK *pl_w )
 	pl_w->hyper_bg_tm = 5 ;
 	if( pl_w->timer0 == 10 ){
 		if( pl_w->routine_3 ){
-			pl_w->sub_no = 1 ;
+			pl_w->id = 1 ;
 			pl_w->sub_type ++ ;
 			pos.x += pl_w->disp_dir ? 400.0f : -400.0f ;
 			pos.y = DOT_Y( 128.0f ) ;
@@ -2487,7 +2487,7 @@ static void magie_result( PLAYER_WORK *pl_w )
 		}
 		pl_w->routine_2 ++ ;
 		pl_w->timer0 = 23 ;
-		pl_w->sub_no = 0 ;
+		pl_w->id = 0 ;
 		pl_voice_req( pl_w, 16 ) ;
 		return ;
 	}
@@ -2610,7 +2610,7 @@ static void flammeile_team_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	spd = flammeile_spd ;
 	pl_char_set( pl_w, Char_Super, 0 ) ;
-	pl_w->sub_no = pl_w->disp_dir ? 1 : 2 ;
+	pl_w->id = pl_w->disp_dir ? 1 : 2 ;
 	spd += pl_w->disp_dir ? 1 * 7 : 2 * 7 ;
 	if( pl_w->pl_stance != STANCE_AIR ) pl_sp_ef_set( pl_w ) ;
 	ef_color_set( pl_w, 4, 7, 1 ) ;

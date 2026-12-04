@@ -16,9 +16,9 @@ PLAYER_WORK *shl2d_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) != 0 ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) != 0 ){
 		ew->ef_no = 0x2d01 ;
-		ew->work_func = shl2d_01_main ;
+		ew->jmp_addr = shl2d_01_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -166,7 +166,7 @@ static void shl2d_01_hit( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl2d_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

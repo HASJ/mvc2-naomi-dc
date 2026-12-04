@@ -298,15 +298,15 @@ static void charge_lever_ck( PLAYER_WORK *pl_w )
 					sw = ( pl_w->pl_sw_new & KEY_LEVER ) >> 10 ;
 					if( pl_w->pl_sp_type == pl0d_sp_charge ) pl_w->sub_type = charge_dir_tbl[sw] ;
 					else pl_w->sub_type = ucharge_dir_tbl[sw] ;
-					pl_w->sub_no = 1 ;
-				} else pl_w->sub_no = 0 ;
+					pl_w->id = 1 ;
+				} else pl_w->id = 0 ;
 			} else if( !pl_w->team_no ){
 				pl_w->type = charge_com_tbl[pl_w->atck_pk * 2] ;
 				pl_w->sub_type = charge_com_tbl[pl_w->atck_pk * 2 + 1] ;
-				pl_w->sub_no = 1 ;
+				pl_w->id = 1 ;
 			}
 			if( pl_w->hit_flag ){
-				if( pl_w->hit_flag & HR_GUARD ) pl_w->sub_no = 0 ;
+				if( pl_w->hit_flag & HR_GUARD ) pl_w->id = 0 ;
 			}
 		}
 	}
@@ -1134,7 +1134,7 @@ static void charge_g_end( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw );
 static void charge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 {
 	pl_w->routine_3 ++ ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -1180,7 +1180,7 @@ static void charge_g_move( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	if( !pl_w->timer1 ){
-		if( pl_w->sub_no ){
+		if( pl_w->id ){
 			pl_w->routine_2 ++ ;
 			pl_w->routine_3 = 0 ;
 			return ;
@@ -1378,7 +1378,7 @@ static void ucharge_g_end( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw );
 static void ucharge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 {
 	pl_w->routine_3 ++ ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -1427,7 +1427,7 @@ static void ucharge_g_move( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
 	if( !pl_w->timer1 ){
-		if( pl_w->sub_no ){
+		if( pl_w->id ){
 			pl_w->routine_2 ++ ;
 			pl_w->routine_3 = 0 ;
 			return ;

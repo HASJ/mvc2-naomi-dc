@@ -1635,7 +1635,7 @@ static RrStatus rrx_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out)
 {
     if (m->preview_corner_whiff && m->data->char_id == 0x34 &&
-        !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"behind_w")) {
+        !strcmp(w->fx->stem,"shl34_00") && !strcmp(name,"work_next")) {
         RrWork *behind = w->fx->behind;
         *out = behind ? routine_run_val_work(behind) : calc_int(0);
         return RS_OK;
@@ -1669,11 +1669,11 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     StrBuf own_name;
 
     ew->zero_default = true;
-    calc_map_set(ew->fields, calc_sym("work_kind"), calc_int(kind));
+    calc_map_set(ew->fields, calc_sym("chain_no"), calc_int(kind));
     ew->ops = &rrx_work_ops;
     ew->fx = wfx;
     if (m->preview) {
-        /* work_get2 zeroes the complete allocation (src/hit_work.c:93). pos.x and pos.y stay unknown until written so
+        /* Pull_work zeroes the complete allocation (src/hit_work.c:93). pos.x and pos.y stay unknown until written so
          * an effect whose position the run cannot compute never reads as 0. */
         const char *zero[] = {"pos.z", "spd.x", "spd.y", "spd.z", "acc.x", "acc.y", "acc.z",
                               "scale.x", "scale.y", "scale.z", "ground_y"};
@@ -1682,15 +1682,15 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     }
     if (m->preview_corner_whiff && m->data->char_id == 0x0e && m->entry && !strcmp(m->entry,"sp_bite") &&
         (!strcmp(f->stem,"pls0e_02") || !strcmp(f->stem,"shl0e_02"))) {
-        rrf_fset(m, ew, "pos.x", calc_f32(0.0f)); /* hit_work.c:93: work_get2 zeroes the allocation. */
+        rrf_fset(m, ew, "pos.x", calc_f32(0.0f)); /* hit_work.c:93: Pull_work zeroes the allocation. */
         rrf_fset(m, ew, "pos.y", calc_f32(0.0f));
     }
     bool rocket = m->preview_corner_whiff && m->data->char_id == 0x34 &&
         !strcmp(f->stem,"shl34_00");
     if (rocket) rrf_fset(m, ew, "pos.y", calc_f32(0.0f)); /* hit_work.c:93 */
-    /* Strider's shl05_02: Legion's types 1 and 2 add their height to the zero work_get2 leaves in pos.y
+    /* Strider's shl05_02: Legion's types 1 and 2 add their height to the zero Pull_work leaves in pos.y
      * (src/hit_work.c:93; ew->pos.y += shl05_02_y1/y2[sub_type], src/shl05_02.c:156,184), and the other types set it
-     * first (:112,227,239,262), so the 0 is the game's value wherever the file reads it. False only if work_get2
+     * first (:112,227,239,262), so the 0 is the game's value wherever the file reads it. False only if Pull_work
      * stopped zeroing the work. */
     if (m->preview && !strcmp(f->stem, "shl05_02")) rrf_fset(m, ew, "pos.y", calc_f32(0.0f));
 
@@ -1731,7 +1731,7 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         types = own_types;
     }
     wfx->own = routine_run_work_new(m->arena, calc_sym(own_name.s), types);
-    /* src/hit_work.c:92: work_get2 clears the whole work, and a file's own struct lies in it (obj_mtx or obj_flag, as
+    /* src/hit_work.c:92: Pull_work clears the whole work, and a file's own struct lies in it (obj_mtx or obj_flag, as
      * src/shl06_01.c:40 SHL06_01_LW); a declared integer member read before any write is 0 (src/shl06_01.c:203-213
      * makes the first trail work without setting its alt_flag, read at :398). */
     if (m->preview) {
@@ -1756,7 +1756,7 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
         calc_map_set(wfx->own->local, calc_sym("timer"), calc_int(0));
     }
     if (m->preview && !strcmp(f->stem, "shl13_00")) {
-        /* work_get2 zeroes the whole allocation (hit_work.c:93).
+        /* Pull_work zeroes the whole allocation (hit_work.c:93).
          * Both catch flags are members of the effect's obj_mtx overlay. */
         calc_map_set(wfx->own->local, calc_sym("rafale_catch_flag"), calc_int(0));
         calc_map_set(wfx->own->local, calc_sym("magie_catch_flag"), calc_int(0));
@@ -2117,7 +2117,7 @@ bool rrx_in_tail(const RrMachine *m)
 }
 
 /* src/sys_task.c:239-243: the game counts game_timer0 on every frame, whatever is stopped (the hit stop and the hyper
- * flash included; System_Main skips the task only on Sys->task_stop, which only sys_mode.c:191 and sys_task.c:211
+ * flash included; System_Main skips the task only on Sys->stop_flag, which only sys_mode.c:191 and sys_task.c:211
  * clear). A pass of the run is one frame (the hit stop's passes too), so the move's call t is frame t - 1. A flash
  * with no stop window (rr_c_hyper_start, routine_run_engine.c) runs its freeze frames outside the passes: in a preview
  * rr_record_freeze_tick keeps one entry per such frame, so every entry before the call adds one frame; a freeze frame
@@ -2142,7 +2142,7 @@ int64_t rrx_preview_clock(const RrMachine *m)
  * hyper_ef type 0 (src/pl_sub.c:1396-1420,1438) and hyper_stop_set stops the game on the same frame
  * (src/pl_sub.c:1447,1568-1571).
  *
- * Its frames: on the flash frame G the players move first and the W_PLS_ST list runs after them with the game stopped
+ * Its frames: on the flash frame G the players move first and the CHAIN_PLS_ST list runs after them with the game stopped
  * (src/all_move.c:17-31), so hyper_ef_nml_init gives timer0 44 on frame G (src/hyper_ef.c:68-72; G + 1 at the latest),
  * its 45th move after that (timer0 down past 0) gives the 10 on frame G + 45 (G + 46 at the latest), before the shot
  * lists of that frame run; on each later frame the opponent's pl_move_fight takes 1 off (src/pl_main.c:261-262) before
@@ -2653,7 +2653,7 @@ void rrx_lose(RrMachine *m, RrxFx *fx, RrWork *w, const char *why)
     rrx_unlink(fx, w);
     rrx_refresh(m, fx);
     if (m->preview) {
-        /* A lost work is not stepped any more, yet in the game it goes on running (or is freed, and work_get2 hands its
+        /* A lost work is not stepped any more, yet in the game it goes on running (or is freed, and Pull_work hands its
          * memory to the next work and zeroes it, src/hit_work.c:92-93): what it holds from now on is unknown, so a work
          * that reads it through a pointer (src/pls1f_00.c:364-380 type 2 reads its ef_w's routine_0 and routine_1) is
          * lost too, for the field it reads. */
@@ -2858,8 +2858,8 @@ void routine_run_effects_install(RrHooks *h)
 {
     static const char *const wrapped[2] = {"pl_char_set", "pl_char_set2"};
     routine_run_hooks_set_call(h, "work_get", rrx_c_work_get, NULL);
-    routine_run_hooks_set_call(h, "work_get2", rrx_c_work_get, NULL);
-    routine_run_hooks_set_call(h, "work_free", rrx_c_work_free, NULL);
+    routine_run_hooks_set_call(h, "Pull_work", rrx_c_work_get, NULL);
+    routine_run_hooks_set_call(h, "Push_work", rrx_c_work_free, NULL);
     routine_run_hooks_set_call(h, "EF_WK", rrx_c_ef_wk, NULL);
     routine_run_hooks_set_call(h, "CHAR_PART_COPY", rrx_c_char_part_copy, NULL);
     routine_run_hooks_set_call(h, "CHAR_ANIM_COPY", rrx_c_char_anim_copy, NULL);

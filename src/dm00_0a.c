@@ -9,8 +9,8 @@ void dm00_0a_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_DM, LIST_TOP ) ) ){
-		ew->work_func = dm00_0a_main ;
+	if( ( ew = work_get( 0, CHAIN_DM, LIST_TOP ) ) ){
+		ew->jmp_addr = dm00_0a_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 10 ;
@@ -30,7 +30,7 @@ static void dm00_0a_main( PLAYER_WORK *ew )
 		pl_w->tlocal[6] %= 6 ;
 		ef_color_set( pl_w, 4, pl_w->tlocal[6] + 16, 1 ) ;
 	} else {
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	}
 }
 

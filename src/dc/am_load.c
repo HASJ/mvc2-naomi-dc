@@ -12,7 +12,7 @@ extern Sint32 nlsndPackFreeBG( Sint32 Port ) ;
 extern Sint32 nlsndPackLoad_Open( void *PackAddress, Sint32 Port, Sint32 Size ) ;
 extern void *memcpy( void *dst, const void *src, Uint32 n ) ;
 
-extern void vib_stop( void ) ;
+extern void Vib_stop( void ) ;
 extern void net_vsync_wait( void ) ;
 extern void system_exit( void ) ;
 extern void pack_set( Uint8 *src ) ;
@@ -262,7 +262,7 @@ static Sint32 file_read( char *name, void *adrs, Sint32 a, Sint32 no )
 		gd_drv_req = 0 ;
 		if( rc == GDD_ERR_TRAYOPEND || rc == GDD_ERR_UNITATTENT ){
 err :
-			vib_stop() ;
+			Vib_stop() ;
 			nlWaitVSync() ;
 			exit_req = 2 ;
 			net_vsync_wait() ;

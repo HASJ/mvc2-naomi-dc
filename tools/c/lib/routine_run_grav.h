@@ -40,7 +40,7 @@ RrStatus rr_grav_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out
 /* The end of one effect pass (rrx_frame): observe the magnets, then the hit pass. */
 RrStatus rr_grav_frame(RrMachine *m, RrxFx *fx, bool stopped);
 
-/* The fighter's move returned at tick end: run the surviving magnets to work_free, up to limit. */
+/* The fighter's move returned at tick end: run the surviving magnets to Push_work, up to limit. */
 RrStatus rr_grav_tail(RrMachine *m, int32_t end, int32_t limit);
 
 /* The facts for the result; the fighter's end tick is recorded by rr_grav_tail. */

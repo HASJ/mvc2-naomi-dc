@@ -27,9 +27,9 @@ void set00_03_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = set00_03_main ;
+		ew->jmp_addr = set00_03_main ;
 		ew->obj_flag = 0xb21 ;
 	}
 }

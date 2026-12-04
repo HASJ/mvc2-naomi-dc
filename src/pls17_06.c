@@ -19,13 +19,13 @@ PLAYER_WORK *pls17_06_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls17_06_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls17_06_main ;
 		ew->master_w = pl_w ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->ef_no = 0x1706 ;
 		PLS17_06_LW( ew )->char_no = ew->master_w->char_no.w ;
-		ew->sub_no = no ;
+		ew->id = no ;
 		return ew ;
 	}
 }
@@ -41,7 +41,7 @@ static void pls17_06_main( PLAYER_WORK *ew )
 		pls17_06_main1, pls17_06_main1, pls17_06_main1, pls17_06_main0,
 	} ;
 
-	pls17_06_jmp[ew->sub_no]( ew, ew->master_w ) ;
+	pls17_06_jmp[ew->id]( ew, ew->master_w ) ;
 }
 
 static void pls17_06_init0( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -80,7 +80,7 @@ static void pls17_06_init0( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos = pl_w->pos ;
 	ew->alpha = 0.0f ;
 	ew->timer0 = 0 ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 7:
 	case 0:
 		ef_char_set( ew, 27, 11 ) ;
@@ -101,7 +101,7 @@ static void pls17_06_move0( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		pls17_06_free( ew, pl_w ) ;
 		return ;
 	}
-	if( ew->sub_no == 7 ){
+	if( ew->id == 7 ){
 		if( ew->master_w->master_w->routine_1 == 3 ){
 			ew->routine_0 = 2 ;
 			ew->disp_flag = 0 ;
@@ -115,7 +115,7 @@ static void pls17_06_move0( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	ew->prio = pl_w->prio ;
 	ew->timer0 ++ ;
-	if( ew->sub_no != 7 ){
+	if( ew->id != 7 ){
 		ew->pos = pl_w->pos ;
 		if( ew->timer0 < 2 ) ew->alpha += 0.35f ;
 		else if( ew->timer0 < 4 ) ew->alpha = 0.7f ;
@@ -171,7 +171,7 @@ static void pls17_06_init1( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = 7 ;
 	ew->pos = pl_w->pos ;
 	ew->timer0 = 30 ;
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 3:
 		ew->pos.x += ew->disp_dir ? 65.0f : -65.0f ;
 		ew->pos.y += 248.0f ;
@@ -195,7 +195,7 @@ static void pls17_06_init1( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->spd.y = 10.0f ;
 	ew->acc.y = -1.0f ;
 	ew->work1 = 120 ;
-	if( ew->sub_no == 6 ) ew->alpha = 0.4f ;
+	if( ew->id == 6 ) ew->alpha = 0.4f ;
 	ef_char_set( ew, 27, 10 ) ;
 }
 
@@ -237,7 +237,7 @@ static void pls17_06_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls17_06_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

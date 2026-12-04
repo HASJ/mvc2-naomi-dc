@@ -85,7 +85,7 @@ const char *const ROUTINE_RUN_BUTTON_HELD[] = {"pl_new_lvbt", "pl_sw_new", NULL}
 const char *const routine_run_engine_fields[] = {"hit_flag", "catch_flag", "wall_flag", "target_w", "hit_box_no", NULL};
 const RrStartField routine_run_start_fields[] = {
     {"routine_0", 0}, {"routine_1", 0}, {"routine_2", 0}, {"routine_3", 0}, {"cpu_flag", 0}, {"team_type", 0},
-    {"stop_move_flag", 0}, {"pl_no", 0}, {"hit_stop", 0}, {"hit_flag", 0}, {"work_kind", 0}, {"work_no", 0},
+    {"stop_move_flag", 0}, {"pl_no", 0}, {"hit_stop", 0}, {"hit_flag", 0}, {"chain_no", 0}, {"work_no", 0},
 };
 const size_t routine_run_n_start_fields = sizeof routine_run_start_fields / sizeof routine_run_start_fields[0];
 
@@ -665,7 +665,7 @@ static void rr_note_countdown(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 /* A shot's code changes its fighter's animation in the game: shl2a_01.c:114 and shl38_02.c:258 write pl_w->cg_ctr,
  * shl28_00.c:927 ew->master_w->cg_ctr, pls2d_00.c:389 calls pl_char_move( pl_w ) (the user's ruling of 2026-12-04:
  * the preview does what the game does). The game runs the fighters first and the shot lists after
- * (all_work_move, src/all_move.c:18-25: pl_work_move, then W_PLS, W_PLS_ST, W_SHL, W_SHL_ST), as the run steps the
+ * (all_work_move, src/all_move.c:18-25: pl_work_move, then CHAIN_PLS, CHAIN_PLS_ST, CHAIN_SHL, CHAIN_SHL_ST), as the run steps the
  * fighter before the shots, so the fighter's own pl_char_move meets the changed counter or pose on its next frame.
  * After the move's end call the fighter is not stepped and the tail models its pose from the fighter's code alone
  * (routine_run_tail.c): there such a shot is lost. m->shot_anim tells move_preview.c (anchor_shots) that this run

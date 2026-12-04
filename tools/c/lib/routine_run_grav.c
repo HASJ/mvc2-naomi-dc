@@ -19,7 +19,7 @@
  *     hit_set, src/pl_dmg.c pl_hit_ck -> pl_damage);
  *   - pl_sp_catch_ck, pl_ef_catch_set, hold_renda_set, hold_renda_ck, catch_pos_set (src/pl_act.c, src/pl_sub.c,
  *     src/pl_dm.c), scr_in_x_ck of a magnet (src/o_sub1.c:121-135) and pls2c_01's ground sprite animation;
- *   - the tail that runs the surviving magnets to work_free after the fighter's own move has ended.
+ *   - the tail that runs the surviving magnets to Push_work after the fighter's own move has ended.
  *
  * Unmodeled on the victim's side (the throw model's precedent, routine_run_throw.c rr_ground_throw_damage): hit marks,
  * the hit sound and voice, combo scaling (vital_new is held as 144 minus the hit data's damage, a floor of the real
@@ -91,7 +91,7 @@ static RrWork *grav_new_ryu(RrMachine *m, const char *name, int pl_no, int64_t d
     rrv_put_int(w, "pl_type", 0);
     rrv_put_int(w, "pl_no", pl_no);
     rrv_put_int(w, "team_no", 0);
-    rrv_put_int(w, "work_kind", 0);
+    rrv_put_int(w, "chain_no", 0);
     rrv_put_int(w, "disp_dir", disp_dir);
     rrv_put_int(w, "pl_stance", RRV_ST_STAND);
     rrv_put_int(w, "routine_1", RRV_PL_NORM);
@@ -262,7 +262,7 @@ static RrStatus c_sp_catch_ck(RrMachine *m, RrWork *mg, CalcVal *out)
     if (!(hf & 0x80)) return RS_OK;
     if (!rrv_get_work(mg, "em_w", &em) || em != g->v.work)
         return rr_unknown("a Hyper Grav magnet hit a work that is not the scenario opponent");
-    if (!rrv_get_int(em, "work_kind", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's work_kind is unknown");
+    if (!rrv_get_int(em, "chain_no", &v)) return rr_unknown("pl_sp_catch_ck: the opponent's chain_no is unknown");
     if (v) return RS_OK;
     if (hf & (0x01 | 0x10)) return RS_OK;
     if (!rrv_get_work(em, "dm_hit_w", &dm)) return rr_unknown("pl_sp_catch_ck: the opponent's dm_hit_w is unknown");

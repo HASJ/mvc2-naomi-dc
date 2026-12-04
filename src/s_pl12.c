@@ -2691,7 +2691,7 @@ static void guren_init( PLAYER_WORK *pl_w )
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_sp_ef_set( pl_w ) ;
 	}
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
 }
 
@@ -2717,9 +2717,9 @@ static void guren_up( PLAYER_WORK *pl_w )
 	if( pl_w->spd.y < 0.0f ) pl_w->routine_2 ++ ;
 	else {
 		if( !--pl_w->timer0 ){
-			if( pl_w->hit_flag ) pl_w->sub_no ++ ;
-			if( pl_w->sub_no < 3 ){
-				if( pl_w->sub_no == 2 ){
+			if( pl_w->hit_flag ) pl_w->id ++ ;
+			if( pl_w->id < 3 ){
+				if( pl_w->id == 2 ){
 					pl_w->atck_no = pl_w->atck_level + 82 ;
 					HIT_RESET( pl_w ) ;
 				}else{
@@ -2851,7 +2851,7 @@ static void engetsu_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->sub_no = 0 ;
+	pl_w->id = 0 ;
 	pl_char_set( pl_w, Char_Super, 0 ) ;
 }
 

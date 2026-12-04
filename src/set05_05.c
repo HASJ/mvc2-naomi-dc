@@ -218,9 +218,9 @@ static void set05_05_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set05_05_main ;
+		ew->jmp_addr = set05_05_main ;
 		ew->obj = obj_stg->obj[18] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
 		ew->type = no ;

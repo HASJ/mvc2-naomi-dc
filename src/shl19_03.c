@@ -24,8 +24,8 @@ PLAYER_WORK *shl19_03_set( PLAYER_WORK *pl_w, Sint8 a )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl19_03_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl19_03_main ;
 		ew->type = a ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1903 ;
@@ -35,7 +35,7 @@ PLAYER_WORK *shl19_03_set( PLAYER_WORK *pl_w, Sint8 a )
 }
 
 /*==============================================================*/
-/*			The 16 shots, each numbered in sub_no				*/
+/*			The 16 shots, each numbered in id				*/
 /*==============================================================*/
 static void shl19_03_child_set( PLAYER_WORK *pl_w )
 {
@@ -44,13 +44,13 @@ static void shl19_03_child_set( PLAYER_WORK *pl_w )
 	int n = 0 ;
 
 	for( i = 0 ; i < 16 ; i ++ ){
-		if( ( ew = work_get( pl_w, W_SHL, LIST_BEHIND ) ) ){
-			ew->work_func = shl19_03_main ;
+		if( ( ew = work_get( pl_w, CHAIN_SHL, LIST_BEHIND ) ) ){
+			ew->jmp_addr = shl19_03_main ;
 			ew->type = 1 ;
 			ew->master_w = pl_w ;
 			ew->ef_no = 0x1903 ;
 			ew->atck_level = pl_w->atck_level ;
-			ew->sub_no = n ;
+			ew->id = n ;
 			n ++ ;
 		}
 	}
@@ -110,7 +110,7 @@ static void shl19_03_child_pos( PLAYER_WORK *ew )
 
 	ew->pos.x = ew->master_w->pos.x ;
 	ew->pos.y = ew->master_w->pos.y ;
-	x = ( ew->sub_no << 5 ) * 1.6666666f ;
+	x = ( ew->id << 5 ) * 1.6666666f ;
 	if( !ew->disp_dir ) x = -x ;
 	ew->pos.x += x ;
 	ew->scale.x = ew->master_w->scale.x ;
@@ -243,7 +243,7 @@ static void shl19_03_child_init( PLAYER_WORK *ew )
 	ew->size_bottom = 16 ;
 	ew->size_front = 16 ;
 	ew->size_back = 16 ;
-	if( !ew->sub_no ) shl19_03_lw->kind = 0 ;
+	if( !ew->id ) shl19_03_lw->kind = 0 ;
 	else shl19_03_lw->kind = 2 ;
 	shl19_03_lw->hit_cnt = 0 ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
@@ -269,12 +269,12 @@ static void shl19_03_child_move( PLAYER_WORK *ew )
 		return ;
 	}
 	if( vs_sys_work.slow_bit & 1 << vs_sys_work.slow_step ) return ;
-	if( ew->sub_no != 0 ){
-		if( ew->sub_no > shl19_03_master_lw->cnt ){
+	if( ew->id != 0 ){
+		if( ew->id > shl19_03_master_lw->cnt ){
 			ew->disp_flag = 0 ;
 			return ;
 		}
-		if( ew->sub_no != shl19_03_master_lw->cnt ) shl19_03_lw->kind = 1 ;
+		if( ew->id != shl19_03_master_lw->cnt ) shl19_03_lw->kind = 1 ;
 	}
 	shl19_03_child_pos( ew ) ;
 	ew->disp_flag = shl19_03_scr_ck( ew ) ;
@@ -288,7 +288,7 @@ static void shl19_03_child_move( PLAYER_WORK *ew )
 		}
 	}
 	if( ew->disp_flag ) pl_char_set( ew, 25, shl19_03_lw->kind * 2 + ew->atck_level ) ;
-	if( !shl19_03_master_lw->hit_ng_flag && ( ew->sub_no & 1 ) == ( Sys->game_timer0 & 1 ) ) hit_work_set( ew ) ;
+	if( !shl19_03_master_lw->hit_ng_flag && ( ew->id & 1 ) == ( Sys->game_timer0 & 1 ) ) hit_work_set( ew ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -301,7 +301,7 @@ static void shl19_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl19_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

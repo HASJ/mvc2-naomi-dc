@@ -11,10 +11,10 @@ void set08_06_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->obj = obj_stg->obj[15] ;
-		ew->work_func = set08_06_main ;
+		ew->jmp_addr = set08_06_main ;
 		ew->obj_flag = OBJ_POS | OBJ_FADE | OBJ_BRIGHT ;
 	}
 }

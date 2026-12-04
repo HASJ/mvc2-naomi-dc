@@ -26,10 +26,10 @@ void at02_uv_main( PLAYER_WORK *ew )
 	VEC3 pos ;
 	int ofs, i ;
 
-	if( ew->sub_no != 52 ){
+	if( ew->id != 52 ){
 		ew->ef_no += 36 ;
 		if( ew->ef_no >= 360 ) ew->ef_no = 0 ;
-		obj_uv_begin( obj_dm08->obj[ew->sub_no + 1], ew->obj ) ;
+		obj_uv_begin( obj_dm08->obj[ew->id + 1], ew->obj ) ;
 		ofs = 0 ;
 		i = 0 ;
 		while( obj_uv_next() == 0 ){
@@ -42,7 +42,7 @@ void at02_uv_main( PLAYER_WORK *ew )
 	} else {
 		ew->ef_no ++ ;
 		if( ew->ef_no > 50 ) ew->ef_no = 0 ;
-		obj_uv_begin( obj_dm08->obj[ew->sub_no + 1], ew->obj ) ;
+		obj_uv_begin( obj_dm08->obj[ew->id + 1], ew->obj ) ;
 		while( obj_uv_next() == 0 ){
 			obj_uv_get( &px, &py ) ;
 			py += ew->ef_no * 0.02f ;
@@ -629,18 +629,18 @@ static void at02_key_step( PLAYER_WORK *ew )
 	Sint16 dt ;
 	AT02_LOCAL_W *lw ;
 
-	if( ew->sub_no == 40 ){
+	if( ew->id == 40 ){
 		AT02_KEY_POS *k ;
 		Sint16 key ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		key = k[1].frame ;
 		if( key == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
 		ew->timer0 = dt ;
 		pt = k[1].v ;
 		pf = k[0].v ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		step = at02_vec_step( ew->timer0, pt, pf ) ;
 		ew->pos.z = *pf ++ * 10.0f ;
 		ew->scale.z = *pf ;
@@ -648,11 +648,11 @@ static void at02_key_step( PLAYER_WORK *ew )
 		ew->acc.z = step.y ;
 		return ;
 	}
-	if( ew->sub_no == 39 ){
+	if( ew->id == 39 ){
 		AT02_KEY_B *k ;
 		Sint16 key ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		key = k[1].frame ;
 		if( key == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
@@ -668,38 +668,38 @@ static void at02_key_step( PLAYER_WORK *ew )
 		pf = k[0].v ;
 		step = at02_vec_step( ew->timer0, pt, pf ) ;
 		ew->acc = step ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		return ;
 	}
 	switch( ew->type ){
 	case 1: {
 		AT02_KEY_POS *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
 		pt = k[1].v ;
 		pf = k[0].v ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		break ;
 	}
 	case 2: {
 		AT02_KEY_ANG *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
 		at = k[1].ang ;
 		af = k[0].ang ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		break ;
 	}
 	case 3: {
 		AT02_KEY_POS *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
@@ -707,25 +707,25 @@ static void at02_key_step( PLAYER_WORK *ew )
 		af = k[0].ang ;
 		pt = k[1].v ;
 		pf = k[0].v ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		break ;
 	}
 	case 4: {
 		AT02_KEY_SCL *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
 		st = k[1].v ;
 		sf = k[0].v ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		break ;
 	}
 	case 5: {
 		AT02_KEY_POSSCL *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		dt = k[1].frame - k[0].frame ;
@@ -733,13 +733,13 @@ static void at02_key_step( PLAYER_WORK *ew )
 		pf = k[0].v ;
 		st = k[1].s ;
 		sf = k[0].s ;
-		ew->work_func = &k[1] ;
+		ew->jmp_addr = &k[1] ;
 		break ;
 	}
 	case 6: {
 		AT02_KEY_SCL *k ;
 
-		k = ew->work_func ;
+		k = ew->jmp_addr ;
 		nf = k[1].frame ;
 		if( nf == -1 ) goto end ;
 		if( nf == -3 ){
@@ -751,7 +751,7 @@ static void at02_key_step( PLAYER_WORK *ew )
 			af = n->ang ;
 			st = n->v ;
 			sf = k->v ;
-			ew->work_func = n ;
+			ew->jmp_addr = n ;
 		} else {
 			AT02_KEY_SCL *n ;
 
@@ -762,7 +762,7 @@ static void at02_key_step( PLAYER_WORK *ew )
 			af = k->ang ;
 			st = n->v ;
 			sf = k->v ;
-			ew->work_func = n ;
+			ew->jmp_addr = n ;
 		}
 		break ;
 	}
@@ -834,7 +834,7 @@ void at02_w_set( int no, void *key )
 
 	if( !ew ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = key ;
+	ew->jmp_addr = key ;
 	ew->timer0 = 1 ;
 	ew->rot[0] = ew->rot[1] = ew->rot[2] = 0 ;
 	ew->scale.x = ew->scale.y = ew->scale.z = 1.0f ;
@@ -857,17 +857,17 @@ static void at02_w_main( PLAYER_WORK *ew )
 
 	if( Sys->monitor_31k ) lim = 1463 ;
 #endif
-	if( Sys->timer1 >= lim ){
+	if( Sys->cnt_1 >= lim ){
 		if( no >= 20 && no <= 31 ){
 			ew->scale.x -= 0.065f ;
 			if( ew->scale.x <= 0.0f ) ew->be_flag = 0 ;
 			return ;
 		}
 		if( ( no >= 9 && no <= 19 ) || no == 1 ){
-			if( ew->sub_no != 32 ){
-				if( ew->sub_no != 34 ){
-					if( ew->sub_no != 37 ){
-						ew->pos.z += 0.75f + ( Sys->timer1 - lim ) * 0.02f ;
+			if( ew->id != 32 ){
+				if( ew->id != 34 ){
+					if( ew->id != 37 ){
+						ew->pos.z += 0.75f + ( Sys->cnt_1 - lim ) * 0.02f ;
 						if( ew->pos.z < 0.0f ) return ;
 						ew->be_flag = 0 ;
 						return ;
@@ -882,36 +882,36 @@ static void at02_w_main( PLAYER_WORK *ew )
 			}
 		}
 	}
-	switch( ew->sub_no ){
+	switch( ew->id ){
 	case 10:
 	case 11:
 	case 12:
 		if( -- ew->timer1 == 0 ) goto kill ;
 		break ;
 	case 13:
-		if( Sys->timer1 == AT02_FRAME( 455, 445 ) ) ew->pl_color = 2 ;
+		if( Sys->cnt_1 == AT02_FRAME( 455, 445 ) ) ew->pl_color = 2 ;
 		break ;
 	case 14:
 	case 16:
-		if( Sys->timer1 == AT02_FRAME( 493, 483 ) ) goto kill ;
-		if( Sys->timer1 > AT02_FRAME( 473, 463 ) ){
+		if( Sys->cnt_1 == AT02_FRAME( 493, 483 ) ) goto kill ;
+		if( Sys->cnt_1 > AT02_FRAME( 473, 463 ) ){
 			at02_uv_main( ew ) ;
 			return ;
 		}
 		break ;
 	case 31:
-		if( Sys->timer1 == AT02_FRAME( 533, 523 ) ){
+		if( Sys->cnt_1 == AT02_FRAME( 533, 523 ) ){
 			ew->fade.trnsl = ew->fade.r = ew->fade.g = ew->fade.b = 1.0f ;
 		}
 		break ;
 	case 32:
-		if( Sys->timer1 == AT02_FRAME( 1010, 1000 ) ){
+		if( Sys->cnt_1 == AT02_FRAME( 1010, 1000 ) ){
 			ew->fade.trnsl = ew->fade.r = ew->fade.g = ew->fade.b = 1.0f ;
 		}
 		break ;
 	case 47:
-		if( Sys->timer1 >= 948 ){
-			switch( Sys->timer1 & 3 ){
+		if( Sys->cnt_1 >= 948 ){
+			switch( Sys->cnt_1 & 3 ){
 			case 0:
 				ew->pos.x += 0.2f ;
 				break ;
@@ -939,7 +939,7 @@ static void at02_w_main( PLAYER_WORK *ew )
 	case 57:
 	case 58:
 	case 59:
-		if( Sys->timer1 >= AT02_NAME2_IN ) ew->rot[1] = nlArcTan2( at02_eye.z - ew->pos.z, at02_eye.x - ew->pos.x ) & 0xffff ;
+		if( Sys->cnt_1 >= AT02_NAME2_IN ) ew->rot[1] = nlArcTan2( at02_eye.z - ew->pos.z, at02_eye.x - ew->pos.x ) & 0xffff ;
 		else ew->rot[1] = nlArcTan2( at02_eye.x - ew->pos.x, at02_eye.z - ew->pos.z ) + 0x8000 ;
 		return ;
 	}
@@ -985,8 +985,8 @@ kill:
 /****************************************************************/
 void at02_w_kind_set( PLAYER_WORK *ew, int no )
 {
-	ew->sub_no = no + 55 ;
-	ew->obj = obj_dm08->obj[ew->sub_no] ;
+	ew->id = no + 55 ;
+	ew->obj = obj_dm08->obj[ew->id] ;
 	ew->type = 0 ;
 	ew->fade.trnsl = 0.0f ;
 	ew->obj_flag = 0 ;
@@ -1027,18 +1027,18 @@ static void at02_name_disp( void )
 #endif
 	if( at02_name_no < 28 ){
 		i = at02_name_no % 5 ;
-		if( Sys->timer1 >= AT02_NAME2_IN ) no = at02_name_ord0[at02_name_no] ;
+		if( Sys->cnt_1 >= AT02_NAME2_IN ) no = at02_name_ord0[at02_name_no] ;
 		else no = at02_name_ord1[at02_name_no] ;
 		e = &at02_name_pos[no * 4] ;
 		pos.x = e[0] * 10.0f ;
 		pos.y = e[1] * 10.0f ;
 		pos.z = e[2] * 10.0f ;
-		if( Sys->timer1 >= AT02_NAME2_IN ) add = -5.0f ;
+		if( Sys->cnt_1 >= AT02_NAME2_IN ) add = -5.0f ;
 		else if( at02_name_no == 13 || at02_name_no == 27 ) add = 12.0f ;
 		else add = 6.0f ;
 		pos.x += add ;
 		nlProjectScreen( &pos, &scr.x ) ;
-		if( Sys->timer1 >= AT02_NAME2_IN && !( scr.x > 640.0f ) || Sys->timer1 < AT02_NAME2_IN && !( scr.x < 0.0f ) ){
+		if( Sys->cnt_1 >= AT02_NAME2_IN && !( scr.x > 640.0f ) || Sys->cnt_1 < AT02_NAME2_IN && !( scr.x < 0.0f ) ){
 			ew = at02_w[13 + i] ;
 			tex_req_flag = 1 ;
 			tex_req_no = 6 + i ;
@@ -1051,7 +1051,7 @@ static void at02_name_disp( void )
 			ew->scale.z = e[3] ;
 			ew->scale.y = ew->scale.z ;
 			ew->scale.x = ew->scale.y ;
-			if( Sys->timer1 >= AT02_NAME2_IN ) ew->rot[1] = 4338 ;
+			if( Sys->cnt_1 >= AT02_NAME2_IN ) ew->rot[1] = 4338 ;
 			else ew->rot[1] = 28343 ;
 			if( no < 32 ){
 				if( bits[0] & ( 1 << no ) ) on = 1 ;
@@ -1072,10 +1072,10 @@ static void at02_name_disp( void )
 		ew = &stack_w ;
 #endif
 		pos = ew->pos ;
-		if( Sys->timer1 >= AT02_NAME2_IN ) pos.x += 20.0f ;
+		if( Sys->cnt_1 >= AT02_NAME2_IN ) pos.x += 20.0f ;
 		else pos.x -= 20.0f ;
 		nlProjectScreen( &pos, &scr.x ) ;
-		if( Sys->timer1 >= AT02_NAME2_IN && scr.x < 0.0f || Sys->timer1 < AT02_NAME2_IN && scr.x > 640.0f ){
+		if( Sys->cnt_1 >= AT02_NAME2_IN && scr.x < 0.0f || Sys->cnt_1 < AT02_NAME2_IN && scr.x > 640.0f ){
 			ew->disp_flag = 0 ;
 			ew->be_flag = 0 ;
 		}
@@ -1097,14 +1097,14 @@ PLAYER_WORK *at02_rec_set( int no )
 	ew = at02_w[rec->slot] ;
 	ew->be_flag = 1 ;
 	ew->disp_flag = 1 ;
-	ew->work_func = rec->key ;
-	ew->sub_no = rec->kind ;
+	ew->jmp_addr = rec->key ;
+	ew->id = rec->kind ;
 	if( Sys->cpu_level_type ){
-		if( ew->sub_no == 20 ) ew->sub_no = 44 ;
-		if( ew->sub_no == 22 ) ew->sub_no = 41 ;
-		if( ew->sub_no == 25 ) ew->sub_no = 42 ;
+		if( ew->id == 20 ) ew->id = 44 ;
+		if( ew->id == 22 ) ew->id = 41 ;
+		if( ew->id == 25 ) ew->id = 42 ;
 	}
-	ew->obj = obj_dm08->obj[ew->sub_no] ;
+	ew->obj = obj_dm08->obj[ew->id] ;
 	ew->type = rec->type ;
 	ew->fade.trnsl = 0.0f ;
 	ew->obj_flag = 0 ;
@@ -1117,12 +1117,12 @@ PLAYER_WORK *at02_rec_set( int no )
 	ew->fade.trnsl = ew->fade.r = ew->fade.g = ew->fade.b = rec->alpha ;
 	if( ew->fade.trnsl == 1.0f ) ew->pl_color = 0 ;
 	else ew->pl_color = 1 ;
-	if( ew->sub_no == 31 || ew->sub_no == 32 ) ew->pl_color = 0 ;
-	if( ew->sub_no == 43 ){
+	if( ew->id == 31 || ew->id == 32 ) ew->pl_color = 0 ;
+	if( ew->id == 43 ){
 		if( ew->sub_prio == 34 || ew->sub_prio == 33 ) ew->scale.x = ew->scale.y = 0.88f ;
 		ew->pl_color = 2 ;
 	}
-	if( ew->sub_no == 29 || ew->sub_no == 30 ){
+	if( ew->id == 29 || ew->id == 30 ){
 		ew->rot[2] = ( int )( at02_ang[at02_ang_no ++] * 65536.0f / 360.0f + 0.5f ) & 0xffff ;
 	}
 	lw = AT02_LW( ew ) ;
@@ -1156,7 +1156,7 @@ static void at02_script( void )
 #endif
 	int i ;
 
-	switch( Sys->timer1 ){
+	switch( Sys->cnt_1 ){
 	case 0:
 		at02_back_col[0] = 0xff000000 ;
 		at02_back_col[1] = 0xff000000 ;
@@ -1193,10 +1193,10 @@ static void at02_script( void )
 		AT02_NEXT_W( ew ) ;
 		ew->disp_flag = 0 ;
 		AT02_NEXT_W( ew ) ;
-		ew->work_func = &at02_key_k08[6] ;
+		ew->jmp_addr = &at02_key_k08[6] ;
 		ew->timer0 = 1 ;
 		AT02_NEXT_W( ew ) ;
-		ew->work_func = &at02_key_k09[7] ;
+		ew->jmp_addr = &at02_key_k09[7] ;
 		ew->timer0 = 1 ;
 		break ;
 	case AT02_NAME1_IN:
@@ -1244,7 +1244,7 @@ static void at02_script( void )
 			ew->disp_flag = 1 ;
 			if( i == 1 ){
 				ew->obj = obj_dm08->obj[2] ;
-				ew->work_func = at02_key_k01b ;
+				ew->jmp_addr = at02_key_k01b ;
 				at02_key_step( ew ) ;
 			}
 		}
@@ -1260,10 +1260,10 @@ static void at02_script( void )
 		tex_req_flag = 1 ;
 		tex_req_no = 5 ;
 		ew = at02_w[5] ;
-		ew->work_func = &at02_key_k08[6] ;
+		ew->jmp_addr = &at02_key_k08[6] ;
 		ew->timer0 = 1 ;
 		AT02_NEXT_W( ew ) ;
-		ew->work_func = &at02_key_k09[7] ;
+		ew->jmp_addr = &at02_key_k09[7] ;
 		ew->timer0 = 1 ;
 		AT02_NEXT_W( ew ) ;
 		ew->disp_flag = 0 ;
@@ -1392,7 +1392,7 @@ static void at02_script( void )
 #endif
 	}
 #ifdef TARGET_DC
-	while( at02_rec[at02_rec_no].frame == Sys->timer1 ){
+	while( at02_rec[at02_rec_no].frame == Sys->cnt_1 ){
 		ew = at02_rec_set( at02_rec_no ) ;
 		if( at02_rec_no >= 9 && at02_rec_no <= 11 ) ew->timer1 = 80 ;
 		if( at02_rec_no == 12 ) ew->timer1 = 90 ;
@@ -1408,14 +1408,14 @@ static void at02_script( void )
 	}
 	do {
 		f = at02_rec[at02_rec_no].frame ;
-		if( Sys->timer1 >= 1445 && Sys->monitor_31k ) f += 18 ;
-		if( f == Sys->timer1 ){
+		if( Sys->cnt_1 >= 1445 && Sys->monitor_31k ) f += 18 ;
+		if( f == Sys->cnt_1 ){
 			ew = at02_rec_set( at02_rec_no ) ;
 			if( at02_rec_no >= 9 && at02_rec_no <= 11 ) ew->timer1 = 80 ;
 			if( at02_rec_no == 12 ) ew->timer1 = 90 ;
 			at02_rec_no ++ ;
 		}
-	} while( f == Sys->timer1 ) ;
+	} while( f == Sys->cnt_1 ) ;
 #endif
 }
 
@@ -1451,7 +1451,7 @@ static void at02_start( void )
 	Sint16 dt ;
 	int no ;
 
-	switch( Sys->timer1 ){
+	switch( Sys->cnt_1 ){
 	case 0:
 		nlMatrixMode( 3 ) ;
 		nlUnitMatrix() ;
@@ -1476,7 +1476,7 @@ static void at02_start( void )
 		nlMatrixMode( 1 ) ;
 		cam_w->obj_flag = 0 ;
 		cam_w->timer0 = 1 ;
-		cam_w->work_func = at02_cam_keys[at02_cam_no ++] ;
+		cam_w->jmp_addr = at02_cam_keys[at02_cam_no ++] ;
 		break ;
 	case AT02_NAME1_IN:
 	case AT02_NAME2_IN:
@@ -1490,7 +1490,7 @@ static void at02_start( void )
 	case AT02_FRAME( 1445, 1467 ):
 		cam_w->obj_flag = 0 ;
 		cam_w->timer0 = 1 ;
-		cam_w->work_func = at02_cam_keys[at02_cam_no ++] ;
+		cam_w->jmp_addr = at02_cam_keys[at02_cam_no ++] ;
 		break ;
 	case AT02_NAME2_OUT:
 		nlMatrixMode( 3 ) ;
@@ -1510,7 +1510,7 @@ static void at02_start( void )
 	}
 	if( -- cam_w->timer0 == 0 ){
 		no = cam_w->obj_flag ;
-		list = cam_w->work_func ;
+		list = cam_w->jmp_addr ;
 		key = list + no ;
 		if( list[no + 1].frame != -1 ){
 			cam_w->timer0 = key[1].frame - key->frame ;
@@ -1560,10 +1560,10 @@ static void at02_init( void )
 	fog_work.len = 15 ;
 	fog_work.density = 840.0f ;
 	fog_work.b = fog_work.g = fog_work.r = 0xff ;
-	at02_cam_w = work_get( 0, W_SYS, LIST_END ) ;
+	at02_cam_w = work_get( 0, CHAIN_PIT, LIST_END ) ;
 	w = at02_w ;
 	do {
-		*w = work_get( 0, W_SYS, LIST_END ) ;
+		*w = work_get( 0, CHAIN_PIT, LIST_END ) ;
 		w ++ ;
 	} while( w < &at02_w[40] ) ;
 	ex_sound_load2() ;
@@ -1572,10 +1572,10 @@ static void at02_init( void )
 #ifdef TARGET_DC
 	fight_load_start( 5 ) ;	/* read the title's files meanwhile */
 #endif
-	Sys->timer1 = 0 ;
+	Sys->cnt_1 = 0 ;
 	at02_start() ;
 	at02_script() ;
-	Sys->scene_no ++ ;
+	Sys->r_no_2 ++ ;
 }
 
 /*==============================================================*/
@@ -1592,7 +1592,7 @@ static void at02_main( void )
 #endif
 
 	back_color_set2( at02_back_col[0], at02_back_col[1] ) ;
-	Sys->timer1 ++ ;
+	Sys->cnt_1 ++ ;
 	at02_start() ;
 	at02_script() ;
 	cam_w = at02_cam_w ;
@@ -1606,7 +1606,7 @@ static void at02_main( void )
 	nlMakeModelViewProjectMatrix( 640.0f, 480.0f ) ;
 	nlGetMatrix( &at02_view_mtx ) ;
 	nlPopMatrix( 1 ) ;
-	if( ( Sys->timer1 >= AT02_NAME1_IN && Sys->timer1 < AT02_NAME1_OUT ) || ( Sys->timer1 >= AT02_NAME2_IN && Sys->timer1 < AT02_NAME2_OUT ) ){
+	if( ( Sys->cnt_1 >= AT02_NAME1_IN && Sys->cnt_1 < AT02_NAME1_OUT ) || ( Sys->cnt_1 >= AT02_NAME2_IN && Sys->cnt_1 < AT02_NAME2_OUT ) ){
 		at02_name_disp() ;
 	}
 	for( i = 0 ; i < 40 ; i ++ ){
@@ -1616,16 +1616,16 @@ static void at02_main( void )
 		if( ( ew = at02_w[i] ) && ew->be_flag ) at02_obj_disp( ew ) ;
 	}
 #ifdef TARGET_DC
-	if( Sys->timer1 > 1722 ){
-		Sys->scene_no = 0 ;
-		Sys->task_step ++ ;
+	if( Sys->cnt_1 > 1722 ){
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_1 ++ ;
 	}
 #else
 	end = 1700 ;
 	if( Sys->monitor_31k ) end = 1718 ;
-	if( Sys->timer1 > end ){
-		Sys->scene_no = 0 ;
-		Sys->task_step ++ ;
+	if( Sys->cnt_1 > end ){
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_1 ++ ;
 	}
 #endif
 	fog_set() ;
@@ -1636,7 +1636,7 @@ static void at02_main( void )
 /****************************************************************/
 void attract_opening_main( void )
 {
-	if( !Sys->scene_no ) at02_init() ;
+	if( !Sys->r_no_2 ) at02_init() ;
 	at02_main() ;
 }
 

@@ -18,8 +18,8 @@ void *shl1a_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1a_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = no ;
@@ -36,8 +36,8 @@ void *shl1a_00_set2( PLAYER_WORK *hw, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( hw, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl1a_00_main ;
+	if( ( ew = work_get( hw, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl1a_00_main ;
 		ew->master_w = hw->master_w ;
 		ew->ef_w = hw ;
 		ew->type = type ;
@@ -54,8 +54,8 @@ void *shl1a_00_pos_set( PLAYER_WORK *pl_w, VEC3 *pos, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl1a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl1a_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 		ew->sub_type = no ;
@@ -247,17 +247,17 @@ static void shl1a_00_up_init( PLAYER_WORK *ew )
 
 	ew->routine_0 ++ ;
 	pl_w = ew->master_w ;
-	CHAR_PART_COPY( ew, ew->before_w ) ;
+	CHAR_PART_COPY( ew, ew->work_prev ) ;
 	ew->disp_flag = 1 ;
-	ew->pl_no = ew->before_w->pl_no ;
-	ew->pl_type = ew->before_w->pl_type ;
-	ew->scale.x = ew->before_w->scale.x ;
-	ew->scale.y = ew->before_w->scale.y ;
-	ew->atck_level = ew->before_w->atck_level ;
-	ew->work_no = ew->before_w->work_no ;
-	ew->col_cnt = ew->before_w->col_cnt ;
-	ew->scale = ew->before_w->scale ;
-	ew->prio = ew->before_w->prio ;
+	ew->pl_no = ew->work_prev->pl_no ;
+	ew->pl_type = ew->work_prev->pl_type ;
+	ew->scale.x = ew->work_prev->scale.x ;
+	ew->scale.y = ew->work_prev->scale.y ;
+	ew->atck_level = ew->work_prev->atck_level ;
+	ew->work_no = ew->work_prev->work_no ;
+	ew->col_cnt = ew->work_prev->col_cnt ;
+	ew->scale = ew->work_prev->scale ;
+	ew->prio = ew->work_prev->prio ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	no = 53 ;
@@ -266,7 +266,7 @@ static void shl1a_00_up_init( PLAYER_WORK *ew )
 	HIT_RESET( ew ) ;
 	if( pl_w->atck_level == 1 ) ew->atck_attr = ATR_BACK_POS ;
 	ew->size_top = ew->size_bottom = 128 ;
-	ew->pos = ew->before_w->pos ;
+	ew->pos = ew->work_prev->pos ;
 	ew->prio = 7 ;
 	ew->spd.x = 0.0f ;
 	ew->acc.x = 0.0f ;
@@ -386,7 +386,7 @@ static void shl1a_00_wave_part_init( PLAYER_WORK *ew )
 	ew->sub_type = 0xff ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	ew->sub_prio = ew->before_w->sub_prio ;
+	ew->sub_prio = ew->work_prev->sub_prio ;
 	shl1a_00_wave_part_move( ew ) ;
 }
 
@@ -398,8 +398,8 @@ static void shl1a_00_wave_part_move( PLAYER_WORK *ew )
 		ew->disp_flag = 0 ;
 		return ;
 	}
-	ew->pos = ew->before_w->pos ;
-	if( ew->before_w->type == 4 ) ew->pos.y += DOT_Y( 143.0f ) * ew->scale.y ;
+	ew->pos = ew->work_prev->pos ;
+	if( ew->work_prev->type == 4 ) ew->pos.y += DOT_Y( 143.0f ) * ew->scale.y ;
 	else ew->pos.y += DOT_Y( 31.0f ) * ew->scale.y ;
 	if( ew->sub_type != HI_BYTE( ew->ef_w->cg_rival ) ){
 		ew->sub_type = HI_BYTE( ew->ef_w->cg_rival ) ;
@@ -510,23 +510,23 @@ static void shl1a_00_shot_init( PLAYER_WORK *ew )
 
 	ew->routine_0 ++ ;
 	pl_w = ew->master_w ;
-	CHAR_PART_COPY( ew, ew->before_w ) ;
+	CHAR_PART_COPY( ew, ew->work_prev ) ;
 	ew->disp_flag = 1 ;
-	ew->pl_no = ew->before_w->pl_no ;
-	ew->pl_type = ew->before_w->pl_type ;
-	ew->scale.x = ew->before_w->scale.x ;
-	ew->scale.y = ew->before_w->scale.y ;
-	ew->atck_level = ew->before_w->atck_level ;
-	ew->work_no = ew->before_w->work_no ;
-	ew->col_cnt = ew->before_w->col_cnt ;
-	ew->scale = ew->before_w->scale ;
-	ew->prio = ew->before_w->prio ;
+	ew->pl_no = ew->work_prev->pl_no ;
+	ew->pl_type = ew->work_prev->pl_type ;
+	ew->scale.x = ew->work_prev->scale.x ;
+	ew->scale.y = ew->work_prev->scale.y ;
+	ew->atck_level = ew->work_prev->atck_level ;
+	ew->work_no = ew->work_prev->work_no ;
+	ew->col_cnt = ew->work_prev->col_cnt ;
+	ew->scale = ew->work_prev->scale ;
+	ew->prio = ew->work_prev->prio ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = pl1a_at_spray_shot ;
 	HIT_RESET( ew ) ;
 	BODY_SIZE_SET( ew, 0x302828f0 ) ;
-	ew->pos = ew->before_w->pos ;
+	ew->pos = ew->work_prev->pos ;
 	ofs = ew->scale.x * DOT_X( 224.0f ) ;
 	if( !ew->disp_dir ) ofs = -ofs ;
 	ew->pos.x += ofs ;
@@ -711,7 +711,7 @@ static void shl1a_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1a_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -2153,7 +2153,7 @@ static void weapon_x_dash( PLAYER_WORK *pl_w, PL39_LOCAL_W *lw )
 	}
 	if( pl_w->hit_flag ){
 		em = pl_w->em_w ;
-		if( !em->work_kind && !( pl_w->hit_flag & HR_GUARD ) && em->pl_stance != STANCE_DOWN && em->routine_1 == PL_DAMAGE ){
+		if( !em->chain_no && !( pl_w->hit_flag & HR_GUARD ) && em->pl_stance != STANCE_DOWN && em->routine_1 == PL_DAMAGE ){
 			pl_w->routine_3 ++ ;
 			em->pl_stance = STANCE_STAND ;
 			scr_excep_set( pl_w, 8, 8 ) ;

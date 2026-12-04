@@ -125,8 +125,8 @@ void dm0d_entry_main( void )
 	switch( entry_r0 ){
 	case 0 :
 		entry_r0 ++ ;
-		work_list_kill( W_SYS ) ;
-		Sys->timer0 = 0 ;
+		Work_chain_init( CHAIN_PIT ) ;
+		Sys->cnt_0 = 0 ;
 		win_pict_set( 2 ) ;
 		entry_parts_set() ;
 		fade_set( 0xff000000, 10, FADE_IN ) ;
@@ -139,21 +139,21 @@ void dm0d_entry_main( void )
 		if( decide_kbd_ck() ){
 			if( entry_line ){
 				entry_r0 = 6 ;
-				entry_card = Sys->timer0 ^ 1 ;
-				Sys->timer0 = 0 ;
+				entry_card = Sys->cnt_0 ^ 1 ;
+				Sys->cnt_0 = 0 ;
 				fade_set( 0xff000000, 10, FADE_OUT ) ;
 			} else {
 				entry_r0 ++ ;
-				Sys->timer0 = 0 ;
+				Sys->cnt_0 = 0 ;
 			}
 		} else if( cancel_kbd_ck() ){
 			entry_r0 = 6 ;
-			Sys->timer0 = 0 ;
+			Sys->cnt_0 = 0 ;
 			fade_set( 0xff000000, 10, FADE_OUT ) ;
 		} else {
 			entry_line = ud_select_loop( menu_sw_kbd_get( 3 ), entry_line, 1 ) ;
-			if( entry_line ) Sys->timer0 = lr_select_loop( menu_sw_kbd_get( 3 ), Sys->timer0, 1 ) ;
-			else Sys->timer0 = 0 ;
+			if( entry_line ) Sys->cnt_0 = lr_select_loop( menu_sw_kbd_get( 3 ), Sys->cnt_0, 1 ) ;
+			else Sys->cnt_0 = 0 ;
 		}
 		break ;
 	case 3 :
@@ -168,11 +168,11 @@ void dm0d_entry_main( void )
 				kb_init( &kb ) ;
 			} else if( cancel_kbd_ck() ){
 				entry_r0 = 2 ;
-				Sys->timer0 = 0 ;
+				Sys->cnt_0 = 0 ;
 			}
 		} else if( kb_main() ){
 			entry_r0 = 4 ;
-			Sys->timer0 = 0 ;
+			Sys->cnt_0 = 0 ;
 			if( ( entry_num0 = str_num_get( net_entry_str ) ) < 0 ) entry_num0 = 0 ;
 			sprintf( net_entry_str, "%d", entry_num0 ) ;
 		}
@@ -180,16 +180,16 @@ void dm0d_entry_main( void )
 	case 4 :
 		if( decide_kbd_ck() ){
 			entry_r0 = 2 ;
-			if( Sys->timer0 ){
+			if( Sys->cnt_0 ){
 				entry_num0 = 0 ;
 				sprintf( net_entry_str, "%d", 0 ) ;
 			}
-			Sys->timer0 = 0 ;
+			Sys->cnt_0 = 0 ;
 		} else if( cancel_kbd_ck() ){
 			entry_r0 = 3 ;
-			Sys->timer0 = 0 ;
+			Sys->cnt_0 = 0 ;
 		} else {
-			Sys->timer0 = lr_select_loop( menu_sw_kbd_get( 3 ), Sys->timer0, 1 ) ;
+			Sys->cnt_0 = lr_select_loop( menu_sw_kbd_get( 3 ), Sys->cnt_0, 1 ) ;
 		}
 		break ;
 	case 7 :
@@ -233,11 +233,11 @@ PLAYER_WORK *entry_work_set( int type, int sub_type, int obj, VEC3 *pos )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get( 0, W_SYS, LIST_TOP ) ) ) return 0 ;
+	if( !( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ) return 0 ;
 	w->disp_flag = 1 ;
-	w->work_func = entry_obj_move ;
+	w->jmp_addr = entry_obj_move ;
 	w->obj = obj_dm0d->obj[obj] ;
-	w->sub_no = obj ;
+	w->id = obj ;
 	w->type = type ;
 	w->sub_type = sub_type ;
 	w->pos = *pos ;
@@ -274,7 +274,7 @@ void entry_flow( PLAYER_WORK *w )
 	case 1 :
 		if( ++ w->timer0 >= 1000 ) w->timer0 = 0 ;
 		if( ++ w->timer1 >= 1000 ) w->timer1 = 0 ;
-		obj_uv_begin( obj_dm0d->obj[w->sub_no + 1], w->obj ) ;
+		obj_uv_begin( obj_dm0d->obj[w->id + 1], w->obj ) ;
 		while( !obj_uv_next() ){
 			obj_uv_get( &u, &v ) ;
 			u -= 1.0f - w->timer0 * 0.001f ;
@@ -340,7 +340,7 @@ void entry_cursor( PLAYER_WORK *w )
 		break ;
 	case 1 :
 		if( entry_r0 >= 3 && entry_r0 <= 4 ){
-			i = Sys->timer0 + entry_r0 - 3 ;
+			i = Sys->cnt_0 + entry_r0 - 3 ;
 			w->disp_flag = 1 ;
 			w->pos.x = entry_cursor_x[i] ;
 			if( i ) w->scale = entry_scale0 ;
@@ -350,7 +350,7 @@ void entry_cursor( PLAYER_WORK *w )
 	case 2 :
 		if( entry_r0 == 2 && entry_line ){
 			w->disp_flag = 1 ;
-			w->pos.x = entry_yes_x[Sys->timer0] ;
+			w->pos.x = entry_yes_x[Sys->cnt_0] ;
 			w->scale = entry_scale2 ;
 		}
 		break ;

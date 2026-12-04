@@ -21,18 +21,18 @@ PLAYER_WORK *sel_back_set( void )
 	register PLAYER_WORK *ew, *top ;
 	register Uint8 i ;
 
-	if( ( top = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( top = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		top->disp_flag = 1 ;
-		top->work_func = sel_back_main ;
+		top->jmp_addr = sel_back_main ;
 		top->obj = obj_dm01->obj[0] ;
 		top->pos = sel_back_pos[0] ;
 		top->rot[1] = 0 ;
 		top->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
 		top->work3 = 0 ;
 		for( i = 1 ; i < 32 ; i ++ ){
-			if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ew ;
+			if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ew ;
 			ew->disp_flag = 1 ;
-			ew->work_func = sel_back_main ;
+			ew->jmp_addr = sel_back_main ;
 			ew->obj = obj_dm01->obj[0] ;
 			ew->pos = sel_back_pos[0] ;
 			ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
@@ -51,15 +51,15 @@ void sel_back_set2( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_back_main ;
+	ew->jmp_addr = sel_back_main ;
 	ew->obj = obj_dm01->obj[0] ;
 	ew->pos = sel_back_pos[0] ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
-	ew->work_func = sel_back_main ;
+	ew->jmp_addr = sel_back_main ;
 	ew->obj = obj_dm01->obj[67] ;
 	ew->pos = sel_back_pos[3] ;
 	ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_BRIGHT ;

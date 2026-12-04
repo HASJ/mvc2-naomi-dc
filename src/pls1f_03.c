@@ -11,8 +11,8 @@ PLAYER_WORK *pls1f_03_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1f_03_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1f_03_main ;
 		ew->type = no ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -83,7 +83,7 @@ static void pls1f_03_t3( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ef_char_set( ew, 27, 36 ) ;
 		} else {
 			if( pl_w->routine_1 == PL_DAMAGE ){
-				work_free( ew ) ;
+				Push_work( ew ) ;
 				return ;
 			} else if( PL1F_LW( pl_w )->ef_char_no != ew->obj_flag ){
 				if( PL1F_LW( pl_w )->ef_char_no == 36 ) ew->routine_1 ++ ;
@@ -118,7 +118,7 @@ static void pls1f_03_t4( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->pos.y = pl_w->ground_y ;
 	}
 	if( ef_char_move( ew ) < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	} else if( ew->cg_type ){
 		ew->cg_type = 0 ;
 		if( --ew->timer0 < 0 ){
@@ -150,7 +150,7 @@ static void pls1f_03_t5( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->sub_prio = -1 ;
 	}
 	if( pl_w->routine_1 == PL_DAMAGE || ef_char_move( ew ) < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos.x += ew->spd.x ;
@@ -210,7 +210,7 @@ static void pls1f_03_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( ew->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 	} else {
 		pls1f_03_jmp[ew->type]( ew, pl_w ) ;
 	}

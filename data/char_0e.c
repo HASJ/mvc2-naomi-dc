@@ -2219,7 +2219,7 @@ const Sint32 pl0e_effect_88[] = {
 	CG_NEXT( pl0e_effect_88 ),
 };
 
-/* Char_Effect 29: pls0e_04_grab_init (29 + sub_no) */
+/* Char_Effect 29: pls0e_04_grab_init (29 + id) */
 const Sint32 pl0e_effect_29[] = {
 	CG_FRAME(    0,    0,    4,           0,   877, 0xb0,   0x00,          0,  0x00,          0,    0,   0,     0,      0,   0 ),
 	CG_FRAME(    0,    1,    4,           0,   878, 0xb0,   0x00,          0,  0x00,          0,    0,   0,     0,      0,   0 ),

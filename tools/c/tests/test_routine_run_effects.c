@@ -329,7 +329,7 @@ static void test_list_ops(void)
     CHECK_STR_EQ(alive.v[0]->name, "w1");
     CHECK_STR_EQ(alive.v[1]->name, "w3");
     CHECK_STR_EQ(alive.v[2]->name, "w0");
-    /* work_free keeps behind_w: a walk that freed c goes on to d */
+    /* Push_work keeps work_next: a walk that freed c goes on to d */
     CHECK(w[2]->fx->behind == w[3]);
 
     CHECK_INT_EQ(rrx_link(fx, w[4], NULL, RRX_LIST_END), RS_OK);

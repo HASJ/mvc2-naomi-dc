@@ -22,10 +22,10 @@ static void sel_backdrop_set( int side )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->base_mtx = &sel_back_w->obj_mtx ;
-	ew->work_func = sel_backdrop_main ;
+	ew->jmp_addr = sel_backdrop_main ;
 	ew->obj = obj_dm01->obj[side + 8] ;
 	ew->pos.x = 0.0f ;
 	ew->pos.y = 0.0f ;

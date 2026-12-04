@@ -27,8 +27,8 @@ void *shl17_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl17_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl17_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x1701 ;
@@ -358,7 +358,7 @@ static void shl17_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL17_01_LOCAL_W *
 static void shl17_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL17_01_LOCAL_W *lw )
 {
 	if( pl_w ) PL17_LW( pl_w )->grenade_flag[0] = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl17_01_spark_main( PLAYER_WORK *ew );
@@ -371,12 +371,12 @@ static void shl17_01_spark_set( PLAYER_WORK *hw, Uint8 no )
 	PLAYER_WORK *ew ;
 
 	for(;;){
-		if( !( ew = work_get( 0, W_PLS, LIST_TOP ) ) ) return ;
-		ew->work_func = shl17_01_spark_main ;
+		if( !( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ) return ;
+		ew->jmp_addr = shl17_01_spark_main ;
 		ew->master_w = hw ;
 		ew->type = no ;
 		ew->ef_no = 0x1701 ;
-		ew->sub_no = 0 ;
+		ew->id = 0 ;
 		ew->timer0 = 0 ;
 		break ;
 	}
@@ -452,8 +452,8 @@ static void shl17_01_flash_set( PLAYER_WORK *hw )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = shl17_01_flash_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = shl17_01_flash_main ;
 		ew->master_w = hw ;
 		ew->ef_no = 0x1701 ;
 	}

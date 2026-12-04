@@ -12,8 +12,8 @@ PLAYER_WORK *hyper_ef_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get2( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = hyper_ef_main ;
+	if( ( ew = Pull_work( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = hyper_ef_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		CHAR_PART_COPY( ew, pl_w ) ;
@@ -278,7 +278,7 @@ static void hyper_ef_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void hyper_ef_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -15,7 +15,7 @@ const RrInertEntry routine_run_core_inert[] = {
     {"pl_sp_ef_set", "makes a ground effect through sp_ef_set; src/pl_sub.c:1634-1642"},
     {"pl_voice_req", "asks the sound driver for a voice; src/sound.c:633-636"},
     {"pl_se_req", "asks the sound driver for a sound effect; src/sound.c:724-"},
-    {"vib_req", "the pad's vibration; src/vib.c:96-"},
+    {"Vib_req", "the pad's vibration; src/vib.c:96-"},
     {"pl_color_trans", "copies palette words into col_work only; src/pl_char.c:321-336"},
     {"ef_color_set", "copies palette words into col_work only; src/pl_char.c:342-357"},
     {"scr_excep_set", "sets the camera's modes and the side that set them (scr_work) only; src/scr.c:1346-1371"},

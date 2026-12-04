@@ -13,8 +13,8 @@ PLAYER_WORK *pls1f_02_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls1f_02_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls1f_02_main ;
 		ew->type = 0 ;
 		ew->sub_type = 0 ;
 		ew->master_w = pl_w ;
@@ -44,7 +44,7 @@ static void pls1f_02_main( PLAYER_WORK *ew )
 	PLAYER_WORK *pl_w = ew->master_w ;
 
 	if( ew->routine_0 >= 2 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	} else if( !ew->routine_0 ){
 		ew->be_flag = 1 ;

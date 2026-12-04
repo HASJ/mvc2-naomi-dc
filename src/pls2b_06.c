@@ -12,11 +12,11 @@ PLAYER_WORK *pls2b_06_set( PLAYER_WORK *pl_w, int type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->be_flag = 1 ;
 		ew->ef_no = 0x2b06 ;
 		ew->type = type ;
-		ew->work_func = pls2b_06_main ;
+		ew->jmp_addr = pls2b_06_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -273,7 +273,7 @@ static void pls2b_06_appear_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void pls2b_06_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	if( !ew->routine_1 ) ew->routine_1 ++ ;
-	else work_free( ew ) ;
+	else Push_work( ew ) ;
 }
 
 /*==============================================================*/

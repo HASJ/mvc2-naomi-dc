@@ -25,10 +25,10 @@ void *pls2f_05_set( PLAYER_WORK *pl_w, int no )
 	PLAYER_WORK *ew ;
 	void ( *func )( PLAYER_WORK *ew ) ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		func = pls2f_05_main ;
 		if( no ) func = pls2f_05_main2 ;
-		ew->work_func = func ;
+		ew->jmp_addr = func ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2f05 ;
 		PLS2F_05_LW( ew )->char_no = pl_w->char_no.w ;
@@ -252,7 +252,7 @@ static void pls2f_05_next( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls2f_05_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

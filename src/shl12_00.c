@@ -12,10 +12,10 @@ static Float shl12_00_ofs[2][8] = {
 	{ 160.0f, DOT_Y( 48.0f ), 0.0f, DOT_Y( 64.0f ), 0.0f, 0.0f, 0.0f, 0.0f },
 } ;
 
-/* where kinds 4 and 6 sit from the effect they ride on, by sub_no */
+/* where kinds 4 and 6 sit from the effect they ride on, by id */
 static Float shl12_00_pos[] = {
 	0.0f, 213.0f, 426.0f, 639.0f, -213.0f, -426.0f, -639.0f,
-	0.0f,	/* sub_no 7: the original code read past a table of seven here, and the PC port's build read the first
+	0.0f,	/* id 7: the original code read past a table of seven here, and the PC port's build read the first
 		   word of shl12_00_jmp, a code address that as a Float is under 2.2e-19; added to a place of the
 		   scale of a screen (any of magnitude 2^-37 or more) it rounds back to that place, as 0.0f does, so
 		   the move is unchanged */
@@ -28,8 +28,8 @@ void *shl12_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl12_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl12_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 	}
@@ -41,12 +41,12 @@ void *shl12_00_set2( PLAYER_WORK *pl_w, Uint8 no, Uint8 a, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl12_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl12_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = b ;
-		ew->sub_no = a ;
+		ew->id = a ;
 	}
 	return ew ;
 }
@@ -56,11 +56,11 @@ void *shl12_00_set3( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl12_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl12_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
-		ew->sub_no = ew->master_w->sub_no ;
+		ew->id = ew->master_w->id ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->pos.x = ew->master_w->pos.x ;
 		ew->pos.y = ew->master_w->pos.y ;
@@ -77,12 +77,12 @@ static void *shl12_00_part_set( PLAYER_WORK *pw, Uint8 no, Uint8 a )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl12_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl12_00_main ;
 		ew->master_w = pw->master_w ;
 		ew->ef_w = pw ;
 		ew->type = no ;
-		ew->sub_no = a ;
+		ew->id = a ;
 		ew->disp_dir = ew->ef_w->disp_dir ;
 	}
 	return ew ;
@@ -95,12 +95,12 @@ static void *shl12_00_part_set2( PLAYER_WORK *pw, Uint8 no, Uint8 a )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl12_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl12_00_main ;
 		ew->master_w = pw->master_w ;
 		ew->ef_w = pw ;
 		ew->type = no ;
-		ew->sub_no = a ;
+		ew->id = a ;
 		ew->disp_dir = ew->ef_w->disp_dir ;
 		ew->pos.x = ew->ef_w->pos.x ;
 		ew->pos.y = ew->ef_w->pos.y ;
@@ -253,7 +253,7 @@ static void ef04_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	ew->pos.x += pos[ew->sub_no] ;
+	ew->pos.x += pos[ew->id] ;
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	pl_char_set( ew, Char_Effect, 4 ) ;
@@ -290,7 +290,7 @@ static void ef06_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	ew->pos.y += pos[ew->sub_no] ;
+	ew->pos.y += pos[ew->id] ;
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	pl_char_set( ew, Char_Effect, 6 ) ;
@@ -311,8 +311,8 @@ static void engetsu_init( PLAYER_WORK *ew )
 	ew->timer0 = 5 ;
 	ew->spd.x = ew->disp_dir ? 1.6666666f : -1.6666666f ;
 	ew->acc.x = ew->disp_dir ? -0.026041666f : 0.026041666f ;
-	shl12_00_part_set2( ew, 8, ew->sub_no ) ;
-	ew->sub_no ++ ;
+	shl12_00_part_set2( ew, 8, ew->id ) ;
+	ew->id ++ ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = pl12_at_engetsu_2 ;
@@ -341,7 +341,7 @@ static void field_right_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	ew->pos.x += ew->sub_no * 80 ;
+	ew->pos.x += ew->id * 80 ;
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	pl_char_set( ew, Char_Effect, 10 ) ;
@@ -355,7 +355,7 @@ static void field_left_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->ef_w->pos.x ;
 	ew->pos.y = ew->ef_w->pos.y ;
 	ew->pos.z = ew->ef_w->pos.z ;
-	ew->pos.x -= ew->sub_no * 80 ;
+	ew->pos.x -= ew->id * 80 ;
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	pl_char_set( ew, Char_Effect, 10 ) ;
@@ -437,7 +437,7 @@ static void field_grow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	else {
 		if( ew->hit_flag ){
 			em = ew->em_w ;
-			if( em->work_kind == W_PL && !em->team_no && em->vital_new ){
+			if( em->chain_no == CHAIN_PL && !em->team_no && em->vital_new ){
 				lw->hyper_timer = 600 ;
 				Timer_Gauge_Set( pl_w, &lw->hyper_timer, 6 ) ;
 			}
@@ -457,9 +457,9 @@ static void field_flat( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->scale.y <= 0.0046666665f ){
 		ew->scale.y = 0.0046666665f ;
 		if( !( ew->timer0 % 5 ) ){
-			shl12_00_part_set( ew, 9, ew->sub_no ) ;
-			shl12_00_part_set( ew, 10, ew->sub_no ) ;
-			ew->sub_no ++ ;
+			shl12_00_part_set( ew, 9, ew->id ) ;
+			shl12_00_part_set( ew, 10, ew->id ) ;
+			ew->id ++ ;
 		}
 	}
 	if( !ew->timer0 -- ){
@@ -560,7 +560,7 @@ static void engetsu_fly( PLAYER_WORK *ew )
 	ew->spd.y += ew->acc.y ;
 	if( ew->timer0 -- < 0 ){
 		ew->routine_1 ++ ;
-		if( ew->sub_no < 5 ) shl12_00_part_set2( ew, 7, ew->sub_no ) ;
+		if( ew->id < 5 ) shl12_00_part_set2( ew, 7, ew->id ) ;
 		return ;
 	}
 	hit_work_set( ew ) ;
@@ -691,7 +691,7 @@ static void shl12_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl12_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -15,8 +15,8 @@ void *shl05_02_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_02_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x502 ;
@@ -34,16 +34,16 @@ void *shl05_02_legion_set( PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( !( ew = work_get( 0, W_SHL, LIST_TOP ) ) ) break ;
-		ew->work_func = shl05_02_main ;
+		if( !( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ) break ;
+		ew->jmp_addr = shl05_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = 2 ;
 		ew->sub_type = i ;
 		ew->ef_no = 0x502 ;
 	}
 	for( i = 0 ; i < 8 ; i ++ ){
-		if( !( ew = work_get( 0, W_SHL, LIST_TOP ) ) ) break ;
-		ew->work_func = shl05_02_main ;
+		if( !( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ) break ;
+		ew->jmp_addr = shl05_02_main ;
 		ew->master_w = pl_w ;
 		ew->type = 1 ;
 		ew->sub_type = i ;
@@ -310,7 +310,7 @@ static void shl05_02_0_run( PLAYER_WORK *ew )
 	if( ew->hit_flag ){
 		PLAYER_WORK *em_w = ew->em_w ;
 
-		if( !em_w->work_kind ){
+		if( !em_w->chain_no ){
 			ew->routine_1 ++ ;
 			goto scr_ck ;
 		}
@@ -558,7 +558,7 @@ static void shl05_02_hit( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *em_w = ew->em_w ;
 
-	if( em_w->work_kind ){
+	if( em_w->chain_no ){
 		ew->routine_1 = 5 ;
 		ew->timer0 = 24 ;
 		pl_char_set( ew, Char_Effect, 17 ) ;
@@ -777,7 +777,7 @@ static void shl05_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl05_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

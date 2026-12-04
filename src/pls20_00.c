@@ -60,8 +60,8 @@ PLAYER_WORK *pls20_00_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 unk )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls20_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls20_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->sub_type = unk ;
@@ -78,8 +78,8 @@ static PLAYER_WORK *pls20_00_help_part_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 u
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls20_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls20_00_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->ef_w = pl_w ;
 		ew->type = no ;
@@ -438,7 +438,7 @@ static void pls20_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls20_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* nothing reads it: four heights, 160 apart from 80 up */

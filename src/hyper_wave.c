@@ -14,7 +14,7 @@ static void hyper_wave0_main( PLAYER_WORK *ew )
 	case 1:
 		ew->scale.x -= 0.042f ;
 		ew->scale.y -= 0.042f ;
-		if( ++ ew->timer0 >= 20 ) work_free( ew ) ;
+		if( ++ ew->timer0 >= 20 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -24,9 +24,9 @@ static void hyper_wave0_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_wave0_main ;
+		ew->jmp_addr = hyper_wave0_main ;
 		ew->obj = obj_efky->obj[57] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -54,7 +54,7 @@ static void hyper_wave1_main( PLAYER_WORK *ew )
 		ew->scale.x -= 0.308f ;
 		ew->scale.y -= 0.308f ;
 		if( ++ ew->timer0 >= 20 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		break ;
@@ -73,7 +73,7 @@ static void hyper_wave1_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.125f ;
 		ew->fade.g -= 0.125f ;
 		ew->fade.b -= 0.125f ;
-		if( ew->timer0 >= 20 ) work_free( ew ) ;
+		if( ew->timer0 >= 20 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -83,9 +83,9 @@ static void hyper_wave1_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_wave1_main ;
+		ew->jmp_addr = hyper_wave1_main ;
 		ew->obj = obj_efky->obj[58] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -111,7 +111,7 @@ static void hyper_wave2_main( PLAYER_WORK *ew )
 		ew->scale.x -= 0.23f ;
 		ew->scale.y -= 0.23f ;
 		if( ++ ew->timer0 >= 20 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		break ;
@@ -130,7 +130,7 @@ static void hyper_wave2_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.125f ;
 		ew->fade.g -= 0.125f ;
 		ew->fade.b -= 0.125f ;
-		if( ew->timer0 >= 20 ) work_free( ew ) ;
+		if( ew->timer0 >= 20 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -140,9 +140,9 @@ static void hyper_wave2_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_wave2_main ;
+		ew->jmp_addr = hyper_wave2_main ;
 		ew->obj = obj_efky->obj[59] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -168,7 +168,7 @@ static void hyper_wave3_main( PLAYER_WORK *ew )
 		ew->scale.x -= 0.23f ;
 		ew->scale.y -= 0.23f ;
 		if( ++ ew->timer0 >= 20 ){
-			work_free( ew ) ;
+			Push_work( ew ) ;
 			return ;
 		}
 		break ;
@@ -187,7 +187,7 @@ static void hyper_wave3_main( PLAYER_WORK *ew )
 		ew->fade.r -= 0.2f ;
 		ew->fade.g -= 0.2f ;
 		ew->fade.b -= 0.2f ;
-		if( ew->timer0 >= 20 ) work_free( ew ) ;
+		if( ew->timer0 >= 20 ) Push_work( ew ) ;
 		break ;
 	}
 }
@@ -197,9 +197,9 @@ static void hyper_wave3_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hyper_wave3_main ;
+		ew->jmp_addr = hyper_wave3_main ;
 		ew->obj = obj_efky->obj[60] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 		ew->pos = *pos ;
@@ -219,7 +219,7 @@ static void hyper_wave_main( PLAYER_WORK *ew )
 	hyper_wave1_set( &ew->pos ) ;
 	hyper_wave2_set( &ew->pos ) ;
 	hyper_wave3_set( &ew->pos ) ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void hyper_wave_set( VEC3 *pos );
@@ -241,9 +241,9 @@ static void hyper_wave_set( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_MARK, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_MARK, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = hyper_wave_main ;
+		ew->jmp_addr = hyper_wave_main ;
 		ew->pos = *pos ;
 	}
 }

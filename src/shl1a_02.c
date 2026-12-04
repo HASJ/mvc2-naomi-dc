@@ -63,7 +63,7 @@ static void shl1a_02_piece_set( PLAYER_WORK *master, Uint8 list, Uint8 type, Uin
 	PLAYER_WORK *ew ;
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
-		ew->work_func = shl1a_02_main ;
+		ew->jmp_addr = shl1a_02_main ;
 		ew->master_w = master ;
 		ew->type = type ;
 		ew->sub_type = no ;
@@ -120,7 +120,7 @@ static void shl1a_02_init_body( PLAYER_WORK *ew )
 	ew->obj_flag = 45 ;
 	ew->obj = obj_stg->obj[90] ;
 	ew->fade.trnsl = 1.0f ;
-	if( ew->work_kind == W_EF ){
+	if( ew->chain_no == CHAIN_EF ){
 		ew->obj_flag = ew->obj_flag | 0x10 ;
 		ew->scale = shl1a_02_scale0 ;
 	}
@@ -136,12 +136,12 @@ static void shl1a_02_init_body_col( PLAYER_WORK *ew )
 	ew->fade.r = 1.0f ;
 	ew->fade.g = 0.0f ;
 	ew->fade.b = 0.0f ;
-	if( ew->work_kind == W_EF ){
+	if( ew->chain_no == CHAIN_EF ){
 		ew->obj_flag = ew->obj_flag | 0x10 ;
 		ew->scale = shl1a_02_scale0 ;
 	}
-	if( ( nw = work_get( ew, ew->work_kind, LIST_BEHIND ) ) ){
-		nw->work_func = shl1a_02_main ;
+	if( ( nw = work_get( ew, ew->chain_no, LIST_BEHIND ) ) ){
+		nw->jmp_addr = shl1a_02_main ;
 		nw->master_w = ew->master_w ;
 		nw->type = ew->type + 1 ;
 		nw->sub_type = ew->sub_type ;
@@ -153,7 +153,7 @@ static void shl1a_02_init_body_col( PLAYER_WORK *ew )
 /*==============================================================*/
 static void shl1a_02_init_copy( PLAYER_WORK *ew )
 {
-	PLAYER_WORK *prev = ew->before_w ;
+	PLAYER_WORK *prev = ew->work_prev ;
 
 	ew->obj_flag = prev->obj_flag ;
 	ew->obj = obj_stg->obj[89] ;
@@ -306,7 +306,7 @@ static void shl1a_02_step_body_col( PLAYER_WORK *ew )
 /*==============================================================*/
 static void shl1a_02_step_copy( PLAYER_WORK *ew )
 {
-	PLAYER_WORK *prev = ew->before_w ;
+	PLAYER_WORK *prev = ew->work_prev ;
 
 	ew->disp_flag = 0 ;
 	if( ( ew->routine_0 = prev->routine_0 ) < 2 ){
@@ -450,7 +450,7 @@ static void shl1a_02_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl1a_02_end( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

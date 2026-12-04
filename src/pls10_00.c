@@ -33,8 +33,8 @@ PLAYER_WORK *pls10_00_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls10_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls10_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 	}
@@ -46,8 +46,8 @@ PLAYER_WORK *pls10_00_lunch_set( PLAYER_WORK *pl_w, Uint8 type )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS_ST, LIST_TOP ) ) ){
-		ew->work_func = pls10_00_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS_ST, LIST_TOP ) ) ){
+		ew->jmp_addr = pls10_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = type ;
 	}
@@ -247,8 +247,8 @@ static void pls10_00_beacon_head_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->routine_1 ++ ;
 	ew->timer1 = 10 ;
-	if( ( nw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( pls10_00_edge_dist( ew ) >= 80.0f ) nw->type = 5 ;
@@ -283,7 +283,7 @@ static void pls10_00_beacon_part( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_beacon_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	PLAYER_WORK *nw ;
 	Float ofs ;
 
@@ -293,8 +293,8 @@ static void pls10_00_beacon_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->disp_dir ) ofs = -ofs ;
 	ew->pos.x = bw->pos.x + ofs ;
 	ew->pos.y = bw->pos.y ;
-	if( ( nw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( ew->timer1 && pls10_00_edge_dist( ew ) >= DOT_X( 32.0f ) ) nw->type = 5 ;
@@ -308,7 +308,7 @@ static void pls10_00_beacon_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_beacon_part_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 
 	if( bw->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
@@ -333,7 +333,7 @@ static void pls10_00_beacon_last( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_beacon_last_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	Float ofs ;
 
 	ew->routine_1 ++ ;
@@ -364,8 +364,8 @@ static void pls10_00_beacon_up_head_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->routine_1 ++ ;
 	ew->timer1 = 10 ;
-	if( ( nw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( pls10_00_edge_dist( ew ) >= DOT_X( 40.0f ) ) nw->type = 8 ;
@@ -389,7 +389,7 @@ static void pls10_00_beacon_up_part( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_beacon_up_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	PLAYER_WORK *nw ;
 	Float dx, dy ;
 
@@ -405,8 +405,8 @@ static void pls10_00_beacon_up_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->disp_dir ) dx = -dx ;
 	ew->pos.x = bw->pos.x + dx ;
 	ew->pos.y = bw->pos.y + dy ;
-	if( ( nw = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( ew->timer1 && pls10_00_edge_dist( ew ) >= DOT_X( 32.0f ) ) nw->type = 8 ;
@@ -430,7 +430,7 @@ static void pls10_00_beacon_up_last( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_beacon_up_last_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	Float dx, dy ;
 
 	ew->routine_1 ++ ;
@@ -470,8 +470,8 @@ static void pls10_00_lunch_head_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->routine_1 ++ ;
 	ew->timer1 = 10 ;
-	if( ( nw = work_get( ew, W_PLS_ST, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS_ST, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( pls10_00_edge_dist( ew ) >= 80.0f ) nw->type = 11 ;
@@ -507,7 +507,7 @@ static void pls10_00_lunch_part( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_lunch_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	PLAYER_WORK *nw ;
 	Float ofs ;
 
@@ -517,8 +517,8 @@ static void pls10_00_lunch_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->disp_dir ) ofs = -ofs ;
 	ew->pos.x = bw->pos.x + ofs ;
 	ew->pos.y = bw->pos.y ;
-	if( ( nw = work_get( ew, W_PLS_ST, LIST_BEHIND ) ) ){
-		nw->work_func = pls10_00_main ;
+	if( ( nw = work_get( ew, CHAIN_PLS_ST, LIST_BEHIND ) ) ){
+		nw->jmp_addr = pls10_00_main ;
 		nw->master_w = pl_w ;
 		nw->timer1 = ew->timer1 - 1 ;
 		if( ew->timer1 && pls10_00_edge_dist( ew ) >= DOT_X( 32.0f ) ) nw->type = 11 ;
@@ -530,7 +530,7 @@ static void pls10_00_lunch_part_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls10_00_lunch_part_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 
 	if( bw->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
@@ -556,7 +556,7 @@ static void pls10_00_lunch_last( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void pls10_00_lunch_last_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *bw = ew->before_w ;
+	PLAYER_WORK *bw = ew->work_prev ;
 	Float ofs ;
 
 	ew->routine_1 ++ ;
@@ -657,7 +657,7 @@ static void pls10_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls10_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

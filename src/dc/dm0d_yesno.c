@@ -25,9 +25,9 @@ void dm0d_yesno_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = yesno_move ;
+		w->jmp_addr = yesno_move ;
 		w->obj = obj_dm0d->obj[230] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE ;
 		w->scale.x = 0.0f ;
@@ -87,14 +87,14 @@ void yesno_parts_set( PLAYER_WORK *mw, Uint8 n, Uint16 obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = yesno_parts_move ;
+		w->jmp_addr = yesno_parts_move ;
 		w->obj_flag = OBJ_POS ;
 		w->obj = obj_dm0d->obj[obj] ;
 		w->master_w = mw ;
 		w->base_mtx = &mw->obj_mtx ;
-		w->sub_no = n ;
+		w->id = n ;
 	}
 }
 
@@ -110,7 +110,7 @@ void yesno_parts_move( PLAYER_WORK *w )
 
 void yesno_parts_init( PLAYER_WORK *w )
 {
-	switch( w->sub_no ){
+	switch( w->id ){
 	case 0 :
 		w->pos.y = 1.5f ;
 		w->pos.z = 13.3f ;
@@ -132,7 +132,7 @@ void yesno_parts_main( PLAYER_WORK *w )
 {
 	if( w->master_w->routine_1 == 1 ){
 		w->disp_flag = 1 ;
-		if( w->sub_no == 1 ) yesno_cursor( w ) ;
+		if( w->id == 1 ) yesno_cursor( w ) ;
 	}
 }
 
@@ -178,5 +178,5 @@ void yesno_off( PLAYER_WORK *w )
 
 void yesno_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

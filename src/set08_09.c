@@ -11,9 +11,9 @@ void set08_09_make( VEC3 *pos )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set08_09_main ;
+		ew->jmp_addr = set08_09_main ;
 		ew->obj = obj_stg->obj[5] ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE | OBJ_BRIGHT ;
 		ew->pos = *pos ;
@@ -29,7 +29,7 @@ static void set08_09_main( PLAYER_WORK *ew )
 	ew->scale.z += 1.0f ;
 	ew->fade.r -= 0.05f ;
 	ew->fade.g = ew->fade.b = ew->fade.r ;
-	if( ew->fade.r <= 0.0f ) work_free( ew ) ;
+	if( ew->fade.r <= 0.0f ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

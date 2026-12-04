@@ -205,8 +205,8 @@ extern Uint8 unk_8C2152A4[2];
 extern Uint16 button_cfg[2][6];	/* each side's button config */
 extern Uint8 unk_8C2152BE[14];
 #endif
-extern Sint32 task_wait;	/* frames before the task runs again, after a reset or the test button */
-extern Sint32 vsync_count;	/* the vertical blanks since the frame began */
+extern Sint32 SystemSleep;	/* frames before the task runs again, after a reset or the test button */
+extern Sint32 OverIntFlag;	/* the vertical blanks since the frame began */
 extern Sint32 vsync_flag;	/* set by the vertical blank */
 extern Sint32 SortMode;
 extern MATRIX matrix_stack[64];	/* the stack nlInitMatrix is given */
@@ -222,7 +222,7 @@ extern Uint16 col_send_buff[2048];
 extern SW_WORK sw_work[4];
 extern VIB_WORK vib_w[2];
 extern SYSTEM_WORK *Sys;
-extern SYSTEM_WORK sys_work;
+extern SYSTEM_WORK SystemWork;
 extern PLAYER_WORK pl_work[6];
 extern SCR_WORK scr_work;
 extern FOG_WORK fog_work;
@@ -284,14 +284,14 @@ extern Sint16 spr_set_tex_cnt[8];	/* the textures of each loaded sprite set */
 extern Sint32 spr_set_size[8];	/* and their bytes */
 
 /* the work pool, its lists and the draw lists (hit_work.c) */
-extern WORK_BUFF work_buff[WORK_MAX];
-extern PLAYER_WORK *free_top;	/* the free works, taken from the top */
-extern PLAYER_WORK *free_end;
-extern PLAYER_WORK *work_top[LIST_MAX];	/* each list, from its first work */
-extern PLAYER_WORK *work_end[LIST_MAX];	/* and from its last */
-extern Sint16 work_cnt[LIST_MAX];
+extern WORK_BUFF Global_work[WORK_MAX];
+extern PLAYER_WORK *Work_free_top;	/* the free works, taken from the top */
+extern PLAYER_WORK *Work_free_end;
+extern PLAYER_WORK *Work_chain_top[LIST_MAX];	/* each list, from its first work */
+extern PLAYER_WORK *Work_chain_end[LIST_MAX];	/* and from its last */
+extern Sint16 Work_chain_ctr[LIST_MAX];
 extern Sint16 work_rest_cnt;
-extern Sint16 free_cnt;
+extern Sint16 Work_free_ctr;
 extern PLAYER_WORK *hit_work_w[2][HIT_W_MAX];	/* the works each side entered this frame */
 extern Sint8 hit_work_cnt[2];
 extern Sint8 hit_work_old[2];	/* the counts of the frame before */

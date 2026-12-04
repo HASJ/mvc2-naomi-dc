@@ -3,7 +3,7 @@
  * The fighter's own routines (src/s_pl0c.c:1984-2493, src/dm00_05.c) run in the interpreter. What is native here is the
  * opponent and the engine around both players, each with its source:
  *   - the frame order: pl_list_set (src/pl_team.c:260-292), both players, pl_push_ck, the effect lists, scr_move, the
- *     W_DM list, then hit_ck0 (src/all_move.c:15-53);
+ *     CHAIN_DM list, then hit_ck0 (src/all_move.c:15-53);
  *   - the opponent's pl_move_fight (src/pl_main.c:222-318): hit stop with dm_ko_shake (src/pl_dmg.c:2530), the idle
  *     stand, pl_dm_move -> dm_buttobi_move (src/pl_dm.c:277-346), dm_blow_move (src/pl_dmg.c:2029), pl_wall_ck
  *     (src/pl_sub.c:1089-1120);
@@ -146,7 +146,7 @@ RrStatus rr_maximum_setup(RrMachine *m, const RrRunOpts *opts)
     g->f.flash_tick = g->f.fly_tick = g->f.end_tick = -1;
     m->maximum = g;
     RrWork *w = g->v.work;
-    rrv_put_int(w, "work_kind", 0);
+    rrv_put_int(w, "chain_no", 0);
     rrv_put_int(w, "pl_no", 1);
     rrv_put_int(w, "team_no", 0);
     rrv_put_int(w, "be_flag", 1);
@@ -564,8 +564,8 @@ RrStatus rr_maximum_finish(RrMachine *m, int32_t end)
         return rr_unknown("Maximum Spider: maximum_hit_flag was not set by the connecting route");
     if (g->v.r1 != RRV_PL_DAMAGE || g->v.vital <= 0) return rr_unknown("Maximum Spider: the opponent's final state is not the fly-away");
     if (g->f.end_by_stage_end) {
-        /* pl_stand_ret (pl_act.c:47) leaves act N_SUPER for the stand, so the W_DM pass of the same frame takes
-         * dm00_05_main's work_free branch (dm00_05.c:25, 52). Run that real routine once. */
+        /* pl_stand_ret (pl_act.c:47) leaves act N_SUPER for the stand, so the CHAIN_DM pass of the same frame takes
+         * dm00_05_main's Push_work branch (dm00_05.c:25, 52). Run that real routine once. */
         const RrxFile *file = routine_run_effects_file("dm00_05");
         CalcSym stem = calc_sym("dm00_05");
         if (!file || !m->fx) return rr_unknown("Maximum Spider: the edge work's source is unavailable");

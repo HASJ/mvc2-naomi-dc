@@ -38,9 +38,9 @@ void pause_cfg_set( void )
 {
 	PLAYER_WORK *w ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_win_move ;
+	w->jmp_addr = pause_cfg_win_move ;
 	w->pos.x = 0.0f ;
 	w->pos.y = 0.0f ;
 	w->pos.z = 0.0f ;
@@ -49,9 +49,9 @@ void pause_cfg_set( void )
 	w->fade = pause_cfg_fade ;
 	w->work2 = ( Sint32 )pause_cfg_win ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_cursor_move ;
+	w->jmp_addr = pause_cfg_cursor_move ;
 	w->pos = pause_cfg_cursor_pos[training_work.cursor2] ;
 	w->scale = pause_cfg_cursor_scale[training_work.cursor2] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -59,9 +59,9 @@ void pause_cfg_set( void )
 	w->obj = obj_stg->obj[49] ;
 	w->work2 = 0 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -70,9 +70,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 0 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -81,9 +81,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 1 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -92,9 +92,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 2 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -103,9 +103,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 3 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -114,9 +114,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 4 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -125,9 +125,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 5 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -136,9 +136,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 6 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_label_move ;
+	w->jmp_addr = pause_cfg_label_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -147,9 +147,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 7 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -158,9 +158,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 0 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -169,9 +169,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 1 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -180,9 +180,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 2 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -191,9 +191,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 3 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -202,9 +202,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 4 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -213,9 +213,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 5 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_value_move ;
+	w->jmp_addr = pause_cfg_value_move ;
 	w->pos = pause_cfg_end_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -224,9 +224,9 @@ void pause_cfg_set( void )
 	w->work2 = 0 ;
 	w->type = 7 ;
 
-	if( !( w = work_get2( 0, W_PAUSE, LIST_TOP ) ) ) return ;
+	if( !( w = Pull_work( 0, CHAIN_PAUSE, LIST_TOP ) ) ) return ;
 	w->disp_flag = 1 ;
-	w->work_func = pause_cfg_end_move ;
+	w->jmp_addr = pause_cfg_end_move ;
 	w->pos = pause_cfg_end_pos[0] ;
 	w->scale = pause_cfg_scale[0] ;
 	w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
@@ -238,14 +238,14 @@ void pause_cfg_set( void )
 
 void pause_cfg_win_move( PLAYER_WORK *w )
 {
-	if( training_work.page != 2 ) work_free( w ) ;
+	if( training_work.page != 2 ) Push_work( w ) ;
 }
 
 /* it follows the line and glows, and hides on the last line */
 void pause_cfg_cursor_move( PLAYER_WORK *w )
 {
 	if( training_work.page != 2 ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->disp_flag = 0 ;
@@ -265,7 +265,7 @@ void pause_cfg_cursor_move( PLAYER_WORK *w )
 void pause_cfg_label_move( PLAYER_WORK *w )
 {
 	if( training_work.page != 2 ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->fade = pause_cfg_fade_off ;
@@ -276,7 +276,7 @@ void pause_cfg_label_move( PLAYER_WORK *w )
 void pause_cfg_value_move( PLAYER_WORK *w )
 {
 	if( training_work.page != 2 ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->fade = pause_cfg_fade_value ;
@@ -338,7 +338,7 @@ void pause_cfg_value_move( PLAYER_WORK *w )
 void pause_cfg_end_move( PLAYER_WORK *w )
 {
 	if( training_work.page != 2 ){
-		work_free( w ) ;
+		Push_work( w ) ;
 		return ;
 	}
 	w->disp_flag = 0 ;

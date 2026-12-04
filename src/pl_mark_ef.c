@@ -87,9 +87,9 @@ static void mark_a_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_a_main ;
+		ew->jmp_addr = mark_a_main ;
 		ew->obj = obj_efky->obj[16] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE ;
 		ew->ef_w = pl_w ;
@@ -119,9 +119,9 @@ static void mark_point_a_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_point_a_main ;
+		ew->jmp_addr = mark_point_a_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[17] ;
 		ew->scale.x = 1.0f ;
@@ -193,9 +193,9 @@ static void mark_b_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_b_main ;
+		ew->jmp_addr = mark_b_main ;
 		ew->obj = obj_efky->obj[18] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_SCALE ;
 		ew->ef_w = pl_w ;
@@ -225,9 +225,9 @@ static void mark_point_b_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_point_b_main ;
+		ew->jmp_addr = mark_point_b_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[19] ;
 		ew->scale.x = 1.0f ;
@@ -257,9 +257,9 @@ static void mark_partner_b1_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_partner_b1_main ;
+		ew->jmp_addr = mark_partner_b1_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[21] ;
 		ew->scale.x = 1.0f ;
@@ -288,9 +288,9 @@ static void mark_partner_a1_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_partner_a1_main ;
+		ew->jmp_addr = mark_partner_a1_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[20] ;
 		ew->scale.x = 1.0f ;
@@ -319,9 +319,9 @@ static void mark_partner_b2_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_partner_b2_main ;
+		ew->jmp_addr = mark_partner_b2_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Y | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[21] ;
 		ew->scale.x = 1.0f ;
@@ -350,9 +350,9 @@ static void mark_partner_a2_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = mark_partner_a2_main ;
+		ew->jmp_addr = mark_partner_a2_main ;
 		ew->obj_flag = OBJ_POS | OBJ_SCALE ;
 		ew->obj = obj_efky->obj[20] ;
 		ew->scale.x = 1.0f ;

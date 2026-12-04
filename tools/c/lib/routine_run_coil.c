@@ -239,7 +239,7 @@ RrStatus rr_coil_setup(RrMachine *m, const RrRunOpts *opts, const char *entry)
        with no input: a human in a VS fight, no CPU, no assist. */
     rrv_put_int(e, "disp_dir", opts->facing ^ 1); rrv_put_int(e, "pl_dir", opts->facing ^ 1);
     static const char *const zero[] = {
-        "work_kind", "pl_type", "routine_1", "routine_2", "routine_3", "act_st", "pl_stance", "team_no", "team_type",
+        "chain_no", "pl_type", "routine_1", "routine_2", "routine_3", "act_st", "pl_stance", "team_no", "team_type",
         "hit_box_no", "hit_stop", "catch_ng_timer", "catch_type", "catch_cnt", "catch_dm_cnt", "renda_cnt",
         "ko_flag", "fly_flag", "armor_flag", "speed_up_flag", "combo_dm_cnt", "dm_hit_cnt", "cpu_flag",
         "change_req", "wall_flag", "catch_flag", "hit_flag"};
@@ -1037,7 +1037,7 @@ RrStatus rr_coil_call(RrMachine *m, const char *name, const CalcVal *args, size_
         if (!(hf & HR_HIT)) { *out = calc_int(0); return RS_OK; }
         RrWork *em = get_work(a0, "em_w");
         if (em != e || !c->contact) return rr_unknown("coil catch check against an unmodeled work");
-        if (!rrv_get_int_dflt(em, "work_kind", &wk)) return rr_unknown("coil catch check unknown");
+        if (!rrv_get_int_dflt(em, "chain_no", &wk)) return rr_unknown("coil catch check unknown");
         if (wk || (hf & (HR_GUARD | HR_ARMOR)) || get_work(em, "dm_hit_w") != a0) { *out = calc_int(0); return RS_OK; }
         if (!rrv_get_int_dflt(em, "team_no", &team) || !rrv_get_int_dflt(em, "pl_stance", &stance) || !rrv_get_int_dflt(em, "vital_new", &vital) ||
             !rrv_get_int_dflt(em, "routine_1", &r1))

@@ -35,8 +35,8 @@ PLAYER_WORK *shl25_04_set( PLAYER_WORK *pl_w, Sint8 no, Sint8 flame_no )
 	PLAYER_WORK *ew ;
 	SHL25_04_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl25_04_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl25_04_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x2504 ;
 		lw = ( SHL25_04_LOCAL_W * )&ew->obj_flag ;
@@ -156,7 +156,7 @@ static void shl25_04_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl25_04_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

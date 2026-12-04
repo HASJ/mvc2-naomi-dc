@@ -58,7 +58,7 @@ typedef enum TDRecOpt {
 
 typedef struct TDRecConfig {
     int active_slot;                    /* 0..TDREC_SLOTS-1 */
-    int play_mode;                      /* TDRecMode */
+    int game_status;                      /* TDRecMode */
     int timing;                         /* TDRecTiming */
     int trigger;                        /* TDRecTrigger */
     int slot_weight[TDREC_SLOTS];       /* 0..TDREC_MAX_WEIGHT, 1 by default */
@@ -77,7 +77,7 @@ TDRecState training_dummy_rec_state(void);          /* IDLE after a session that
 int  training_dummy_rec_start(void);                /* record into the active slot (cleared): 1 when it began */
 void training_dummy_rec_stop(void);                 /* ends a recording, or a playback */
 int  training_dummy_rec_toggle_record(void);        /* start or stop; returns the new state */
-int  training_dummy_rec_play(void);                 /* MANUAL playback by play_mode: 1 when it began */
+int  training_dummy_rec_play(void);                 /* MANUAL playback by game_status: 1 when it began */
 int  training_dummy_rec_toggle_play(void);          /* play, or stop a playback; returns the new state */
 int  training_dummy_rec_playing_slot(void);         /* the slot being played or recorded, -1 when idle */
 int  training_dummy_rec_cursor(void);               /* the frame index in the current pass or recording */

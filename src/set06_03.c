@@ -19,9 +19,9 @@ void set06_03_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set06_03_main ;
+		ew->jmp_addr = set06_03_main ;
 		ew->obj = obj_stg->obj[21] ;
 		ew->pos = set06_03_pos ;
 		ew->rot[1] = 0xe001 ;

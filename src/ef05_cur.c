@@ -63,9 +63,9 @@ void ef05_cur_make( Uint8 side, int a )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 0 ;
-	ew->work_func = ef05_cur_main ;
+	ew->jmp_addr = ef05_cur_main ;
 	ew->type = side ;
 	ew->timer0 = 0 ;
 	ew->sub_type = 2 ;
@@ -78,9 +78,9 @@ void ef05_cur_boss_make( Uint8 side )
 {
 	PLAYER_WORK *ew ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 0 ;
-	ew->work_func = ef05_cur_boss_main ;
+	ew->jmp_addr = ef05_cur_boss_main ;
 	ew->type = side ;
 	ew->timer0 = 0 ;
 	ew->sub_type = 0 ;
@@ -96,7 +96,7 @@ static void ef05_cur_set( PLAYER_WORK *pl_w, Uint8 flag )
 	PLAYER_WORK *ew ;
 	Sint8 no ;
 
-	if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+	if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	ew->disp_flag = 1 ;
 	ew->type = pl_w->type ;
 	ew->sub_type = pl_w->sub_type ;
@@ -105,15 +105,15 @@ static void ef05_cur_set( PLAYER_WORK *pl_w, Uint8 flag )
 	ew->ef_w = &pl_work[ew->sub_type * 2 + ew->type] ;
 	ew->obj = obj_dm01->obj[ew->type * 3 + ew->sub_type + 70] ;
 	ew->pos = ef05_cur_pos_tbl[ew->type][0][ew->sub_type] ;
-	if( flag ) ew->work_func = ef05_cur_boss_piece_main ;
+	if( flag ) ew->jmp_addr = ef05_cur_boss_piece_main ;
 	else{
 		if( pl_w->work2 || sel_w.pick_flag[ew->type] == 119 ){
 			no = ew->sub_type - 2 ;
 			no = -no ;
-			ew->work_func = ef05_cur_boss_piece_main ;
+			ew->jmp_addr = ef05_cur_boss_piece_main ;
 			ew->pos = ef05_cur_pos_tbl[ew->type][0][no] ;
 		}
-		ew->work_func = ef05_cur_piece_main ;
+		ew->jmp_addr = ef05_cur_piece_main ;
 	}
 	ew->rot[0] = ef05_cur_rot_tbl[ew->type][0] ;
 	ew->rot[1] = ef05_cur_rot_tbl[ew->type][1] ;
@@ -123,7 +123,7 @@ static void ef05_cur_set( PLAYER_WORK *pl_w, Uint8 flag )
 	ew->scale.y = 1.0f ;
 	ew->scale.z = 1.0f ;
 	ew->work3 = 0 ;
-	ew->sub_no = 0 ;
+	ew->id = 0 ;
 }
 
 static void ef05_cur_pop( PLAYER_WORK *ew );
@@ -246,7 +246,7 @@ static void ef05_cur_last( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void ef05_cur_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /* the slot of each piece in the place table while a member is chosen: as made, after ctl_in, after
@@ -268,12 +268,12 @@ void ef05_cur_rewind( Uint8 side, Uint8 member )
 	Uint8 no, slot ;
 
 	if( member > 2 ) return ;
-	for( ew = work_top[W_SET] ; ew ; ew = ew->behind_w ){
-		if( ew->work_func != ef05_cur_main || ew->type != side || ew->routine_0 != 3 ) continue ;
+	for( ew = Work_chain_top[CHAIN_SET] ; ew ; ew = ew->work_next ){
+		if( ew->jmp_addr != ef05_cur_main || ew->type != side || ew->routine_0 != 3 ) continue ;
 		ew->routine_1 = member * 2 + 1 ;
 		ew->dir = 0 ;
-		for( pw = work_top[W_SET] ; pw ; pw = pw->behind_w ){
-			if( pw->work_func != ef05_cur_piece_main || pw->master_w != ew || pw->routine_0 != 2 ) continue ;
+		for( pw = Work_chain_top[CHAIN_SET] ; pw ; pw = pw->work_next ){
+			if( pw->jmp_addr != ef05_cur_piece_main || pw->master_w != ew || pw->routine_0 != 2 ) continue ;
 			if( sel_w.join_flag == 3 ) no = 0 ;
 			else no = pw->work3 ;
 			slot = ef05_cur_slot_tbl[member][pw->sub_type] ;
@@ -325,7 +325,7 @@ static void ef05_cur_ctl( PLAYER_WORK *ew );
 static void ef05_cur_slide_in( PLAYER_WORK *ew );
 
 /****************************************************************/
-/*			The work_func of a cursor piece: it grows, takes	*/
+/*			The jmp_addr of a cursor piece: it grows, takes	*/
 /*			its place, and goes by its master's step			*/
 /****************************************************************/
 void ef05_cur_piece_main( PLAYER_WORK *ew )
@@ -534,7 +534,7 @@ static void ef05_cur_slide_in( PLAYER_WORK *ew )
 static void ef05_cur_slide_set( PLAYER_WORK *ew );
 
 /****************************************************************/
-/*			The work_func of the cursor pieces ef05_cur_set		*/
+/*			The jmp_addr of the cursor pieces ef05_cur_set		*/
 /*			makes for the second sort							*/
 /****************************************************************/
 void ef05_cur_boss_piece_main( PLAYER_WORK *ew )

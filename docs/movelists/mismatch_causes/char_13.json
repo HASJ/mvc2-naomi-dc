@@ -5,7 +5,7 @@
   "kind": "residual"
  },
  "13:sp_rafale:*": {
-  "cause": "Ruby Heart's Rafale reach effect sets her sub_no when it takes the opponent (shl13_00.c:1430-1439), and rafale_shot then plays the catch animation 21:(sub_no + 15) and the catch states; without a catch she plays 21:15 and the end states (s_pl13.c:1623-1655). So the busy time depends on the pass: 107 ticks in the hit pass, 44 in the block pass and 134 in the far pass, where the effect also catches (trace-13.txt lines 286, 352 and 157). The measured rec 92 is the hit pass's, and the measured +0 is the block pass's, where the defender and Ruby Heart are free on the same tick (line 350); the model has one busy time for every pass (rec 198), so it cannot give both.",
+  "cause": "Ruby Heart's Rafale reach effect sets her id when it takes the opponent (shl13_00.c:1430-1439), and rafale_shot then plays the catch animation 21:(id + 15) and the catch states; without a catch she plays 21:15 and the end states (s_pl13.c:1623-1655). So the busy time depends on the pass: 107 ticks in the hit pass, 44 in the block pass and 134 in the far pass, where the effect also catches (trace-13.txt lines 286, 352 and 157). The measured rec 92 is the hit pass's, and the measured +0 is the block pass's, where the defender and Ruby Heart are free on the same tick (line 350); the model has one busy time for every pass (rec 198), so it cannot give both.",
   "source": "src/shl13_00.c:1418-1455; src/s_pl13.c:1623-1662; handoff/trace-13.txt line 157; handoff/trace-13.txt line 286; handoff/trace-13.txt line 350; handoff/trace-13.txt line 352",
   "kind": "residual"
  },

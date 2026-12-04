@@ -29,13 +29,13 @@ typedef struct MVC2_MATCH_INFO {
        the info comes from a patch that fills this field (older ones leave it 0) */
     unsigned char home_mode;
     unsigned char has_home_mode;
-    /* 1 when the patch has get_carry and set_carry below (an older one's table ends before them), and fills task_no:
+    /* 1 when the patch has get_carry and set_carry below (an older one's table ends before them), and fills r_no_0:
        the game's task (1 the menus, 2 a game: its select and fights) */
     unsigned char has_carry;
-    unsigned char task_no;
-    unsigned char task_step;    /* the task's step: in the attract (task 1), 7 is the title that START leaves and 8
+    unsigned char r_no_0;
+    unsigned char r_no_1;       /* the task's step: in the attract (task 1), 7 is the title that START leaves and 8
                                    the memory card's screen at start-up */
-    unsigned char scene_no;     /* the step's scene: on the card screen 3 offers to make a file, 4 (card full) and 5
+    unsigned char r_no_2;       /* the step's scene: on the card screen 3 offers to make a file, 4 (card full) and 5
                                    (no card) only go on without saving */
 } MVC2_MATCH_INFO;
 

@@ -15,8 +15,8 @@ int shl0b_01_set( PLAYER_WORK *sw )
 	PLAYER_WORK *ew ;
 
 	if( work_rest_cnt < 2 ) return 0 ;
-	if( ( ew = work_get( 0, W_SHL_ST, LIST_END ) ) ){
-		ew->work_func = shl0b_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL_ST, LIST_END ) ) ){
+		ew->jmp_addr = shl0b_01_main ;
 		ew->master_w = sw->master_w ;
 		ew->ef_w = sw ;
 		ew->pl_type = sw->pl_type ;
@@ -24,8 +24,8 @@ int shl0b_01_set( PLAYER_WORK *sw )
 		ew->sub_type = 0 ;
 		ew->ef_no = 0xb01 ;
 	}
-	if( ( ew = work_get( 0, W_SHL_ST, LIST_END ) ) ){
-		ew->work_func = shl0b_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL_ST, LIST_END ) ) ){
+		ew->jmp_addr = shl0b_01_main ;
 		ew->master_w = sw->master_w ;
 		ew->ef_w = sw ;
 		ew->pl_type = sw->pl_type ;
@@ -41,8 +41,8 @@ void *shl0b_01_set2( PLAYER_WORK *sw )
 	PLAYER_WORK *ew ;
 
 	if( work_rest_cnt < 2 ) return 0 ;
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl0b_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl0b_01_main ;
 		ew->master_w = sw->master_w ;
 		ew->ef_w = sw ;
 		ew->pl_type = sw->pl_type ;
@@ -50,8 +50,8 @@ void *shl0b_01_set2( PLAYER_WORK *sw )
 		ew->sub_type = 0 ;
 		ew->ef_no = 0xb01 ;
 	}
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
-		ew->work_func = shl0b_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->jmp_addr = shl0b_01_main ;
 		ew->master_w = sw->master_w ;
 		ew->ef_w = sw ;
 		ew->pl_type = sw->pl_type ;
@@ -140,7 +140,7 @@ static void shl0b_01_end( PLAYER_WORK *ew, PLAYER_WORK *sw )
 /*--------------------------------------------------------------*/
 static void shl0b_01_free( PLAYER_WORK *ew, PLAYER_WORK *sw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

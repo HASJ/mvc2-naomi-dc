@@ -393,44 +393,44 @@ int lz_unpack( Sint8 *src, int size, Uint8 *dst )
 }
 
 /****************************************************************/
-/*			Unpack word data the same way: a copy is ( w >>		*/
-/*			11 ) words, or the next word's count when that		*/
-/*			is 0, from ( w & 0x7ff ) back, or of zeros when		*/
-/*			that is 0; no count ends the data					*/
+/*			Unpack word data the same way: a copy is s_len		*/
+/*			words (the top five bits, or the next word when		*/
+/*			they are 0) from s_add back, or of zeros when		*/
+/*			s_add is 0; no count ends the data					*/
 /****************************************************************/
-void lz_unpack16( Sint16 *src, Uint16 *dst )
+void Meltw( Uint16 *s, Uint16 *d )
 {
-	Uint16 *p ;
 	int flag ;
-	int bit = 0 ;
-	Uint32 w, n ;
+	int fbit = 0 ;
+	Uint32 s_add, s_len ;
+	Uint16 *t ;
 
 	for( ;; ){
-		if( !bit ){
-			flag = *src ++ ;
-			bit = 0x8000 ;
+		if( !fbit ){
+			flag = ( Sint16 )*s ++ ;
+			fbit = 0x8000 ;
 		}
-		if( flag & bit ){
-			w = *src ++ & 0xffff ;
-			if( w >> 11 ){
-				n = w >> 11 ;
-				w = w & 0x7ff ;
-			} else n = *src ++ & 0xffff ;
-			if( !w ){
-				if( !n ) return ;
+		if( flag & fbit ){
+			s_add = *s ++ ;
+			if( s_add >> 11 ){
+				s_len = s_add >> 11 ;
+				s_add = s_add & 0x7ff ;
+			} else s_len = *s ++ ;
+			if( !s_add ){
+				if( !s_len ) return ;
 				do {
-					*dst ++ = 0 ;
-				} while( --n ) ;
+					*d ++ = 0 ;
+				} while( --s_len ) ;
 			} else {
-				p = dst - w ;
+				t = d - s_add ;
 				do {
-					*dst ++ = *p ++ ;
-				} while( --n ) ;
+					*d ++ = *t ++ ;
+				} while( --s_len ) ;
 			}
 		} else {
-			*dst ++ = *src ++ ;
+			*d ++ = *s ++ ;
 		}
-		bit >>= 1 ;
+		fbit >>= 1 ;
 	}
 }
 

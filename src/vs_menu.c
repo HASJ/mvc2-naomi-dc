@@ -67,9 +67,9 @@ int vs_rematch_take( void )
 	fight_load_start( 13 ) ;
 	fight_load_start( 14 ) ;
 	fight_load_start( 2 ) ;
-	Sys->routine_0 = 4 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
+	Sys->r_no_3 = 4 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
 	return 1 ;
 }
 

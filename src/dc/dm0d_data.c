@@ -60,8 +60,8 @@ void dm0d_data_set( void )
 	register int i ;
 
 	for( i = 0 ; data_list[i][0] >= 0 ; i ++ ){
-		if( ( w = work_get( 0, W_SYS, LIST_END ) ) ){
-			w->work_func = data_move ;
+		if( ( w = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+			w->jmp_addr = data_move ;
 			w->type = data_list[i][0] ;
 			w->sub_type = data_list[i][1] ;
 		}

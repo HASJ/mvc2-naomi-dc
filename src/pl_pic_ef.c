@@ -24,7 +24,7 @@ void pl_pic_set( PLAYER_WORK *pl_w, Uint8 no )
 	PLAYER_WORK *ew, *tw ;
 	int cnt, i, j ;
 
-	if( Sys->play_mode == 64 ) return ;
+	if( Sys->game_status == 64 ) return ;
 	if( ABYSS_CK( pl_w ) ) return ;
 	cnt = 1 ;
 	if( no ){
@@ -41,8 +41,8 @@ void pl_pic_set( PLAYER_WORK *pl_w, Uint8 no )
 	for( i = 0, j = 0 ; i < cnt ; i ++ ){
 		tw = vs_sys_w->team_w[pl_w->pl_no][i] ;
 		if( ( cnt == 1 && i == 0 ) || ( pl_w->hyper_team_bit & ( 1 << tw->work_no / 2 ) ) ){
-			if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
-				ew->work_func = pl_pic_main ;
+			if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
+				ew->jmp_addr = pl_pic_main ;
 				ew->master_w = pl_w ;
 				ew->pl_no = pl_w->pl_no ;
 				ew->pl_type = tw->pl_type ;
@@ -172,7 +172,7 @@ static void pl_pic_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pl_pic_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

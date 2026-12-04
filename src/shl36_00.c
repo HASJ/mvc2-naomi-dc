@@ -38,9 +38,9 @@ PLAYER_WORK *shl36_00_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
 		ew->be_flag = 1 ;
-		ew->work_func = shl36_00_main ;
+		ew->jmp_addr = shl36_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0x3600 ;
@@ -57,9 +57,9 @@ static PLAYER_WORK *shl36_00_part_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	Uint8 i ;
 
 	for( i = 0 ; i < 5 ; i ++ ){
-		if( ( w = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
+		if( ( w = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
 			w->be_flag = 1 ;
-			w->work_func = shl36_00_main ;
+			w->jmp_addr = shl36_00_main ;
 			w->master_w = pl_w ;
 			w->work3 = ( Sint32 )ew ;
 			w->pl_type = pl_w->pl_type ;
@@ -422,7 +422,7 @@ static void shl36_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->be_flag = 0 ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

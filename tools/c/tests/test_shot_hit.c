@@ -323,7 +323,7 @@ static void test_compute_advantage(void)
 
 #define SH_SET \
     "void *s_set( PLAYER_WORK *pl_w )\n{\n\tPLAYER_WORK *ew ;\n" \
-    "\tew = work_get( 0, W_SHL, LIST_TOP ) ;\n\tew->work_func = s_main ;\n\tew->master_w = pl_w ;\n\treturn ew ;\n}\n\n"
+    "\tew = work_get( 0, CHAIN_SHL, LIST_TOP ) ;\n\tew->jmp_addr = s_main ;\n\tew->master_w = pl_w ;\n\treturn ew ;\n}\n\n"
 #define SH_MAIN \
     "static void s_main( PLAYER_WORK *ew )\n{\n" \
     "\tstatic void ( *s_jmp[] )( PLAYER_WORK *ew ) = {\n\t\ts_init, s_move, s_hit,\n\t} ;\n\n" \

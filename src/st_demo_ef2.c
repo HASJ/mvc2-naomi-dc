@@ -59,8 +59,8 @@ static void st_demo_ef2_end( PLAYER_WORK *ew ) ;
 /*==============================================================*/
 static void st_demo_ef2_move( PLAYER_WORK *ew, int cnt, int ofs )
 {
-	const VEC3 *p = &st_demo_ef2_pos_tbl[( ew->sub_no * 6 + ew->type ) * 3 + ofs] ;
-	const VEC3 *q = &st_demo_ef2_pos_tbl[( ew->sub_no * 6 + ew->type ) * 3 + ofs + 1] ;
+	const VEC3 *p = &st_demo_ef2_pos_tbl[( ew->id * 6 + ew->type ) * 3 + ofs] ;
+	const VEC3 *q = &st_demo_ef2_pos_tbl[( ew->id * 6 + ew->type ) * 3 + ofs + 1] ;
 
 	ew->pos.x = p->x + ( ( q->x - p->x ) / cnt ) * ew->timer0 ;
 	ew->pos.y = p->y + ( ( q->y - p->y ) / cnt ) * ew->timer0 ;
@@ -72,11 +72,11 @@ void st_demo_ef2_set( int no, int side )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = no ;
-		ew->sub_no = side ;
-		ew->work_func = st_demo_ef2_main ;
+		ew->id = side ;
+		ew->jmp_addr = st_demo_ef2_main ;
 		ew->obj = obj_dm02->obj[side * 6 + no + 7] ;
 		ew->pos = st_demo_ef2_pos_tbl[( side * 6 + no ) * 3] ;
 		ew->scale = st_demo_ef2_one ;
@@ -92,8 +92,8 @@ static void st_demo_ef2_main( PLAYER_WORK *ew )
 		st_demo_ef2_delay, st_demo_ef2_in, st_demo_ef2_wait, st_demo_ef2_slide, st_demo_ef2_end,
 	} ;
 
-	if( Sys->routine_0 != 2 || Sys->timer3 == 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_3 != 2 || Sys->cnt_3 == 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	st_demo_ef2_jmp[ew->routine_1]( ew ) ;
@@ -124,7 +124,7 @@ static void st_demo_ef2_in( PLAYER_WORK *ew )
 	} else {
 		ew->routine_1 ++ ;
 		ew->timer0 = 13 ;
-		ew->pos = st_demo_ef2_pos_tbl[( ew->sub_no * 6 + ew->type ) * 3 + 1] ;
+		ew->pos = st_demo_ef2_pos_tbl[( ew->id * 6 + ew->type ) * 3 + 1] ;
 		ew->scale = st_demo_ef2_one ;
 		st_demo_ef3_set( 0, ew->pos ) ;
 		na_req( 69 ) ;
@@ -134,7 +134,7 @@ static void st_demo_ef2_in( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void st_demo_ef2_wait( PLAYER_WORK *ew )
 {
-	if( Sys->timer3 ){
+	if( Sys->cnt_3 ){
 		ew->routine_1 ++ ;
 		ew->timer0 = 0 ;
 	}
@@ -150,7 +150,7 @@ static void st_demo_ef2_slide( PLAYER_WORK *ew )
 		return ;
 	}
 	ew->routine_1 ++ ;
-	ew->pos = st_demo_ef2_pos_tbl[( ew->sub_no * 6 + ew->type ) * 3 + 2] ;
+	ew->pos = st_demo_ef2_pos_tbl[( ew->id * 6 + ew->type ) * 3 + 2] ;
 }
 
 /*--------------------------------------------------------------*/

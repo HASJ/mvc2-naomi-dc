@@ -37,8 +37,8 @@ PLAYER_WORK *Shl38_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl38_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl38_00_main ;
 		ew->type = type ;
 		ew->sub_type = b ;
 		ew->master_w = pl_w ;
@@ -54,8 +54,8 @@ PLAYER_WORK *Shl38_set2( PLAYER_WORK *w, Uint8 type, Uint8 b )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( w, W_SHL, LIST_BEHIND ) ) ){
-		ew->work_func = shl38_00_main ;
+	if( ( ew = work_get( w, CHAIN_SHL, LIST_BEHIND ) ) ){
+		ew->jmp_addr = shl38_00_main ;
 		ew->type = type ;
 		ew->sub_type = b ;
 		ew->master_w = w->master_w ;
@@ -123,7 +123,7 @@ static void shl38_00_fire_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( SHL38_00_LW( ew )->char_no.w != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl38_00_fire_jmp[ew->routine_0]( ew, pl_w ) ;
@@ -170,7 +170,7 @@ static void shl38_00_fire_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.z = pl_w->pos.z ;
 	ew->prio = pl_w->prio ;
 	ew->sub_prio = -1 ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 	else if( !ew->hit_box_no ) hit_work_set( ew ) ;
 }
 
@@ -185,7 +185,7 @@ static void shl38_00_corridor_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( SHL38_00_LW( ew )->char_no.w != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl38_00_corridor_jmp[ew->routine_0]( ew, pl_w ) ;
@@ -235,7 +235,7 @@ static void shl38_00_corridor_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	else no = ew->atck_level * 8 + ew->sub_type + 9 ;
 	pl_char_set( ew, 22, no ) ;
 	if( !ew->sub_type ) w = pl_w ;
-	else w = ew->before_w ;
+	else w = ew->work_prev ;
 	ew->pos.y = w->pos.y + shl38_00_corridor_y[ew->sub_type] ;
 	shl38_00_corridor_move( ew, pl_w ) ;
 }
@@ -246,7 +246,7 @@ static void shl38_00_corridor_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = pl_w->prio ;
 	ew->sub_prio = -1 ;
 	if( pl_char_move( ew ) < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	else if( !ew->sub_type && ew->cg_type ){
@@ -270,7 +270,7 @@ static void shl38_00_corridor_side_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( SHL38_00_LW( ew )->char_no.w != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl38_00_corridor_side_jmp[ew->routine_0]( ew, pl_w ) ;
@@ -315,7 +315,7 @@ static void shl38_00_corridor_side_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->prio = pl_w->prio ;
 	ew->sub_prio = -1 ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 	else hit_work_set( ew ) ;
 }
 
@@ -330,7 +330,7 @@ static void shl38_00_mark_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	} ;
 
 	if( SHL38_00_LW( ew )->char_no.w != pl_w->char_no.w ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	shl38_00_mark_jmp[ew->routine_0]( ew, pl_w ) ;
@@ -362,7 +362,7 @@ static void shl38_00_mark_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	Float x ;
 
 	if( pl_w->cg_prm < 0 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	else if( !pl_w->cg_prm ) return ;
@@ -1120,7 +1120,7 @@ static void shl38_00_t11_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void shl38_00_t11_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -1136,7 +1136,7 @@ static void shl38_00_t12_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void shl38_00_t12_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -1152,7 +1152,7 @@ static void shl38_00_t13_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void shl38_00_t13_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void shl38_00_t14_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) ;
@@ -1239,7 +1239,7 @@ static void shl38_00_t15_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl38_00_t15_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	if( pl_w->routine_1 != 1 || SHL38_00_LW( ew )->char_no.w != pl_w->char_no.w || LO_BYTE( pl_w->cg_rival ) != 1 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->pos.x = pl_w->pos.x ;
@@ -1665,7 +1665,7 @@ static void shl38_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl38_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

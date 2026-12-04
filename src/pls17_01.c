@@ -19,8 +19,8 @@ PLAYER_WORK *pls17_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls17_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls17_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->disp_dir = ew->master_w->disp_dir ;
@@ -102,7 +102,7 @@ static void pls17_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls17_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

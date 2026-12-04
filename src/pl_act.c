@@ -779,7 +779,7 @@ int pl_sp_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em, *ew ;
 
 	if( !( pl_w->hit_flag & HR_HIT ) ) return 0 ;
-	if( pl_w->em_w->work_kind ) return 0 ;
+	if( pl_w->em_w->chain_no ) return 0 ;
 	if( pl_w->hit_flag & ( HR_GUARD | HR_ARMOR ) ) return 0 ;
 	if( pl_w != pl_w->em_w->dm_hit_w ) return 0 ;
 	em = pl_w->em_w ;
@@ -921,7 +921,7 @@ static Uint8 em_atck_out_ck( Uint8 pl_no )
 
 	for( i = 0 ; i < hit_work_old[pl_no ^ 1] ; i ++ ){
 		ew = hit_work_w[pl_no ^ 1][i] ;
-		if( ew->work_kind <= 4 ){
+		if( ew->chain_no <= 4 ){
 			if( ( ew->cg_atck_flag & CG_ATCK_ALL ) >= 0x80 ) return 1 ;
 		}
 	}

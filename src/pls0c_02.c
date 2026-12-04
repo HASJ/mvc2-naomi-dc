@@ -94,13 +94,13 @@ int pls0c_02_set( PLAYER_WORK *pl_w, int no, int lvl, int frame )
 	if( work_rest_cnt <= no ) return 0 ;
 	if( no > 12 ) no = 12 ;
 	for( cnt = 0 ; cnt < no ; cnt ++ ){
-		if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+		if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 			ew->ef_no = 0xc02 ;
-			ew->sub_no = cnt ;
+			ew->id = cnt ;
 			ew->type = lvl ;
 			ew->sub_type = frame ;
 			ew->timer1 = no ;
-			ew->work_func = pls0c_02_main ;
+			ew->jmp_addr = pls0c_02_main ;
 			ew->master_w = pl_w ;
 		}
 		if( frame ) frame -- ;
@@ -120,7 +120,7 @@ static void pls0c_02_main( PLAYER_WORK *ew )
 	} ;
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( !ew->sub_no ) pls0c_02_jmp[ew->routine_0]( ew, pl_w ) ;
+	if( !ew->id ) pls0c_02_jmp[ew->routine_0]( ew, pl_w ) ;
 }
 
 static void pls0c_02_chain_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -175,11 +175,11 @@ static void pls0c_02_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	int i ;
 
 	for( i = 1 ; i < n ; i ++ ){
-		w = ew->behind_w ;
+		w = ew->work_next ;
 		w->disp_flag = 0 ;
-		work_free( w ) ;
+		Push_work( w ) ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -209,7 +209,7 @@ static void pls0c_02_chain_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->sub_prio = 8 ;
 		ew->pos = pl_w->pos ;
 		ew->disp_flag = ew->sub_type ? 1 : 0 ;
-		ew = ew->behind_w ;
+		ew = ew->work_next ;
 	}
 	pl_catch_pass( pl_w, tail ) ;
 	tail->disp_flag = 1 ;
@@ -229,15 +229,15 @@ static void pls0c_02_char_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	int n = ew->timer1 ;
 
 	for( i = 0 ; i < n - 1 ; i ++ ){
-		anm = pls0c_02_char_tbl[ew->sub_no] + 16 ;
+		anm = pls0c_02_char_tbl[ew->id] + 16 ;
 		pl_char_set2( ew, Char_Effect, anm, ew->dir ) ;
 		if( !ew->disp_flag && !shown ){
 			ew->disp_flag = 1 ;
 			shown = 1 ;
 		}
-		ew = ew->behind_w ;
+		ew = ew->work_next ;
 	}
-	if( 0 ) ew->sub_no = i ;
+	if( 0 ) ew->id = i ;
 	pl_char_set2( ew, 15, 10, ( ( ew->dir + 2 ) & 31 ) >> 2 ) ;
 	catch_pos_set( ew, ew->catch_w ) ;
 }
@@ -261,7 +261,7 @@ static void pls0c_02_pos_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.y = pl_w->pos.y + lw->hand_y - ay ;
 	n = ew->timer1 ;
 	for( i = 1 ; i < n - 1 ; i ++ ){
-		next = ew->behind_w ;
+		next = ew->work_next ;
 		if( !next->disp_flag ){
 			ax = ay = 0.0f ;
 			bx = by = 0.0f ;
@@ -282,7 +282,7 @@ static void pls0c_02_pos_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		next->pos.y = ew->pos.y + ay - by ;
 		ew = next ;
 	}
-	next = ew->behind_w ;
+	next = ew->work_next ;
 	ofs = pls0c_02_ofs[ew->dir] ;
 	ax = *ofs ++ * 1.6666666f ;
 	ay = *ofs * 2.142857f ;
@@ -313,7 +313,7 @@ int pls0c_02_spin( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer0 -- ;
 		n = ew->timer1 ;
 		for( i = 1 ; i < n ; i ++ ){
-			w = ew->behind_w ;
+			w = ew->work_next ;
 			w->spd.y += w->spd.z ;
 			w->acc.y = ew->acc.y + w->spd.y ;
 			if( w->acc.y < 0.0f ) w->acc.y += 256.0f ;
@@ -356,7 +356,7 @@ int pls0c_02_key_next( PLAYER_WORK *ew )
 	ew->acc.y = 0.0f ;
 	n = ew->timer1 ;
 	for( i = 1 ; i < n ; i ++ ){
-		w = ew->behind_w ;
+		w = ew->work_next ;
 		w->acc.y = ew->acc.y + w->spd.y ;
 		w->acc.z = ew->acc.z ;
 		w->timer0 = ew->timer0 ;

@@ -12,11 +12,11 @@ PLAYER_WORK *pls0e_02_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		ew->ef_no = 0xe02 ;
 		ew->type = no ;
 		ew->sub_type = 1 ;
-		ew->work_func = pls0e_02_main ;
+		ew->jmp_addr = pls0e_02_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = pl_w ;
 	}
@@ -87,7 +87,7 @@ static void pls0e_02_foot_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls0e_02_foot_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void pls0e_02_line_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -182,7 +182,7 @@ static void pls0e_02_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 		ew->spd.x = ofs ;
 		ew->acc.x = 0 ;
 		if( ew->timer0 < 7 ){
-			if( ( w = work_get( ew, W_PLS, LIST_BEHIND ) ) ){
+			if( ( w = work_get( ew, CHAIN_PLS, LIST_BEHIND ) ) ){
 				w->ef_no = 0xe02 ;
 				w->type = 1 ;
 				w->dir = 0 ;
@@ -190,7 +190,7 @@ static void pls0e_02_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 				w->timer0 = ew->timer0 + 1 ;
 				w->master_w = ew->master_w ;
 				w->ef_w = ew ;
-				w->work_func = pls0e_02_main ;
+				w->jmp_addr = pls0e_02_main ;
 				ew->dir = 1 ;
 				return ;
 			}
@@ -217,7 +217,7 @@ static void pls0e_02_hold( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw 
 		if( scr_in_x_ck( ew ) ) return ;
 		ew->routine_0 = 2 ;
 		ew->disp_flag = 0 ;
-		w = ew->behind_w ;
+		w = ew->work_next ;
 		w->sub_type = 1 ;
 		w->ef_w = pl_w ;
 		return ;
@@ -243,7 +243,7 @@ static void pls0e_02_back( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw 
 			ew->routine_0 = 2 ;
 			ew->disp_flag = 0 ;
 			ew = ew->ef_w ;
-			if( !ew->work_kind ) lw->bite_st = -1 ;
+			if( !ew->chain_no ) lw->bite_st = -1 ;
 			else ew->dir = 0 ;
 		}
 	}
@@ -252,7 +252,7 @@ static void pls0e_02_back( PLAYER_WORK *ew, PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw 
 /*--------------------------------------------------------------*/
 static void pls0e_02_line_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -26,11 +26,11 @@ PLAYER_WORK *pls0e_00_set( PLAYER_WORK *pl_w, int type, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0xe00 ;
 		ew->type = type ;
 		ew->sub_type = no ;
-		ew->work_func = pls0e_00_main ;
+		ew->jmp_addr = pls0e_00_main ;
 		ew->master_w = pl_w ;
 		ew->timer0 = pl_w->char_no.b.grp ;
 	}
@@ -134,7 +134,7 @@ static void pls0e_00_fang_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void pls0e_00_fang_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void pls0e_00_ground_init( PLAYER_WORK *ew );
@@ -185,7 +185,7 @@ static void pls0e_00_ground_move( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls0e_00_ground_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

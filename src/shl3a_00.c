@@ -16,8 +16,8 @@ PLAYER_WORK *shl3a_00_set( PLAYER_WORK *pl_w, int type, int time )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl3a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl3a_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->timer0 = time ;
@@ -90,7 +90,7 @@ static void shl3a_00_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		if( pl_w->routine_1 || ew->hit_box_no ) goto hit ;
 		if( ew->hit_flag ){
 			if( ew->hit_flag & ( HR_GUARD | HR_ARMOR ) ) goto hit ;
-			if( ew->em_w->work_kind != W_PL ) goto hit ;
+			if( ew->em_w->chain_no != CHAIN_PL ) goto hit ;
 		}
 		if( pl_w->cg_type ) goto hit ;
 		if( pl_char_move( ew ) < 0 && !ew->be_flag ){
@@ -129,7 +129,7 @@ static void shl3a_00_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 static void shl3a_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

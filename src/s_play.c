@@ -28,11 +28,11 @@ extern void pl_data_load( PLAYER_WORK *pl_w, int no ) ;	/* a player's files into
 extern void pl_data_no_init( int side ) ;
 extern void pl_sound_load( void ) ;
 extern void rand_pic_set( void ) ;
-extern void rnd_init( void ) ;
+extern void RndInit( void ) ;
 extern void nlRandomSeed( int seed ) ;
 extern void load_stop( void ) ;
 extern void fight_load_start( int no ) ;
-extern void vib_stop( void ) ;
+extern void Vib_stop( void ) ;
 extern void disp_pause( void ) ;
 #ifdef HOST_PORT
 extern int training_host_frame( void ) ;
@@ -62,13 +62,13 @@ static void demo_move( void ) ;
 /****************************************************************/
 /*			The game scene, run each frame						*/
 /****************************************************************/
-void game_main( void )
+void GameMainMove( void )
 {
 	static void ( *game_jmp[] )( void ) = {
 		game_pl_set, game_cpu_select, game_st_demo, game_fight, game_ranking,
 	} ;
 
-	game_jmp[Sys->routine_0]() ;
+	game_jmp[Sys->r_no_3]() ;
 }
 
 /*==============================================================*/
@@ -85,11 +85,11 @@ static void game_pl_set( void )
 #endif
 	int no ;
 
-	Sys->routine_0 ++ ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_3 ++ ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->unk_86 = 0 ;
 	Sys->entry_stop = 1 ;
 	Sys->name_stop = 0 ;
@@ -164,11 +164,11 @@ static void game_pl_set( void )
 static void game_cpu_select( void )
 {
 	if( Sys->sel_done_flag || Sys->vs_flag ){
-		Sys->routine_0 ++ ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+		Sys->r_no_3 ++ ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		Sys->sel_done_flag = 0 ;
 		Sys->entry_stop = 1 ;
 	} else sel_main() ;
@@ -193,7 +193,7 @@ static void game_fight( void )
 #endif
 	} ;
 
-	play_jmp[Sys->routine_1]() ;
+	play_jmp[Sys->r_no_4]() ;
 }
 
 /*==============================================================*/
@@ -210,18 +210,18 @@ static void play_init( void )
 #else
 	if( load_ck() ) return ;
 #endif
-	Sys->routine_1 ++ ;
+	Sys->r_no_4 ++ ;
 	Sys->entry_stop = 1 ;
 	Sys->play_timer = 0 ;
 #ifdef TARGET_DC
 	/* both consoles of a network game start from the same random numbers */
 	if( Sys->home_mode == HOME_NETWORK ){
-		rnd_init() ;
+		RndInit() ;
 		nlRandomSeed( 1 ) ;
 	}
 	Palette_Init() ;
 	Texture_Init() ;
-	if( Sys->play_mode != 64 ){
+	if( Sys->game_status != 64 ){
 		TexLoad( 2 ) ;
 		TexLoad( 4 ) ;
 		TexLoad( 1 ) ;
@@ -234,7 +234,7 @@ static void play_init( void )
 		pl_data_load( pl_w, pl_w->pic_buff_no ) ;
 		sprite_set_load( pl_w, i ) ;
 	}
-	if( Sys->play_mode == 64 ) pl_sound_load() ;
+	if( Sys->game_status == 64 ) pl_sound_load() ;
 	stream_req( stage_no ) ;
 #else
 	stream_req( stage_no ) ;
@@ -242,7 +242,7 @@ static void play_init( void )
 	Texture_Init() ;
 	TexLoad( 1 ) ;
 	TexLoad( 2 ) ;
-	if( Sys->play_mode != 64 ) TexLoad( 4 ) ;
+	if( Sys->game_status != 64 ) TexLoad( 4 ) ;
 	for( i = 0 ; i < 6 ; i ++ ){
 		pl_w = &pl_work[i] ;
 		pl_data_set( pl_w, i ) ;
@@ -256,7 +256,7 @@ static void play_init( void )
 	scr_work_init() ;
 	fog_init() ;
 	bright_init() ;
-	if( Sys->play_mode != 64 ){
+	if( Sys->game_status != 64 ){
 		stage_set() ;
 		bg_init() ;
 #ifdef TARGET_DC
@@ -273,7 +273,7 @@ static void play_start( void )
 	PLAYER_WORK *pl_w ;
 	int i ;
 
-	Sys->routine_1 ++ ;
+	Sys->r_no_4 ++ ;
 	Sys->entry_stop = 1 ;
 	Sys->unk_87 = 0 ;
 	Sys->play_timer = 0 ;
@@ -360,10 +360,10 @@ again:
 		if( vs_sys_work.vs_st == VS_FIGHT ) vs_sys_work.fight_frame ++ ;
 		disp_prio_clr() ;
 		pl_work_disp() ;
-		work_list_disp( W_PLS ) ;
-		work_list_disp( W_PLS_ST ) ;
-		work_list_disp( W_SHL ) ;
-		work_list_disp( W_SHL_ST ) ;
+		work_list_disp( CHAIN_PLS ) ;
+		work_list_disp( CHAIN_PLS_ST ) ;
+		work_list_disp( CHAIN_SHL ) ;
+		work_list_disp( CHAIN_SHL_ST ) ;
 		if( dbg_flag_ck( 0, 1 ) ) nlSetBorderColor( 0x7f7fff ) ;
 		SysTransSet( game_disp ) ;
 		if( dbg_flag_ck( 0, 1 ) ) nlSetBorderColor( 0x7fff7f ) ;
@@ -395,15 +395,15 @@ static void play_end( void )
 	int pt ;
 #endif
 
-	Sys->routine_0 ++ ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_3 ++ ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->entry_stop = 1 ;
 	if( Sys->ending_flag ){
-		Sys->scene_no = 4 ;
-		Sys->routine_0 = 0 ;
+		Sys->r_no_2 = 4 ;
+		Sys->r_no_3 = 0 ;
 	}
 	if( Sys->vs_flag ){
 		if( vs_sys_work.winner_id == 1 ) Sys->rank_side = 1 ;
@@ -513,7 +513,7 @@ static void play_end( void )
 	}
 	sound_all_off() ;
 	se_all_off() ;
-	vib_stop() ;
+	Vib_stop() ;
 #else
 	stream_stop() ;
 	while( !nlaCheckWaitROMDMA() ) ;
@@ -522,10 +522,10 @@ static void play_end( void )
 #endif
 	disp_prio_clr() ;
 	pl_work_disp() ;
-	work_list_disp( W_PLS ) ;
-	work_list_disp( W_PLS_ST ) ;
-	work_list_disp( W_SHL ) ;
-	work_list_disp( W_SHL_ST ) ;
+	work_list_disp( CHAIN_PLS ) ;
+	work_list_disp( CHAIN_PLS_ST ) ;
+	work_list_disp( CHAIN_SHL ) ;
+	work_list_disp( CHAIN_SHL_ST ) ;
 	SysTransSet( game_disp ) ;
 }
 
@@ -539,15 +539,15 @@ static void game_ranking( void )
 
 		disp_prio_clr() ;
 		pl_work_disp() ;
-		work_list_disp( W_PLS ) ;
-		work_list_disp( W_PLS_ST ) ;
-		work_list_disp( W_SHL ) ;
-		work_list_disp( W_SHL_ST ) ;
+		work_list_disp( CHAIN_PLS ) ;
+		work_list_disp( CHAIN_PLS_ST ) ;
+		work_list_disp( CHAIN_SHL ) ;
+		work_list_disp( CHAIN_SHL_ST ) ;
 		SysTransSet( game_disp ) ;
 		if( choice == VS_MENU_REMATCH || choice == VS_MENU_SELECT ) game_reset() ;
 		else if( choice == VS_MENU_QUIT ){
-			Sys->scene_no = 6 ;	/* game_end: back to the mode menu */
-			Sys->routine_0 = 0 ;
+			Sys->r_no_2 = 6 ;	/* game_exit: back to the mode menu */
+			Sys->r_no_3 = 0 ;
 		}
 		return ;
 	}
@@ -585,13 +585,13 @@ static void team_no_set( int flag )
 /****************************************************************/
 void game_reset( void )
 {
-	Sys->scene_no = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_2 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 	Sys->play_side = 0 ;
 	Sys->entry_side = 3 ;
 	Sys->new_side = 3 ;
@@ -612,11 +612,11 @@ static void work_kill( Uint8 type, Uint8 no, int list )
 {
 	PLAYER_WORK *w ;
 
-	w = work_top[list] ;
+	w = Work_chain_top[list] ;
 	if( w ){
 		do {
-			if( w->work_no == no && w->pl_type == type ) work_free( w ) ;
-		} while( ( w = w->behind_w ) ) ;
+			if( w->work_no == no && w->pl_type == type ) Push_work( w ) ;
+		} while( ( w = w->work_next ) ) ;
 	}
 }
 
@@ -651,7 +651,7 @@ void pl_change( PLAYER_WORK *pl_w )
 /****************************************************************/
 void demo_init( void )
 {
-	memset( &sys_work.game_timer, 0, SYS_HALF ) ;
+	memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 	Sys->entry_side = 3 ;
 	Sys->play_side = 0 ;
 	Sys->cpu_level_max = 1 ;
@@ -671,11 +671,11 @@ void demo_init( void )
 #endif
 	vs_sys_work.gauge_level[0] = 5 ;
 	vs_sys_work.gauge_level[1] = 5 ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
 }
 
 /* the six characters of each attract demo */
@@ -730,7 +730,7 @@ void demo_main( void )
 
 	Sys->cpu_level_max = 1 ;
 	Sys->game_timer ++ ;
-	demo_jmp[Sys->scene_no]() ;
+	demo_jmp[Sys->r_no_2]() ;
 	for( i = 0 ; i < 6 ; i ++ ){
 		pl_work[i].vital_new = 144 ;
 		pl_work[i].vital_red = 144 ;
@@ -738,18 +738,18 @@ void demo_main( void )
 	if( Sys->play_timer != -1 ) Sys->play_timer ++ ;
 	side_flag_clr() ;
 	vs_sys_work.slow_step = ( vs_sys_work.slow_step + 1 ) & 15 ;
-	if( Sys->timer0 ){
+	if( Sys->cnt_0 ){
 		all_work_move() ;
 		hit_ck0() ;
 	}
 	flash_move() ;
 	disp_prio_clr() ;
-	if( Sys->timer0 ){
+	if( Sys->cnt_0 ){
 		pl_work_disp() ;
-		work_list_disp( W_PLS ) ;
-		work_list_disp( W_PLS_ST ) ;
-		work_list_disp( W_SHL ) ;
-		work_list_disp( W_SHL_ST ) ;
+		work_list_disp( CHAIN_PLS ) ;
+		work_list_disp( CHAIN_PLS_ST ) ;
+		work_list_disp( CHAIN_SHL ) ;
+		work_list_disp( CHAIN_SHL_ST ) ;
 	}
 	SysTransSet( game_disp ) ;
 }
@@ -770,13 +770,13 @@ static void demo_start( void )
 	nlLightInit() ;
 	stage_set() ;
 	play_start() ;
-	Sys->scene_no ++ ;
-	Sys->routine_0 = 0 ;
-	Sys->routine_1 = 0 ;
-	Sys->routine_2 = 0 ;
-	Sys->routine_3 = 0 ;
-	Sys->exit_flag = 0 ;
-	Sys->timer0 = 1080 ;
+	Sys->r_no_2 ++ ;
+	Sys->r_no_3 = 0 ;
+	Sys->r_no_4 = 0 ;
+	Sys->r_no_5 = 0 ;
+	Sys->r_no_6 = 0 ;
+	Sys->r_no_7 = 0 ;
+	Sys->cnt_0 = 1080 ;
 	Sys->hyper_bg = 0 ;
 	vs_sys_w = &vs_sys_work ;
 	vs_sys_w->ctrl_flag = CTRL_PLAY ;
@@ -814,22 +814,22 @@ static void demo_start( void )
 /*==============================================================*/
 static void demo_move( void )
 {
-	Sys->timer0 -- ;
-	if( Sys->timer0 == 60 ){
+	Sys->cnt_0 -- ;
+	if( Sys->cnt_0 == 60 ){
 		fade_set( 0xff000000, 60, FADE_OUT ) ;
 		s3l_fade_out_set( 60 ) ;
 	}
-	if( !Sys->timer0 ){
-		Sys->task_step ++ ;
-		Sys->scene_no = 0 ;
-		Sys->routine_0 = 0 ;
-		Sys->routine_1 = 0 ;
-		Sys->routine_2 = 0 ;
-		Sys->routine_3 = 0 ;
-		Sys->exit_flag = 0 ;
+	if( !Sys->cnt_0 ){
+		Sys->r_no_1 ++ ;
+		Sys->r_no_2 = 0 ;
+		Sys->r_no_3 = 0 ;
+		Sys->r_no_4 = 0 ;
+		Sys->r_no_5 = 0 ;
+		Sys->r_no_6 = 0 ;
+		Sys->r_no_7 = 0 ;
 		Sys->cpu_level_max = 3 ;
 		work_init() ;
-		memset( &sys_work.game_timer, 0, SYS_HALF ) ;
+		memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 		memset( &vs_sys_work, 0, sizeof( VS_SYS_WORK ) ) ;
 		sound_all_off() ;
 		se_all_off() ;

@@ -282,7 +282,7 @@ static void test_sabretooth(const StRows *g)
 {
     static const char *const screen[] = {"scr_in_x_ck", "scr_in_ck", "scr_in_y_ck", NULL};
     test_followed(g, "Hypers", "Hyper Birdie", "shl2b_01", screen);
-    /* pls2b_00 is spawned into W_PLS by shl2b_01 (W_SHL), so its first W_PLS tick is the tick after spawn
+    /* pls2b_00 is spawned into CHAIN_PLS by shl2b_01 (CHAIN_SHL), so its first CHAIN_PLS tick is the tick after spawn
      * (src/all_move.c:29-31, src/pls2b_00.c:24,90,101). Verify it reaches RR_SHOT_FREED with no screen-check loss. */
     const EdMove *m = rows_find(g, "Hypers", "Hyper Birdie");
     CHECK(m != NULL);
@@ -315,7 +315,7 @@ static void test_silver_samurai(const StRows *g)
 static void test_iceman(const StRows *g)
 {
     static const char *const ice[] = {"shl09_01_spd", "pls09_01_ofs_tbl", NULL};
-    /* shl09_01_part_set inserts child pieces at LIST_TOP of W_SHL (src/shl09_01.c:48) ahead of the walking
+    /* shl09_01_part_set inserts child pieces at LIST_TOP of CHAIN_SHL (src/shl09_01.c:48) ahead of the walking
      * spawner, so their shl09_01_init sets the animation row on the tick after spawn (ticks 1..N-1). */
     const EdMove *m = rows_find(g, "Hypers", "Arctic Attack");
     CHECK(m != NULL);
@@ -417,7 +417,7 @@ static void test_smart_bomb(const StRows *g)
 }
 
 /* M. Bison's Psycho Explosion (26): shl26_00.c:549-550 sets the work's scale.x and scale.y to 1.25f, and its track
- * carries that on every tick, with rot[2] 0 (it is never written: work_get2 zeroed it, hit_work.c:93) and the turn
+ * carries that on every tick, with rot[2] 0 (it is never written: Pull_work zeroed it, hit_work.c:93) and the turn
  * centre known; the fighter's disp_dir, 1 for the preview, is on every one of his ticks. */
 static void test_psycho_explosion_scale(const StRows *g)
 {
@@ -1351,7 +1351,7 @@ static void test_wren_shot_cnt_1d(const StRows *g)
     /* On point the round-start entry keeps the 0 that flower_ck saw (src/s_pl1d.c:488) to the Flowers' end. */
     test_all_freed(g, "Specials", "Flowers", "shl1d_00", 1);
 }
-/* An assist's partner holds its slot as team_no, the first partner's 1 in a preview; Bite's body copies it into sub_no
+/* An assist's partner holds its slot as team_no, the first partner's 1 in a preview; Bite's body copies it into id
  * (src/shl15_00.c:19,37) and only compares the two (src/shl15_00.c:131,209,283), so its three parts are followed to
  * their free. */
 static void test_wren_team_no_15(const StRows *g)
@@ -1366,7 +1366,7 @@ static void test_wren_main_guard_09(const StRows *g)
     test_briar_ends(g, "Specials", "Ice Fist (buff) (LP)", "pls09_02", RR_SHOT_CUT, 1, "arm_flag");
     test_not_lost_on(g, "Specials", "Ice Fist (buff) (HP)", "pls09_02", "arm_flag");
 }
-/* Onyx, Legion: a new shl05_02 work's pos.y is the 0 work_get2 leaves (src/hit_work.c:93), to which types 1 and 2 add
+/* Onyx, Legion: a new shl05_02 work's pos.y is the 0 Pull_work leaves (src/hit_work.c:93), to which types 1 and 2 add
  * their height (src/shl05_02.c:156,184). The animals are no longer lost at the landing test (:403), so the run no
  * longer takes their file as able to write Strider's place (shl05_02_carry, :741-745) and keeps the camera. */
 static void test_onyx_legion_05(const StRows *g)
@@ -1909,8 +1909,8 @@ static void test_birch_flammeile_past_end_13(const StRows *g)
     CHECK_INT_EQ((long long)past, 2);
     move_preview_free(&p);
 }
-/* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with sub_no 0..7 (src/shl12_00.c:277), and ef06_init adds
- * shl12_00_pos[sub_no] to pos.y (:284,:293). Part 7 reads the eighth entry the source now gives, 0.0f (:18), where the
+/* Hayato's Rasetsu Zan: ef05_init sets eight parts of kind 6 with id 0..7 (src/shl12_00.c:277), and ef06_init adds
+ * shl12_00_pos[id] to pos.y (:284,:293). Part 7 reads the eighth entry the source now gives, 0.0f (:18), where the
  * port's build read past a table of seven a code address under 2.2e-19 as a Float, so it sits at the height of
  * part 0, whose entry is 0.0 too: of the eight parts exactly two share a height. */
 static void test_birch_rasetsu_past_end_12(const StRows *g)

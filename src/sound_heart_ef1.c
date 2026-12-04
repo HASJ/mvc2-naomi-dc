@@ -53,10 +53,10 @@ void sound_heart_ef1_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = sound_heart_ef1_main ;
+		ew->jmp_addr = sound_heart_ef1_main ;
 		ew->dir = sound_heart_ef1_obj_tbl[no] ;
 		ew->obj = obj_dm04->obj[ew->dir] ;
 		ew->pos = sound_heart_ef1_pos_tbl[no * 2] ;

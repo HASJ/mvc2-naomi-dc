@@ -28,9 +28,9 @@ void sel_mark_make( PLAYER_WORK *pl_w )
 	Uint8 i ;
 
 	for( i = 0 ; i < 6 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		ew->disp_flag = 0 ;
-		ew->work_func = sel_mark_main ;
+		ew->jmp_addr = sel_mark_main ;
 		ew->master_w = pl_w->master_w ;
 		ew->base_mtx = &pl_w->obj_mtx ;
 		ew->ef_w = pl_w->ef_w ;
@@ -48,7 +48,7 @@ void sel_mark_make( PLAYER_WORK *pl_w )
 			ew->obj = obj_dm01->obj[ew->sub_type + 116] ;
 			break ;
 		case 5:
-			ew->work_func = sel_mark2_main ;
+			ew->jmp_addr = sel_mark2_main ;
 			ew->obj = obj_dm01->obj[119] ;
 			ew->pos = sel_mark_pos_tbl[ew->type][ew->sub_type][1] ;
 			ew->rot[0] = 0 ;
@@ -137,7 +137,7 @@ static void sel_mark_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void sel_mark_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 static void sel_mark2_in( PLAYER_WORK *ew );

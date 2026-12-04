@@ -44,9 +44,9 @@ void sound_heart_ef0_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = sound_heart_ef0_main ;
+		ew->jmp_addr = sound_heart_ef0_main ;
 		ew->obj = obj_dm04->obj[0] ;
 		ew->pos = sound_heart_ef0_pos_tbl[0] ;
 		ew->rot[0] = DEG_ANG( sound_heart_ef0_rot_tbl[0].x ) ;

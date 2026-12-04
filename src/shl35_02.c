@@ -26,24 +26,24 @@ PLAYER_WORK *shl35_02_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 
 	if( work_rest_cnt < 3 ) return 0 ;
-	ew = work_get( 0, W_SHL, LIST_END ) ;
-	ew->work_func = ( void * )shl35_02_main ;
+	ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
+	ew->jmp_addr = ( void * )shl35_02_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = pl_w ;
 	ew->pl_type = pl_w->pl_type ;
 	ew->ef_no = 0x3502 ;
 	ew->type = 0 ;
 	ew->sub_type = 0 ;
-	ew = work_get( 0, W_SHL, LIST_END ) ;
-	ew->work_func = ( void * )shl35_02_main ;
+	ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
+	ew->jmp_addr = ( void * )shl35_02_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = pl_w ;
 	ew->pl_type = pl_w->pl_type ;
 	ew->ef_no = 0x3502 ;
 	ew->type = 1 ;
 	ew->sub_type = 0 ;
-	ew = work_get( 0, W_SHL, LIST_END ) ;
-	ew->work_func = ( void * )shl35_02_main ;
+	ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
+	ew->jmp_addr = ( void * )shl35_02_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = pl_w ;
 	ew->pl_type = pl_w->pl_type ;
@@ -62,8 +62,8 @@ static PLAYER_WORK *shl35_02_blast_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 
 	if( work_rest_cnt < 2 ) return 0 ;
-	ew = work_get( 0, W_SHL, LIST_END ) ;
-	ew->work_func = ( void * )shl35_02_main ;
+	ew = work_get( 0, CHAIN_SHL, LIST_END ) ;
+	ew->jmp_addr = ( void * )shl35_02_main ;
 	ew->master_w = pl_w ;
 	ew->ef_w = pl_w->ef_w ;
 	ew->pl_type = pl_w->pl_type ;
@@ -297,8 +297,8 @@ static void shl35_02_drop_stay( PLAYER_WORK *ew )
 		shl35_02_blast_set( ew ) ;
 	} else {
 		if( !( Sys->game_timer0 & 7 ) ){
-			if( ( nw = work_get( 0, W_SHL, LIST_END ) ) ){
-				nw->work_func = shl35_02_main ;
+			if( ( nw = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+				nw->jmp_addr = shl35_02_main ;
 				nw->master_w = ew ;
 				nw->ef_w = ew->ef_w ;
 				nw->pl_type = pl_w->pl_type ;
@@ -623,7 +623,7 @@ static void shl35_02_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl35_02_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

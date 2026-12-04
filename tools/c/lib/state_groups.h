@@ -379,7 +379,7 @@ bool state_groups_shot_stem(const char *func, char out[9]);
 /* A group G that a routine `m` reaches in a shot file sets with a number that is not a literal, with those routines (a
  * sorted set). The routines `m` reaches in shot files are those of its walk (McMove.funcs_seen) and, for a shot file the
  * walk did not enter (it does not follow a set call in a condition: s_pl00.c:1563 `if( shl00_01_set( ... ) == 0 )`),
- * the routines the work of a set routine called from a reached routine goes through: its `work_func` and what that
+ * the routines the work of a set routine called from a reached routine goes through: its `jmp_addr` and what that
  * reaches by calls and jump tables (routine_run_reach_of). `walked`: one of the routines is in funcs_seen. */
 typedef struct {
     int64_t group;

@@ -36,14 +36,14 @@ void *shl05_00_set( PLAYER_WORK *pl_w )
 	PL05_LOCAL_W *plw = ( PL05_LOCAL_W * )&pl_w->tlocal[0] ;
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = 0 ;
 		ew->ef_no = 0x500 ;
 	}
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl05_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl05_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = 1 ;
 		ew->ef_no = 0x500 ;
@@ -227,7 +227,7 @@ static void shl05_00_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl05_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

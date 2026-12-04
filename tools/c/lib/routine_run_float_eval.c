@@ -1472,7 +1472,7 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_dbl(fabs(as_float(v)));
         return RS_OK;
     }
-    /* pls10_05.c creates only W_EF particles; no hit or master writes. */
+    /* pls10_05.c creates only CHAIN_EF particles; no hit or master writes. */
     if (m->preview && m->data->char_id == 0x10 && !strcmp(name,"pls10_05_burst_set") &&
         n->n == 3 && preview_vector_copy(m,e->fn)) {
         for (size_t i=0;i<n->n;i++) {
@@ -1519,7 +1519,7 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
         *out = calc_none();
         return RS_OK;
     }
-    /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four W_EF dust works at the point
+    /* land_dust.c:230-238: with no = -1 land_dust_set only allocates four CHAIN_EF dust works at the point
      * (no land_flag, no vibration; land_dust.c:59-228 the dust works read nothing of the caller after their copy of
      * *pos); shl14_01.c:264 and shl38_00.c:1101 pass -1. It writes nothing of the fighter or the shot. */
     bool tenchi_dust = m->preview && !strcmp(name, "land_dust_set") && n->n == 2 && m->fx && m->fx->cur_file;
@@ -1530,9 +1530,9 @@ static RrStatus fe_call(Fe *e, const RrExpr *n, CalcVal *out)
     }
     if ((smap_get(&m->hooks->inert, name, NULL) && !smap_get(&m->hooks->calls, name, NULL)) || tenchi_dust ||
         (m->preview && !strcmp(name, "dust_ofs_set") && n->n == 4) ||
-        /* burst_ef.c:368-420: only allocates W_EF works and reads the first argument (see routine_run_machine.c). */
+        /* burst_ef.c:368-420: only allocates CHAIN_EF works and reads the first argument (see routine_run_machine.c). */
         (m->preview && !strcmp(name, "burst_set") && n->n == 4) ||
-        /* ef_dust.c:108-125: dust_set reads the caster and fills one W_EF work (scale 3.8, 0.4);
+        /* ef_dust.c:108-125: dust_set reads the caster and fills one CHAIN_EF work (scale 3.8, 0.4);
          * nothing of the fighter changes. s_pl14.c:enou_rush:2383 only. */
         (m->preview_giant == 3 && !strcmp(name, "dust_set") && n->n == 5 && m->cur_func &&
          !strcmp(m->cur_func, "enou_rush"))) {
@@ -3245,12 +3245,12 @@ static void result(RrMachine *m, RrRoutineRun *res)
 static const RrInertEntry float_inert[] = {
     {"pl_land_ef_set", "copies the position into a local point and makes the landing dust and its sound; writes nothing of "
                        "the fighter; src/pl_sub.c:1648-1656, src/ef_dust.c:92-98"},
-    {"pl_smoke_set", "reads the frame counter, spd.x and the height, and makes slide dust in W_EF (slide_dust_set); writes "
+    {"pl_smoke_set", "reads the frame counter, spd.x and the height, and makes slide dust in CHAIN_EF (slide_dust_set); writes "
                      "nothing of the fighter; src/pl_sub.c:1663-1669, src/ef_dust.c:148-165"},
-    {"pl_smoke_set2", "reads the frame counter and makes slide dust in W_EF; writes nothing of the fighter; "
+    {"pl_smoke_set2", "reads the frame counter and makes slide dust in CHAIN_EF; writes nothing of the fighter; "
                       "src/pl_sub.c:1674-1678, src/ef_dust.c:148-165"},
     {"burst_none", "empty function; src/burst_ef.c:357-359"},
-    {"burst_set", "spawns visual W_EF burst particles (smoke, ring, flash, spark) capped by vs_sys_work.burst_cnt; "
+    {"burst_set", "spawns visual CHAIN_EF burst particles (smoke, ring, flash, spark) capped by vs_sys_work.burst_cnt; "
                   "writes nothing of the fighter or shots; src/burst_ef.c:368-421"},
 };
 

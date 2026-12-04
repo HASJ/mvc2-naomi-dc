@@ -564,20 +564,20 @@ int replay_boot_normal_menu(void) {
         HOST_INPUT in;
         memset(&mi, 0, sizeof mi);
         prog->match->get_info(&mi);
-        if (mi.ready && mi.task_no == 1 && mi.task_step == 8 && mi.scene_no == 3 && ++asked > 120) {
+        if (mi.ready && mi.r_no_0 == 1 && mi.r_no_1 == 8 && mi.r_no_2 == 3 && ++asked > 120) {
             break;      /* the card asks to make a file: the player answers */
         }
-        if (mi.task_no != last_task || mi.task_step != last_step) {
-            host_log("replay: normal boot at frame %d: task %u step %u", f, mi.task_no, mi.task_step);
-            last_task = mi.task_no;
-            last_step = mi.task_step;
+        if (mi.r_no_0 != last_task || mi.r_no_1 != last_step) {
+            host_log("replay: normal boot at frame %d: task %u step %u", f, mi.r_no_0, mi.r_no_1);
+            last_task = mi.r_no_0;
+            last_step = mi.r_no_1;
         }
-        if (mi.ready && mi.task_no == 3) {
+        if (mi.ready && mi.r_no_0 == 3) {
             break;
         }
         memset(&in, 0, sizeof in);
-        if (mi.ready && mi.task_no == 1 && f % 20 == 0 &&
-            (mi.task_step == 7 || (mi.task_step == 8 && (mi.scene_no == 4 || mi.scene_no == 5)))) {
+        if (mi.ready && mi.r_no_0 == 1 && f % 20 == 0 &&
+            (mi.r_no_1 == 7 || (mi.r_no_1 == 8 && (mi.r_no_2 == 4 || mi.r_no_2 == 5)))) {
             in.player[0] = JVS_START;
         }
         host_set_input(&in);

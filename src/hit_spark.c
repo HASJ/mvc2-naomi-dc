@@ -48,9 +48,9 @@ void hit_mark_spark_set( VEC3 *pos, Uint16 dir, int no, Uint8 b, Sint8 list )
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		vs_sys_work.hit_mark_cnt ++ ;
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_spark_main ;
+		ew->jmp_addr = hit_spark_main ;
 		ew->pos = *pos ;
-		ew->sub_no = list ;
+		ew->id = list ;
 		ew->rot[2] = ( ( int )( b * 737280.0f / 360.0f + 0.5f ) & 0xffff ) + 0xc000 ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_FACE_X | OBJ_FACE_Y ;
 	}
@@ -68,37 +68,37 @@ static void hit_spark_main( PLAYER_WORK *ew )
 {
 	switch( ew->timer0 ){
 	case 0:
-		hit_spark_a_set( ew, ew->sub_no ) ;
-		hit_spark_e_set( ew, ew->sub_no ) ;
+		hit_spark_a_set( ew, ew->id ) ;
+		hit_spark_e_set( ew, ew->id ) ;
 		break ;
 	case 3:
-		hit_spark_b_set( ew, ew->sub_no ) ;
+		hit_spark_b_set( ew, ew->id ) ;
 		break ;
 	case 4:
-		hit_spark_star_set( ew, 0, ew->sub_no ) ;
+		hit_spark_star_set( ew, 0, ew->id ) ;
 		break ;
 	case 6:
-		hit_spark_c_set( ew, ew->sub_no ) ;
-		hit_spark_star_set( ew, 1, ew->sub_no ) ;
+		hit_spark_c_set( ew, ew->id ) ;
+		hit_spark_star_set( ew, 1, ew->id ) ;
 		break ;
 	case 7:
-		hit_spark_star_set( ew, 3, ew->sub_no ) ;
+		hit_spark_star_set( ew, 3, ew->id ) ;
 		break ;
 	case 9:
-		hit_spark_d_set( ew, ew->sub_no ) ;
+		hit_spark_d_set( ew, ew->id ) ;
 		break ;
 	case 10:
-		hit_spark_star_set( ew, 2, ew->sub_no ) ;
+		hit_spark_star_set( ew, 2, ew->id ) ;
 		break ;
 	case 12:
-		hit_spark_star_set( ew, 5, ew->sub_no ) ;
+		hit_spark_star_set( ew, 5, ew->id ) ;
 		break ;
 	case 14:
-		hit_spark_star_set( ew, 4, ew->sub_no ) ;
+		hit_spark_star_set( ew, 4, ew->id ) ;
 		break ;
 	}
 	if( ew->timer0 > 18 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		vs_sys_work.hit_mark_cnt -- ;
 		return ;
 	}
@@ -114,7 +114,7 @@ static void hit_spark_a_set( PLAYER_WORK *par_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_a_main ;
+		ew->jmp_addr = hit_spark_a_main ;
 		ew->obj = obj_efky->obj[124] ;
 		ew->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
@@ -125,7 +125,7 @@ static void hit_spark_a_set( PLAYER_WORK *par_w, Uint8 list )
 static void hit_spark_a_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 6 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_spark_a_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -146,7 +146,7 @@ static void hit_spark_b_set( PLAYER_WORK *par_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_b_main ;
+		ew->jmp_addr = hit_spark_b_main ;
 		ew->obj = obj_efky->obj[125] ;
 		ew->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
@@ -157,7 +157,7 @@ static void hit_spark_b_set( PLAYER_WORK *par_w, Uint8 list )
 static void hit_spark_b_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 4 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_spark_b_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -178,7 +178,7 @@ static void hit_spark_c_set( PLAYER_WORK *par_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_c_main ;
+		ew->jmp_addr = hit_spark_c_main ;
 		ew->obj = obj_efky->obj[126] ;
 		ew->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
@@ -189,7 +189,7 @@ static void hit_spark_c_set( PLAYER_WORK *par_w, Uint8 list )
 static void hit_spark_c_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 4 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_spark_c_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -210,7 +210,7 @@ static void hit_spark_d_set( PLAYER_WORK *par_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_d_main ;
+		ew->jmp_addr = hit_spark_d_main ;
 		ew->obj = obj_efky->obj[127] ;
 		ew->obj_flag = OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
@@ -221,7 +221,7 @@ static void hit_spark_d_set( PLAYER_WORK *par_w, Uint8 list )
 static void hit_spark_d_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 6 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_spark_d_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -242,7 +242,7 @@ static void hit_spark_e_set( PLAYER_WORK *par_w, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_e_main ;
+		ew->jmp_addr = hit_spark_e_main ;
 		ew->obj = obj_efky->obj[128] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_SCALE | OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
@@ -253,7 +253,7 @@ static void hit_spark_e_set( PLAYER_WORK *par_w, Uint8 list )
 static void hit_spark_e_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 > 15 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->scale.x = get_motion( hit_spark_e_scale_tbl, &ew->routine_0, ew->timer0 ) ;
@@ -276,7 +276,7 @@ static void hit_spark_star_set( PLAYER_WORK *par_w, int no, Uint8 list )
 
 	if( ( ew = work_get( 0, list, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_spark_star_main ;
+		ew->jmp_addr = hit_spark_star_main ;
 		ew->obj_flag = OBJ_FADE ;
 		ew->base_mtx = &par_w->obj_mtx ;
 		ew->type = no ;
@@ -287,7 +287,7 @@ static void hit_spark_star_set( PLAYER_WORK *par_w, int no, Uint8 list )
 static void hit_spark_star_main( PLAYER_WORK *ew )
 {
 	if( ew->timer0 >= hit_spark_star_cnt[ew->type] ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->obj = obj_efky->obj[hit_spark_star_tbl[ew->type][ew->timer0].frame] ;

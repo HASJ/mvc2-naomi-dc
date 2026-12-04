@@ -47,18 +47,18 @@ void *shl17_03_set( PLAYER_WORK *pl_w )
 
 	for( i = 0 ; i < 16 ; i ++ ){
 		if( !i ){
-			if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
+			if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
 				ew->ef_w = 0 ;
 				old = 0 ;
 			} else return ;
 		} else {
-			if( !( ew = work_get( ew, W_SHL, LIST_BEHIND ) ) ) return ;
+			if( !( ew = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ) return ;
 		}
 		lw = SHL17_03_LW( ew ) ;
-		ew->work_func = shl17_03_main ;
+		ew->jmp_addr = shl17_03_main ;
 		ew->master_w = pl_w ;
 		ew->ef_no = 0x1703 ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->disp_dir = ew->master_w->disp_dir ;
 		ew->ef_w = old ;
 		old = ew ;
@@ -113,19 +113,19 @@ static void shl17_03_init( PLAYER_WORK *ew )
 		ew->pos.y += 170.0f ;
 	}
 	ew->spd.z = ew->pos.x ;
-	ew->pos.x += ew->disp_dir ? ew->sub_no * 35 : -( ew->sub_no * 35 ) ;
+	ew->pos.x += ew->disp_dir ? ew->id * 35 : -( ew->id * 35 ) ;
 	ew->acc.z = ew->pos.y ;
-	if( ew->sub_no ){
+	if( ew->id ){
 		ew->prio = 0 ;
-		ew->sub_prio = ew->sub_no ;
+		ew->sub_prio = ew->id ;
 	} else {
 		ew->prio = 0 ;
-		ew->sub_prio = ew->sub_no ;
+		ew->sub_prio = ew->id ;
 	}
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	ew->timer0 = ew->master_w->timer1 ;
-	if( !( ew->sub_no % 3 ) ){
+	if( !( ew->id % 3 ) ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 		shl17_03_hit_set( ew, pl_w ) ;
@@ -139,8 +139,8 @@ static void shl17_03_init( PLAYER_WORK *ew )
 	}
 	lw->hit_timer = 8 ;
 	PL17_LW( pl_w )->beam_hit[0] = 0 ;
-	if( ew->sub_no == 15 ) pl_char_set( ew, Char_Effect, 7 ) ;
-	else if( !ew->sub_no ){
+	if( ew->id == 15 ) pl_char_set( ew, Char_Effect, 7 ) ;
+	else if( !ew->id ){
 		pl_char_set( ew, Char_Effect, 6 ) ;
 		pl_voice_req( ew, 35 ) ;
 	} else pl_char_set( ew, Char_Effect, 5 ) ;
@@ -168,7 +168,7 @@ static void shl17_03_move( PLAYER_WORK *ew )
 		ew->pos.y += 170.0f ;
 	}
 	ew->spd.z = ew->pos.x ;
-	ew->pos.x += ew->disp_dir ? ew->sub_no * 35 : -( ew->sub_no * 35 ) ;
+	ew->pos.x += ew->disp_dir ? ew->id * 35 : -( ew->id * 35 ) ;
 	ew->acc.z = ew->pos.y ;
 	if( ew->pl_type != ew->master_w->pl_type ){
 		shl17_03_free( ew ) ;
@@ -178,7 +178,7 @@ static void shl17_03_move( PLAYER_WORK *ew )
 		ew->routine_0 = 2 ;
 		ew->disp_flag = 0 ;
 	}
-	if( !ew->sub_no ){
+	if( !ew->id ){
 		if( PL17_LW( pl_w )->beam_hit[0] ) PL17_LW( pl_w )->beam_hit[0] = 0 ;
 		if( lw->hit_timer ) lw->hit_timer -- ;
 		else {
@@ -188,7 +188,7 @@ static void shl17_03_move( PLAYER_WORK *ew )
 			PL17_LW( pl_w )->beam_hit[0] = 1 ;
 		}
 	}
-	if( !( ew->sub_no % 3 ) ){
+	if( !( ew->id % 3 ) ){
 		ew->atck_flag = HIT_ON | HIT_SHOT ;
 		ew->dm_flag = HIT_ON | HIT_SHOT ;
 		if( PL17_LW( pl_w )->beam_hit[0] ) shl17_03_hit_set( ew, pl_w ) ;
@@ -294,7 +294,7 @@ static void shl17_03_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl17_03_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

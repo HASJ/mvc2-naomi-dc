@@ -1931,7 +1931,7 @@ static void buraiken_move( PLAYER_WORK *pl_w )
 	if( lw->buraiken_hit ) goto move ;
 	if( !pl_w->hit_flag ) goto move ;
 	em = pl_w->em_w ;
-	if( em->work_kind || em->team_no ) goto move ;
+	if( em->chain_no || em->team_no ) goto move ;
 	if( ABYSS_CK( em ) ) goto move ;
 	lw->buraiken_hit = 1 ;
 	pl_w->target_w->pl_stance = STANCE_STAND ;

@@ -11,7 +11,7 @@ static void hit_flash_ring0_main( PLAYER_WORK *ew )
 	ew->scale.y += 0.8f ;
 	ew->scale.z += 0.8f ;
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -22,9 +22,9 @@ static void hit_flash_ring0_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_flash_ring0_main ;
+		ew->jmp_addr = hit_flash_ring0_main ;
 		ew->obj = obj_efky->obj[23] ;
 		ew->pos = pl_w->pos ;
 		ew->rot[2] = 0x1555 ;
@@ -40,7 +40,7 @@ static void hit_flash_ring1_main( PLAYER_WORK *ew )
 	ew->scale.y += 0.8f ;
 	ew->scale.z += 0.8f ;
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -51,9 +51,9 @@ static void hit_flash_ring1_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_flash_ring1_main ;
+		ew->jmp_addr = hit_flash_ring1_main ;
 		ew->obj = obj_efky->obj[24] ;
 		ew->pos = pl_w->pos ;
 		ew->scale = hit_ring_scale ;
@@ -67,7 +67,7 @@ static void hit_flash_main( PLAYER_WORK *ew )
 	if( ew->timer0 == 2 ) hit_flash_ring0_set( ew ) ;
 	if( ew->timer0 == 10 ) hit_flash_ring1_set( ew ) ;
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -78,9 +78,9 @@ void hit_flash_set( VEC3 *pos, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_EF, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_flash_main ;
+		ew->jmp_addr = hit_flash_main ;
 		ew->pos = *pos ;
 	}
 }
@@ -92,7 +92,7 @@ static void hit_burst_ring0_main( PLAYER_WORK *ew )
 	ew->scale.y += 0.8f ;
 	ew->scale.z += 0.8f ;
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -105,7 +105,7 @@ static void hit_burst_ring0_set( PLAYER_WORK *pl_w, Uint8 kind )
 
 	if( ( ew = work_get( 0, kind, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_burst_ring0_main ;
+		ew->jmp_addr = hit_burst_ring0_main ;
 		ew->obj = obj_efky->obj[23] ;
 		ew->pos = pl_w->pos ;
 		ew->rot[2] = 0x1555 ;
@@ -121,7 +121,7 @@ static void hit_burst_ring1_main( PLAYER_WORK *ew )
 	ew->scale.y += 0.8f ;
 	ew->scale.z += 0.8f ;
 	if( ew->timer0 >= 10 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -134,7 +134,7 @@ static void hit_burst_ring1_set( PLAYER_WORK *pl_w, Uint8 kind )
 
 	if( ( ew = work_get( 0, kind, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = hit_burst_ring1_main ;
+		ew->jmp_addr = hit_burst_ring1_main ;
 		ew->obj = obj_efky->obj[24] ;
 		ew->pos = pl_w->pos ;
 		ew->scale = hit_ring_scale ;
@@ -145,11 +145,11 @@ static void hit_burst_ring1_set( PLAYER_WORK *pl_w, Uint8 kind )
 /*==============================================================*/
 static void hit_burst_main( PLAYER_WORK *ew )
 {
-	if( ew->timer0 == 2 ) hit_burst_ring0_set( ew, ew->sub_no ) ;
-	if( ew->timer0 == 10 ) hit_burst_ring1_set( ew, ew->sub_no ) ;
+	if( ew->timer0 == 2 ) hit_burst_ring0_set( ew, ew->id ) ;
+	if( ew->timer0 == 10 ) hit_burst_ring1_set( ew, ew->id ) ;
 	if( ew->timer0 >= 10 ){
 		vs_sys_work.hit_mark_cnt -- ;
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->timer0 ++ ;
@@ -163,9 +163,9 @@ void hit_burst_set( VEC3 *pos, int no, Uint8 kind )
 	if( ( ew = work_get( 0, kind, LIST_END ) ) ){
 		vs_sys_work.hit_mark_cnt ++ ;
 		ew->disp_flag = 0 ;
-		ew->work_func = hit_burst_main ;
+		ew->jmp_addr = hit_burst_main ;
 		ew->pos = *pos ;
-		ew->sub_no = kind ;
+		ew->id = kind ;
 	}
 }
 

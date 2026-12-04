@@ -540,17 +540,17 @@ static void test_work_entries(void)
         "static void a_main( PLAYER_WORK *ew )\n{\n\tif( ew->timer0 ){\n\t\tpl_char_set( ew, Char_Special, 5 ) ;\n"
         "\t\treturn ;\n\t}\n"
         "\tpl_char_set( ew, Char_Special, 5 ) ;\n\tpl_char_move( ew ) ;\n}\n\n";
-    static const char *const set_plain[] = {"ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;", "ew->work_func = a_main ;",
+    static const char *const set_plain[] = {"ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;", "ew->jmp_addr = a_main ;",
                                             NULL};
-    static const char *const set_cast[] = {"ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;",
-                                           "ew->work_func = ( void * )a_main ;", NULL};
+    static const char *const set_cast[] = {"ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;",
+                                           "ew->jmp_addr = ( void * )a_main ;", NULL};
     char *path = util_path_join(test_root(), "src/shl38_01.c");
     McSrc *src = move_catalog_src_load(path);
     StrMap got, plain_e, cast_e;
     SmapVal v;
     free(path);
 
-    /* test_a_cast_work_func_is_found: src/shl38_01.c:53 `ew->work_func = ( void * )shl38_01_main ;` */
+    /* test_a_cast_work_func_is_found: src/shl38_01.c:53 `ew->jmp_addr = ( void * )shl38_01_main ;` */
     CHECK(src != NULL);
     if (src) {
         CHECK(ct_work_entries(&src->funcs, &got) == CT_OK);

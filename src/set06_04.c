@@ -190,7 +190,7 @@ static void set06_04_piece_hide( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void set06_04_piece_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -202,9 +202,9 @@ static void set06_04_piece_set( int no )
 	PLAYER_WORK *ew ;
 	VEC3 *from, *rf ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set06_04_piece_main ;
+		ew->jmp_addr = set06_04_piece_main ;
 		ew->obj = obj_stg->obj[no + 12] ;
 		if( no >= 4 ){
 			ew->pos = set06_04_pos ;
@@ -283,9 +283,9 @@ void set06_04_set( void )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set06_04_main ;
+		ew->jmp_addr = set06_04_main ;
 		ew->obj = obj_stg->obj[4] ;
 		ew->pos = set06_04_pos ;
 		ew->rot[1] = 0xcaac ;

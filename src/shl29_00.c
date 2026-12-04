@@ -27,8 +27,8 @@ PLAYER_WORK *shl29_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl29_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl29_00_main ;
 		ew->type = type ;
 		ew->sub_type = no ;
 		ew->master_w = pl_w ;
@@ -48,7 +48,7 @@ static void shl29_00_main( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
 
-	if( ew->routine_0 >= 2 ) work_free( ew ) ;
+	if( ew->routine_0 >= 2 ) Push_work( ew ) ;
 	else if( !ew->type ) shl29_00_ride( ew, pl_w ) ;
 	else shl29_00_row( ew, pl_w ) ;
 }
@@ -73,7 +73,7 @@ static void shl29_00_ride( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->sub_prio = -8 ;
 	}
 	ew->prio = pl_w->prio ;
-	if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+	if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -117,7 +117,7 @@ static void shl29_00_row( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		if( ew->timer0 ) ew->timer0 -- ;
 		else {
 			ew->disp_flag = 1 ;
-			if( pl_char_move( ew ) < 0 ) work_free( ew ) ;
+			if( pl_char_move( ew ) < 0 ) Push_work( ew ) ;
 			else hit_work_set( ew ) ;
 		}
 	}

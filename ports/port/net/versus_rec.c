@@ -183,7 +183,7 @@ void versus_rec_after_frame(void) {
     if (!V.on) {
         /* a training session (from the menu or --training) ends when the game leaves training */
         if (trsess_rec_active() && !pb_active() && get_info(&mi) && mi.has_carry &&
-            (mi.task_no != TASK_GAME || mi.home_mode != HOME_TRAINING_MODE)) {
+            (mi.r_no_0 != TASK_GAME || mi.home_mode != HOME_TRAINING_MODE)) {
             host_log("training: left training; the session is saved and the game starts again");
             trsess_live_end();
             V.menu_boot = 1;
@@ -309,9 +309,9 @@ static int check_training(void) {
         run_frame(0, 0);
     }
     get_info(&mi);
-    if (trsess_rec_active() || V.menu_boots != boots + 1 || mi.task_no != 3) {
+    if (trsess_rec_active() || V.menu_boots != boots + 1 || mi.r_no_0 != 3) {
         host_log("VERSUS_REC FAIL: leaving training did not save the session and start normally (recording %d, "
-                 "menu starts %d, task %u)", trsess_rec_active(), V.menu_boots - boots, mi.task_no);
+                 "menu starts %d, task %u)", trsess_rec_active(), V.menu_boots - boots, mi.r_no_0);
         return 0;
     }
     snprintf(file, sizeof file, "%s/session.mvc2t", dir);
@@ -410,11 +410,11 @@ static int run_check(void) {
         }
     }
     get_info(&mi);
-    if (ok && (V.on || V.kit.ready != NULL || V.menu_boots != 1 || mi.task_no != 3 || dc_vmu_is_netplay_locked() ||
+    if (ok && (V.on || V.kit.ready != NULL || V.menu_boots != 1 || mi.r_no_0 != 3 || dc_vmu_is_netplay_locked() ||
                host_is_netplay_canonical())) {
         host_log("VERSUS_REC FAIL: QUIT did not end the session with a normal start to the menu (recording %d, "
                  "snapshot %d, menu starts %d, task %u, card locked %d, canonical %d)", V.on, V.kit.ready != NULL,
-                 V.menu_boots, mi.task_no, dc_vmu_is_netplay_locked(), host_is_netplay_canonical());
+                 V.menu_boots, mi.r_no_0, dc_vmu_is_netplay_locked(), host_is_netplay_canonical());
         ok = 0;
     }
     if (ok && !check_training()) {

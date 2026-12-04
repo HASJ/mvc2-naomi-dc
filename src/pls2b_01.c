@@ -11,11 +11,11 @@ PLAYER_WORK *pls2b_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
 		ew->ef_no = 0x2b01 ;
 		ew->dir = pl_w->act_st ;
-		ew->sub_no = pl_w->pl_sp_type ;
-		ew->work_func = pls2b_01_main ;
+		ew->id = pl_w->pl_sp_type ;
+		ew->jmp_addr = pls2b_01_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -43,7 +43,7 @@ static void pls2b_01_main( PLAYER_WORK *ew )
 		ew->prio = pl_w->prio ;
 		pl_char_set( ew, Char_Effect, 11 ) ;
 	case 1 :
-		if( pl_w->act_st != ew->dir || pl_w->pl_sp_type != ew->sub_no ){
+		if( pl_w->act_st != ew->dir || pl_w->pl_sp_type != ew->id ){
 			ew->routine_0 ++ ;
 			ew->disp_flag = 0 ;
 			break ;
@@ -55,7 +55,7 @@ static void pls2b_01_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 2 :
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }

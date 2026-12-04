@@ -58,9 +58,9 @@ static void set07_00b_make( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set07_00b_main ;
+		ew->jmp_addr = set07_00b_main ;
 		ew->obj = obj_stg->obj[no * 2 + 9] ;
 		ew->pos = set07_00b_pos_tbl[no] ;
 		ew->rot[0] = DEG_ANG( set07_00b_rot_tbl[no].x ) ;

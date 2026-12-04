@@ -54,17 +54,17 @@ typedef struct {
 
 static const RrMainCase RR_MAIN_CASES[] = {
     {"without_main", "", 0, 1, 5, NULL},
-    {"button_rule", "\tif( pl_w->routine_2 ){ if( pl_w->pl_sw_now & KEY_KICK ) pl_w->sub_no = 1 ; else pl_w->sub_no = 0 ; }",
+    {"button_rule", "\tif( pl_w->routine_2 ){ if( pl_w->pl_sw_now & KEY_KICK ) pl_w->id = 1 ; else pl_w->id = 0 ; }",
      1, 1, 1, NULL},
-    {"branch_agree", "\tif( pl_w->routine_2 ){ pl_w->sub_no = 1 ; if( pl_w->catch_flag & 1 ) pl_w->sub_no = 1 ; }", 1, 1, 5,
+    {"branch_agree", "\tif( pl_w->routine_2 ){ pl_w->id = 1 ; if( pl_w->catch_flag & 1 ) pl_w->id = 1 ; }", 1, 1, 5,
      NULL},
-    {"branch_differ", "\tif( pl_w->routine_2 ){ if( pl_w->catch_flag ) pl_w->sub_no = 0 ; }", 1, 0, 0, "sub_no"},
-    {"unreadable_main", "\tmystery_call( pl_w ) ;\n\tpl_w->sub_no = 1 ;", 1, 0, 0, NULL},
+    {"branch_differ", "\tif( pl_w->routine_2 ){ if( pl_w->catch_flag ) pl_w->id = 0 ; }", 1, 0, 0, "id"},
+    {"unreadable_main", "\tmystery_call( pl_w ) ;\n\tpl_w->id = 1 ;", 1, 0, 0, NULL},
     /* MainPathTests */
-    {"and_both_sides", "\tif( pl_w->routine_2 && pl_w->catch_flag ) pl_w->sub_no = 1 ;", 1, 1, 5, NULL},
-    {"or_two_values", "\tif( pl_w->routine_2 && ( pl_w->wall_flag || pl_w->catch_flag ) ) pl_w->sub_no = 0 ;", 1, 0, 0, NULL},
-    {"unchanged_field_kept", "\tif( pl_w->catch_flag ){ pl_w->dmg_flag = 0 ; pl_w->sub_no = 1 ; }", 1, 1, 5, NULL},
-    {"path_ends_move", "\tif( pl_w->routine_2 && pl_w->catch_flag ){ pl_w->sub_no = 0 ; pl_stand_ret( pl_w ) ; }", 1, 0, 0,
+    {"and_both_sides", "\tif( pl_w->routine_2 && pl_w->catch_flag ) pl_w->id = 1 ;", 1, 1, 5, NULL},
+    {"or_two_values", "\tif( pl_w->routine_2 && ( pl_w->wall_flag || pl_w->catch_flag ) ) pl_w->id = 0 ;", 1, 0, 0, NULL},
+    {"unchanged_field_kept", "\tif( pl_w->catch_flag ){ pl_w->dmg_flag = 0 ; pl_w->id = 1 ; }", 1, 1, 5, NULL},
+    {"path_ends_move", "\tif( pl_w->routine_2 && pl_w->catch_flag ){ pl_w->id = 0 ; pl_stand_ret( pl_w ) ; }", 1, 0, 0,
      NULL},
 };
 

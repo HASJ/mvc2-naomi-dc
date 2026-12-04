@@ -30,8 +30,8 @@ PLAYER_WORK *pls06_01_set( PLAYER_WORK *pl_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls06_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls06_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->ef_no = 0x601 ;
@@ -47,8 +47,8 @@ static PLAYER_WORK *pls06_01_part_set( PLAYER_WORK *ef_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( ef_w, W_PLS, LIST_BEHIND ) ) ){
-		ew->work_func = pls06_01_main ;
+	if( ( ew = work_get( ef_w, CHAIN_PLS, LIST_BEHIND ) ) ){
+		ew->jmp_addr = pls06_01_main ;
 		ew->master_w = ef_w->master_w ;
 		ew->ef_w = ef_w ;
 		ew->pos = ef_w->pos ;
@@ -63,8 +63,8 @@ PLAYER_WORK *shl06_01_set2( PLAYER_WORK *ef_w, Sint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_END ) ) ){
-		ew->work_func = pls06_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = pls06_01_main ;
 		ew->master_w = ef_w->master_w ;
 		ew->ef_w = ef_w ;
 		ew->pos = ef_w->pos ;
@@ -412,7 +412,7 @@ static void pls06_01_ground_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 
 	ew->disp_flag = 0 ;
 	ef_w = ew->ef_w ;
-	if( ef_w->work_kind != W_SHL || ef_w->ef_no != 0x601 || ef_w->routine_0 >= 2 ){
+	if( ef_w->chain_no != CHAIN_SHL || ef_w->ef_no != 0x601 || ef_w->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
 		return ;
 	}
@@ -434,7 +434,7 @@ static void pls06_01_cut_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->disp_flag = 0 ;
 	ef_w = ew->ef_w ;
 	tw = PLS06_01_TRAIL( ef_w ) ;
-	if( ef_w->work_kind != W_SHL || ef_w->ef_no != 0x601 || ef_w->routine_0 >= 2 ){
+	if( ef_w->chain_no != CHAIN_SHL || ef_w->ef_no != 0x601 || ef_w->routine_0 >= 2 ){
 		ew->routine_0 ++ ;
 		return ;
 	}
@@ -479,7 +479,7 @@ static void pls06_01_end( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls06_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

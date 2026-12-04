@@ -54,12 +54,12 @@ void line_set( Uint8 no, Uint16 obj )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = line_move ;
+		w->jmp_addr = line_move ;
 		w->obj = obj_dm0d->obj[obj] ;
 		w->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
-		w->sub_no = no ;
+		w->id = no ;
 		w->fade.b = w->fade.g = w->fade.r = w->fade.trnsl = 1.0f ;
 		w->scale.z = w->scale.y = w->scale.x = 1.0f ;
 	}
@@ -79,7 +79,7 @@ void line_init( PLAYER_WORK *w )
 {
 	w->disp_flag = 1 ;
 	w->routine_0 ++ ;
-	switch( w->sub_no ){
+	switch( w->id ){
 	case 8 :
 		w->pos.x = 10.653f ;
 		w->pos.y = 8.0f ;
@@ -142,7 +142,7 @@ void line_init( PLAYER_WORK *w )
 /****************************************************************/
 void line_main( PLAYER_WORK *w )
 {
-	switch( w->sub_no ){
+	switch( w->id ){
 	case 4 :
 		line_blink( w ) ;
 		line_room_put() ;
@@ -175,7 +175,7 @@ void line_blink( PLAYER_WORK *w )
 /****************************************************************/
 void line_arrow( PLAYER_WORK *w )
 {
-	if( w->sub_no == 10 ){
+	if( w->id == 10 ){
 		if( net_cursor_no ){
 			w->disp_flag = 0 ;
 			w->timer0 = 0 ;
@@ -228,7 +228,7 @@ void line_slide_in( PLAYER_WORK *w )
 	}
 	if( !w->timer1 ){
 		w->routine_2 ++ ;
-		switch( w->sub_no ){
+		switch( w->id ){
 		case 13 :
 			w->pos.x = 8.2f ;
 			net_wait = 0 ;
@@ -251,7 +251,7 @@ void line_slide_in( PLAYER_WORK *w )
 
 void line_slide_stay( PLAYER_WORK *w )
 {
-	if( w->sub_no == 16 ){
+	if( w->id == 16 ){
 		w->timer0 ++ ;
 		w->timer0 %= 45 ;
 		w->fade.r = 1.0f - nlSin( DEG_ANG( w->timer0 * 4 ) ) * 0.9f ;
@@ -273,7 +273,7 @@ void line_slide_out( PLAYER_WORK *w )
 	}
 	if( !w->timer1 ){
 		w->routine_2 = 0 ;
-		switch( w->sub_no ){
+		switch( w->id ){
 		case 13 :
 			w->pos.x = 38.2f ;
 			net_wait = 0 ;
@@ -311,5 +311,5 @@ void line_next( PLAYER_WORK *w )
 
 void line_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }

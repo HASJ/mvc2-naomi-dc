@@ -95,7 +95,7 @@ static void burst_spark_out( PLAYER_WORK *ew )
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
-	if( -- ew->timer0 == 0 ) work_free( ew ) ;
+	if( -- ew->timer0 == 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -112,12 +112,12 @@ static void burst_spark_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 	for( j = 0 ; j < 4 ; j ++ ){
 		for( k = 0 ; k < 4 ; k ++ ){
 			if( flags & 0x200 ){
-				if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+				if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 			} else {
-				if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) return ;
+				if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) return ;
 			}
 			ew->disp_flag = 0 ;
-			ew->work_func = burst_spark_main ;
+			ew->jmp_addr = burst_spark_main ;
 			ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL | OBJ_FADE ;
 			ew->pos = *pos ;
 			ew->timer0 = 4 ;
@@ -135,7 +135,7 @@ static void burst_spark_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 			ew->scale.x = scale ;
 			ew->scale.y = scale ;
 			ew->scale.z = scale ;
-			ew->sub_no = i ;
+			ew->id = i ;
 			ew->work1 = i * 8 ;
 		}
 	}
@@ -157,7 +157,7 @@ static void burst_flash_main( PLAYER_WORK *ew )
 		ew->fade.g -= 0.25f ;
 		ew->fade.b -= 0.25f ;
 	}
-	if( -- ew->timer1 == 0 ) work_free( ew ) ;
+	if( -- ew->timer1 == 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -170,12 +170,12 @@ static void burst_flash_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 		if( i != n - 1 ) return ;
 	}
 	if( flags & 0x200 ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	} else {
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) return ;
 	}
 	ew->disp_flag = 0 ;
-	ew->work_func = burst_flash_main ;
+	ew->jmp_addr = burst_flash_main ;
 	ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_FADE ;
 	ew->timer0 = 14 ;
 	ew->timer1 = 18 ;
@@ -186,7 +186,7 @@ static void burst_flash_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 	ew->scale.x = scale ;
 	ew->scale.y = scale ;
 	ew->scale.z = scale ;
-	ew->sub_no = i ;
+	ew->id = i ;
 	if( flags & 2 ){
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y + pl_w->size_top / 8 * pl_w->scale.y * DOT_Y( 1.0f ) ;
@@ -211,7 +211,7 @@ static void burst_ring_main( PLAYER_WORK *ew )
 		ew->timer0 = 1 ;
 		ew->fade.trnsl -= 0.083333336f ;
 	}
-	if( -- ew->timer1 == 0 ) work_free( ew ) ;
+	if( -- ew->timer1 == 0 ) Push_work( ew ) ;
 }
 
 /*==============================================================*/
@@ -224,12 +224,12 @@ static void burst_ring_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, in
 		if( i != n - 1 ) return ;
 	}
 	if( flags & 0x200 ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 	} else {
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ) return ;
 	}
 	ew->disp_flag = 0 ;
-	ew->work_func = burst_ring_main ;
+	ew->jmp_addr = burst_ring_main ;
 	ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 	ew->pos = *pos ;
 	ew->timer0 = 9 ;
@@ -239,7 +239,7 @@ static void burst_ring_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, in
 	ew->scale.x = scale ;
 	ew->scale.y = scale ;
 	ew->scale.z = scale ;
-	ew->sub_no = i ;
+	ew->id = i ;
 	ew->work1 = i * 8 ;
 	ew->work2 = ( int )scale ;
 }
@@ -285,7 +285,7 @@ static void burst_smoke_wait( PLAYER_WORK *ew )
 		ew->routine_0 = 0 ;
 		if( ++ ew->timer0 >= 17 ){
 			vs_sys_work.burst_cnt -- ;
-			work_free( ew ) ;
+			Push_work( ew ) ;
 		}
 	}
 }
@@ -302,18 +302,18 @@ static void burst_smoke_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 		return ;
 	}
 	if( flags & 0x200 ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ){
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 			vs_sys_work.burst_cnt -- ;
 			return ;
 		}
 	} else {
-		if( !( ew = work_get( 0, W_EF, LIST_END ) ) ){
+		if( !( ew = work_get( 0, CHAIN_EF, LIST_END ) ) ){
 			vs_sys_work.burst_cnt -- ;
 			return ;
 		}
 	}
 	ew->disp_flag = 1 ;
-	ew->work_func = burst_smoke_main ;
+	ew->jmp_addr = burst_smoke_main ;
 	ew->obj_flag = OBJ_POS | OBJ_SCALE | OBJ_TRNSL ;
 	ew->pos = *pos ;
 	ew->timer0 = 0 ;
@@ -322,7 +322,7 @@ static void burst_smoke_set( PLAYER_WORK *pl_w, VEC3 *pos, Float scale, int n, i
 	ew->scale.x = scale ;
 	ew->scale.y = scale ;
 	ew->scale.z = scale ;
-	ew->sub_no = i ;
+	ew->id = i ;
 	ew->work1 = i * 8 ;
 	obj_func_set( ew, burst_smoke_disp ) ;
 }

@@ -28,10 +28,10 @@ PLAYER_WORK *dm0c_net_set( Uint8 kind, Uint8 type, Uint8 sub_type )
 {
 	PLAYER_WORK *w ;
 
-	if( ( w = work_get( 0, W_SYS, LIST_TOP ) ) ){
+	if( ( w = work_get( 0, CHAIN_PIT, LIST_TOP ) ) ){
 		w->disp_flag = 0 ;
-		w->work_func = net_move ;
-		w->sub_no = kind ;
+		w->jmp_addr = net_move ;
+		w->id = kind ;
 		w->type = type ;
 		w->sub_type = sub_type ;
 		w->scale = net_one ;
@@ -78,7 +78,7 @@ void net_cursor_init( PLAYER_WORK *w )
 	w->disp_flag = 1 ;
 	w->scale = net_one ;
 	w->obj = obj_dm0c->obj[299] ;
-	w->work2 = Sys->timer0 ;
+	w->work2 = Sys->cnt_0 ;
 }
 
 /****************************************************************/
@@ -163,7 +163,7 @@ void net_init( PLAYER_WORK *w )
 		net_win_init
 	} ;
 
-	net_init_jmp[w->sub_no]( w ) ;
+	net_init_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -178,10 +178,10 @@ void net_plate_main( PLAYER_WORK *w )
 /****************************************************************/
 void home_menu_net_obj( PLAYER_WORK *w )
 {
-	if( Sys->scene_no < 2 && Sys->routine_0 < 2 ){
+	if( Sys->r_no_2 < 2 && Sys->r_no_3 < 2 ){
 		w->disp_flag = 1 ;
-		if( Sys->timer0 >= 2 ) w->obj = obj_dm0c->obj[Sys->timer0 + 301] ;
-		else if( net_info_flag ) w->obj = obj_dm0c->obj[Sys->timer0 + 301] ;
+		if( Sys->cnt_0 >= 2 ) w->obj = obj_dm0c->obj[Sys->cnt_0 + 301] ;
+		else if( net_info_flag ) w->obj = obj_dm0c->obj[Sys->cnt_0 + 301] ;
 		else w->obj = obj_dm0c->obj[313] ;
 	} else w->disp_flag = 0 ;
 }
@@ -193,11 +193,11 @@ void net_cursor_main( PLAYER_WORK *w )
 {
 	static Float pos_tbl[4] = { 5.02f, 2.51f, 0.06f, -2.53f } ;
 
-	if( Sys->scene_no < 2 && Sys->routine_0 < 2 ){
-		w->pos.y = pos_tbl[Sys->timer0] ;
+	if( Sys->r_no_2 < 2 && Sys->r_no_3 < 2 ){
+		w->pos.y = pos_tbl[Sys->cnt_0] ;
 		w->pos.z = -14.1f ;
-		if( w->work2 != Sys->timer0 ){
-			w->work2 = Sys->timer0 ;
+		if( w->work2 != Sys->cnt_0 ){
+			w->work2 = Sys->cnt_0 ;
 			w->timer1 = 0 ;
 		}
 		w->timer1 += 9 ;
@@ -278,7 +278,7 @@ void net_win_main( PLAYER_WORK *w )
 	if( !w->routine_1 ){
 		if( -- w->timer0 < 0 ){
 			if( w->sub_type == 3 ) w->scale.x = 1.0f ;
-			else if( !w->sub_type ) Sys->routine_0 ++ ;
+			else if( !w->sub_type ) Sys->r_no_3 ++ ;
 			w->disp_flag = 1 ;
 			w->routine_1 ++ ;
 		} else if( w->sub_type == 3 ) w->scale.x += 0.1f ;
@@ -307,7 +307,7 @@ void net_main( PLAYER_WORK *w )
 		net_flow_main, net_win_main
 	} ;
 
-	net_main_jmp[w->sub_no]( w ) ;
+	net_main_jmp[w->id]( w ) ;
 }
 
 /****************************************************************/
@@ -323,7 +323,7 @@ void net_next( PLAYER_WORK *w )
 /****************************************************************/
 void net_free( PLAYER_WORK *w )
 {
-	work_free( w ) ;
+	Push_work( w ) ;
 }
 
 /****************************************************************/
@@ -383,10 +383,10 @@ PLAYER_WORK *net_win_set( int type )
 	mw = dm0c_net_set( 6, 0, 0 ) ;
 	mw->ef_w = NULL ;
 	for( i = 1 ; i < 5 ; i ++ ){
-		w = work_get( mw, W_SYS, LIST_BEHIND ) ;
+		w = work_get( mw, CHAIN_PIT, LIST_BEHIND ) ;
 		w->disp_flag = 0 ;
-		w->work_func = net_move ;
-		w->sub_no = 6 ;
+		w->jmp_addr = net_move ;
+		w->id = 6 ;
 		w->type = type ;
 		w->sub_type = i ;
 		w->scale = net_one ;

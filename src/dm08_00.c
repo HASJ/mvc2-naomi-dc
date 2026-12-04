@@ -12,8 +12,8 @@ void dm08_00_set( Uint8 type, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get2( 0, W_DM, LIST_END ) ) ){
-		ew->work_func = dm08_00_main ;
+	if( ( ew = Pull_work( 0, CHAIN_DM, LIST_END ) ) ){
+		ew->jmp_addr = dm08_00_main ;
 		ew->type = type ;
 		ew->sub_type = no ;
 		ew->ef_no = 0x800 ;
@@ -81,7 +81,7 @@ static void dm08_00_stop( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void dm08_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

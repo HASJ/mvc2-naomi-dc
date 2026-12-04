@@ -9,10 +9,10 @@ void s_play_ef0_set( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SYS, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PIT, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = no ;
-		ew->work_func = s_play_ef0_main ;
+		ew->jmp_addr = s_play_ef0_main ;
 		ew->obj = obj_dm0a->obj[no] ;
 		ew->obj_flag = 0 ;
 		ew->timer0 = 480 ;

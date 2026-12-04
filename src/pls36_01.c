@@ -18,9 +18,9 @@ PLAYER_WORK *pls36_01_set( PLAYER_WORK *pl_w, int no )
 	PLAYER_WORK *ew ;
 	PLAYER_WORK *ew_w ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		ew->be_flag = 1 ;
-		ew->work_func = pls36_01_main ;
+		ew->jmp_addr = pls36_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 0 ;
@@ -30,9 +30,9 @@ PLAYER_WORK *pls36_01_set( PLAYER_WORK *pl_w, int no )
 		ew->timer0 = 0 ;
 	}
 	ew_w = ew ;
-	if( ( ew = work_get( ew_w, W_PLS, LIST_BEHIND ) ) ){
+	if( ( ew = work_get( ew_w, CHAIN_PLS, LIST_BEHIND ) ) ){
 		ew->be_flag = 1 ;
-		ew->work_func = pls36_01_main ;
+		ew->jmp_addr = pls36_01_main ;
 		ew->master_w = ew_w ;
 		ew->pl_type = ew_w->pl_type ;
 		ew->type = 0 ;
@@ -41,9 +41,9 @@ PLAYER_WORK *pls36_01_set( PLAYER_WORK *pl_w, int no )
 		PLS36_01_LW( ew )->w = pl_w ;
 		ew->timer0 = 0 ;
 	}
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 		ew->be_flag = 1 ;
-		ew->work_func = pls36_01_main ;
+		ew->jmp_addr = pls36_01_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->type = 1 ;
@@ -224,7 +224,7 @@ static void pls36_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->routine_0 ++ ;
 	ew->be_flag = 0 ;
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

@@ -49,22 +49,22 @@ PLAYER_WORK *Shl38_01_set( PLAYER_WORK *pl_w, int a, int b )
 	register PLAYER_WORK *ew = 0 ;
 
 	if( work_rest_cnt > 13 ){
-		ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;
-		ew->work_func = ( void * )shl38_01_main ;
+		ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;
+		ew->jmp_addr = ( void * )shl38_01_main ;
 		ew->type = 0 ;
 		ew->sub_type = b ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = ew->type | 0x3800 ;
-		ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;
-		ew->work_func = ( void * )shl38_01_main ;
+		ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;
+		ew->jmp_addr = ( void * )shl38_01_main ;
 		ew->type = 1 ;
 		ew->sub_type = b ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = ew->type | 0x3800 ;
-		ew = work_get( 0, W_SHL_ST, LIST_TOP ) ;
-		ew->work_func = ( void * )shl38_01_main ;
+		ew = work_get( 0, CHAIN_SHL_ST, LIST_TOP ) ;
+		ew->jmp_addr = ( void * )shl38_01_main ;
 		ew->type = 2 ;
 		ew->sub_type = b ;
 		ew->master_w = pl_w ;
@@ -474,7 +474,7 @@ static void shl38_01_atck_set( PLAYER_WORK *ew, PLAYER_WORK *em_w )
 				HIT_RESET( ew ) ;
 			}
 			pl_voice_req( ew, shl38_01_atck_voice[ew->type] ) ;
-		} else work_free( ew ) ;
+		} else Push_work( ew ) ;
 	}
 }
 
@@ -507,7 +507,7 @@ static void shl38_01_atck_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 						ew->routine_3 -- ;
 						ew->disp_dir ^= 1 ;
 					}
-				} else work_free( ew ) ;
+				} else Push_work( ew ) ;
 			} else hit_work_set( ew ) ;
 		} else {
 			if( scr_in_ck( ew ) ){
@@ -545,7 +545,7 @@ static void shl38_01_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void shl38_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	if( !vs_sys_work.game_stop ) work_free( ew ) ;
+	if( !vs_sys_work.game_stop ) Push_work( ew ) ;
 }
 
 /*==============================================================*/

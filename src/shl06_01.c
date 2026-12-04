@@ -131,8 +131,8 @@ void *shl06_01_set( PLAYER_WORK *pl_w, Sint8 big, Sint8 wait, Sint8 alt )
 	PLAYER_WORK *ew ;
 	SHL06_01_LOCAL_W *lw ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl06_01_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl06_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = ew->sub_type = 0 ;
 		ew->ef_no = 0x601 ;
@@ -200,8 +200,8 @@ static void shl06_01_init( PLAYER_WORK *ew, SHL06_01_LOCAL_W *lw )
 			lw->ground_flag = 0 ;
 			shl06_01_set2( ew, 6 ) ;
 		}
-		if( ( nw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-			nw->work_func = ew->work_func ;
+		if( ( nw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+			nw->jmp_addr = ew->jmp_addr ;
 			nw->type = 1 ;
 			nw->master_w = ew->master_w ;
 			nw->ef_no = 0x601 ;
@@ -270,8 +270,8 @@ static void shl06_01_head_move( PLAYER_WORK *ew, SHL06_01_LOCAL_W *lw )
 		if( !lw->trail_timer ){
 			if( !lw->big_flag || lw->trail_cnt ){
 				if( lw->trail_cnt ) lw->trail_cnt -- ;
-				if( ( nw = work_get( ew, W_SHL, LIST_BEHIND ) ) ){
-					nw->work_func = ew->work_func ;
+				if( ( nw = work_get( ew, CHAIN_SHL, LIST_BEHIND ) ) ){
+					nw->jmp_addr = ew->jmp_addr ;
 					nw->type = 1 ;
 					nw->master_w = ew->master_w ;
 					nw->ef_no = 0x601 ;
@@ -337,7 +337,7 @@ static void shl06_01_trail_move( PLAYER_WORK *ew, SHL06_01_LOCAL_W *lw )
 		ew->disp_flag = 0 ;
 		return ;
 	}
-	bw = ew->before_w ;
+	bw = ew->work_prev ;
 	blw = SHL06_01_LW( bw ) ;
 	if( blw->cut_flag ){
 		ew->routine_0 = 2 ;
@@ -418,7 +418,7 @@ static void shl06_01_end( PLAYER_WORK *ew, SHL06_01_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void shl06_01_free( PLAYER_WORK *ew, SHL06_01_LOCAL_W *lw )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

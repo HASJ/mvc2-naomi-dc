@@ -1,5 +1,5 @@
 /* routine_run_effects: the C port of tools/move_editor/routine_run_effects.py (stage 4.3c, FX).
- * Walks the work lists (W_PLS, W_PLS_ST, W_SHL, W_SHL_ST), runs spawned shot/effect files on the
+ * Walks the work lists (CHAIN_PLS, CHAIN_PLS_ST, CHAIN_SHL, CHAIN_SHL_ST), runs spawned shot/effect files on the
  * routine_run machine, tracks shot box ticks, fighter HIT_RESET calls, and anchored effect hits. */
 #ifndef MVC2TOOLS_ROUTINE_RUN_EFFECTS_H
 #define MVC2TOOLS_ROUTINE_RUN_EFFECTS_H
@@ -39,7 +39,7 @@ struct RrxWorkFx {
     RrWork *before;
     RrWork *behind;
     /* A lost work stays in the game's list where the run no longer holds it: the neighbour link next to it is not known
-     * (before_w / behind_w read as unknown), though the run's own links skip it. */
+     * (work_prev / work_next read as unknown), though the run's own links skip it. */
     bool before_unknown;
     bool behind_unknown;
     bool linked;

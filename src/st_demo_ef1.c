@@ -41,10 +41,10 @@ void st_demo_ef1_set( int no )
 
 		if( pl_work[i].load_type == no % 3 + 24 ) return ;
 	}
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
 		ew->type = no ;
-		ew->work_func = st_demo_ef1_main ;
+		ew->jmp_addr = st_demo_ef1_main ;
 		ew->obj = obj_dm02->obj[no + 1] ;
 		ew->pos = st_demo_ef1_pos_tbl[no * 2] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;
@@ -55,8 +55,8 @@ void st_demo_ef1_set( int no )
 /*==============================================================*/
 static void st_demo_ef1_main( PLAYER_WORK *ew )
 {
-	if( Sys->routine_0 != 2 || Sys->timer3 == 3 ){
-		work_free( ew ) ;
+	if( Sys->r_no_3 != 2 || Sys->cnt_3 == 3 ){
+		Push_work( ew ) ;
 		return ;
 	}
 	if( ew->timer0 == 30 ) return ;

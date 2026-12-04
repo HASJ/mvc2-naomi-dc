@@ -26,8 +26,8 @@ DECOMP = os.environ.get("MVC2_DECOMP", os.path.dirname(ROOT))
 BUILD = os.environ.get("FCR_BUILD", os.path.join(ROOT, "build-fcr"))
 NM = os.environ.get("FCR_NM", "C:/msys64/mingw32/bin/nm.exe")
 PLW = 0x5A4
-NAMES = ["pl_work", "vs_sys_work", "sw_work", "sys_work", "sel_w", "nl_random_next", "work_buff", "rnd_hi", "stage_no"]
-DUMP = [("pl_work", PLW * 6), ("vs_sys_work", 0xC0), ("sw_work", 0x28), ("sys_work", 0x100), ("rnd_hi", 8),
+NAMES = ["pl_work", "vs_sys_work", "sw_work", "SystemWork", "sel_w", "nl_random_next", "Global_work", "Krnd0", "stage_no"]
+DUMP = [("pl_work", PLW * 6), ("vs_sys_work", 0xC0), ("sw_work", 0x28), ("SystemWork", 0x100), ("Krnd0", 8),
         ("nl_random_next", 4), ("stage_no", 4), ("sel_w", 0x58)]
 JVS = [("start", 0x8000), ("up", 0x2000), ("down", 0x1000), ("left", 0x0800), ("right", 0x0400), ("lp", 0x0200),
        ("hp", 0x0100), ("a1", 0x0080), ("lk", 0x0040), ("hk", 0x0020), ("a2", 0x0010)]
@@ -38,7 +38,7 @@ IGNORE = {"route_no", "play_time", "score", "old_score", "old_score_hi", "beat_f
 
 
 def naomi_syms():
-    syms = {"rnd_hi": 0x0C283048}       # o_sub1.c's static, rnd_lo after it
+    syms = {"Krnd0": 0x0C283048}       # o_sub1.c's static, Krnd1 after it
     for line in open(os.path.join(DECOMP, "build", "mvc2.map")):
         m = re.match(r"\s*_(\w+)\s+H'([0-9A-F]{8})\s+DAT", line)
         if m and m.group(1) in NAMES:
@@ -47,7 +47,7 @@ def naomi_syms():
 
 
 def port_syms(exe):
-    """The arcade program's copies in the executable, told from the Dreamcast's by their distance from sys_work."""
+    """The arcade program's copies in the executable, told from the Dreamcast's by their distance from SystemWork."""
     def table(path):
         t = {}
         for line in subprocess.run([NM, path], capture_output=True, text=True).stdout.splitlines():
@@ -56,13 +56,13 @@ def port_syms(exe):
                 t.setdefault(p[2].lstrip("_"), []).append(int(p[0], 16))
         return t
     arc, ex = table(os.path.join(BUILD, "arc.o")), table(exe)
-    for base in ex["sys_work"]:
+    for base in ex["SystemWork"]:
         syms = {}
         for n in NAMES:
             if n not in arc and len(ex.get(n, [])) == 1:
                 syms[n] = ex[n][0]
                 continue
-            want = base + arc[n][0] - arc["sys_work"][0]
+            want = base + arc[n][0] - arc["SystemWork"][0]
             if want in ex.get(n, []):
                 syms[n] = want
         if len(syms) == len(NAMES):
@@ -132,7 +132,7 @@ def read_fights(scrd_dir, ns, want=None):
         for head, ram in scrd.frames(path):
             r = scrd.Ram(ram)
             st = r.u(ns["vs_sys_work"], 1)
-            timer = r.u(ns["sys_work"] + 0x1C)
+            timer = r.u(ns["SystemWork"] + 0x1C)
             if cur is None and st == 2:
                 cur = Fight(n, i)
                 n += 1
@@ -170,7 +170,7 @@ def read_session(scrd_dir, ns, limit):
             if cur is None and r.u(ns["sel_w"] + 0xB, 1):
                 cur = Fight(0, i)
             if cur is not None:
-                timer = r.u(ns["sys_work"] + 0x1C)
+                timer = r.u(ns["SystemWork"] + 0x1C)
                 if timer != last_timer:
                     last_timer = timer
                     d = {name: r.get(ns[name], size) for name, size in DUMP}
@@ -210,13 +210,13 @@ def segments(frames):
 
 
 def timer0(d):
-    return struct.unpack_from("<I", d["sys_work"], 0x1C)[0]
+    return struct.unpack_from("<I", d["SystemWork"], 0x1C)[0]
 
 
 # the port's select is still closing for its first frames (Flycast's closed while it loaded), drawing from nlRand:
 # its value is set again each frame till then
 RNG_SETTLE = 10
-SIZES = {"pl_work": PLW * 6, "vs_sys_work": 0xC0, "sw_work": 0x50, "sys_work": 0x100, "work_buff": 0x1D0 * 256}
+SIZES = {"pl_work": PLW * 6, "vs_sys_work": 0xC0, "sw_work": 0x50, "SystemWork": 0x100, "Global_work": 0x1D0 * 256}
 
 
 SYMS = None     # syms.Symbols, made in main
@@ -265,7 +265,7 @@ def pokes(name, base, flds, raw, ns, ps, skip=()):
 # the rest of the game's work that a fight runs on: the camera, the stage, the screen effects, and the
 # effects' works and lists
 GLOBALS = ["scr_work", "fog_work", "bright_work", "back_work", "stage_work", "fade_work", "flash_work", "light_work",
-           "work_buff", "free_top", "free_end", "work_top", "work_end", "work_cnt", "work_rest_cnt", "free_cnt",
+           "Global_work", "Work_free_top", "Work_free_end", "Work_chain_top", "Work_chain_end", "Work_chain_ctr", "work_rest_cnt", "Work_free_ctr",
            "hit_work_w", "hit_work_cnt", "hit_work_old"]
 
 
@@ -299,7 +299,7 @@ def globals_copy(raw):
 def select(team1, team2, keeps=()):
     """Two coins, both players in, each side's team poked in at the select, and on to the entrances
     (tools/hunt's menu.select)."""
-    s = ["wait sys_work+0x14 4 64", "frames 60", "coin", "frames 20", "coin", "frames 20",
+    s = ["wait SystemWork+0x14 4 64", "frames 60", "coin", "frames 20", "coin", "frames 20",
          "hold 4 start -", "frames 30", "hold 4 - start", "frames 20"]
     flags = [0, 0]
     for n in range(3):
@@ -320,7 +320,7 @@ def script(fight, lag, ns, ps, session=False):
     first = fight.frames[0][1]
     pl = first["pl_work"]
     if session:
-        s = ["# the session from the select", "wait sys_work+0x14 4 64", "frames 60", "coin", "frames 20", "coin",
+        s = ["# the session from the select", "wait SystemWork+0x14 4 64", "frames 60", "coin", "frames 20", "coin",
              "frames 20", "hold 4 start -", "frames 30", "hold 4 - start", "waitne sel_w+0xb 1 0",
              "# the work Flycast had as the select began"]
         s += pokes("sel_w", 0, SEL_FIELDS, first["sel_w"], ns, ps)
@@ -334,12 +334,12 @@ def script(fight, lag, ns, ps, session=False):
     for p in range(6):
         s += pokes("pl_work", p * PLW, PL_FIELDS, pl[p * PLW:(p + 1) * PLW], ns, ps)
     s += pokes("vs_sys_work", 0, VS_FIELDS, first["vs_sys_work"], ns, ps)
-    s += pokes("sys_work", 0, SYS_FIELDS, first["sys_work"], ns, ps)
+    s += pokes("SystemWork", 0, SYS_FIELDS, first["SystemWork"], ns, ps)
     s += ["poke sw_work+0x%x 2 0x%x" % (o, struct.unpack_from("<H", first["sw_work"], o)[0]) for o in range(0, 0x28, 2)]
     s += globals_copy(first["globals"])
     s += ["poke nl_random_next 4 0x%x" % struct.unpack_from("<I", first["nl_random_next"])[0],
-          "poke rnd_hi 4 0x%x" % struct.unpack_from("<I", first["rnd_hi"])[0],
-          "poke rnd_hi+4 4 0x%x" % struct.unpack_from("<I", first["rnd_hi"], 4)[0], "trace on"]
+          "poke Krnd0 4 0x%x" % struct.unpack_from("<I", first["Krnd0"])[0],
+          "poke Krnd0+4 4 0x%x" % struct.unpack_from("<I", first["Krnd0"], 4)[0], "trace on"]
     sw = [(struct.unpack_from("<H", d["sw_work"], 0)[0], struct.unpack_from("<H", d["sw_work"], 0x14)[0])
           for _, d in fight.frames]
     s.append("now %s %s" % (keys(sw[min(1, len(sw) - 1)][0]), keys(sw[min(1, len(sw) - 1)][1])))
@@ -347,7 +347,7 @@ def script(fight, lag, ns, ps, session=False):
     for g in range(len(sw)):
         if g in join:      # the port waits out its own load, then takes Flycast's clock
             prev = fight.frames[g - 1][1]["sw_work"]     # key_repeat counts vblanks, which a load has more of
-            s += ["until %s - -" % join[g], "poke sys_work+0x1c 4 0x%x" % timer0(fight.frames[g][1])]
+            s += ["until %s - -" % join[g], "poke SystemWork+0x1c 4 0x%x" % timer0(fight.frames[g][1])]
             s += ["poke sw_work+0x%x 4 0x%x" % (o, struct.unpack_from("<I", prev, o)[0]) for o in (0x10, 0x24)]
             s += ["now %s %s" % tuple(keys(k) for k in sw[min(g + 1, len(sw) - 1)])]
         if 0 < g <= RNG_SETTLE and not session:
@@ -419,7 +419,7 @@ def compare(fight, port, ns, ps, session=False, slide=0, window=None):
     """The first game frame where the fight differs: [(what, port, flycast)], or None. Pointers are compared
     as the port's (translate), moved by the slide of the run's executable."""
     checks = [("vs_sys_work", "", f) for f in VS_FIELDS if not f[2].startswith("unk_")]
-    checks += [("sys_work", "", f) for f in SYS_FIELDS if f[2] in ("game_timer", "play_timer", "game_speed")]
+    checks += [("SystemWork", "", f) for f in SYS_FIELDS if f[2] in ("game_timer", "play_timer", "game_speed")]
     for p in range(6):
         checks += [("pl_work", p, f) for f in PL_FIELDS if f[2] not in IGNORE and f[2] != "tlocal"]
     if session:
@@ -454,7 +454,7 @@ def compare(fight, port, ns, ps, session=False, slide=0, window=None):
                     continue
                 t_y = translate(struct.unpack("<I", y)[0], ns, ps)
                 t_y = t_y + slide & 0xFFFFFFFF if t_y is not None and t_y < syms.FILES else t_y
-                pool = [ps["work_buff"] + slide <= v < ps["work_buff"] + slide + SIZES["work_buff"] for v in (t_y or 0, struct.unpack("<I", x)[0])]
+                pool = [ps["Global_work"] + slide <= v < ps["Global_work"] + slide + SIZES["Global_work"] for v in (t_y or 0, struct.unpack("<I", x)[0])]
                 if t_y is not None and t_y != struct.unpack("<I", x)[0] and not all(pool):     # effect slots: not synced
                     diffs.append(("%s%s.%s" % (name, "[%d]" % p if p != "" else "", f[2]), "%08x" % struct.unpack("<I", x)[0],
                                   "%08x (port %08x)" % (struct.unpack("<I", y)[0], t_y)))

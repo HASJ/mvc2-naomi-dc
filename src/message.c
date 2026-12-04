@@ -590,7 +590,7 @@ void vs_record_disp( void )
 	int i, j ;
 
 	if( Sys->home_mode != HOME_VERSUS ) return ;
-	if( Sys->routine_0 != 2 ) return ;
+	if( Sys->r_no_3 != 2 ) return ;
 	nlDispStripCoordMode( 0 ) ;
 	STrPrint( 41, 20, 23, "PLAYER" ) ;
 	STrPrint( 97, 20, 24, "PLAYER" ) ;

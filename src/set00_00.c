@@ -42,9 +42,9 @@ void set00_00_set( void )
 	PLAYER_WORK *ew ;
 	Sint32 i ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set00_00_main ;
+		ew->jmp_addr = set00_00_main ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_ROT_Z | OBJ_BRIGHT ;
 		ew->timer1 = 1 ;
 		for( i = 0 ; i < 2 ; i ++ ) set00_00_obj_set( ew, i ) ;
@@ -86,7 +86,7 @@ static void set00_00_main( PLAYER_WORK *ew )
 		}
 		break ;
 	case 1:
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		break ;
 	}
 }
@@ -98,8 +98,8 @@ static void set00_00_obj_set( PLAYER_WORK *pl_w, Sint32 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
-		ew->work_func = set00_00_obj_main ;
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
+		ew->jmp_addr = set00_00_obj_main ;
 		ew->obj = ( obj_stg->obj + 7 )[no] ;
 		ew->pos = set00_00_pos_tbl[no] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_Z | OBJ_BRIGHT ;
@@ -113,7 +113,7 @@ static void set00_00_obj_set( PLAYER_WORK *pl_w, Sint32 no )
 static void set00_00_obj_main( PLAYER_WORK *ew )
 {
 	if( ew->ef_w->routine_0 == 1 ){
-		work_free( ew ) ;
+		Push_work( ew ) ;
 		return ;
 	}
 	ew->disp_flag = ew->ef_w->disp_flag ;

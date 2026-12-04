@@ -29,9 +29,9 @@ static void set07_02_make( int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set07_02_main ;
+		ew->jmp_addr = set07_02_main ;
 		ew->obj = *( obj_stg->obj + no + 15 ) ;
 		ew->pos = set07_02_pos_tbl[no] ;
 		ew->obj_flag = OBJ_POS | OBJ_BRIGHT ;

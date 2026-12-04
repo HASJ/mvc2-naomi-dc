@@ -19,8 +19,8 @@ void *shl0a_00_set( PLAYER_WORK *pl_w, Float x, Float y, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_TOP ) ) ){
-		ew->work_func = shl0a_00_main ;
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ){
+		ew->jmp_addr = shl0a_00_main ;
 		ew->master_w = pl_w ;
 		ew->pl_type = pl_w->pl_type ;
 		ew->ef_no = 0xa00 ;
@@ -75,7 +75,7 @@ static void shl0a_00_init( PLAYER_WORK *ew )
 	dir = 0 ;
 	if( !ew->disp_dir ) dir = 24 ;
 	ew->type = dir ;	/* the first direction, in 32 steps */
-	ew->sub_no = 4 ;
+	ew->id = 4 ;
 	kind = shl0a_00_kind[ew->sub_type] ;
 	spd = 100 ;
 	if( kind[0] ){
@@ -100,9 +100,9 @@ static void shl0a_00_move( PLAYER_WORK *ew )
 {
 	if( -- ew->obj_mtx.m[0][1] < 0.0f ){
 		ew->obj_mtx.m[0][1] = 2.0f ;
-		ew->sub_no ++ ;
-		ew->sub_no &= 7 ;
-		ew->dir = ew->type + ew->sub_no ;
+		ew->id ++ ;
+		ew->id &= 7 ;
+		ew->dir = ew->type + ew->id ;
 	}
 	if( -- ew->obj_mtx.m[0][0] == 0.0f ){
 		ew->routine_0 ++ ;
@@ -125,7 +125,7 @@ static void shl0a_00_end( PLAYER_WORK *ew )
 static void shl0a_00_free( PLAYER_WORK *ew )
 {
 	ew->disp_flag = 0 ;
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

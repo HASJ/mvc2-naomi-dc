@@ -13,10 +13,10 @@ PLAYER_WORK *pls07_00_set( PLAYER_WORK *pl_w, int no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SHL, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
 		ew->ef_no = 0x700 ;
 		ew->type = no ;
-		ew->work_func = pls07_00_main ;
+		ew->jmp_addr = pls07_00_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -179,7 +179,7 @@ static void pls07_00_move7( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void pls07_00_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

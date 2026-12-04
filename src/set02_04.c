@@ -46,9 +46,9 @@ static void set02_04_init( PLAYER_WORK *ew )
 	ew->routine_1 ++ ;
 	ew->routine_1 &= 1 ;
 	ew->acc = tbl[ew->routine_1] ;
-	set02_04_step[ew->sub_no].x = ( ew->acc.x - ew->spd.x ) / 100.0f ;
-	set02_04_step[ew->sub_no].y = ( ew->acc.y - ew->spd.y ) / 100.0f ;
-	set02_04_step[ew->sub_no].z = ( ew->acc.z - ew->spd.z ) / 100.0f ;
+	set02_04_step[ew->id].x = ( ew->acc.x - ew->spd.x ) / 100.0f ;
+	set02_04_step[ew->id].y = ( ew->acc.y - ew->spd.y ) / 100.0f ;
+	set02_04_step[ew->id].z = ( ew->acc.z - ew->spd.z ) / 100.0f ;
 	ew->routine_0 = 1 ;
 	set02_04_move( ew ) ;
 	return ;
@@ -66,9 +66,9 @@ static void set02_04_move( PLAYER_WORK *ew )
 	ew->rot[0] = DEG_ANG( ew->spd.x ) ;
 	ew->rot[1] = DEG_ANG( ew->spd.y ) ;
 	ew->rot[2] = DEG_ANG( ew->spd.z ) ;
-	ew->rot[0] += DEG_ANG( set02_04_step[ew->sub_no].x * ew->timer0 ) ;
-	ew->rot[1] += DEG_ANG( set02_04_step[ew->sub_no].y * ew->timer0 ) ;
-	ew->rot[2] += DEG_ANG( set02_04_step[ew->sub_no].z * ew->timer0 ) ;
+	ew->rot[0] += DEG_ANG( set02_04_step[ew->id].x * ew->timer0 ) ;
+	ew->rot[1] += DEG_ANG( set02_04_step[ew->id].y * ew->timer0 ) ;
+	ew->rot[2] += DEG_ANG( set02_04_step[ew->id].z * ew->timer0 ) ;
 }
 
 static void set02_04_sub_set( PLAYER_WORK *pl_w ) ;
@@ -81,16 +81,16 @@ static void set02_04_make()
 	int i ;
 
 	for( i = 0 ; i < 2 ; i ++ ){
-		if( !( ew = work_get( 0, W_SET, LIST_END ) ) ) return ;
+		if( !( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ) return ;
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_04_main ;
+		ew->jmp_addr = set02_04_main ;
 		ew->obj = obj_stg->obj[39] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_ROT_Y | OBJ_BRIGHT ;
 		ew->pos = set02_04_pos_tbl[i] ;
 		ew->rot[0] = DEG_ANG( set02_04_rot_tbl[i].x ) ;
 		ew->rot[1] = DEG_ANG( set02_04_rot_tbl[i].y ) ;
 		ew->rot[2] = DEG_ANG( set02_04_rot_tbl[i].z ) ;
-		ew->sub_no = i ;
+		ew->id = i ;
 		ew->routine_1 = i ;
 		set02_04_sub_set( ew ) ;
 	}
@@ -119,9 +119,9 @@ static void set02_04_sub_init( PLAYER_WORK *ew )
 	ew->routine_1 ++ ;
 	ew->routine_1 &= 1 ;
 	ew->acc = tbl[ew->routine_1] ;
-	set02_04_sub_step[ew->sub_no].x = ( ew->acc.x - ew->spd.x ) / 100.0f ;
-	set02_04_sub_step[ew->sub_no].y = ( ew->acc.y - ew->spd.y ) / 100.0f ;
-	set02_04_sub_step[ew->sub_no].z = ( ew->acc.z - ew->spd.z ) / 100.0f ;
+	set02_04_sub_step[ew->id].x = ( ew->acc.x - ew->spd.x ) / 100.0f ;
+	set02_04_sub_step[ew->id].y = ( ew->acc.y - ew->spd.y ) / 100.0f ;
+	set02_04_sub_step[ew->id].z = ( ew->acc.z - ew->spd.z ) / 100.0f ;
 	ew->routine_0 = 1 ;
 	set02_04_sub_move( ew ) ;
 	return ;
@@ -139,9 +139,9 @@ static void set02_04_sub_move( PLAYER_WORK *ew )
 	ew->rot[0] = DEG_ANG( ew->spd.x ) ;
 	ew->rot[1] = DEG_ANG( ew->spd.y ) ;
 	ew->rot[2] = DEG_ANG( ew->spd.z ) ;
-	ew->rot[0] += DEG_ANG( set02_04_sub_step[ew->sub_no].x * ew->timer0 ) ;
-	ew->rot[1] += DEG_ANG( set02_04_sub_step[ew->sub_no].y * ew->timer0 ) ;
-	ew->rot[2] += DEG_ANG( set02_04_sub_step[ew->sub_no].z * ew->timer0 ) ;
+	ew->rot[0] += DEG_ANG( set02_04_sub_step[ew->id].x * ew->timer0 ) ;
+	ew->rot[1] += DEG_ANG( set02_04_sub_step[ew->id].y * ew->timer0 ) ;
+	ew->rot[2] += DEG_ANG( set02_04_sub_step[ew->id].z * ew->timer0 ) ;
 }
 
 /*==============================================================*/
@@ -149,9 +149,9 @@ static void set02_04_sub_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_SET, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 1 ;
-		ew->work_func = set02_04_sub_main ;
+		ew->jmp_addr = set02_04_sub_main ;
 		ew->obj = obj_stg->obj[40] ;
 		ew->obj_flag = OBJ_POS | OBJ_ROT_X | OBJ_BRIGHT ;
 		ew->pos = set02_04_sub_pos ;
@@ -160,7 +160,7 @@ static void set02_04_sub_set( PLAYER_WORK *pl_w )
 		ew->ef_w = pl_w ;
 		ew->base_mtx = &pl_w->obj_mtx ;
 		ew->routine_1 = pl_w->routine_1 ;
-		ew->sub_no = pl_w->sub_no ;
+		ew->id = pl_w->id ;
 	}
 }
 

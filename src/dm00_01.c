@@ -9,9 +9,9 @@ PLAYER_WORK *dm00_01_set( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_DM, LIST_END ) ) ){
+	if( ( ew = work_get( 0, CHAIN_DM, LIST_END ) ) ){
 		ew->ef_no = 1 ;
-		ew->work_func = dm00_01_main ;
+		ew->jmp_addr = dm00_01_main ;
 		ew->master_w = pl_w ;
 	}
 	return ew ;
@@ -31,7 +31,7 @@ static void dm00_01_main( PLAYER_WORK *ew )
 		}
 		return ;
 	}
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/

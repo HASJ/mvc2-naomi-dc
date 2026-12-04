@@ -15,8 +15,8 @@ PLAYER_WORK *pls15_01_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls15_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls15_01_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
 		ew->pl_type = pl_w->pl_type ;
@@ -30,8 +30,8 @@ PLAYER_WORK *pls15_01_ef_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, W_PLS, LIST_TOP ) ) ){
-		ew->work_func = pls15_01_main ;
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+		ew->jmp_addr = pls15_01_main ;
 		ew->master_w = pl_w ;
 		ew->ef_w = pl_w->master_w ;
 		ew->type = no ;
@@ -212,7 +212,7 @@ static void pls15_01_end( PLAYER_WORK *ew )
 /*==============================================================*/
 static void pls15_01_free( PLAYER_WORK *ew )
 {
-	work_free( ew ) ;
+	Push_work( ew ) ;
 }
 
 /*==============================================================*/
