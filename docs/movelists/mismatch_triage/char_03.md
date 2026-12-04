@@ -1,10 +1,11 @@
 # Mismatch triage: Morrigan (03)
 
-## adv-proj (1)
+## adv-proj (2)
 
 | Row | Move | Deltas | Tags | Cause |
 |-----|------|--------|------|-------|
 | `03:sp_shower:*` | Morrigan: Finishing Shower | blk +78 | timers |  |
+| `03:sp_dsoul:LP` | Morrigan: Diagonal Soul Fist (LP) | hit +2 |  |  |
 
 ## adv-special (1)
 

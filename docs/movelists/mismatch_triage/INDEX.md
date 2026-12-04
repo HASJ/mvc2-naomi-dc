@@ -1,29 +1,29 @@
 # Mismatch triage
 
-317 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.
+325 real disagreement(s) in `mismatches/`: status OK, Abyss left out, and a column where both sides hold a different number. Written by `tools/c/build/mismatch_triage ledger`; the causes come from `mismatch_causes/`.
 
 | Bucket | Rows | Explained | Open |
 |--------|-----:|----------:|-----:|
 | chain | 4 | 4 | 0 |
-| busy | 17 | 17 | 0 |
-| adv-proj | 42 | 26 | 16 |
+| busy | 21 | 17 | 4 |
+| adv-proj | 44 | 26 | 18 |
 | adv-normal | 17 | 15 | 2 |
 | adv-special | 54 | 20 | 34 |
-| proj-spawn | 15 | 9 | 6 |
+| proj-spawn | 15 | 8 | 7 |
 | proj-hyper | 29 | 21 | 8 |
 | proj-special | 33 | 21 | 12 |
 | open-hyper | 7 | 7 | 0 |
-| open-special | 56 | 56 | 0 |
+| open-special | 58 | 56 | 2 |
 | startup | 6 | 6 | 0 |
 | recovery | 23 | 23 | 0 |
 | mixed | 14 | 12 | 2 |
-| total | 317 | 237 | 80 |
+| total | 325 | 236 | 89 |
 
 | Tag | Rows |
 |-----|-----:|
 | st-1 | 10 |
 | air | 34 |
-| timers | 221 |
+| timers | 222 |
 
 ## Characters
 
@@ -32,12 +32,12 @@
 | [Ryu (00)](char_00.md) | 5 | 4 | 1 |
 | [Zangief (01)](char_01.md) | 2 | 2 | 0 |
 | [Guile (02)](char_02.md) | 9 | 6 | 3 |
-| [Morrigan (03)](char_03.md) | 4 | 2 | 2 |
+| [Morrigan (03)](char_03.md) | 5 | 2 | 3 |
 | [Anakaris (04)](char_04.md) | 3 | 3 | 0 |
-| [Strider Hiryu (05)](char_05.md) | 14 | 13 | 1 |
+| [Strider Hiryu (05)](char_05.md) | 19 | 12 | 7 |
 | [Cyclops (06)](char_06.md) | 2 | 1 | 1 |
 | [Wolverine (07)](char_07.md) | 7 | 5 | 2 |
-| [Psylocke (08)](char_08.md) | 8 | 6 | 2 |
+| [Psylocke (08)](char_08.md) | 10 | 6 | 4 |
 | [Iceman (09)](char_09.md) | 1 | 0 | 1 |
 | [Rogue (0a)](char_0a.md) | 7 | 4 | 3 |
 | [Captain America (0b)](char_0b.md) | 5 | 5 | 0 |
@@ -85,3 +85,7 @@
 | [Captain Commando (38)](char_38.md) | 1 | 1 | 0 |
 | [Wolverine (Bone) (39)](char_39.md) | 6 | 4 | 2 |
 | [Servbot (3a)](char_3a.md) | 5 | 5 | 0 |
+
+## Causes without a real row
+
+- `05:sp_formation_c:*`

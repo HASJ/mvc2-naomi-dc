@@ -27,6 +27,13 @@
 |-----|------|--------|------|-------|
 | `08:sp_thrust:*` | Psylocke: Psy-Thrust | st -2, blk -11 |  | Psylocke's Psy-Thrust on the ground plays 21:32 (26 ticks, the init steps it once) and flashes on its last row (tick 24, not counted); on the step past its END, tick 26, thrust_dir_set sets a dash animation from pl08_thrust_char_tbl (21:23 to 21:30, every row a box) with lw->dash_timer = 15 + 30, and thrust_dash keeps it until the 45th call. The box runs 45 ticks from tick 26, counted 25: st 25 and act 45 as measured (the 540 pass). The row lists 21:31, 21:32, 21:33 and 21:14 but none of the dash animations, so the model sees no fighter box and takes the afterimage effect 27:0 as a shot spawned on the type 1 row of 21:31, the air start (st 27, no active column); the block column is that shot's basis, not the dash's last box. The routine run stops at the dispatcher's table index. (residual, `src/s_pl08.c:16-17; src/s_pl08.c:1729-1734; src/s_pl08.c:1761-1777; src/s_pl08.c:1781-1792; src/s_pl08.c:1880-1882; src/s_pl08.c:1917-1923; src/s_pl08.c:1947-1948`) |
 
+## open-special (2)
+
+| Row | Move | Deltas | Tags | Cause |
+|-----|------|--------|------|-------|
+| `08:sp_spin:LK` | Psylocke: Psy-Blade (LK) | act -17 |  |  |
+| `08:sp_spin:HK` | Psylocke: Psy-Blade (HK) | st +1, act -15 |  |  |
+
 ## recovery (1)
 
 | Row | Move | Deltas | Tags | Cause |
