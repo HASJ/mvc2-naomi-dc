@@ -1102,8 +1102,22 @@ void rrx_shot_tail(RrMachine *m, int32_t t)
      * corner_assist) has the same premise: the camera follows the two points (scr_x_normal), and its point partner,
      * standing still, is inside that screen as pl_wall_ck keeps every point (src/pl_sub.c:1109-1119), so the eye stays
      * at the stage end the same way. The round-start places of an assist's other runs (preview_cam_fixed,
-     * routine_run_run.c) are not this run's: the corner run does not set them. */
-    if (m->preview_corner_whiff && !m->preview_cam_x_ok && !m->preview_dynamic_camera && !m->preview_wall_target) {
+     * routine_run_run.c) are not this run's: the corner run does not set them.
+     * A corner run with a wall target (routine_run_run.c, preview_corner_whiff: the still Ryu it puts on that wall at
+     * preview_corner_eye_x + sign * 285) holds the same camera when that target is still there at the end call: pl_turn_ck
+     * and pl_dir_set read the opponent as target_w->pos.x (src/pl_act.c:553-579), which is that target's x, and
+     * scr_x_normal with that x and the fighter's anywhere inside the screen gives the stage-limited goal as above
+     * (d2 = 85 moves the goal out, scr_x_limit puts it back, src/scr.c:842-866,1427-1436). False if the move had moved
+     * that target (its x is then not the wall's, and the rule does not apply), or if the camera were driven by
+     * something else (the dynamic camera routes are left out). */
+    bool wall_still = !m->preview_wall_target;
+    if (m->preview_wall_target) {
+        CalcVal wx = rrf_fget(m, m->preview_wall_target, "pos.x");
+        float at = m->preview_corner_eye_x + (m->preview_corner_eye_x > 0.0f ? 285.0f : -285.0f);
+        wall_still = wx.kind == CV_F32 && wx.u.f == at &&
+                     !calc_set_has(m->preview_wall_target->poisoned, calc_sym("pos.x"));
+    }
+    if (m->preview_corner_whiff && !m->preview_cam_x_ok && !m->preview_dynamic_camera && wall_still) {
         m->preview_cam_x_ok = true;
         m->preview_cam_eye_x = m->preview_cam_goal_x = m->preview_corner_eye_x;
         m->preview_cam_rival_x = m->preview_corner_eye_x + (m->preview_corner_eye_x > 0.0f ? 285.0f : -285.0f);

@@ -2036,6 +2036,20 @@ static void test_marsh_sword_38(const StRows *g)
     test_marsh_total(g, "Hypers", "Captain Sword", 137);
 }
 
+/* Wold: Mystic Smash (LK) and the assist run the corner scenario with a wall target, the still Ryu on the outer wall at
+ * eye.x + 285 (routine_run_run.c). Their end call is pl_stand_ret, whose pl_turn_ck reads target_w->pos.x
+ * (src/pl_act.c:59,553-565); the tail now holds the corner camera for such a run (rrx_shot_tail): scr_x_normal keeps
+ * the eye at the stage end (src/scr.c:842-866,1427-1436). The fighter (x 1143.33, and 1245 in the assist, pl_dir 1) has
+ * not gone past the opponent, so N_STAND: routine_1 PL_NORM and the pose Char_Stand (src/pl_act.c:84,1300,1314-1345).
+ * On the next frame shl2d_02_move finds char_no.b.grp != Char_Special and frees each after-image (src/shl2d_02.c:92-96). */
+static void test_wold_mystic_smash_2d(const StRows *g)
+{
+    test_all_freed(g, "Specials", "Mystic Smash (LK)", "shl2d_02", 4);
+    test_all_freed(g, "Assists", "Mystic Smash", "shl2d_02", 4);
+    test_not_lost_on(g, "Specials", "Mystic Smash (LK)", "shl2d_02", "pl_turn_ck needs");
+    test_not_lost_on(g, "Assists", "Mystic Smash", "shl2d_02", "pl_turn_ck needs");
+}
+
 void suite_shot_tracks(void)
 {
     StRows p2;
@@ -2390,5 +2404,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2d)) test_marsh_chaos_2d(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x38)) test_marsh_sword_38(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2d)) test_wold_mystic_smash_2d(&p2);
     rows_close(&p2);
 }
