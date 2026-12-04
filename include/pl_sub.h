@@ -161,6 +161,13 @@ extern void armor_back_move( PLAYER_WORK *pl_w );
 extern void dm_ko_shake( PLAYER_WORK *pl_w );
 extern void pl_frame_jump( PLAYER_WORK *pl_w );
 extern void combo_reset( PLAYER_WORK *pl_w );
+/* The counter tag's timing, in frames of play: the whole-game freeze, then the partner away off screen, then walking in
+   without control; it has control COUNTER_TAG_TOTAL frames after the activation. */
+#define COUNTER_TAG_TOTAL	70
+#define COUNTER_TAG_FREEZE	13
+#define COUNTER_TAG_AWAY	20
+#define COUNTER_TAG_WALK	( COUNTER_TAG_TOTAL - COUNTER_TAG_FREEZE - COUNTER_TAG_AWAY )
+extern Float pl_walk_spd_get( const PLAYER_WORK *pl_w, int back );
 extern void pl_walk_spd_set( PLAYER_WORK *pl_w );
 extern void dm_back_move( PLAYER_WORK *pl_w );
 extern void catch_em_pos_set1( PLAYER_WORK *em, PLAYER_WORK *pl_w );

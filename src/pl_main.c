@@ -1814,42 +1814,83 @@ static void act_change_assist_end( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			A counter-tag partner before it has control: away	*/
+/*			off screen, then walking in from the screen edge	*/
+/*			(its dash animation at its walking speed), and		*/
+/*			the control when timer0 runs out					*/
+/*==============================================================*/
+#define COUNTER_TAG_STOP_X	64.0f	/* dots from the opponent's point where the walk-in stops */
+#define COUNTER_TAG_JUMP_END	140.0f	/* height (dots) at the control, from the incoming height 192 */
+#define COUNTER_TAG_SJUMP_END	270.0f	/* the same from the super jump's 320 */
+
 static void act_change_counter_tag( PLAYER_WORK *pl_w )
 {
-	Uint8 pos_kind ;
+	PLAYER_WORK *em = vs_sys_work.team_w[pl_w->pl_no ^ 1][0] ;
+	Uint8 pos_kind = pl_counter_tag_in_pos_get( pl_w ) ;
+	Float from, to, dx ;
 
-	/* out of play until it appears: not hit, thrown or pushed, off screen, hidden */
-	pl_w->catch_ng_timer = 2 ;
-	pl_w->nml_catch_ng_timer = 2 ;
-	pl_w->wall_ng_timer = 2 ;
-	pl_w->push_ng_timer = 2 ;
-	pl_w->atck_flag = 0 ;
-	pl_w->dm_flag = 0 ;
 	if( -- pl_w->timer0 > 0 ){
-		pl_w->disp_flag = 0 ;
-		pl_w->pos.x = pl_counter_tag_x_get( pl_w, 0 ) ;	/* the camera moves: stay off screen */
-		pl_w->pos.y = pl_w->ground_y ;
+		/* out of play: not hit, thrown or pushed */
+		pl_w->catch_ng_timer = 2 ;
+		pl_w->nml_catch_ng_timer = 2 ;
+		pl_w->wall_ng_timer = 2 ;
+		pl_w->push_ng_timer = 2 ;
+		pl_w->atck_flag = 0 ;
+		pl_w->dm_flag = 0 ;
+		if( pl_w->timer0 > COUNTER_TAG_WALK ){
+			/* away: off screen behind the point, hidden (the camera moves: stay off screen) */
+			pl_w->disp_flag = 0 ;
+			pl_w->pos.x = pl_counter_tag_x_get( pl_w, 0 ) ;
+			pl_w->pos.y = pl_w->ground_y ;
+			return ;
+		}
+		pl_w->disp_flag = 1 ;
+		from = DOT_Y( pos_kind == 0 ? 0.0f : pos_kind == 1 ? 192.0f : 320.0f ) ;
+		to = DOT_Y( pos_kind == 0 ? 0.0f : pos_kind == 1 ? COUNTER_TAG_JUMP_END : COUNTER_TAG_SJUMP_END ) ;
+		if( pl_w->timer0 == COUNTER_TAG_WALK ){
+			/* it comes into view just beyond the screen edge: a forward dash's animation, or the jump's pose */
+			pl_w->pos.x = pl_counter_tag_x_get( pl_w, 1 ) ;
+			pl_dir_set( pl_w ) ;
+			pl_w->spd.x = pl_w->spd.y = 0.0f ;
+			pl_w->acc.x = pl_w->acc.y = 0.0f ;
+			if( pos_kind == 0 ){
+				pl_w->pl_stance = STANCE_STAND ;
+				pl_char_set( pl_w, Char_Dash, 0 ) ;
+			} else {
+				pl_w->pl_stance = STANCE_AIR ;
+				pl_char_set( pl_w, Char_Jump, 10 ) ;
+			}
+		} else {
+			pl_dir_set( pl_w ) ;
+			pl_char_move( pl_w ) ;
+			/* forward at its walking speed, but not up to the opponent's point */
+			dx = ( em->pos.x - pl_w->pos.x ) * ( pl_w->pl_dir ? 1.0f : -1.0f ) ;
+			if( dx > DOT_X( COUNTER_TAG_STOP_X ) ){
+				dx = pl_walk_spd_get( pl_w, 0 ) ;
+				pl_w->pos.x += pl_w->pl_dir ? dx : -dx ;
+			}
+		}
+		/* a jump comes down gently and in a straight line to its height at the control */
+		pl_w->pos.y = pl_w->ground_y + from + ( to - from ) * ( COUNTER_TAG_WALK - pl_w->timer0 ) / COUNTER_TAG_WALK ;
 		return ;
 	}
-	/* it appears at the screen edge behind the point, with control, as if it had run in from outside */
-	pos_kind = pl_counter_tag_in_pos_get( pl_w ) ;
-	pl_w->disp_flag = 1 ;
-	pl_w->pos.x = pl_counter_tag_x_get( pl_w, 1 ) ;
+	/* control: standing on the ground, or the jump's or super jump's fall under the player's hands */
 	pl_w->catch_ng_timer = 0 ;
 	pl_w->nml_catch_ng_timer = 0 ;
 	pl_w->wall_ng_timer = 0 ;
 	pl_w->push_ng_timer = 0 ;
+	pl_w->disp_flag = 1 ;
 	if( pl_w->pos.x < scr_work.stage_left + 35.0f ) pl_w->pos.x = scr_work.stage_left + 35.0f ;
 	if( pl_w->pos.x > scr_work.stage_right - 35.0f ) pl_w->pos.x = scr_work.stage_right - 35.0f ;
 	pl_dir_set( pl_w ) ;
 	if( pos_kind == 0 ){
-		/* a forward dash from the edge, toward the opponent: the dash's own act, under the player's control */
 		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
 		pl_w->sjump_flag = 0 ;
 		pl_w->hop_stop_cnt = 0 ;
-		pl_act_set( pl_w, N_DASH ) ;
+		pl_stop_stand_ret( pl_w ) ;
 	} else if( pos_kind == 1 ){
-		pl_w->pos.y = pl_w->ground_y + DOT_Y( 192.0f ) ;	/* the incoming height */
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( COUNTER_TAG_JUMP_END ) ;
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
@@ -1864,7 +1905,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 		pl_w->jump_dir = 0 ;
 		pl_jump_ret( pl_w ) ;
 	} else {
-		pl_w->pos.y = pl_w->ground_y + DOT_Y( 320.0f ) ;	/* the super jump's height */
+		pl_w->pos.y = pl_w->ground_y + DOT_Y( COUNTER_TAG_SJUMP_END ) ;
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;

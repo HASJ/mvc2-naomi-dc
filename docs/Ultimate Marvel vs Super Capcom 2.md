@@ -141,15 +141,15 @@ Items that belong to no version yet are under Unscheduled.
   - [x] Activated by tagging while the point character is getting hit
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
-  - [x] On activation, the whole game freezes for 20 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
+  - [x] On activation, the whole game freezes for 13 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
     - Buttons pressed during the freeze are kept (the stick is not): they come out on the first frame after it, so the attacker's next chain link, special or jump cancel still happens and the combo is not broken. A button held through the freeze is not counted twice
     - The camera does not move during the freeze
-  - [x] The tagged partner is out of play for 30 frames after the freeze ends: off screen behind the point character, hidden, and it cannot be hit, thrown or pushed. The camera does not chase it meanwhile (it stays on the tagged-out point character)
-  - [x] On the 30th frame after the freeze the partner appears just inside the screen edge behind the point character and is controllable at once, as if it had run in from outside: a forward dash toward the opponent (ground), a jump (incoming height) or a super jump (super jump height)
+  - [x] The tagged partner is out of play for 20 frames after the freeze ends: off screen behind the point character, hidden, and it cannot be hit, thrown or pushed. The camera does not chase it meanwhile (it stays on the tagged-out point character)
+  - [x] It then walks in from the screen edge behind the point character, still without control and still unable to be hit, thrown or pushed: its forward dash animation at its own walking speed, facing the opponent, stopping about a body width short of the opponent's point; the camera still does not chase it. It has control 70 frames after the activation (13 freeze, 20 away, 37 walking in): standing on the ground (ground), or falling from the jump or super jump it came in on (a jump comes down gently from 192 to 140 dots, a super jump from 320 to 270)
   - [x] The counter-tag's entry spark is red: the same spark as a variable counter's, tinted, without its green ring
-  - [x] The team cannot counter-tag again for 180 frames after the partner appears
+  - [x] The team cannot counter-tag again for 180 frames after the partner has control
   - [x] Characters can come from three positions:
-    - Ground (DownBack + Tag): a dash in along the ground
+    - Ground (DownBack + Tag): walks in along the ground
     - Incoming height (Back + Tag)
     - Superjump height (UpBack + Tag)
 - [] Pushblock

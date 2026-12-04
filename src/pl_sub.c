@@ -833,17 +833,24 @@ void pl_air_jump_spd_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			The walking speed									*/
 /****************************************************************/
-void pl_walk_spd_set( PLAYER_WORK *pl_w )
+/* The character's walking speed in dots a frame, forward (back 0) or backward (back 1), signed as for a character facing right. */
+Float pl_walk_spd_get( const PLAYER_WORK *pl_w, int back )
 {
 	Sint16 *tbl ;
-	register Sint16 *p ;
+	Float spd ;
 
 	tbl = walk_spd_tbl[0] ;
 	if( pl_w->armor_flag & ARMOR_HEAVY ) tbl = walk_spd_armor_tbl[0] ;
-	p = &tbl[pl_w->pl_type * 2 + ( ( pl_w->pl_sw_new & BACK ) >> 10 )] ;
-	if( pl_w->pl_dir ) pl_w->spd.x = *p * 1.6666666f / 256.0f ;
-	else pl_w->spd.x = -( *p * 1.6666666f / 256.0f ) ;
-	if( pl_w->speed_up_flag ) pl_w->spd.x *= 1.25f ;
+	spd = tbl[pl_w->pl_type * 2 + back] * 1.6666666f / 256.0f ;
+	if( pl_w->speed_up_flag ) spd *= 1.25f ;
+	return spd ;
+}
+
+void pl_walk_spd_set( PLAYER_WORK *pl_w )
+{
+	Float spd = pl_walk_spd_get( pl_w, ( pl_w->pl_sw_new & BACK ) >> 10 ) ;
+
+	pl_w->spd.x = pl_w->pl_dir ? spd : -spd ;
 	if( ( pl_w->armor_flag & ARMOR_HEAVY ) || pl_w->pl_type == PL_SENTINEL || pl_w->pl_type == PL_ABYSS1 ){
 		if( pl_w->cg_flag1 ){
 			pl_w->cg_flag1 = 0 ;

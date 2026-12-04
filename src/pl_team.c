@@ -29,11 +29,9 @@ static Sint16 counter_tag_wait[2] ;	/* per side: frames until it may counter-tag
 static Uint16 counter_tag_keys_held[2] ;	/* per side: its point's buttons as of the last frame the freeze read them */
 static Uint16 counter_tag_keys_kept[2] ;	/* per side: buttons pressed during the freeze, given to its point on the first frame after */
 
-#define COUNTER_TAG_FREEZE	20	/* frames the game stands still, colours inverted */
-#define COUNTER_TAG_AWAY	30	/* frames after the freeze the partner is out of play, off screen; it appears with control on the last */
-#define COUNTER_TAG_WAIT	180	/* frames after the partner appears before that side can counter-tag again */
-#define COUNTER_TAG_START_X	80.0f	/* dots beyond the screen edge the partner waits at (off screen) */
-#define COUNTER_TAG_EDGE_X	20.0f	/* dots inside the screen edge the partner appears at */
+#define COUNTER_TAG_WAIT	180	/* frames of play after the partner has control before that side can counter-tag again */
+#define COUNTER_TAG_START_X	80.0f	/* dots beyond the screen edge the partner waits at while away (off screen) */
+#define COUNTER_TAG_EDGE_X	30.0f	/* dots beyond the screen edge the partner starts walking in from */
 #define COUNTER_TAG_SPARK_COL	1.0f, 0.1f, 0.1f	/* the counter-tag spark's colour: red (r, g, b times the spark's brightness) */
 #define ACTIVE_TAG_SPARK_COL	0.1f, 0.3f, 1.0f	/* the active tag's spark: blue */
 
@@ -79,14 +77,14 @@ Uint8 pl_counter_tag_in_pos_get( const PLAYER_WORK *pl_w )
 	return counter_tag_in_pos[pl_w->work_no] ;
 }
 
-/* Where the partner stands, from the camera as it is now: off screen behind the point while it is away
-   (appear 0), just inside the visible edge on the frame it appears (appear 1). */
+/* Where the partner stands, from the camera as it is now: well off screen behind the point while it is away
+   (appear 0), just beyond the visible edge on the frame it starts walking in (appear 1). */
 Float pl_counter_tag_x_get( const PLAYER_WORK *pl_w, int appear )
 {
 	if( counter_tag_from_left[pl_w->work_no] ){
-		return appear ? scr_work.scr_left + DOT_X( COUNTER_TAG_EDGE_X ) : scr_work.scr_left - DOT_X( COUNTER_TAG_START_X ) ;
+		return scr_work.scr_left - DOT_X( appear ? COUNTER_TAG_EDGE_X : COUNTER_TAG_START_X ) ;
 	}
-	return appear ? scr_work.scr_right - DOT_X( COUNTER_TAG_EDGE_X ) : scr_work.scr_right + DOT_X( COUNTER_TAG_START_X ) ;
+	return scr_work.scr_right + DOT_X( appear ? COUNTER_TAG_EDGE_X : COUNTER_TAG_START_X ) ;
 }
 
 /* The colours are inverted exactly on the frames of the counter-tag freeze. */
@@ -95,13 +93,13 @@ int pl_counter_tag_invert_ck( void )
 	return vs_sys_work.vs_st == VS_FIGHT && counter_tag_frozen_now ;
 }
 
-/* Nonzero while the side cannot counter-tag (the freeze, the 30 frames away and the 180 after the partner appears). */
+/* Nonzero while the side cannot counter-tag (the freeze, the frames away and walking in, and the 180 after the partner has control). */
 int pl_counter_tag_wait_ck( Uint8 pl_no )
 {
 	return pl_no < 2 && counter_tag_wait[pl_no] > 0 ;
 }
 
-/* True while the side's new point is still away after a counter-tag (the freeze and the 30 frames after it). */
+/* True while the side's new point is still without control after a counter-tag (away, then walking in). */
 static int counter_tag_entering_ck( const PLAYER_WORK *w )
 {
 	return w->be_flag && w->routine_1 == PL_NORM && w->act_st == N_CHANGE && w->change_type == 12 ;
@@ -651,8 +649,8 @@ static void change_active_tag( PLAYER_WORK *pl_w, Uint8 idx )
 }
 
 /*==============================================================*/
-/*			Counter-tag: brings a partner in at the screen		*/
-/*			edge, after 30 frames away, while leaving the		*/
+/*			Counter-tag: brings a partner in from the screen		*/
+/*			edge, after the frames away, while leaving the		*/
 /*			hit point vulnerable								*/
 /*==============================================================*/
 static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
@@ -671,7 +669,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 
 	counter_tag_used[nw->work_no] = 1 ;
 	counter_tag_freeze = COUNTER_TAG_FREEZE ;
-	counter_tag_wait[pl_no] = COUNTER_TAG_AWAY + COUNTER_TAG_WAIT ;
+	counter_tag_wait[pl_no] = COUNTER_TAG_AWAY + COUNTER_TAG_WALK + COUNTER_TAG_WAIT ;
 	double_assist_pending[pl_no] &= (Uint8)~( 1 << idx ) ;
 	if( assist_saved_personal[nw->work_no] >= 0 ){
 		nw->pl_personal = assist_saved_personal[nw->work_no] ;
@@ -761,7 +759,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	ofs = pl_w->pl_dir ? DOT_X( 14.0f ) : -DOT_X( 14.0f ) ;
 	from_left = ( pl_w->pos.x <= em->pos.x + ofs ) ? 1 : 0 ;
 	counter_tag_from_left[nw->work_no] = from_left ;
-	/* away: it waits off screen behind the point, out of play, standing; act_change_counter_tag brings it in */
+	/* away: it waits off screen behind the point, out of play, standing; act_change_counter_tag walks it in */
 	nw->disp_flag = 0 ;
 	nw->pl_dir = nw->disp_dir = from_left ;
 	nw->pos.x = pl_counter_tag_x_get( nw, 0 ) ;
@@ -771,7 +769,7 @@ static void change_counter_tag( PLAYER_WORK *pl_w, Uint8 idx, Uint8 pos_kind )
 	nw->acc.x = nw->acc.y = 0.0f ;
 	nw->pl_stance = STANCE_STAND ;
 	pl_char_set( nw, Char_Stand, 0 ) ;
-	nw->timer0 = COUNTER_TAG_AWAY ;
+	nw->timer0 = COUNTER_TAG_AWAY + COUNTER_TAG_WALK ;	/* counts down to the control */
 	pl_color_set( nw, 1 ) ;
 	pl_voice_req( nw, 43 ) ;
 	pl_sw_set( nw ) ;
