@@ -75,7 +75,7 @@ Order of work for the open system changes (set 2026-12-04; they come before v0.7
 from trying the characters in training mode):
 
 - P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws (done 2026-12-04), remove
-  unblockable incoming setups and guard breaks
+  unblockable incoming setups and guard breaks (done 2026-12-04)
 - P1: pushblock investigation (done 2026-12-04), reverse beat prototype (on Strider, done 2026-12-04), dash momentum (done 2026-12-04), free movement before the round starts (done 2026-12-04)
 - P2: the counter-tag costing 100% gauge units during the first 10 seconds (done 2026-12-04)
 - P3: the wall bounce infinites fix (done 2026-12-04)
