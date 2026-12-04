@@ -569,6 +569,7 @@ static Uint16 assist_dir_latched[2][2] ;
 
 static int partner_ck( PLAYER_WORK *pl_w, Uint8 no )
 {
+	int throw_assist = no >= 3 && pl_w->routine_1 == PL_CATCH ;
 	Uint8 idx = no ;
 	Uint8 slot = ( no >= 3 ) ? ( no - 3 ) : 0 ;
 	Sint8 *cnt ;
@@ -645,16 +646,12 @@ static int partner_ck( PLAYER_WORK *pl_w, Uint8 no )
 		return 0 ;
 	}
 cpu :
-#ifdef TARGET_DC
-	if( pl_w->routine_1 != 0 ) return 0 ;
-#else
-	if( pl_w->routine_1 ) return 0 ;
-#endif
+	if( pl_w->routine_1 != PL_NORM && !throw_assist ) return 0 ;
 	if( no <= 2 ){
 		if( pl_w->pl_stance == STANCE_DOWN || pl_w->pl_stance == STANCE_AIR ) return 0 ;
 	} else {
 		if( pl_w->pl_stance == STANCE_DOWN ) return 0 ;
-		if( !pl_w->combo_cnt ){
+		if( !throw_assist && !pl_w->combo_cnt ){
 			if( pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) return 0 ;
 			if( pl_w->act_st == N_NML_ATCK && pl_w->atck_type == 2 ) return 0 ;
 		}
@@ -676,7 +673,7 @@ cpu :
 	if( no <= 2 ){
 		if( !sp_ok_ck( pl_w ) ) return 0 ;
 	} else {
-		if( !assist_ok_ck( pl_w ) ) return 0 ;
+		if( !throw_assist && !assist_ok_ck( pl_w ) ) return 0 ;
 	}
 	if( !vs_sys_w->team_w[pl_w->pl_no][idx]->vital_new ){
 		no = ( ( no - 1 ) ^ 1 ) + 1 ;
@@ -694,7 +691,7 @@ cpu :
 	} else {
 		Sint16 cost = 0 ;
 		Sint8 extra = -1 ;
-		if( pl_w->act_st == N_SPECIAL ) cost += 36 ;
+		if( throw_assist || pl_w->act_st == N_SPECIAL ) cost += 36 ;
 		if( !pl_w->cpu_flag ){
 			Uint16 dir = latched_dir ? latched_dir : live_dir ;
 			assist_dir_latched[pl_w->pl_no][slot] = 0 ;

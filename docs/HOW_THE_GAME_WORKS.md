@@ -564,9 +564,12 @@ A fighter never switches itself. It writes a request number into `change_req`, a
   screen and takes `team_no = 0`.
 - **Assist.** Tap an assist button: press it and let go within 16 frames (`pl_assist_ck`). The partner jumps in, lands
   and runs slot 18, the move its assist type picks. It can't be called while it is still recovering from its last visit
-  (`vital_red_wait`). The landing is in `act_change_assist_move` (`src/pl_main.c:1676-1694`): the partner falls by its
-  own speeds, and when it reaches the ground it stands (`Char_Stand` 0). If the point fighter is being thrown or hit by
-  then (`routine_1` at `PL_CAUGHT` or above), the partner only stands and never attacks.
+  (`vital_red_wait`). The point fighter can call an assist during a ground or air throw for a quarter of a gauge level
+  (36 points). Up or Down + Assist adds another 36 points for the extra assist. A fighter being thrown cannot call.
+  Once the thrower can active tag again, pressing the assist button while the partner is still on screen can tag it in
+  for 72 points under the usual active-tag rules. The landing is in `act_change_assist_move` (`src/pl_main.c:1676-1694`):
+  the partner falls by its own speeds, and when it reaches the ground it stands (`Char_Stand` 0). If the point fighter
+  is being thrown or hit by then (`routine_1` at `PL_CAUGHT` or above), the partner only stands and never attacks.
   The entrance starts with `pl_assist_in_set`, `Char_Jump` 1 and `stun_cnt = 80` (`src/pl_main.c`,
   `act_change_assist_init`). On landing the routine zeroes both speed and acceleration in X and Y before invoking
   the character's assist slot. The attack itself is only one part of the visit. In `act_change_assist_end`, the

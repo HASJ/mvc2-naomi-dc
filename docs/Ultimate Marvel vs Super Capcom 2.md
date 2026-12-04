@@ -74,7 +74,7 @@ Items that belong to no version yet are under Unscheduled.
 Order of work for the open system changes (set 2026-12-04; they come before v0.7, whose character changes will come
 from trying the characters in training mode):
 
-- P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws, remove
+- P0: measure Juggernaut's Headcrush (v0.6, Frame data in the move list; done 2026-12-04), assist calls during throws (done 2026-12-04), remove
   unblockable incoming setups and guard breaks
 - P1: pushblock investigation, reverse beat prototype, dash momentum, free movement before the round starts
 - P2: the counter-tag costing 100% gauge units during the first 10 seconds
@@ -170,9 +170,10 @@ from trying the characters in training mode):
     - Superjump height (UpBack + Tag)
 - [] (P1) Pushblock
   - [] Need to be understood how it works
-- [] (P0) Allow assist calling during throws (moved from v0.7 on 2026-12-04)
-  - [] Costs 25% gauge units
-  - [] Active tag possible
+- [x] Allow assist calling during throws
+  - [x] The thrower can call an assist during a ground or air throw for 25% of a gauge level.
+  - [x] Up or Down + Assist adds the usual 25% extra-assist cost.
+  - [x] Once the thrower can active tag again, a second press tags in the on-screen assist for the usual 50%.
 - [] (P1) Reverse beat prototype (moved from v0.7 on 2026-12-04): cancel a heavier normal into a lighter one, after
   Melty Blood's Reverse Beat (not in the original game)
   - Example string: 2LK > 2HK > 2MK > 5LP > 5HP > 2MP, which gives Medium normals more use
