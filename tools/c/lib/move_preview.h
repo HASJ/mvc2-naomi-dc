@@ -41,6 +41,28 @@ typedef struct {
 /* The fighter on one preview tick; dir: its disp_dir, -1 when not known. */
 typedef struct { int32_t tick; bool x_known, y_known; float x, y; int dir; } MovePreviewPos;
 
+/* The dummy of a preview (stage 2 of the projectiles view): a standing Ryu in front of the attacker, against which the
+ * shots' attack boxes are tested. Mark only: it never moves or reacts. Asked for with move_preview_dummy_request or
+ * move_preview_build_editor_status_dummy; a preview built without it has no dummy and no contacts. The dummy and the
+ * contacts come from the same run as the shots (MovePreview.shots_anchor says which); the fighter's spans, total and
+ * countdowns are always the ordinary run's. */
+typedef struct {
+    bool requested;  /* the build was asked for a dummy */
+    bool from_run;   /* the shots, contacts and dummy are those of a run that had it (false: the ordinary run's, why says why) */
+    bool placed;     /* x, y and dir are meaningful: the attacker's start x and facing were held */
+    bool tested;     /* some shot pass was tested against its boxes, so a contact could have been found */
+    float distance;  /* D as asked, game units in front of the attacker's start x (negative: behind) */
+    float x, y;      /* where it stands (y 0, the ground) */
+    int dir;         /* its disp_dir, facing the attacker; -1 when not placed */
+    int32_t row, box_no; /* Ryu's standing animation: its first row, and the one frame box all its rows share; -1 when not loaded */
+    const char *why; /* interned; why there is no dummy run or it could not be placed or tested; NULL when all went well */
+} MovePreviewDummy;
+/* One contact (RrShotContact on the preview's clock): tick is a preview tick (0-based, as MovePreviewShotTick.tick), shot
+ * the index in MovePreview.shots. attack_slot 1 is the frame box's atck_box and 2 its atck_box2, attack_box the number in
+ * the attacker's hit box table; body_slot 1..4 is the dummy's body_box0..3 and body_box the number in Ryu's table. owner:
+ * the game also tells the fighter of the hit (HIT_OWNER); the run does not. */
+typedef struct { int32_t tick, shot, attack_slot, attack_box, body_slot, body_box; bool owner; } MovePreviewContact;
+
 /* Where the positions of a preview's shots come from (MovePreview.shots_anchor). */
 enum {
     MOVE_PREVIEW_SHOTS_PLAIN = 0,    /* the ordinary run: no shots, the fighter's x already known, or the anchored run did
@@ -84,6 +106,12 @@ typedef struct {
      * other field always comes from the ordinary run. why: interned, NULL when not tried. */
     int shots_anchor;
     const char *shots_anchor_why;
+    /* With a dummy asked for: the dummy, and its contacts in tick order. A shot that vanishes on its hit has its track end
+     * there (end RR_SHOT_FREED at the tick its own code frees it, after the contact tick); a shot the run cannot follow after
+     * the hit ends RR_SHOT_LOST with the reason. Shot tracks are byte-equal to a preview without the dummy up to each
+     * shot's first contact. */
+    MovePreviewDummy dummy;
+    VEC(MovePreviewContact) contacts;
 } MovePreview;
 
 typedef enum {
@@ -127,6 +155,19 @@ extern _Thread_local const struct RrCoilScenario *move_preview_coil_request;
 MovePreviewStatus move_preview_build_coil(const char *repo_root, const char *source_root,
                                          const FdPlDatCharData *data, const EdMove *move,
                                          const struct RrCoilScenario *sc, MovePreview *out, char **reason);
+/* The dummy request (read by the ordinary preview build in move_preview_build_status; the throw, combo and coil paths do not
+ * take it and report why in dummy.why): when non-NULL the build runs the shots against
+ * a dummy distance game units in front of the attacker's start x (negative: behind; not finite: the default). Per thread,
+ * as move_preview_coil_request. */
+typedef struct { float distance; } MovePreviewDummyRequest;
+extern _Thread_local const MovePreviewDummyRequest *move_preview_dummy_request;
+/* The default distance between the dummy and the attacker: the distance between the two fighters at the start of a round,
+ * -DOT_X( 128 ) and DOT_X( 128 ) in pl_start_pos_tbl (src/pl_data_tbl.c:150-152), 2 * 128 * 1.6666666 = 426.66666. */
+float move_preview_dummy_default_distance(void);
+/* move_preview_build_editor_status with a dummy at distance (move_preview_dummy_request set for the call). */
+MovePreviewStatus move_preview_build_editor_status_dummy(const char *repo_root, const char *source_root,
+                                                        const FdPlDatCharData *data, const EdMove *move, float distance,
+                                                        MovePreview *out, char **reason);
 /* 0-based tick. NULL outside the modeled timeline. */
 const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick);
 

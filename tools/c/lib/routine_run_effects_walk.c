@@ -215,6 +215,7 @@ RrStatus rrx_c_hit_reset(const RrCall *self, RrMachine *m, RrWork *w, const Calc
     if (n < 1) return rr_internal("IndexError", "list index out of range");
     if (is_effect_work(args[0])) {
         args[0].u.work->fx->hit_zero = true;
+        rrx_dummy_hit_reset(args[0].u.work);
     } else if (args[0].kind == CV_WORK && args[0].u.work == m->fighter) {
         RrWork *f = m->fighter;
         RrxFx *fx = rrx_fx(m);
@@ -905,6 +906,7 @@ static RrStatus rrx_frame(RrMachine *m, RrxFx *fx, bool stopped, bool in_freeze)
     for (size_t i = 0; i < alive.n; i++) {
         RrWork *w = alive.v[i];
         bool shows = rrx_shows_box(m, w);
+        if (!stopped && fx->dummy.enabled && w->fx->in_hit_list) rrx_dummy_test(m, fx, w);
         if (!stopped && w->fx->in_hit_list && shows) fx->contact = true;
         if (!fx->has_box_tick && !fx->box_in_freeze && shows) {
             if (in_freeze) {
@@ -1206,6 +1208,7 @@ void rrx_result(RrMachine *m, RrRoutineRun *res)
     VEC_FREE(&res->fighter_pos);
     res->shot_tracks = fx->tracks;
     res->fighter_pos = fx->fighter_pos;
+    rrx_dummy_result(m, res);
     memset(&fx->tracks, 0, sizeof fx->tracks);
     memset(&fx->fighter_pos, 0, sizeof fx->fighter_pos);
     for (size_t i = 0; i < fx->resets.n; i++) VEC_PUSH(&res->resets, fx->resets.v[i]);

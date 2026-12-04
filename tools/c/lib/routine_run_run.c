@@ -1469,6 +1469,7 @@ RrStatus routine_run_run(const StrMap *funcs, const StrMap *tables, const StrMap
             if (st == RS_OK) st = preview_set_default_float(m, m->fighter, "alpha", 1.0f); /* round-start alpha (src/pl_sub.c:213,311,401) */
         }
     }
+    if (st == RS_OK && opts.preview && opts.preview_dummy) rrx_dummy_place(m, &opts); /* routine_run_dummy.c */
     if (st == RS_OK) st = rr_run_ticks(m, m->entry, opts.preview ? opts.normal_init : NULL,
                                        opts.preview ? opts.preview_range : 0, opts.preview_wall_action,
                                        &opts, opts.limit, &total);

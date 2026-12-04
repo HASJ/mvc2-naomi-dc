@@ -3,9 +3,21 @@
 #include "nml_cancels.h"
 #include "routine_run_maximum.h"
 
+#include <limits.h>
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <limits.h>
+
+_Thread_local const MovePreviewDummyRequest *move_preview_dummy_request;
+
+/* pl_start_pos_tbl (src/pl_data_tbl.c:150-152): the first two players start at -DOT_X( 128.0f ) and DOT_X( 128.0f ). */
+float move_preview_dummy_default_distance(void)
+{
+    volatile float dot = 1.6666666f; /* DOT_X: include/pl_def.h, the 640 by 480 screen's 5 by 3 */
+    volatile float start = 128.0f * dot;
+    return start + start;
+}
 
 void move_preview_free(MovePreview *p)
 {
@@ -14,8 +26,10 @@ void move_preview_free(MovePreview *p)
     for (size_t i = 0; i < p->shots.n; i++) VEC_FREE(&p->shots.v[i].ticks);
     VEC_FREE(&p->shots);
     VEC_FREE(&p->fighter_pos);
+    VEC_FREE(&p->contacts);
     p->tail = 0;
     p->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
+    p->dummy = (MovePreviewDummy){0};
     p->shots_anchor_why = NULL;
     p->total = 0;
     p->separate_flash = 0;
@@ -132,6 +146,18 @@ static void shots_from_run(const RrRoutineRun *run, const int32_t *starts, MoveP
         VEC_PUSH(&out->shots, s);
     }
     out->tail = last - (out->total - 1) > 0 ? last - (out->total - 1) : 0;
+    if (run->dummy.enabled) {
+        const RrDummy *d = &run->dummy;
+        out->dummy = (MovePreviewDummy){.requested = true, .from_run = true, .placed = d->placed, .tested = d->tested,
+                                        .distance = d->distance, .x = d->x, .y = d->y, .dir = d->placed ? d->dir : -1,
+                                        .row = d->row, .box_no = d->box_no, .why = d->why};
+    }
+    for (size_t i = 0; i < run->contacts.n; i++) {
+        const RrShotContact *c = &run->contacts.v[i];
+        MovePreviewContact q = {preview_tick(run, starts, out, c->tick), c->track, c->attack_slot, c->attack_box,
+                                c->body_slot, c->body_box, c->owner};
+        if (q.tick >= 0 && c->track >= 0 && (size_t)c->track < out->shots.n) VEC_PUSH(&out->contacts, q);
+    }
 }
 
 bool move_preview_from_run(const FdPlDatCharData *data, const RrRoutineRun *run,
@@ -196,19 +222,30 @@ static bool same_ticks(const RrRunTickVec *a, const RrRunTickVec *b)
 /* The shots run: when the ordinary run made shot tracks and does not know where the fighter stands, run the move
  * once more with the fighter at its round-start x (RrRunOpts.preview_anchor_start) and take the shots, the fighter's
  * positions and the tail from that run, only if it plays the same move (total, states, ticks and freeze ticks equal).
- * Every other field of out stays the ordinary run's. */
-static void anchor_shots(const FdPlDatCharData *data, const GenState *states, size_t n_states, const PyJson *routines,
-                         const GenRunOpts *opts, const RrRoutineRun *run, MovePreview *out)
+ * Every other field of out stays the ordinary run's.
+ *
+ * With dummy non-NULL the second run also has the dummy (RrRunOpts.preview_dummy), made even when the ordinary run knew
+ * the fighter's x, and out also takes its contacts and dummy. True when the second run was taken. Without a dummy the
+ * behaviour is exactly the one before the dummy existed. */
+static bool anchor_shots_run(const FdPlDatCharData *data, const GenState *states, size_t n_states, const PyJson *routines,
+                             const GenRunOpts *opts, const RrRoutineRun *run, const MovePreviewDummyRequest *dummy,
+                             MovePreview *out)
 {
+    bool taken = false;
     out->shots_anchor = MOVE_PREVIEW_SHOTS_PLAIN;
     out->shots_anchor_why = NULL;
-    if (!run->shot_tracks.n) return;
-    if (run->fighter_pos.n && run->fighter_pos.v[0].x_known) {
+    if (!run->shot_tracks.n) return false;
+    bool x_known = run->fighter_pos.n && run->fighter_pos.v[0].x_known;
+    if (x_known) {
         out->shots_anchor_why = calc_sym("x known");
-        return;
+        if (!dummy) return false;
     }
     GenRunOpts o = *opts;
-    o.preview_anchor_start = true;
+    o.preview_anchor_start = !x_known;
+    if (dummy) {
+        o.preview_dummy = true;
+        o.preview_dummy_distance = dummy->distance;
+    }
     RrRoutineRun second = {0};
     MovePreview tmp = {0};
     size_t log_start = code_timing_unknown_log.n;
@@ -219,11 +256,11 @@ static void anchor_shots(const FdPlDatCharData *data, const GenState *states, si
             const char *s = code_timing_unknown_log.v[i - 1].text;
             if (util_startswith(s, "run:")) { why = s; break; }
         }
-    } else if (second.start_anchor != RR_ANCHOR_SET) {
+    } else if (!x_known && second.start_anchor != RR_ANCHOR_SET) {
         /* The runner did not move the fighter: this run is the ordinary one. */
         out->shots_anchor_why = calc_sym(second.start_anchor == RR_ANCHOR_NO_FACING ? "no facing" :
                                          second.start_anchor == RR_ANCHOR_X_POISONED ? "x unknowable" : "x held");
-    } else if (second.shot_anim && !run->shot_anim &&
+    } else if (!x_known && second.shot_anim && !run->shot_anim &&
                (second.total != run->total || !same_states(&second.states, &run->states) ||
                 !same_ticks(&second.ticks, &run->ticks) || !same_ticks(&second.freeze_ticks, &run->freeze_ticks))) {
         /* The anchored run followed a shot that changes the fighter's own animation (RrRoutineRun.shot_anim,
@@ -239,6 +276,7 @@ static void anchor_shots(const FdPlDatCharData *data, const GenState *states, si
             tmp = (MovePreview){0};
             out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
             out->shots_anchor_why = calc_sym("a shot sets the fighter's animation");
+            taken = true;
         }
     } else if (second.total != run->total) {
         why = "total differs";
@@ -254,12 +292,17 @@ static void anchor_shots(const FdPlDatCharData *data, const GenState *states, si
         for (size_t i = 0; i < out->shots.n; i++) VEC_FREE(&out->shots.v[i].ticks);
         VEC_FREE(&out->shots);
         VEC_FREE(&out->fighter_pos);
+        VEC_FREE(&out->contacts);
         out->shots = tmp.shots;
         out->fighter_pos = tmp.fighter_pos;
+        out->contacts = tmp.contacts;
+        out->dummy = tmp.dummy;
         out->tail = tmp.tail;
         tmp.shots.v = NULL; tmp.shots.n = tmp.shots.cap = 0;
         tmp.fighter_pos.v = NULL; tmp.fighter_pos.n = tmp.fighter_pos.cap = 0;
-        out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
+        tmp.contacts.v = NULL; tmp.contacts.n = tmp.contacts.cap = 0;
+        if (!x_known) out->shots_anchor = MOVE_PREVIEW_SHOTS_ANCHORED;
+        taken = true;
     }
     if (why) {
         out->shots_anchor = MOVE_PREVIEW_SHOTS_DIFFERS;
@@ -273,6 +316,39 @@ static void anchor_shots(const FdPlDatCharData *data, const GenState *states, si
         free(line->name);
         free(line->text);
     }
+    return taken;
+}
+
+/* anchor_shots_run, with the dummy when one was asked for. A second run with the dummy that does not play the same move
+ * as the ordinary run (a shot's hit changed what the fighter does) or fails is not used: the shots are then the ones a
+ * preview without the dummy has (the run without it, as before), and out->dummy says why there is no contact. */
+static void anchor_shots(const FdPlDatCharData *data, const GenState *states, size_t n_states, const PyJson *routines,
+                         const GenRunOpts *opts, const RrRoutineRun *run, const MovePreviewDummyRequest *dummy,
+                         MovePreview *out)
+{
+    float d = 0.0f;
+    if (dummy) {
+        d = isfinite(dummy->distance) ? dummy->distance : move_preview_dummy_default_distance();
+        out->dummy = (MovePreviewDummy){.requested = true, .distance = d, .dir = -1, .row = -1, .box_no = -1};
+        if (!run->shot_tracks.n) {
+            out->dummy.why = calc_sym("the move spawns no shot");
+            anchor_shots_run(data, states, n_states, routines, opts, run, NULL, out);
+            return;
+        }
+    }
+    MovePreviewDummyRequest req = {d};
+    if (dummy && anchor_shots_run(data, states, n_states, routines, opts, run, &req, out)) {
+        out->dummy.requested = true;
+        out->dummy.from_run = true;
+        return;
+    }
+    if (dummy) {
+        char buf[200];
+        const char *a = out->shots_anchor_why ? out->shots_anchor_why : "the run was not taken";
+        snprintf(buf, sizeof buf, "the run with the dummy was not used: %s", a);
+        out->dummy.why = calc_sym(buf);
+    }
+    anchor_shots_run(data, states, n_states, routines, opts, run, NULL, out);
 }
 
 const MovePreviewSpan *move_preview_at(const MovePreview *p, int64_t tick)
@@ -1044,7 +1120,7 @@ retry_scenarios:
     }
     if (ok) {
         ok = move_preview_from_run(data, &run, opts.freeze, out);
-        if (ok) anchor_shots(data, row->states.v, row->states.n, row->routines, &opts, &run, out);
+        if (ok) anchor_shots(data, row->states.v, row->states.n, row->routines, &opts, &run, move_preview_dummy_request, out);
         out->forward = ok && forward;
         out->neutral_jump = ok && neutral_jump;
         out->peak_jump = ok && peak_jump;
@@ -1111,4 +1187,21 @@ MovePreviewStatus move_preview_build_editor_status(const char *repo_root, const 
     MovePreviewStatus result = move_preview_build_status(repo_root, source_root, data, &row, out, reason);
     gen_row_free(&row);
     return result;
+}
+
+MovePreviewStatus move_preview_build_editor_status_dummy(const char *repo_root, const char *source_root,
+                                                        const FdPlDatCharData *data, const EdMove *move, float distance,
+                                                        MovePreview *out, char **reason)
+{
+    MovePreviewDummyRequest req = {isfinite(distance) ? distance : move_preview_dummy_default_distance()};
+    const MovePreviewDummyRequest *old = move_preview_dummy_request;
+    move_preview_dummy_request = &req;
+    MovePreviewStatus st = move_preview_build_editor_status(repo_root, source_root, data, move, out, reason);
+    move_preview_dummy_request = old;
+    if (st == MOVE_PREVIEW_MODELED && !out->dummy.requested) {
+        /* A preview path that takes no dummy (throws, combos, the coil, ...). */
+        out->dummy = (MovePreviewDummy){.requested = true, .distance = req.distance, .dir = -1, .row = -1, .box_no = -1,
+                                        .why = calc_sym("this move's preview path takes no dummy")};
+    }
+    return st;
 }

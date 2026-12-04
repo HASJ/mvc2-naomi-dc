@@ -1622,6 +1622,7 @@ const StrMap *routine_run_effects_lw_writers(int char_id, bool typed)
 static RrStatus rrx_work_set(RrMachine *m, RrWork *w, CalcSym name, CalcVal v)
 {
     (void)m;
+    if (w->fx && w->fx->contacted && !strcmp(name, "hit_flag")) rrx_dummy_hit_write(w, v); /* routine_run_dummy.c */
     if (v.kind == CV_WORK || v.kind == CV_FN || v.kind == CV_LOCAL) {
         calc_map_set(w->fields, name, v);
         return RS_OK;
@@ -1643,6 +1644,10 @@ static RrStatus rrx_work_engine_read(RrMachine *m, RrWork *w, CalcSym name, Calc
         RrTraceRec tr = {m->tick, m->cur_func, m->cur_line, calc_sym("hit_box_no")};
         VEC_PUSH(&m->trace, tr);
         *out = calc_int(0);
+        return RS_OK;
+    }
+    if (w->fx->contacted && !strcmp(name, "hit_flag")) { /* the dummy hit it (routine_run_dummy.c) */
+        *out = w->fx->hit_val_known ? calc_int(w->fx->hit_val) : calc_none();
         return RS_OK;
     }
     if (!strcmp(name, "hit_flag") && (w->fx->hit_zero || m->preview)) {
@@ -1696,6 +1701,9 @@ RrWork *rrx_work_new(RrMachine *m, CalcSym name, const RrxFile *f, int kind)
     wfx->in_hit_list = false;
     wfx->track = -1;
     wfx->off_screen_tick = 0;
+    wfx->contacted = false;
+    wfx->hit_val_known = false;
+    wfx->hit_val = 0;
     if (m->preview && (kind == RRX_W_SHL || kind == RRX_W_SHL_ST || kind == RRX_W_PLS || kind == RRX_W_PLS_ST)) {
         /* A shot's track: a damage work (RRX_W_DM) gets none. */
         RrxFx *fx = rrx_fx(m);

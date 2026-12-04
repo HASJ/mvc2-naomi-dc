@@ -187,6 +187,29 @@ typedef struct RrPosTick { int32_t tick; bool x_known, y_known; float x, y; int8
 typedef VEC(RrShotTrack) RrShotTrackVec;
 typedef VEC(RrPosTick) RrPosTickVec;
 
+/* The dummy (preview only, RrRunOpts.preview_dummy): a standing Ryu (idle frame of routine_run_victim) put in front of
+ * the attacker's start position, which never moves or reacts. */
+typedef struct RrDummy {
+    bool enabled;        /* the run was asked for a dummy */
+    bool placed;         /* x, y and dir are meaningful: the fighter's start x and facing were held */
+    bool tested;         /* at least one shot pass was tested against its boxes (so contacts could have been found) */
+    float distance;      /* D as asked: game units in front of the attacker's start x */
+    float x, y;          /* where it stands; y is 0 (the ground) */
+    int8_t dir;          /* its disp_dir: the attacker's, turned round (it faces the attacker) */
+    int32_t row, box_no; /* Ryu's standing animation: the first row of its loop and the frame box all its rows share */
+    CalcSym why;         /* interned; why the dummy was not placed or its boxes not loaded; NULL when it was */
+} RrDummy;
+/* One contact of a shot's attack boxes with the dummy (src/hit.c's hit_box_ck on the work's frame box and Ryu's
+ * standing one). tick: the run's call number, 1-based, as RrShotTick.tick. track: index in RrRoutineRun.shot_tracks.
+ * attack_slot: 1 for the frame box's atck_box, 2 for atck_box2; attack_box: the number in the attacker's hit box table.
+ * body_slot: 1..4, the dummy's body_box0..3 (hit.c's hit_box_no); body_box: its number in Ryu's hit box table. owner: the
+ * work's atck_flag has HIT_OWNER, so the game also tells the fighter (hit_data_set); the run does not. */
+typedef struct RrShotContact {
+    int32_t tick, track, attack_slot, attack_box, body_slot, body_box;
+    bool owner;
+} RrShotContact;
+typedef VEC(RrShotContact) RrShotContactVec;
+
 /* What RrRunOpts.preview_anchor_start did in a run. */
 typedef enum RrStartAnchor {
     RR_ANCHOR_NOT_ASKED = 0,
@@ -224,6 +247,8 @@ typedef struct RrRoutineRun {
     RrShotTrackVec shot_tracks; /* preview only: one per shot work the run made, in the order they were made */
     RrPosTickVec fighter_pos;   /* preview only: the fighter's position after each pass */
     RrStartAnchor start_anchor; /* what preview_anchor_start did; RR_ANCHOR_NOT_ASKED without it */
+    RrDummy dummy;              /* preview only, with preview_dummy: the dummy */
+    RrShotContactVec contacts;  /* preview only, with preview_dummy: the contacts, in the order they were found */
 } RrRoutineRun;
 
 /* Frees what the result owns (its vectors), not the struct itself. */
@@ -878,6 +903,12 @@ typedef struct RrRunOpts {
      * (pl_data_tbl.c:150-152) by its pl_dir; a grounded one also gets ground_y, pos.y, spd and acc 0 where the
      * run holds none. Nothing the run holds is overwritten. RrRoutineRun.start_anchor says what was done. */
     bool preview_anchor_start;
+    /* Preview only: a dummy (RrDummy) stands preview_dummy_distance game units in front of the fighter's start x (its
+     * pos.x after the setup and anchor, facing as its disp_dir or pl_dir), and the shots' attack boxes are tested against
+     * it on every pass (routine_run_dummy.c). A shot that is hit is told so (hit_flag and the other fields src/hit.c
+     * writes on an attacking work); nothing of the fighter is touched. Without it nothing changes. */
+    bool preview_dummy;
+    float preview_dummy_distance;
     bool preview_zangief_mecha;
     bool preview_drill_cmd;
     unsigned preview_giant; /* En'Ou's giant, scoped scenario (see routine_run_run) */

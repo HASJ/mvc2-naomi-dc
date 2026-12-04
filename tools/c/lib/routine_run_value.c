@@ -75,6 +75,7 @@ void routine_run_result_free(RrRoutineRun *r)
     for (size_t i = 0; i < r->shot_tracks.n; i++) VEC_FREE(&r->shot_tracks.v[i].ticks);
     VEC_FREE(&r->shot_tracks);
     VEC_FREE(&r->fighter_pos);
+    VEC_FREE(&r->contacts);
 }
 
 /* ---- constants ---- */

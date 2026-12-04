@@ -48,6 +48,12 @@ struct RrxWorkFx {
     RrWork *own; /* EF_WK( ew )->work */
     int32_t track;           /* its index in RrxFx.tracks (preview only), -1 without one */
     int32_t off_screen_tick; /* the last pass its screen check answered 0; 0 before one */
+    /* The dummy's contact (routine_run_dummy.c): once a pass has found one, the work's hit_flag is what src/hit.c:150-152
+     * and the work's own writes made it (hit_val, known unless it was written a value the run does not hold); before
+     * that it reads 0 as it always did in a preview. */
+    bool contacted;
+    bool hit_val_known;
+    int8_t hit_val;
 };
 
 typedef VEC(RrWork *) RrxWorkVec;
@@ -123,6 +129,11 @@ struct RrxFx {
     bool in_freeze;            /* rrx_after_fighter is stepping a hyper freeze frame (one not yet in freeze_ticks) */
     uint32_t nl_random_next;   /* rrx_preview_rand: the shots' copy of nlmath.c's nl_random_next */
     bool nl_random_lost;       /* branches joined after drawing it a different number of times */
+    /* preview only, with RrRunOpts.preview_dummy (routine_run_dummy.c); rrx_result moves them into the result */
+    RrDummy dummy;
+    RrShotContactVec contacts;
+    FdPlDatCharData *dummy_data; /* Ryu's data, loaded on the first test; owned by m->arena */
+    bool dummy_data_tried;
 };
 typedef struct RrxFx RrxFx;
 
@@ -214,5 +225,16 @@ void rrx_result(RrMachine *m, RrRoutineRun *res);
  * nothing for a move with its own tail (Hyper Grav, Killer Bee Assault, Maximum Spider, the coil, Heal) or a throw or
  * combo model. Never fails the run, and leaves every other field of the run's result as it was. */
 void rrx_shot_tail(RrMachine *m, int32_t t);
+
+/* routine_run_dummy.c (preview only, RrRunOpts.preview_dummy) */
+/* After the setup and the anchor: places the dummy in front of the fighter's start (RrxFx.dummy). */
+void rrx_dummy_place(RrMachine *m, const RrRunOpts *opts);
+/* One pass's hit check of the shot work w against the dummy; on a contact records it and tells the work (RrxFx.contacts). */
+void rrx_dummy_test(RrMachine *m, RrxFx *fx, RrWork *w);
+/* HIT_RESET on an effect work, and a write of its hit_flag, after a contact. */
+void rrx_dummy_hit_reset(RrWork *w);
+void rrx_dummy_hit_write(RrWork *w, CalcVal v);
+/* Moves the dummy and the contacts into the run's result. */
+void rrx_dummy_result(RrMachine *m, RrRoutineRun *res);
 
 #endif

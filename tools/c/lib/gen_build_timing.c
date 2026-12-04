@@ -1953,6 +1953,8 @@ run:
     rro.preview_wall_action = opts.preview_wall_action;
     rro.preview_corner_whiff = opts.preview_corner_whiff;
     rro.preview_anchor_start = opts.preview_anchor_start;
+    rro.preview_dummy = opts.preview_dummy;
+    rro.preview_dummy_distance = opts.preview_dummy_distance;
     rro.preview_zangief_mecha = opts.preview_zangief_mecha;
     rro.preview_drill_cmd = opts.preview_drill_cmd;
     rro.preview_giant = opts.preview_giant;
