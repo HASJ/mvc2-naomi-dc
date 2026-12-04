@@ -14,6 +14,9 @@ extern void total_vol_init( void ) ;
 extern void stage_stream_req( Sint8 no ) ;	/* sound.c: the fight's music (the training's jukebox may change it) */
 extern void sel_main( void ) ;	/* the select */
 extern void StartDemoMain( void ) ;
+#ifdef TARGET_DC
+extern void stage_lk_ck( void ) ;	/* sel_decide.c: the training's random stage */
+#endif
 extern void pl_data_set( PLAYER_WORK *pl_w, int no ) ;
 extern void bg_init( void ) ;
 extern void disp_front_obj( void ) ;
@@ -69,6 +72,10 @@ void GameMainMove( void )
 		game_pl_set, game_cpu_select, game_st_demo, game_fight, game_ranking,
 	} ;
 
+#ifdef TARGET_DC
+	/* the training's random stage: the light kick is read from here until the start demo begins */
+	if( Sys->r_no_3 < 2 || ( Sys->r_no_3 == 2 && !Sys->r_no_4 ) ) stage_lk_ck() ;
+#endif
 	game_jmp[Sys->r_no_3]() ;
 }
 

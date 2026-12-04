@@ -166,7 +166,11 @@ The scenes, by `Sys->r_no_2`:
 
 A one-player game is eight fights. Each player is given one of four routes through the stages (`stage_tbl` in
 `src/sel_decide.c`), and all four end on stage 8, where `Sys->boss_flag` is set and the boss comes back twice in new
-forms. A two-player fight picks its stage at random.
+forms. A two-player fight picks its stage at random. On the Dreamcast build the home modes differ (`mode_stage_no_set`): training's
+stage is 11, the training room, unless a pad holds LK at any moment between the select's end and the start demo's first
+frame; then `stage_lk_decide` (`src/sel_decide.c`, called from `st_demo_init` before the stage's files are asked for)
+draws one of the eight normal stages from `nlRand()` plus `Sys->system_timer`. The select consumes no random number, so the
+timer keeps the draw from being the same every boot; a recording and its replay count the same frames.
 
 ---
 

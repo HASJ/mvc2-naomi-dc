@@ -9,6 +9,9 @@ extern void disp_front_stage( void );	/* the scene's display */
 extern void disp_st_demo_end( void );
 #endif
 extern void fight_load_start( int a );
+#ifdef TARGET_DC
+extern void stage_lk_decide( void );	/* sel_decide.c: the training's random stage */
+#endif
 extern void st_demo_ef0_set( void );
 extern void st_demo_ef1_set( int no );
 extern void st_demo_ef2_set( int no, int side );
@@ -46,6 +49,7 @@ static void st_demo_init( void )
 {
 #ifdef TARGET_DC	/* the scene's own files must be read first */
 	if( !load_ck() ) return ;
+	stage_lk_decide() ;	/* the training's random stage, before the stage's files are asked for */
 #endif
 	Sys->r_no_4 ++ ;
 	Sys->cnt_0 = 120 ;

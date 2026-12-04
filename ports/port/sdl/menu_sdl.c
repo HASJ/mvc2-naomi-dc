@@ -74,15 +74,58 @@ enum { SCALE = 2, CW = 6 * SCALE, CH = 14, LEFT = 32, TOP = 4 };
 #define GREY 0xFFA0A0A0u
 
 static uint32_t* dst;
+static uint32_t over_px(uint32_t d, uint32_t s);
 static int dst_w, dst_h;
 
-static void plot(int x, int y, uint32_t color, int scale) {
-    int sy, sx;
-    for (sy = 0; sy < scale; sy++) {
-        for (sx = 0; sx < scale; sx++) {
-            int px = x + sx, py = y + sy;
-            if (px >= 0 && px < dst_w && py >= 0 && py < dst_h) {
-                dst[py * dst_w + px] = color;
+/* Antialiasing. A glyph is a bitmap of lit pixels with a clear pixel round it. aa_blit enlarges it 4 times each way by
+   two passes of the EPX rule (a pixel's corner takes its two neighbours' value when they agree and the other two
+   differ: that fills the steps of a diagonal and rounds an outer corner), takes each output pixel's covered fraction
+   of its area (any scale), and blends the colour over what is under it with that as its alpha. A pixel lit with
+   all its neighbours stays the colour; the rest is coverage, which the blend gives the HUD's transparent layer, the
+   menus' opaque frames and the renderers' view the same. */
+enum { AA_MAX = 16 + 2 };       /* the widest glyph's pixels and the clear pixel each side */
+static uint8_t aa_bm[AA_MAX * AA_MAX], aa_f1[4 * AA_MAX * AA_MAX], aa_f2[16 * AA_MAX * AA_MAX];
+
+/* s, w by h, to d, 2w by 2h */
+static void aa_epx(const uint8_t* s, int w, int h, uint8_t* d) {
+    int x, y;
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            uint8_t p = s[y * w + x], a = y > 0 ? s[(y - 1) * w + x] : 0, b = x < w - 1 ? s[y * w + x + 1] : 0;
+            uint8_t c = x > 0 ? s[y * w + x - 1] : 0, e = y < h - 1 ? s[(y + 1) * w + x] : 0;
+            uint8_t* q = d + 2 * y * 2 * w + 2 * x;
+            q[0] = c == a && c != e && a != b ? a : p;
+            q[1] = a == b && a != c && b != e ? b : p;
+            q[2 * w] = e == c && e != b && c != a ? c : p;
+            q[2 * w + 1] = b == e && b != a && e != c ? e : p;
+        }
+    }
+}
+
+/* the bitmap in aa_bm (w by h, its first pixel the padded array's second) drawn with its first pixel at x, y */
+static void aa_blit(int x, int y, int w, int h, uint32_t color, int scale) {
+    int pw = w + 2, ph = h + 2, ox, oy, i, j;
+    aa_epx(aa_bm, pw, ph, aa_f1);
+    aa_epx(aa_f1, 2 * pw, 2 * ph, aa_f2);
+    for (oy = 0; oy < ph * scale; oy++) {
+        float ylo = 4.0f * (float)oy / (float)scale, yhi = 4.0f * (float)(oy + 1) / (float)scale;
+        for (ox = 0; ox < pw * scale; ox++) {
+            float xlo = 4.0f * (float)ox / (float)scale, xhi = 4.0f * (float)(ox + 1) / (float)scale, sum = 0.0f;
+            int px = x + ox - scale, py = y + oy - scale, a;
+            if (px < 0 || px >= dst_w || py < 0 || py >= dst_h) {
+                continue;
+            }
+            for (j = (int)ylo; (float)j < yhi && j < 4 * ph; j++) {
+                float wy = (yhi < (float)j + 1.0f ? yhi : (float)j + 1.0f) - (ylo > (float)j ? ylo : (float)j);
+                for (i = (int)xlo; (float)i < xhi && i < 4 * pw; i++) {
+                    if (aa_f2[j * 4 * pw + i]) {
+                        sum += wy * ((xhi < (float)i + 1.0f ? xhi : (float)i + 1.0f) - (xlo > (float)i ? xlo : (float)i));
+                    }
+                }
+            }
+            a = (int)(sum / ((xhi - xlo) * (yhi - ylo)) * (float)(color >> 24) + 0.5f);
+            if (a > 0) {
+                dst[py * dst_w + px] = over_px(dst[py * dst_w + px], (color & 0x00FFFFFFu) | (uint32_t)a << 24);
             }
         }
     }
@@ -99,13 +142,13 @@ static void draw_char(int x, int y, char c, uint32_t color, int scale) {
     if (i == sizeof font / sizeof font[0]) {
         return;
     }
+    memset(aa_bm, 0, sizeof aa_bm);
     for (r = 0; r < 7; r++) {
         for (b = 0; b < 5; b++) {
-            if (font[i].row[r] & (0x10 >> b)) {
-                plot(x + b * scale, y + r * scale, color, scale);
-            }
+            aa_bm[(r + 1) * 7 + b + 1] = (font[i].row[r] >> (4 - b)) & 1;
         }
     }
+    aa_blit(x, y, 5, 7, color, scale);
 }
 
 /* the index of cp's Unifont glyph, or -1 */
@@ -162,15 +205,15 @@ static const uint16_t* decomp_of(uint32_t cp) {
 /* Unifont glyph g, its top row at y: 16 rows, bit 7 of each row's byte the left pixel */
 static void draw_glyph(int x, int y, int g, uint32_t color, int scale) {
     const uint8_t* bits = unifont_bits + (unifont_info[g] >> 4);
-    int wide = (int)(unifont_info[g] & 1u), r, b;
+    int wide = (int)(unifont_info[g] & 1u), r, b, gw = wide ? 16 : 8;
+    memset(aa_bm, 0, sizeof aa_bm);
     for (r = 0; r < 16; r++) {
         unsigned row = wide ? (unsigned)(bits[r * 2] << 8 | bits[r * 2 + 1]) : (unsigned)bits[r] << 8;
-        for (b = 0; b < (wide ? 16 : 8); b++) {
-            if (row & (0x8000u >> b)) {
-                plot(x + b * scale, y + r * scale, color, scale);
-            }
+        for (b = 0; b < gw; b++) {
+            aa_bm[(r + 1) * (gw + 2) + b + 1] = (row & (0x8000u >> b)) != 0;
         }
     }
+    aa_blit(x, y, gw, 16, color, scale);
 }
 
 /* the first and last rows of Unifont glyph g with a pixel set (16 and -1 when it has none) */
@@ -317,6 +360,7 @@ int menu_text_run_check_cli(void) {
         { "\xF0\x9F\x98\x80", 8 }, { "A\xC3\xA9\xE8\xAA\x9E", 28 }, { "\xC5\x81", 8 },
     };
     static uint32_t px[32 * 32], px2[32 * 32];
+#define LIT(p) (((p) >> 24) >= 0x80u)   /* the glyphs are antialiased: a pixel is lit from half coverage */
     size_t i;
     int found = 0;
 
@@ -346,8 +390,8 @@ int menu_text_run_check_cli(void) {
     /* drawn: the top row of U+8A9E (its pixel 2) 7 rows above y; the A of the 5 by 7 font from y */
     memset(px, 0, sizeof px);
     menu_text(px, 32, 32, 2, 10, "\xE8\xAA\x9E" "A", 0xFFFFFFFFu, 1);
-    found = px[3 * 32 + 2 + 2] != 0 && px[3 * 32 + 2 + 1] == 0 && px[3 * 32 + 2 + 3] == 0 &&
-            px[10 * 32 + 18 + 1] != 0 && px[9 * 32 + 18 + 1] == 0;
+    found = LIT(px[3 * 32 + 2 + 2]) && !LIT(px[3 * 32 + 2 + 1]) && !LIT(px[3 * 32 + 2 + 3]) &&
+            LIT(px[10 * 32 + 18 + 1]) && !LIT(px[9 * 32 + 18 + 1]);
     if (!found) {
         host_log("TEXT_CHECK FAIL: the glyphs are not where the base line puts them");
         return 1;
@@ -359,13 +403,13 @@ int menu_text_run_check_cli(void) {
     memcpy(px2, px, sizeof px);
     memset(px, 0, sizeof px);
     menu_text(px, 32, 32, 2, 10, "e\xCC\x81", 0xFFFFFFFFu, 1);
-    for (i = 0, found = memcmp(px, px2, sizeof px) == 0 && px[10 * 32 + 2] != 0; found && i < 32; i++) {
-        if (px[9 * 32 + i] != 0 || px[3 * 32 + i] != 0) {
+    for (i = 0, found = memcmp(px, px2, sizeof px) == 0 && LIT(px[10 * 32 + 2]); found && i < 32; i++) {
+        if (LIT(px[9 * 32 + i]) || LIT(px[3 * 32 + i])) {
             found = 0;
         }
     }
     for (i = 0, found = found ? 2 : 0; found == 2 && i < 32; i++) {
-        if (px[8 * 32 + i] != 0) {
+        if (LIT(px[8 * 32 + i])) {
             found = 1;
         }
     }
@@ -377,7 +421,7 @@ int menu_text_run_check_cli(void) {
     memset(px, 0, sizeof px);
     menu_text(px, 32, 32, 2, 10, "\xC2\xA0\xCC\x81", 0xFFFFFFFFu, 1);
     for (i = 0, found = 0; i < 32 * 32; i++) {
-        if (px[i] != 0) {
+        if (LIT(px[i])) {
             found = i / 32 == 8 ? (found | 1) : i / 32 > 8 ? 2 : found;
         }
     }

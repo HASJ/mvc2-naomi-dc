@@ -47,6 +47,8 @@ Escape goes back; SAVE & EXIT keeps them for the next game.
 - Ctrl+5 or Ctrl+M: open or close the movelist, the frame data and notes of your point character (also under F1 -> `TRAINING DISPLAYS >` -> `MOVELIST`). While it is open,
   Up/Down scroll, PageUp/PageDown turn a page, Left/Right change the tab (`ALL`, `NORMALS`, `SPECIALS`, `HYPERS`, `INFO`) and Escape closes it. It follows the character you tag in.
   `[M]` rows were measured in the game, `[C]` rows are computed from the character data. `INFO` lists the assists, the unique traits and the notes.
+- Training stage: it is the training room. Hold LK (on either pad) at any moment after choosing your characters, before
+  the versus/loading screen begins, and the fight is on a random one of the normal stages instead.
 - Ctrl+G: toggle scripted dummy guard on/off in a training fight.
 - Ctrl+R / Ctrl+P: record (your P1 controls drive the dummy while P1 stands idle) / play back the active dummy recording slot.
 - Ctrl+[ / Ctrl+]: select previous / next dummy recording slot (`Slot 1`..`Slot 8`).

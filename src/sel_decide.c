@@ -85,6 +85,39 @@ static void mode_stage_no_set( void )
 }
 #endif
 
+#ifdef TARGET_DC
+/*==============================================================*/
+/*			The training's random stage (a mod addition): a		*/
+/*			pad that holds the light kick at any moment from	*/
+/*			the select's end until the start demo (the screen	*/
+/*			before the fight) begins gets a stage drawn as the	*/
+/*			versus's random one is, from the normal eight,		*/
+/*			in place of the training's own						*/
+/*==============================================================*/
+static Uint8 stage_lk_flag ;
+
+void stage_lk_clr( void )
+{
+	stage_lk_flag = 0 ;
+}
+
+void stage_lk_ck( void )
+{
+	if( Sys->home_mode == HOME_TRAINING && ( ( sw_work[0].now | sw_work[1].now ) & KEY_LK ) ) stage_lk_flag = 1 ;
+}
+
+/* the start demo's first frame, before the stage's files are asked for. The training's random numbers start from the
+   same state at every boot (a session's recording and replay need that) and the select asks for none, so the first
+   one drawn is always the same; the frames counted since the boot (a replay counts the same ones) go in with it, and
+   the draw varies with how long the select took */
+void stage_lk_decide( void )
+{
+	stage_lk_ck() ;
+	if( stage_lk_flag ) stage_no = ( nlRand() + Sys->system_timer ) & 7 ;
+	stage_lk_flag = 0 ;
+}
+#endif
+
 /****************************************************************/
 void stage_decide( void )
 {

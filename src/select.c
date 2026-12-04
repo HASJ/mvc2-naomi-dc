@@ -67,6 +67,8 @@ extern void load_side_set( Uint8 side );	/* am_load.c: the sides whose players' 
 extern void pl_data_no_init( int side );
 extern void fight_load_start( int no );
 extern void load_stop2( void );
+extern void stage_lk_clr( void );	/* sel_decide.c: the training's random stage */
+extern void stage_lk_ck( void );
 #endif
 
 void sel_char_take( PLAYER_WORK *tw, Uint8 side );
@@ -470,6 +472,9 @@ void SelectMainMove_yu( void )
 		sel_sw_now[0] = pl_work[0].side_sw.now ;
 		sel_sw_now[1] = pl_work[1].side_sw.now ;
 	}
+#ifdef TARGET_DC
+	if( Sys->r_no_3 >= 4 ) stage_lk_ck() ;	/* the select is over: the light kick draws the training's stage */
+#endif
 	sel_jmp[Sys->r_no_3]() ;
 	sel_preview_update() ;
 }
@@ -548,6 +553,7 @@ static void sel_init( void )
 #ifdef TARGET_DC
 	/* the players' files are read first */
 	if( !load_ck() ) return ;
+	stage_lk_clr() ;	/* the training's random stage is asked for again */
 	load_side_set( Sys->play_side ) ;
 	if( !( Sys->play_side & 1 ) ) pl_data_no_init( 0 ) ;
 	if( !( Sys->play_side & 2 ) ) pl_data_no_init( 1 ) ;
