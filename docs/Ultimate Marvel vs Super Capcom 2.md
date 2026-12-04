@@ -129,8 +129,17 @@ from trying the characters in training mode):
 - [x] Allow calling both assists in one combo
 - [x] Allow calling both assists at the same time but increase their cooldown
 - [x] Allow calling assists after a superjump during a combo
-- [] (P0) Remove unblockable incoming setups/guard breaks
-  - Cause is assumed to be that the player is only allowed to block once per normal jump, so if the blockstun ends they cannot block again until touching the ground
+- [x] (P0) Remove unblockable incoming setups/guard breaks
+  - The one air guard per normal jump was removed earlier, in `cbfa5ad6` (`air_guard_cnt` no longer refuses a second air guard)
+  - In the air, back alone guards every hit: the overhead/low test is for the ground only (`guard_ck`, `src/pl_dmg.c`)
+  - A fighter that jumps in (the incoming or snapped-in fighter of `change_in`, and the counter tag's air entry) and
+    holds back or is in an air guard gets 8 frames of auto guard on its landing frame (`entry_land`, `pl_entry_land_ck`
+    in `src/pl_main.c`)
+  - Guard protection: when the first hit of a guard string (guarded with no guard stun under way) is an overhead, a low or
+    a crossup, the defender guards every hit in all directions for that hit's hit stop (`guard_prot_timer`,
+    `guard_prot_set` and `guard_prot_ck` in `src/pl_dmg.c`); hits guarded while it runs don't restart it
+  - A jump attack or an air special no longer stops the fighter from air guarding later in the same normal jump
+    (`jump_guard_ck`, `src/pl_act.c`); the training dummy's incoming guard follows the same rule
 - [-] Increase damage scaling
   - Touches of Death should not happen unless the player spends a lot of resources
 - [/] Active tag

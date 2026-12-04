@@ -1809,7 +1809,21 @@ static int tm_chain_special_fail(const TM_JOB* job, const TM_PASS* p, TM_RESULT*
 static void tm_run_probe(const TM_JOB* job, TM_RESULT* res) {
     int f, was_stunned = 0, calm = 0;
 
+    if (strstr(job->setup, "dummy:") != NULL) {
+        training_dummy_set_defaults(); /* the dummy:<opt>:<val> tokens below start from the default dummy */
+    }
     training_dummy_set_opt(TDUMMY_OPT_GUARD, tm_setup_int(job->setup, "guard:", TDUMMY_GUARD_OFF)); /* a probe leaves P2 unguarded unless the setup says guard:<n> (1 stand, 2 crouch, 3 auto) */
+    {
+        /* dummy:<opt>:<val>, any number of them: sets a dummy option (TDUMMY_OPT_*, in training_dummy.h order: 4 incoming, 10 assist slot,
+           11 assist type, 12 assist trigger) for the pass, as the training menu would */
+        const char* p;
+        for (p = strstr(job->setup, "dummy:"); p != NULL; p = strstr(p + 6, "dummy:")) {
+            int opt, val;
+            if ((p == job->setup || p[-1] == ',') && sscanf(p, "dummy:%d:%d", &opt, &val) == 2) {
+                training_dummy_set_opt(opt, val);
+            }
+        }
+    }
     training_dummy_reset_runtime(0);
     if (!tm_reset_and_setup(job, 0)) {
         res->status = "TIMEOUT";
@@ -2675,6 +2689,14 @@ int training_measure_run_cli(const char* jobs_path, const char* out_path) {
             p1_team[0] = cid;
             p1_team[1] = cid == 0x00 ? 0x05 : 0x00;
             p1_team[2] = cid == 0x27 ? 0x06 : 0x27;
+            {
+                const char* p1v = getenv("MVC2_MEASURE_P1_PARTNERS"); /* P1's two partners as hex ids, "39,1b": the assists A1 and A2 call */
+                unsigned a, b;
+                if (p1v != NULL && sscanf(p1v, "%x,%x", &a, &b) == 2) {
+                    p1_team[1] = (int)a;
+                    p1_team[2] = (int)b;
+                }
+            }
             tm_boot(p1_team, p2_team);
             host_log("MEASURE_MOVELIST boot char=%02x ok=%d", cid, g_boot_ok);
             fprintf(stderr, "boot %02x ok=%d\n", cid, g_boot_ok);

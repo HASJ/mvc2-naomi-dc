@@ -926,18 +926,19 @@ Uint8 pl_guard_ok( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
-/*			Whether a guard can start in a jump: as an attack,	*/
-/*			but an air guard already made doesn't use up the	*/
-/*			jump. The original counted it (air_guard_cnt), so	*/
-/*			a fighter in a normal jump - an incoming or			*/
-/*			snapped-in one too - could guard only once before	*/
-/*			landing, which made unblockable guard breaks		*/
+/*			Whether a guard can start in a jump: always. The	*/
+/*			original asked what an attack asks: in a normal		*/
+/*			jump, no guard after an air guard (air_guard_cnt:	*/
+/*			one air guard per jump, the incoming and snapback	*/
+/*			guard breaks), an air special (jump_com_cnt) or a	*/
+/*			spent jump attack, until landing. Now a fighter		*/
+/*			whose air attack has recovered guards again; the	*/
+/*			jump's attacks and specials are counted as before	*/
+/*			(jump_atck_ck)										*/
 /*==============================================================*/
 static Uint8 jump_guard_ck( PLAYER_WORK *pl_w )
 {
-	if( pl_w->pl_stance != STANCE_AIR || pl_w->sjump_flag || pl_w->fly_flag ) return 1 ;
-	if( pl_w->jump_com_cnt ) return 0 ;
-	if( !( pl_w->jump_atk_cnt & JATK_P_MASK ) || !( pl_w->jump_atk_cnt & JATK_K_MASK ) ) return 0 ;
+	( void )pl_w ;
 	return 1 ;
 }
 

@@ -901,6 +901,7 @@ static void change_in( PLAYER_WORK *pl_w )
 	pl_w->sp_ng_timer = 22 ;
 	pl_w->nml_catch_ng_timer = 30 ;
 	pl_w->jump_dir = 0 ;
+	pl_w->entry_land = 1 ;	/* its landing may give the auto guard (pl_entry_land_ck) */
 	pl_char_set( pl_w, Char_Jump, 10 ) ;
 	pl_color_set( pl_w, 1 ) ;
 }

@@ -436,7 +436,9 @@ standing, in order: a super jump, a dash, the down-forward attack, a normal atta
 walk. Two of the rules behind them:
 
 - **Guard.** `pl_guard_req_ck` starts a guard only when the stick is held away from the opponent *and* the opponent has
-  an attack out. Holding back with nothing coming is just walking back.
+  an attack out. Holding back with nothing coming is just walking back. In the air `pl_air_guard_req_ck` asks the same,
+  plus `jump_guard_ck` (`src/pl_act.c:876`), which now always says yes: the original refused an air guard after the
+  jump's air attack or air special, and once per jump (`air_guard_cnt`, gone since `cbfa5ad6`).
 - **Normal attacks.** `pl_nml_atck_ck` takes the button, then gives the throw the first chance: if the character's throw
   check finds someone in reach, the button becomes a throw.
 - **Super Hop.** Holding down (`1`, `2` or `3`, checked via `KEY_DOWN` in `pl_sw_new`) for `HOP_HOLD_FRAMES` (5) frames
@@ -930,15 +932,34 @@ sound. Further along the row, `shc` is the hyper combo gauge the hit gives.
 
 A few flags do a lot of work:
 
-- `A_HI` and `A_LO`: an overhead, guarded only standing, and a low, guarded only crouching.
+- `A_HI` and `A_LO`: on the ground an overhead, guarded only standing, and a low, guarded only crouching. In the air
+  back alone guards both.
 - `A_SPECIAL` and `A_HYPER`: the attack's class. These do chip damage.
 - `BLACK_COMBO`: a launcher. The attacker may super jump after it by holding up. `AERIAL_FINISH` ends an air combo, and
   `NO_SCALE`, `NO_CHIP` and `NO_KO` are exceptions to the rules below.
 
 ### What a hit does
 
-`pl_damage` first asks whether the hit was guarded. The fighter must already be in `N_GUARD` or `N_AIR_GUARD`, and the
-row's guard bits must allow its stance. A computer player's guard can also be a roll of the dice (`em_guard_ck`).
+`pl_damage` first asks whether the hit was guarded (`src/pl_dmg.c:247`), three ways:
+
+- `guard_ck` (`src/pl_dmg.c:577`): the fighter is already in `N_GUARD` or `N_AIR_GUARD`, and on the ground the row's
+  guard bits allow its stance. In the air the high/low test is skipped, so back alone guards every hit. A computer
+  player's guard can also be a roll of the dice (`em_guard_ck`).
+- `auto_guard_ck`: while `auto_guard_timer` runs, any hit that `guard_ng_ck` allows is guarded, whatever the stick.
+  A fighter that jumped in gets 8 frames of it on its landing frame: `change_in` (`src/pl_team.c:904`, the incoming and
+  the snapped-in fighter) and the counter tag's air entry (`src/pl_main.c:1941`) set `entry_land`, and
+  `pl_entry_land_ck` (`src/pl_main.c:1167`, called after the act each frame) gives the auto guard when the fighter
+  lands in its own control on point (`routine_1` 0, `team_no` 0) holding left or right, or out of an air guard.
+- `guard_prot_ck` (`src/pl_dmg.c:633`), the guard protection: while `guard_prot_timer` runs, every hit `guard_ng_ck`
+  allows is guarded from any side and at any height. `guard_set` starts it through `guard_prot_set`
+  (`src/pl_dmg.c:651`) when the guarded hit is the first of a guard string (no guard stun under way: `guard_cnt` or
+  `guard_timer` 0) and is an overhead, a low, or a crossup (it came from the side the held direction doesn't guard).
+  It lasts that hit's hit stop: `hit_stop + 1` frames, counted down in `pl_move_fight` after the act on every frame,
+  the hit stop's too, so it covers the next `hit_stop` frames. A hit guarded while it runs doesn't restart it.
+
+With `MVC2_GUARD_TRACE=1` the port logs `GUARDTRACE` lines: each hit and guard (stance, act, stick, guard count and
+timer, the protection and the auto guard left), the protection's start and use, each entry's landing, and the frame an
+attack box is first switched on (`atkon`, with `game_timer0 & 1`).
 
 **If it was guarded,** the fighter is held in guard stun for a time that depends on the attack's strength (18, 14 or 11
 frames unless the row gives its own). Specials and hyper combos do chip damage: the full damage after all the rates

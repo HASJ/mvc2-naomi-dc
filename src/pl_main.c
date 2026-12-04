@@ -18,6 +18,20 @@ static Uint8 nml_atck_frames[2] ;
 void player_move( PLAYER_WORK *pl_w );
 static void pl_move_appear( PLAYER_WORK *pl_w );
 static void pl_move_fight( PLAYER_WORK *pl_w );
+static void pl_entry_land_ck( PLAYER_WORK *pl_w );
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int host_env_on( const char *name ) ;
+/* MVC2_GUARD_TRACE=1 logs the entries' landing guard and the guard protection (pl_dmg.c) */
+int pl_guard_trace_on( void )
+{
+	static int on = -1 ;
+
+	if( on < 0 ) on = host_env_on( "MVC2_GUARD_TRACE" ) ;
+	return on ;
+}
+#endif
 void pl_move_2( PLAYER_WORK *pl_w );
 void pl_move_3( PLAYER_WORK *pl_w );
 static void appear_move( PLAYER_WORK *pl_w );
@@ -271,6 +285,17 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	if( pl_w->change_req ) return ;
 	pl_counter_tag_partner_frame( pl_w ) ;
 	pl_w->pl_tbl[TBL_MAIN]( pl_w ) ;
+	pl_entry_land_ck( pl_w ) ;
+	if( pl_w->guard_prot_timer ) pl_w->guard_prot_timer -- ;	/* real frames, the hit stop's too */
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ){	/* an attack's first active frame (CG_ATCK_ON), against the frame its hit lands (pl_dmg.c) */
+		static Uint8 atk_on[6] ;
+		Uint8 on = ( pl_w->cg_atck_flag & CG_ATCK_ALL ) >= 0x80 ;
+
+		if( on && !atk_on[pl_w->work_no % 6] ) host_log( "GUARDTRACE f=%u atkon pl%d work=%d act=%d par=%d", host_frame(), pl_w->pl_no, pl_w->work_no, pl_w->act_st, Sys->game_timer0 & 1 ) ;
+		atk_on[pl_w->work_no % 6] = on ;
+	}
+#endif
 	pl_w->jump_move_flag = 0 ;
 	pl_renda_ck( pl_w ) ;
 	if( pl_w->down_timer ) pl_w->down_timer -- ;
@@ -1132,6 +1157,29 @@ static void act_air_guard_hold( PLAYER_WORK *pl_w )
 	}
 }
 
+/*==============================================================*/
+/*			An entry's landing: a fighter that jumped in (the	*/
+/*			incoming after a knock-out, a snapped-in one, the	*/
+/*			counter tag's air entry) and lands in its own		*/
+/*			control holding left or right, or guarding, gets	*/
+/*			the 8 frames of auto guard whatever its guard stun:	*/
+/*			either side and high or low are guarded. Run after	*/
+/*			the act, on the frame the fighter lands				*/
+/*==============================================================*/
+static void pl_entry_land_ck( PLAYER_WORK *pl_w )
+{
+	Uint8 give ;
+
+	if( !pl_w->entry_land || pl_w->pl_stance == STANCE_AIR ) return ;
+	pl_w->entry_land = 0 ;
+	give = pl_w->routine_1 == PL_NORM && !pl_w->team_no &&
+		( ( pl_w->pl_new_lvbt & ( KEY_LEFT | KEY_RIGHT ) ) || pl_w->act_st == N_GUARD || pl_w->old_act_st == N_AIR_GUARD ) ;
+	if( give ) pl_w->auto_guard_timer = 8 ;
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ) host_log( "GUARDTRACE f=%u entry landing pl%d x=%.1f opp_x=%.1f r1=%d act=%d old=%d lvbt=%04x auto_guard=%d", host_frame(), pl_w->pl_no, pl_w->pos.x, pl_w->target_w->pos.x, pl_w->routine_1, pl_w->act_st, pl_w->old_act_st, pl_w->pl_new_lvbt, give ? 8 : 0 ) ;
+#endif
+}
+
 /*--------------------------------------------------------------*/
 static void act_air_guard_back( PLAYER_WORK *pl_w )
 {
@@ -1892,6 +1940,7 @@ static void act_change_counter_tag( PLAYER_WORK *pl_w )
 				pl_w->jump_dash_cnt = 0 ;
 				pl_w->air_jump_cnt = 0 ;
 				pl_w->jump_dir = 0 ;
+				pl_w->entry_land = 1 ;	/* its landing may give the auto guard (pl_entry_land_ck) */
 				pl_char_set( pl_w, Char_Jump, 10 ) ;
 			}
 		} else {

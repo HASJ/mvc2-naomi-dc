@@ -61,6 +61,13 @@ static int dummy_guard_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 #endif
 static int auto_guard_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 static int guard_ng_ck( PLAYER_WORK *dm_w );
+static int guard_prot_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
+static void guard_prot_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
+#ifdef HOST_PORT
+extern void host_log( const char *fmt, ... ) ;
+extern unsigned host_frame( void ) ;
+extern int pl_guard_trace_on( void ) ;	/* pl_main.c: MVC2_GUARD_TRACE */
+#endif
 static void armor_guard( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 static void guard_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
 static void guard_char_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w );
@@ -242,11 +249,14 @@ void pl_damage( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 			if( dm_w->vital_new ) return ;
 		}
 #endif
-		if( ( pl_guard_ok( dm_w ) && guard_ck( dm_w, at_w ) ) || auto_guard_ck( dm_w, at_w ) ){
+		if( ( pl_guard_ok( dm_w ) && guard_ck( dm_w, at_w ) ) || auto_guard_ck( dm_w, at_w ) || guard_prot_ck( dm_w, at_w ) ){
 			guard_set( dm_w, at_w ) ;
 			if( dm_w->vital_new ) return ;
 		}
 	}
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ) host_log( "GUARDTRACE f=%u hit pl%d by_work=%d par=%d jac=%02x jcc=%d sj=%d kind=%02x act=%d stance=%d lvbt=%04x prot=%d auto=%d", host_frame(), dm_w->pl_no, at_w->work_no, Sys->game_timer0 & 1, ( Uint8 )dm_w->jump_atk_cnt, dm_w->jump_com_cnt, dm_w->sjump_flag, hd->atck_kind, dm_w->act_st, dm_w->pl_stance, dm_w->pl_new_lvbt, dm_w->guard_prot_timer, dm_w->auto_guard_timer ) ;
+#endif
 	if( !dm_w->routine_1 ){
 		if( dm_w->pl_type == PL_MEGAMAN || dm_w->pl_type == PL_ROLL ){
 			if( ( ( DM_CK1 )dm_w->pl_tbl[TBL_EX1] )( dm_w ) ){
@@ -591,7 +601,10 @@ static Uint8 guard_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( !dm_w->cpu_flag || !em_guard_ck( dm_w ) ){
 		if( dm_w->routine_1 ) return 0 ;
 		if( dm_w->act_st != N_AIR_GUARD && dm_w->act_st != N_GUARD ) return 0 ;
-		if( ( type = hd->atck_kind & A_GUARD_MASK ) ){
+		/* in the air, back alone guards overheads and lows alike: the high/low test is for the ground only (the
+		   original asked an air guard to hold down for a low, which nothing showed) */
+		if( ( type = hd->atck_kind & A_GUARD_MASK ) && dm_w->pl_stance == STANCE_AIR && ( type == A_HI || type == A_LO ) ) type = 0 ;
+		if( type ){
 			if( type == 2 ){
 				if( dm_w->pl_stance == STANCE_CROUCH ){
 					if( dm_w->pl_new_lvbt & KEY_DOWN ) return 0 ;
@@ -627,6 +640,51 @@ static int auto_guard_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( !dm_w->auto_guard_timer || guard_ng_ck( dm_w ) ) return 0 ;
 	guard_mark_set( dm_w, at_w ) ;
 	return 1 ;
+}
+
+/*==============================================================*/
+/*			Whether the guard protection takes the hit: while	*/
+/*			it runs, every hit is guarded whatever the stance	*/
+/*			and the stick (no high/low or side test), as the	*/
+/*			auto guard										*/
+/*==============================================================*/
+static int guard_prot_ck( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
+{
+	if( !dm_w->guard_prot_timer || guard_ng_ck( dm_w ) ) return 0 ;
+	guard_mark_set( dm_w, at_w ) ;
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ) host_log( "GUARDTRACE f=%u protected pl%d kind=%02x left=%d", host_frame(), dm_w->pl_no, dm_w->hit_data_adrs->atck_kind, dm_w->guard_prot_timer ) ;
+#endif
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			The guard protection's start: the first hit of a	*/
+/*			guard string (guarded with no guard stun under		*/
+/*			way) that was an overhead, a low or a crossup (it	*/
+/*			came from the side the stick doesn't guard) gives	*/
+/*			its hit stop's frames of protection. Hits guarded	*/
+/*			while it runs don't restart it						*/
+/*==============================================================*/
+static void guard_prot_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
+{
+	HIT_DATA *hd = dm_w->hit_data_adrs ;
+	Uint8 type, cross = 0 ;
+	Uint16 back ;
+
+	if( dm_w->guard_prot_timer ) return ;
+	if( dm_w->guard_cnt && dm_w->guard_timer ) return ;	/* a guard stun under way: not the string's first hit */
+	type = hd->atck_kind & A_GUARD_MASK ;
+	back = dm_w->pl_new_lvbt & ( KEY_LEFT | KEY_RIGHT ) ;
+	/* right held guards a threat on the left: a hit from the right crosses it up, and the other way round */
+	if( back == KEY_RIGHT && at_w->pos.x > dm_w->pos.x ) cross = 1 ;
+	if( back == KEY_LEFT && at_w->pos.x < dm_w->pos.x ) cross = 1 ;
+	if( type != A_HI && type != A_LO && !cross ) return ;
+	/* the hit check of this frame and the next hit_stop frames: pl_move_fight counts it down before each */
+	dm_w->guard_prot_timer = hd->hit_stop < 255 ? hd->hit_stop + 1 : 255 ;
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ) host_log( "GUARDTRACE f=%u protection pl%d kind=%02x cross=%d hitstop=%d", host_frame(), dm_w->pl_no, hd->atck_kind, cross, hd->hit_stop ) ;
+#endif
 }
 
 /*==============================================================*/
@@ -672,6 +730,10 @@ static void guard_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		guard_ef_set( dm_w, at_w ) ;
 		return ;
 	}
+#ifdef HOST_PORT
+	if( pl_guard_trace_on() ) host_log( "GUARDTRACE f=%u guard pl%d by_work=%d par=%d jac=%02x jcc=%d sj=%d kind=%02x act=%d stance=%d lvbt=%04x cnt=%d gt=%d prot=%d auto=%d", host_frame(), dm_w->pl_no, at_w->work_no, Sys->game_timer0 & 1, ( Uint8 )dm_w->jump_atk_cnt, dm_w->jump_com_cnt, dm_w->sjump_flag, dm_w->hit_data_adrs->atck_kind, dm_w->act_st, dm_w->pl_stance, dm_w->pl_new_lvbt, dm_w->guard_cnt, dm_w->guard_timer, dm_w->guard_prot_timer, dm_w->auto_guard_timer ) ;
+#endif
+	guard_prot_set( dm_w, at_w ) ;	/* before the count and the guard stun: it reads whether a string is under way */
 	pl27_dash_guard_set( dm_w ) ;	/* before the count: it tells a new guard string from one under way */
 	dm_w->guard_cnt ++ ;
 	dm_w->hit_box_no |= -0x80 ;	/* the top bit: the hit was guarded */

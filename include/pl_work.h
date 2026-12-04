@@ -488,7 +488,8 @@ typedef struct PLAYER_WORK {
 	Uint32	nml_used[4];	/* 560: the normals used in the current string, a bit per nml_id (pl_act.c): cleared by act_st_set whenever the fighter is not staying in N_NML_ATCK */
 	Uint8	hop_active;	/* 570: Super Hop (pl_hop_steer_ck): set by pl_hop_ck when the stop starts, cleared by hits, throws and new rises */
 	Uint8	dash_slide;	/* 571: dash momentum (pl_dash_slide_set): a forward dash cancelled with 2 or 3 is sliding on through the crouch, the stand-up and the start-up of a dash started from it */
-	Uint8	unk_572[0x574 - 0x572];
+	Uint8	entry_land;	/* 572: set while a fighter jumps in (change_in: the incoming after a knock-out, a snapped-in one; the counter tag's air entry), until it lands: a neutral landing holding left or right, or guarding, gets the 8 frames of auto guard (pl_entry_land_ck) */
+	Uint8	guard_prot_timer;	/* 573: frames left of guard protection (guard_prot_set): set to the hit stop of the first hit of a guard string that was an overhead, a low or a crossup; every hit is guarded while it runs */
 	Float	dash_slide_spd;	/* 574: the slide carried through a new dash's start-up (spd.x stays the dash's own); 0 none */
 	Float	dash_slide_acc;	/* 578: and its brake */
 	Uint8	rb_pen;	/* 57c: reverse beat (pl_rbeat_pct): set on the fighter taking a combo once the attacker cancels into a lighter normal on hit, the percent of damage every later hit of the combo does (dm_calc); 0 none; cleared by combo_reset with dm_hit_cnt */

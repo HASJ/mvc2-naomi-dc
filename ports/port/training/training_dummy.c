@@ -84,6 +84,7 @@ typedef struct TDummyRuntime {
     int inc_frames;
     int inc_post_frames;
     int inc_dash_frames;
+    int inc_attacked; /* the ATTACK option's air attack came out in this entry */
 
     /* Variable counter state */
     int vc_step; /* 0=idle, 1..3=command frames, 4=wait guard end */
@@ -714,6 +715,7 @@ static uint32_t run_incoming(const MVC2_TR_FIGHTER* df,
         if (!td_rt.prev_incoming) {
             td_rt.inc_frames = 0;
             td_rt.inc_dash_frames = 0;
+            td_rt.inc_attacked = 0;
         }
         td_rt.prev_incoming = 1;
         td_rt.inc_frames++;
@@ -722,7 +724,10 @@ static uint32_t run_incoming(const MVC2_TR_FIGHTER* df,
         if (tdummy_cfg.incoming == TDUMMY_INC_BLOCK) {
             out = guard_back_dir(df, of);
         } else if (tdummy_cfg.incoming == TDUMMY_INC_ATTACK) {
-            *out_suppress_guard = 1;
+            /* the guard option waits for the attack; once it has come out and recovered, the fighter may guard again in
+               the same jump (jump_guard_ck), so the guard option drives the stick as for a player who holds back */
+            if (df->is_attacking) td_rt.inc_attacked = 1;
+            *out_suppress_guard = !td_rt.inc_attacked || df->is_attacking;
             if (td_rt.inc_frames >= TD_INC_ATTACK_DELAY && !df->is_attacking && (td_rt.inc_frames % 4) == 0) {
                 out = JVS_B4;
             }
