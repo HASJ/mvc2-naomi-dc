@@ -430,6 +430,15 @@ MovePreviewStatus move_preview_build_status(const char *repo_root, const char *s
     opts.act_st = number(r, "act_st");
     opts.routine_2 = number(r, "routine_2");
     opts.preview = true;
+    /* A row of one command of a move whose commands set a tlocal field differently (gen_build's `command_versions`, the
+     * recipe's `command_sets`: Special Weapon Change's item_sel): the run holds the value that command's `_ck` routine
+     * sets (routine_run_machine.c). The name points into the row's recipe, which outlives the run. */
+    const PyJson *command_sets = get(r, "command_sets");
+    if (command_sets && pyjson_type(command_sets) == PYJSON_OBJECT && pyjson_obj_len(command_sets) == 1 &&
+        pyjson_type(pyjson_obj_val(command_sets, 0)) == PYJSON_INT) {
+        opts.preview_local_name = pyjson_obj_key(command_sets, 0);
+        opts.preview_local_value = pyjson_get_int(pyjson_obj_val(command_sets, 0));
+    }
     /* s_pl3a.c: the merged punch/kick Engo recipe has no unique
      * sp_type. Select the actual punch command (214+P), light strength
      * for the combined row. */

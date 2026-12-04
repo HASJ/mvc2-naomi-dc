@@ -32,8 +32,12 @@ MOVE	SPEC	Roll Buster	236+P	14	1	49	-19	-26	M
 MOVE	SPEC	Flowers	623+P	6	1	43	+7	-	M	
 MOVE	SPEC	Weapon Activation (LP)	214+LP	-	-	41	-	-	M	Projectile
 MOVE	SPEC	Weapon Activation (HP)	214+HP	-	-	41	-	-	M	Projectile
-MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	37	-	-	M	
-MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Rock Ball (LK)	236+LK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Rock Ball (HK)	236+HK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Tornado Hold (LK)	623+LK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Tornado Hold (HK)	623+HK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Leaf Shield (LK)	214+LK	-	-	37	-	-	M	
+MOVE	SPEC	Special Weapon Change: Leaf Shield (HK)	214+HK	-	-	37	-	-	M	
 MOVE	HYPER	Rush Drill	236+KK	67	1	0	+20	+18	M	Invuln:25-37F,Dur:180F
 MOVE	HYPER	Beat Plane	214+KK	-	-	113	-	-	M	Projectile,Invuln:25-37F,Dur:180F
 MOVE	HYPER	Hyper Roll	236+PP	24	40	133	KD	-31	M	Invuln:19-41F

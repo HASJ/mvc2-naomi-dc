@@ -23,8 +23,12 @@ RES	1d	sp_buster:*	OK	14	1	1	49	-19	-26	st_from_hit
 RES	1d	sp_flower:*	OK	6	1	1	43	+7	-	unblocked
 RES	1d	sp_item:LP	OK	-	-	-	41	-	-	non_attack
 RES	1d	sp_item:HP	OK	-	-	-	41	-	-	non_attack
-RES	1d	sp_item_sel:LK	OK	-	-	-	37	-	-	non_attack
-RES	1d	sp_item_sel:HK	OK	-	-	-	37	-	-	non_attack
 RES	1d	sp_drill:*	OK	67	1	1	0	+20	+18	
 RES	1d	sp_beat:*	OK	-	-	-	113	-	-	non_attack
 RES	1d	sp_hyper_roll:*	OK	24	40	40	133	KD	-31	st_from_hit
+RES	1d	sp_item_sel.ball:LK	OK	-	-	-	37	-	-	non_attack
+RES	1d	sp_item_sel.ball:HK	OK	-	-	-	37	-	-	non_attack
+RES	1d	sp_item_sel.tornado:LK	OK	-	-	-	37	-	-	non_attack
+RES	1d	sp_item_sel.tornado:HK	OK	-	-	-	37	-	-	non_attack
+RES	1d	sp_item_sel.shield:LK	OK	-	-	-	37	-	-	non_attack
+RES	1d	sp_item_sel.shield:HK	OK	-	-	-	37	-	-	non_attack

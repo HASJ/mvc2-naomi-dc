@@ -785,7 +785,8 @@ static void test_float_anim_35(const StRows *g)
 }
 static void test_other_header_1d(const StRows *g)
 {
-    test_not_lost_on(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", "a name the run does not know");
+    /* Special Weapon Change is a row per command since the override `command_versions` (test_sedge_rows_1d) */
+    test_not_lost_on(g, "Specials", "Special Weapon Change: Rock Ball (LK)", "pls1c_04", "a name the run does not know");
 }
 /* What stays lost names the exact thing: the frame past pl17_grp27_17's three (data/char_17.c:2510-2514). The file
  * static shl12_00_time is no longer one of them: its only write is its initializer, and its address is kept only in a
@@ -962,7 +963,8 @@ static void test_tail_stand_up_35(const StRows *g)
  * which reads act_st (src/pls1c_04.c:82), is followed. */
 static void test_tail_either_1c(const StRows *g)
 {
-    test_all_freed(g, "Specials", "Special Weapon Change (LK)", "pls1c_04", 1);
+    /* Special Weapon Change is a row per command since the override `command_versions` (test_sedge_rows_1c) */
+    test_all_freed(g, "Specials", "Special Weapon Change: Rock Ball (LK)", "pls1c_04", 1);
 }
 /* The fighter after an air end call (routine_run_tail.c): pl_jump_ret2's N_JUMP_AIR with jump_ret_set's pose Char_Jump
  * 9, 10 or 11 (src/pl_act.c:99-137), then the fall of pl_jump_move until pl_land_ck lands it (src/pl_sub.c:896-897,
@@ -1619,6 +1621,74 @@ static void test_vale_gauge_ptr_03(const StRows *g)
 {
     test_all_freed(g, "Specials", "Aerial Soul Drain (LK)", "shl03_00", 1);
 }
+/* Sedge: Special Weapon Change is three commands, and each command's `_ck` routine picks its own item for a player:
+ * item_sel_ball_ck (236+K, item_sel 0), item_sel_tornado_ck (623+K, 1) and item_sel_shield_ck (214+K, 2)
+ * (src/s_pl1c.c:60-62,586-634; src/s_pl1d.c:60-62,586-634). The override `command_versions` (char_1c.json, char_1d.json;
+ * build_command_versions in gen_build_rows.c) gives the move a row per command and strength (the user's ruling,
+ * 2026-12-03: "Split"), each run with its own item_sel (routine_run_machine.c, preview_local_name). The item's shot
+ * pls1c_05 is no longer lost on its dispatch table (src/pls1c_05.c:55), and it shows the picked item: the animation
+ * 27:pls1c_05_no[item] (11, 12, 10; src/pls1c_05.c:42,112-117). */
+static void sedge_weapon_rows(const StRows *g)
+{
+    static const struct {
+        const char *label, *input, *move_id;
+        int64_t anim;
+    } rows[] = {
+        {"Special Weapon Change: Rock Ball (LK)", "236+LK", "sp_item_sel.ball:LK", 11},
+        {"Special Weapon Change: Rock Ball (HK)", "236+HK", "sp_item_sel.ball:HK", 11},
+        {"Special Weapon Change: Tornado Hold (LK)", "623+LK", "sp_item_sel.tornado:LK", 12},
+        {"Special Weapon Change: Tornado Hold (HK)", "623+HK", "sp_item_sel.tornado:HK", 12},
+        {"Special Weapon Change: Leaf Shield (LK)", "214+LK", "sp_item_sel.shield:LK", 10},
+        {"Special Weapon Change: Leaf Shield (HK)", "214+HK", "sp_item_sel.shield:HK", 10},
+    };
+    size_t n = 0;
+    for (size_t i = 0; i < g->moves.n; i++)
+        if (!strcmp(g->moves.v[i].category, "Specials") && !strncmp(g->moves.v[i].label, "Special Weapon Change", 21)) n++;
+    CHECK_INT_EQ((long long)n, 6);
+    for (size_t r = 0; r < sizeof rows / sizeof *rows; r++) {
+        const EdMove *m = rows_find(g, "Specials", rows[r].label);
+        CHECK(m != NULL);
+        if (!m) continue;
+        CHECK_STR_EQ(m->input, rows[r].input);
+        CHECK_STR_EQ(m->move_id, rows[r].move_id);
+        CHECK_STR_EQ(m->catalog_key, "sp_item_sel");
+        test_not_lost_on(g, "Specials", rows[r].label, "pls1c_05", "a table index the run does not hold");
+        /* the Leaf Shield's shield_flag at its round-start 0 (rr_round_table): the item's pickup check runs on */
+        test_not_lost_on(g, "Specials", rows[r].label, "pls1c_05", "shield_flag");
+        CHECK(frame_data_map_has(&g->data.start, frame_data_ga_key(27, rows[r].anim)));
+        MovePreview p = {0};
+        CHECK_INT_EQ(build_row(g, m, &p), MOVE_PREVIEW_MODELED);
+        size_t items = 0;
+        for (size_t i = 0; i < p.shots.n; i++) {
+            const MovePreviewShot *s = &p.shots.v[i];
+            if (!s->stem || strncmp(s->stem, "pls1c_05", 8) || !s->set_func || strcmp(s->set_func, "pls1c_05_set")) continue;
+            items++;
+            int32_t row = -1;
+            for (size_t k = 0; k < s->ticks.n && row < 0; k++) row = s->ticks.v[k].row;
+            /* the animation whose first row is the last one at or before the item's first row on screen */
+            int64_t best = -1, at = -1;
+            for (size_t k = 0; k < g->data.start.n; k++)
+                if (g->data.start.ent[k].val <= row && g->data.start.ent[k].val > at) {
+                    at = g->data.start.ent[k].val;
+                    best = g->data.start.ent[k].key;
+                }
+            if (best != frame_data_ga_key(27, rows[r].anim))
+                fprintf(stderr, "shot_tracks: %s: the item shows row %d, not one of 27:%lld\n", rows[r].label, (int)row,
+                        (long long)rows[r].anim);
+            CHECK(row >= 0 && best == frame_data_ga_key(27, rows[r].anim));
+        }
+        CHECK_INT_EQ((long long)items, 1);
+        move_preview_free(&p);
+    }
+}
+static void test_sedge_rows_1c(const StRows *g)
+{
+    sedge_weapon_rows(g);
+}
+static void test_sedge_rows_1d(const StRows *g)
+{
+    sedge_weapon_rows(g);
+}
 
 void suite_shot_tracks(void)
 {
@@ -1946,5 +2016,9 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x2c)) test_vale_fly_flag_2c(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x03)) test_vale_gauge_ptr_03(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1c)) test_sedge_rows_1c(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x1d)) test_sedge_rows_1d(&p2);
     rows_close(&p2);
 }

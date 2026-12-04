@@ -1171,6 +1171,52 @@ static bool shared_form_name(const McCatalog *cat, const McMove *move)
     return false;
 }
 
+/* The move's override `command_versions` (Mega Man's and Roll's Special Weapon Change, char_1c.json and char_1d.json): a
+ * list of {"id", "command", "name", "sets", "source"}. The catalog's one move starts from several commands whose `_ck`
+ * routines run the same special routine but set a fighter value differently, which a shot the move starts reads (the user's
+ * ruling, 2026-12-03: "Split"). Each command gets a row per strength: the move's name, ": " and the command's name, the
+ * command's own input, the move id `<key>.<id>:<version>`, and the recipe's `command_sets` (the `sets` object: the
+ * tlocal field and the value its `_ck` routine sets for a player), which the preview's run holds (move_preview.c,
+ * GenRunOpts.preview_local_name). The command must be the move's command or one of its alternatives. The rows are never
+ * collapsed into one. */
+static void build_command_versions(BuildPage *build, const BuildMove *info, const PyJson *by_command, BuildRows *rows,
+                                   StrMap *seen)
+{
+    const McMove *m = info->move;
+    for (size_t c = 0; c < array_len(by_command); c++) {
+        const PyJson *entry = pyjson_arr_get(by_command, c);
+        const char *command = string(get(entry, "command"), "");
+        const PyJson *sets = get(entry, "sets");
+        bool known = !strcmp(command, m->command);
+        for (size_t i = 0; i < m->alt_commands.n && !known; i++) known = !strcmp(command, m->alt_commands.v[i]);
+        if (!known || !*string(get(entry, "id"), "") || !*string(get(entry, "name"), "") || !sets ||
+            pyjson_type(sets) != PYJSON_OBJECT || pyjson_obj_len(sets) != 1 ||
+            pyjson_type(pyjson_obj_val(sets, 0)) != PYJSON_INT) {
+            if (!build->error)
+                build->error = format("the `command_versions` entry %zu of %s needs an `id`, a `name`, a `command` that is the "
+                                      "move's command or one of its alternatives, and `sets` of one integer field",
+                                      c, m->key);
+            return;
+        }
+        McMove variant = *m, ids = *m;
+        BuildMove one = *info;
+        variant.command = (char *)command;
+        variant.alt_commands = (StrList){0};
+        variant.name = format("%s: %s", m->name, string(get(entry, "name"), ""));
+        ids.key = format("%s.%s", m->key, string(get(entry, "id"), ""));
+        one.move = &variant;
+        size_t n_versions = m->versions.n ? m->versions.n : 1;
+        for (size_t v = 0; v < n_versions; v++) {
+            const char *vk = m->versions.n ? m->versions.v[v].key : "*";
+            BuiltVersion built = build_version(build, &one, vk);
+            pyjson_obj_set(built.row.recipe, "command_sets", pyjson_copy(sets));
+            add_version(rows, &built, &ids, vk, seen);
+        }
+        free(variant.name);
+        free(ids.key);
+    }
+}
+
 static void build_moves(BuildPage *build, const McCatalog *catalog, const PyJson *over, BuildRows *rows)
 {
     const PyJson *moves = get(over, "moves");
@@ -1199,6 +1245,14 @@ static void build_moves(BuildPage *build, const McCatalog *catalog, const PyJson
             .timers = &timers, .hyper = hyper, .air = air, .freeze = m->super_freeze ? build->freeze : 0,
             .sp_type = move_sp_type(build, &m->sp_types), .act_st = move_act_st(build, &m->sp_types), .routine_2 = r2,
         };
+        if (array_len(get(mo, "command_versions"))) {
+            build_command_versions(build, &info, get(mo, "command_versions"), rows, &seen);
+            free(duration);
+            strlist_free(&timers);
+            strlist_free(&props);
+            free(tag);
+            continue;
+        }
         size_t n_versions = m->versions.n ? m->versions.n : 1;
         BuiltVersion *built = util_xcalloc(n_versions, sizeof *built);
         const PyJson *shown = get(mo, "versions_display");

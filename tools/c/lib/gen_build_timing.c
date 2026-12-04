@@ -1941,6 +1941,8 @@ run:
     rro.preview_strike = opts.preview_strike;
     rro.preview_coil = opts.preview_coil;
     rro.preview_special_button = opts.preview_special_button;
+    rro.preview_local_name = opts.preview_local_name;
+    rro.preview_local_value = opts.preview_local_value;
     rro.preview_sakura_form = opts.preview_sakura_form;
     rro.preview_release_after_command = opts.preview_release_after_command;
     rro.preview_range = opts.preview_range;

@@ -49,14 +49,18 @@ Command Normals
 
 Specials
 --------
-  Move                       | Input          | St | Act | Rec | Hit | Blk | Src | Properties
-  ---------------------------+----------------+----+-----+-----+-----+-----+-----+-----------
-  Roll Buster                | 236+P          | 14 | 1   | 49  | -19 | -26 | [M] |
-  Flowers                    | 623+P          | 6  | 1   | 43  | +7  | -   | [M] |
-  Weapon Activation (LP)     | 214+LP         | -  | -   | 41  | -   | -   | [M] | Projectile
-  Weapon Activation (HP)     | 214+HP         | -  | -   | 41  | -   | -   | [M] | Projectile
-  Special Weapon Change (LK) | 236/623/214+LK | -  | -   | 37  | -   | -   | [M] |
-  Special Weapon Change (HK) | 236/623/214+HK | -  | -   | 37  | -   | -   | [M] |
+  Move                                     | Input  | St | Act | Rec | Hit | Blk | Src | Properties
+  -----------------------------------------+--------+----+-----+-----+-----+-----+-----+-----------
+  Roll Buster                              | 236+P  | 14 | 1   | 49  | -19 | -26 | [M] |
+  Flowers                                  | 623+P  | 6  | 1   | 43  | +7  | -   | [M] |
+  Weapon Activation (LP)                   | 214+LP | -  | -   | 41  | -   | -   | [M] | Projectile
+  Weapon Activation (HP)                   | 214+HP | -  | -   | 41  | -   | -   | [M] | Projectile
+  Special Weapon Change: Rock Ball (LK)    | 236+LK | -  | -   | 37  | -   | -   | [M] |
+  Special Weapon Change: Rock Ball (HK)    | 236+HK | -  | -   | 37  | -   | -   | [M] |
+  Special Weapon Change: Tornado Hold (LK) | 623+LK | -  | -   | 37  | -   | -   | [M] |
+  Special Weapon Change: Tornado Hold (HK) | 623+HK | -  | -   | 37  | -   | -   | [M] |
+  Special Weapon Change: Leaf Shield (LK)  | 214+LK | -  | -   | 37  | -   | -   | [M] |
+  Special Weapon Change: Leaf Shield (HK)  | 214+HK | -  | -   | 37  | -   | -   | [M] |
 
 Hypers
 ------

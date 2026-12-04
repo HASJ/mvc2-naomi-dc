@@ -456,8 +456,14 @@
     {0x1c, UINT64_C(0xd92f8b596a741d23), UINT64_C(0xf09c7b4c9ddaaf79)},
     {0x1c, UINT64_C(0xa7df816be5b22e4a), UINT64_C(0x91d7dc030dbcb238)},
     {0x1c, UINT64_C(0x7db010920c2782d6), UINT64_C(0xd8597d50a6d866e1)},
-    {0x1c, UINT64_C(0x61f16b412f24320a), UINT64_C(0x78e224f20111f563)},
-    {0x1c, UINT64_C(0x9b2a3ed5fcc03646), UINT64_C(0x78e224f20111f563)},
+    /* Special Weapon Change: the two rows (sp_item_sel:LK, :HK) are a row per command and strength since the override
+     * command_versions (item_sel 0, 1, 2 from item_sel_ball_ck, _tornado_ck, _shield_ck); the fighter's own trace is the same */
+    {0x1c, UINT64_C(0xb9f5df4609b20c29), UINT64_C(0x78e224f20111f563)},
+    {0x1c, UINT64_C(0xeeeed5ddecbaeaed), UINT64_C(0x78e224f20111f563)},
+    {0x1c, UINT64_C(0x0f890d57e24d75a9), UINT64_C(0x78e224f20111f563)},
+    {0x1c, UINT64_C(0x25a0c69cd95d0b6d), UINT64_C(0x78e224f20111f563)},
+    {0x1c, UINT64_C(0xadd6c069291b20c6), UINT64_C(0x78e224f20111f563)},
+    {0x1c, UINT64_C(0xb0ca1b4cfcf0039a), UINT64_C(0x78e224f20111f563)},
     {0x1d, UINT64_C(0xdf9721538408bcda), UINT64_C(0x4ee69f9166c76466)},
     {0x1d, UINT64_C(0x568948368b507f11), UINT64_C(0x2fb85d477d50d9db)},
     {0x1d, UINT64_C(0x791eb7130126604e), UINT64_C(0xadca496eb421d902)},
@@ -471,8 +477,14 @@
     {0x1d, UINT64_C(0xbed9f56f34e44b9a), UINT64_C(0xa0790da1e01261f8)},
     {0x1d, UINT64_C(0xd92f8b596a741d23), UINT64_C(0xc87ec2af03d3e4a0)},
     {0x1d, UINT64_C(0x6211a9d89d74804e), UINT64_C(0x74b896d3f939092c)},
-    {0x1d, UINT64_C(0x61f16b412f24320a), UINT64_C(0x0d1c8b4ae08150c2)},
-    {0x1d, UINT64_C(0x9b2a3ed5fcc03646), UINT64_C(0x0d1c8b4ae08150c2)},
+    /* Special Weapon Change: the two rows (sp_item_sel:LK, :HK) are a row per command and strength since the override
+     * command_versions (item_sel 0, 1, 2 from item_sel_ball_ck, _tornado_ck, _shield_ck); the fighter's own trace is the same */
+    {0x1d, UINT64_C(0xb9f5df4609b20c29), UINT64_C(0x0d1c8b4ae08150c2)},
+    {0x1d, UINT64_C(0xeeeed5ddecbaeaed), UINT64_C(0x0d1c8b4ae08150c2)},
+    {0x1d, UINT64_C(0x0f890d57e24d75a9), UINT64_C(0x0d1c8b4ae08150c2)},
+    {0x1d, UINT64_C(0x25a0c69cd95d0b6d), UINT64_C(0x0d1c8b4ae08150c2)},
+    {0x1d, UINT64_C(0xadd6c069291b20c6), UINT64_C(0x0d1c8b4ae08150c2)},
+    {0x1d, UINT64_C(0xb0ca1b4cfcf0039a), UINT64_C(0x0d1c8b4ae08150c2)},
     {0x1e, UINT64_C(0xdf9721538408bcda), UINT64_C(0x92c7281b05282634)},
     {0x1e, UINT64_C(0x568948368b507f11), UINT64_C(0x105c69dfb2862b83)},
     {0x1e, UINT64_C(0x791eb7130126604e), UINT64_C(0xa02af87dca6a72cf)},

@@ -215,6 +215,14 @@ static const RrRoundEntry rr_round_table[] = {
      * src/shl09_04.c:99). Read by pls09_02_move (src/pls09_02.c:113), shl09_00 (src/shl09_00.c:90) and the normals
      * (src/s_pl09.c:583-667). After the move's end it changes only when a punch of the player's uses the arm. */
     {true, 0x09, "arm_flag", 0, {NULL, NULL}, false, false},
+    /* Mega Man's and Roll's shield_flag (include/pl1c_def.h:55, include/pl1d_def.h:55), the Leaf Shield circling the
+     * fighter, is 0 by tlocal_clear (pl1c_tlocal_init keeps only the item, src/s_pl1c.c:4607-4613). Only the Leaf
+     * Shield's shl1c_04_set sets it (src/shl1c_04.c:29), from Weapon Activation's item_shield_move (src/s_pl1c.c:3639,
+     * src/s_pl1d.c:3540); every other write puts it back to 0 (src/shl1c_04.c:170,176,182,205, src/s_pl1c.c:4596,
+     * src/s_pl1d.c:4493). Read by the picked item of Special Weapon Change (pls1c_05_hit_ck, src/pls1c_05.c:382,393).
+     * What would make it false: a Leaf Shield of an earlier Weapon Activation still circling when the move begins. */
+    {true, 0x1c, "shield_flag", 0, {NULL, NULL}, false, false},
+    {true, 0x1d, "shield_flag", 0, {NULL, NULL}, false, false},
 };
 
 /* `->name = K ;` with K an integer constant, also at the end of a chain (`a->x = b->y = 0 ;`, src/pl_sub.c:480): the

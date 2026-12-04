@@ -162,6 +162,8 @@ typedef struct GenRunOpts {
     bool preview_strike; /* human LK entry into Commando Strike */
     const struct RrCoilScenario *preview_coil; /* routine_run_coil.h: explicit coil capture scenario */
     unsigned preview_special_button; /* 1 punch, 2 kick; exact command variant */
+    const char *preview_local_name; /* the command's `_ck` routine sets this tlocal field (recipe `command_sets`); NULL for none */
+    int64_t preview_local_value;
     unsigned preview_sakura_form; /* 0 unspecified, 1 normal, 2 dark */
     bool preview_release_after_command;
     unsigned preview_range;

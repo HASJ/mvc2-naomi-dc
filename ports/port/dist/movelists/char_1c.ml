@@ -31,8 +31,12 @@ MOVE	SPEC	Mega Buster (charged)	[HP] release	9	1	37	+0	-7	M	Projectile
 MOVE	SPEC	Mega Uppercut (LP)	623+LP	12	15	27	Launch	-24	M	
 MOVE	SPEC	Mega Uppercut (HP)	623+HP	9	29	29	Launch	-40	M	
 MOVE	SPEC	Weapon Activation	236+P	26	1	39	Launch	+1	M	Projectile
-MOVE	SPEC	Special Weapon Change (LK)	236/623/214+LK	-	-	27	-	-	M	
-MOVE	SPEC	Special Weapon Change (HK)	236/623/214+HK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Rock Ball (LK)	236+LK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Rock Ball (HK)	236+HK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Tornado Hold (LK)	623+LK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Tornado Hold (HK)	623+HK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Leaf Shield (LK)	214+LK	-	-	27	-	-	M	
+MOVE	SPEC	Special Weapon Change: Leaf Shield (HK)	214+HK	-	-	27	-	-	M	
 MOVE	HYPER	Rush Drill	236+KK	51	1	0	+20	+26	M	Dur:180F
 MOVE	HYPER	Beat Plane	214+KK	-	-	92	-	-	M	Projectile,Dur:180F
 MOVE	HYPER	Hyper Mega Man	236+PP	20	36	136	KD	-30	M	Invuln:10-33F

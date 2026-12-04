@@ -860,6 +860,10 @@ typedef struct RrRunOpts {
     bool preview_fresh_entry;
     bool preview_strike;
     unsigned preview_special_button; /* 1 punch, 2 kick */
+    /* the tlocal field and value that the row's command's `_ck` routine sets for a player (gen_build's `command_versions`,
+     * Special Weapon Change's item_sel); NULL for none */
+    const char *preview_local_name;
+    int64_t preview_local_value;
     unsigned preview_sakura_form; /* explicit Sakura form, 1 normal / 2 dark */
     bool preview_release_after_command;
     unsigned preview_range; /* explicit normal-entry range scenario */

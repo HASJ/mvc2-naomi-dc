@@ -147,6 +147,13 @@ RrMachine *rr_machine_new(const StrMap *funcs, const StrMap *tables, const StrMa
         calc_map_set(fighter->fields, calc_sym("team_no"), calc_int(0));
     if (opts.preview && !m->preview_assist && opts.preview_special_button >= 1 && opts.preview_special_button <= 2)
         calc_map_set(fighter->fields, calc_sym("atck_pk"), calc_int(opts.preview_special_button - 1));
+    /* The row's command's own `_ck` routine sets this tlocal field before the special routine runs: Special Weapon Change's
+     * item_sel_ball_ck, item_sel_tornado_ck and item_sel_shield_ck set item_sel 0, 1 or 2 for a player (src/s_pl1c.c:597,
+     * 614, 631; src/s_pl1d.c:597, 614, 631), which pls1c_04_set hands to the item's shot (src/s_pl1c.c:4145,
+     * src/pls1c_04.c:350). The preview runs the routine without the command check, so the row names the value (the
+     * override's `command_versions`). What would make it false: the computer's command, whose item_sel is its atck_pk. */
+    if (opts.preview && !m->preview_assist && opts.preview_local_name)
+        calc_map_set(fighter->local, calc_sym(opts.preview_local_name), calc_int(opts.preview_local_value));
     /* s_pl22.c: sp_dark toggles obj_flag between the two forms; the
      * catalog explicitly declares 0=normal and 1=dark. Do not infer
      * a form from a failed table lookup or affect strict generator runs. */
