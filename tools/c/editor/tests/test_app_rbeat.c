@@ -2,7 +2,8 @@
  * an override row of rbeat_rules[] (between REVERSE_BEAT_BEGIN and REVERSE_BEAT_END) says otherwise. The editor
  * loads the default and the rows, the switches write or remove the character's row, and the save rewrites the
  * marked region only (c_data_save_rbeat_rules, the writer the Save and Test in Game use), into a copy of the real
- * src/pl_com.c that is then read back. */
+ * src/pl_com.c that is then read back. The cancel rules' save (c_data_save_cancel_rules) is checked on the same copy:
+ * it keeps the file's line ends, so only its CANCEL_RULES region changes. */
 #include "app_test.h"
 #include "c_data.h"
 
@@ -42,14 +43,19 @@ static char *read_raw(const char *path)
     return s;
 }
 
-/* the bytes of the file before the BEGIN marker and from the END marker on */
-static bool outside_region(const char *text, size_t *head, const char **tail)
+/* the bytes of the file before the begin marker and from the end marker on */
+static bool outside_markers(const char *text, const char *begin, const char *end, size_t *head, const char **tail)
 {
-    const char *b = strstr(text, "/* REVERSE_BEAT_BEGIN */"), *e = strstr(text, "/* REVERSE_BEAT_END */");
+    const char *b = strstr(text, begin), *e = strstr(text, end);
     if (!b || !e || e < b) return false;
     *head = (size_t)(b - text);
     *tail = e;
     return true;
+}
+
+static bool outside_region(const char *text, size_t *head, const char **tail)
+{
+    return outside_markers(text, "/* REVERSE_BEAT_BEGIN */", "/* REVERSE_BEAT_END */", head, tail);
 }
 
 /* Saves the editor's rows into root's src/pl_com.c and reads them back. */
@@ -154,6 +160,25 @@ static void test_reverse_beat_default_override_and_save(void)
     REQUIRE(save_and_reread(app, root, &back));
     CHECK_INT_EQ(back.n, 0);
     c_data_rbeat_rules_free(&back);
+    saved = read_raw(file);
+    CHECK(saved && !strcmp(saved, orig));
+    free(saved);
+
+    /* the cancel rules' save (c_data_save_cancel_rules) keeps the file's line ends too: with a row left out, only
+       the CANCEL_RULES region changes; with every row, the file is the original again */
+    REQUIRE(app->cancel_rules.n > 0);
+    REQUIRE(c_data_save_cancel_rules(root, app->cancel_rules.v, app->cancel_rules.n - 1));
+    saved = read_raw(file);
+    REQUIRE(saved != NULL);
+    REQUIRE(outside_markers(orig, "/* CANCEL_RULES_BEGIN */", "/* CANCEL_RULES_END */", &head0, &tail0)
+            && outside_markers(saved, "/* CANCEL_RULES_BEGIN */", "/* CANCEL_RULES_END */", &head1, &tail1));
+    CHECK_INT_EQ(head1, head0);
+    CHECK(!memcmp(saved, orig, head0));
+    CHECK_STR_EQ(tail1, tail0);
+    CHECK(strcmp(saved, orig) != 0);
+    CHECK((strchr(saved, '\r') != NULL) == (strchr(orig, '\r') != NULL));
+    free(saved);
+    REQUIRE(c_data_save_cancel_rules(root, app->cancel_rules.v, app->cancel_rules.n));
     saved = read_raw(file);
     CHECK(saved && !strcmp(saved, orig));
     free(saved);

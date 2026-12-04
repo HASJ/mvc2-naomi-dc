@@ -526,10 +526,14 @@ Uint8 pl_rbeat_pct( const PLAYER_WORK *pl_w )
 
 /* The characters' ground command normals in a reverse-beat string: the stick classes (NML_DIR_) in which a button
    gives a move of its own, not the plain normal (the character's atck_set picks it from atck_lever). A plain normal
-   leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it. Only
-   Strider's 3HK is listed so far: an unlisted command normal is refused after the plain normal of its button. The
-   down-forward command attack (cmd_atck_sw_tbl, N_CMD_ATCK) starts only from neutral and is not one: during a
-   normal, down-forward and its button give the normal path's move. */
+   leaves these classes free in a string (rbeat_mark, pl_act.c), so the command normal can still follow it, and a
+   command normal in a string may be cancelled on hit or block even where its frames say CG_ATCK_NG (rb_cmd,
+   pl_nml_atck_ck). One row per command normal, every character but Abyss: a move given by two stick classes is
+   one row with both. Left out: a stick class that keeps the plain normal's atck_no (Anakaris's HK forward or back
+   slides the same kick, Omega Red's 2HK aims its shot, Rogue's 6HP with Juggernaut's power changes only the
+   animation), the dash's own attacks (B.B. Hood's nml_atck_dash) and the air. The down-forward command attack
+   (cmd_atck_sw_tbl, N_CMD_ATCK) starts only from neutral and is not one: during a normal, down-forward and its
+   button give the normal path's move. */
 typedef struct RBEAT_CMD_NML {
 	Uint8 pl_type;
 	Uint8 tgt;	/* NML_TGT of the plain normal it shares its button with */
@@ -537,7 +541,45 @@ typedef struct RBEAT_CMD_NML {
 } RBEAT_CMD_NML;
 
 static const RBEAT_CMD_NML rbeat_cmd_nmls[] = {
+	{ PL_RYU, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl00_at_fwd_hp_1 (stand_punch) */
+	{ PL_RYU, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl00_at_fwd_hk (stand_kick) */
+	{ PL_ZANGIEF, NML_TGT( NML_STAND, NML_P, NML_L ), NML_DIR_B },	/* 4LP: pl01_at_back_lp, a step and a punch */
+	{ PL_GUILE, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl02_at_fwd_hp */
+	{ PL_GUILE, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_B },	/* 4HP: pl02_at_back_hp */
+	{ PL_GUILE, NML_TGT( NML_STAND, NML_K, NML_L ), NML_DIR_B },	/* 4LK: pl02_at_back_lk */
+	{ PL_GUILE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl02_at_fwd_hk */
+	{ PL_GUILE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl02_at_back_hk */
+	{ PL_MORRIGAN, NML_TGT( NML_CROUCH, NML_P, NML_H ), NML_DIR_B },	/* 1HP: pl03_at_dback_hp */
+	{ PL_MORRIGAN, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl03_at_fwd_hk */
+	{ PL_ANAKARIS, NML_TGT( NML_STAND, NML_K, NML_L ), NML_DIR_B },	/* 4LK: pl04_at_back_lk */
 	{ PL_STRIDER, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_F },	/* 3HK: pl05_at_dfwd_hk, the slide */
+	{ PL_WOLVERINE, NML_TGT( NML_CROUCH, NML_P, NML_H ), NML_DIR_F },	/* 3HP: atck_no 0x12 (crouch_punch) */
+	{ PL_PSYLOCKE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl08_at_fwd_hk */
+	{ PL_PSYLOCKE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl08_at_back_hk */
+	{ PL_HAYATO, NML_TGT( NML_STAND, NML_P, NML_L ), NML_DIR_B },	/* 4LP: pl12_at_back_lp */
+	{ PL_HAYATO, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl12_at_fwd_hp */
+	{ PL_HAYATO, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_B },	/* 4HP: pl12_at_back_hp, only while no light or medium is in the string (weak_flag); else the plain 5HP */
+	{ PL_SONSON, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl14_at_fwd_hp */
+	{ PL_CABLE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl17_at_fwd_hk */
+	{ PL_CHUN_LI, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl1b_at_fwd_hp */
+	{ PL_CHUN_LI, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_B },	/* 1HK: pl1b_at_downback_hk (not for the CPU) */
+	{ PL_AKUMA, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl1e_at_fwd_hp_1 */
+	{ PL_AKUMA, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl1e_at_fwd_hk */
+	{ PL_BB_HOOD, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F | NML_DIR_B },	/* 6HP or 4HP: pl1f_at_fwd_hp, a hop attack */
+	{ PL_BB_HOOD, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: atck_no 0x13 (stand_kick) */
+	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_L ), NML_DIR_B },	/* 1LK: atck_no 0x14 (crouch_kick), the same move as her 1MK and 1HK */
+	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_M ), NML_DIR_B },	/* 1MK: atck_no 0x14 */
+	{ PL_BB_HOOD, NML_TGT( NML_CROUCH, NML_K, NML_H ), NML_DIR_B },	/* 1HK: atck_no 0x14 */
+	{ PL_FELICIA, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl20_at_back_hk_1 */
+	{ PL_CHARLIE, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl21_at_fwd_hp */
+	{ PL_CHARLIE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl21_at_fwd_hk */
+	{ PL_CHARLIE, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl21_at_back_hk */
+	{ PL_SAKURA, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl22_at_fwd_hk */
+	{ PL_CAMMY, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl24_at_back_hk */
+	{ PL_KEN, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_F },	/* 6HK: pl27_at_fwd_hk_1 */
+	{ PL_JUGGERNAUT, NML_TGT( NML_STAND, NML_P, NML_H ), NML_DIR_F },	/* 6HP: pl29_at_fwd_hp */
+	{ PL_THANOS, NML_TGT( NML_STAND, NML_K, NML_H ), NML_DIR_B },	/* 4HK: pl36_at_back_hk */
+	{ PL_BONE_WOLVERINE, NML_TGT( NML_CROUCH, NML_P, NML_H ), NML_DIR_F },	/* 3HP: atck_no 0x12 (crouch_punch) */
 	{ 0xff, 0, 0 },
 } ;
 

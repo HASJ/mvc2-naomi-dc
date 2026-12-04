@@ -809,12 +809,13 @@ static void test_code_tables_and_savers(void)
         cr.v[0].flags ^= 1;
         CHECK(c_data_save_cancel_rules(root, cr.v, cr.n));
         p = util_path_join(root, "src/pl_com.c");
+        /* the sample has LF line ends, and the save keeps them */
         CHECK(file_equals(p,
-                          "int x;\r\n/* CANCEL_RULES_BEGIN */\r\n"
-                          "\t{ PL_KEN            , 1, 5             , 0x06 },\t/* Ken sp 5 */\r\n"
-                          "\t{ PL_KEN            , 1, 6             , 0x04, 0x04 },\t/* HP */\r\n"
-                          "\t{ PL_KEN            , 1, 7             , 0x02 },\t/* All */\r\n"
-                          "\t/* CANCEL_RULES_END */\r\nint y;\r\n"));
+                          "int x;\n/* CANCEL_RULES_BEGIN */\n"
+                          "\t{ PL_KEN            , 1, 5             , 0x06 },\t/* Ken sp 5 */\n"
+                          "\t{ PL_KEN            , 1, 6             , 0x04, 0x04 },\t/* HP */\n"
+                          "\t{ PL_KEN            , 1, 7             , 0x02 },\t/* All */\n"
+                          "\t/* CANCEL_RULES_END */\nint y;\n"));
         free(p);
     }
     for (size_t i = 0; i < br.n; i++) free(br.v[i].comment);

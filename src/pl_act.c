@@ -190,10 +190,12 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		rule_src = pl_nml_rule_src_ck( pl_w ) ;
 		rb_from = pl_w->nml_no ;	/* the strength of the normal being cancelled */
 		if( !rule_src && pl_w->pl_stance != STANCE_AIR ) rb_pct = pl_rbeat_pct( pl_w ) ;	/* reverse beat: ground strings without a rule */
+		if( rb_pct ) rb_from = pl_w->rb_no ;	/* as the normal started: Guile's back LK and HK rewrite nml_no */
 		if( !rule_src && !rb_pct && !pl_w->chain_tbl ) return 0 ;
-		if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ){
+		/* a command normal in a reverse-beat string ignores its no-cancel frames (rb_cmd); it still needs a hit or a block */
+		if( ( pl_w->cg_atck_flag & CG_ATCK_NG && !( rb_pct && pl_w->rb_cmd ) ) || !pl_w->hit_flag ){
 #ifdef HOST_PORT
-			if( rb_pct ) rbeat_refuse_log( pl_w, ( pl_w->cg_atck_flag & CG_ATCK_NG ) ? "no_cancel" : "no_hit" ) ;
+			if( rb_pct ) rbeat_refuse_log( pl_w, ( pl_w->cg_atck_flag & CG_ATCK_NG && !pl_w->rb_cmd ) ? "no_cancel" : "no_hit" ) ;
 #endif
 			return 0 ;
 		}
@@ -249,7 +251,14 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	pl_w->nml_chained = pl_w->act_st == N_NML_ATCK ; nml_atck_set( pl_w ) ;	/* nml_chained: the act before this normal is a normal, so it is a chain (or a rule's cancel) */
 	nml_used_set( pl_w, id ) ;
-	if( pl_w->pl_stance != STANCE_AIR && pl_rbeat_pct( pl_w ) ) rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;
+	pl_w->rb_no = ( Uint8 )no ;
+	pl_w->rb_cmd = 0 ;
+	if( pl_w->pl_stance != STANCE_AIR && pl_rbeat_pct( pl_w ) ){
+		/* a listed input that gave the character's own move, not the plain normal (Hayato's 4HP after a light gives 5HP) */
+		pl_w->rb_cmd = pl_rbeat_cmd_ck( pl_w, pl_w->pl_stance, pl_w->atck_pk, ( Uint8 )no, nml_dir_cls( pl_w ) )
+			&& ( pl_w->atck_no & ATCK_NO_MASK ) != ( pl_w->pl_stance * 2 + pl_w->atck_pk ) * 3 + no ;
+		rbeat_mark( pl_w, no, rb_pct, rb_beat ) ;
+	}
 #ifdef HOST_PORT
 	{	/* MVC2_RBEAT_TRACE=1: every normal started, and from what strength when it cancelled one */
 		static int on = -1 ;
@@ -1380,7 +1389,10 @@ void act_st_set( PLAYER_WORK *pl_w, Uint8 act )
 
 	pl_w->old_act_st = pl_w->act_st ;
 	pl_w->act_st = act ;
-	if( act != N_NML_ATCK || pl_w->old_act_st != N_NML_ATCK ) memset( pl_w->nml_used, 0, sizeof( pl_w->nml_used ) ) ;	/* the string of normals ends: the one reset point */
+	if( act != N_NML_ATCK || pl_w->old_act_st != N_NML_ATCK ){	/* the string of normals ends: the one reset point */
+		memset( pl_w->nml_used, 0, sizeof( pl_w->nml_used ) ) ;
+		pl_w->rb_cmd = 0 ;
+	}
 	if( act != N_SPECIAL && act != N_SUPER ){
 		if( ( pl_w->old_act_st == N_SPECIAL || pl_w->old_act_st == N_SUPER || pl_w->old_act_st == N_CATCH ) && act != 30
 		 && pl_w->team_type != 8 ) pl_w->team_type = 0 ;

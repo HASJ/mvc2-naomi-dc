@@ -16,7 +16,8 @@
  * Dict fields: a Python dict keyed by str is a StrMap (insertion order kept). A dict keyed by int is an
  * IntStrMap, and a dict keyed by (int, int) is a vector of PairIntList, both in insertion order and
  * searched linearly (they hold under a few hundred entries). A saver writes with write_text, so its file
- * comes out with \r\n line ends, as the Python's does on Windows. */
+ * comes out with \r\n line ends, as the Python's does on Windows; the savers of src/pl_com.c's marked regions
+ * (c_data_save_cancel_rules, c_data_save_rbeat_rules) keep the line ends the file has instead. */
 #ifndef MVC2TOOLS_C_DATA_H
 #define MVC2TOOLS_C_DATA_H
 

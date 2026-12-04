@@ -1126,6 +1126,8 @@ void c_data_parse_cancel_rules(const char *root, CancelVec *out)
     cd_release(mk);
 }
 
+static void cd_write_same_eol(const char *path, const char *text);
+
 bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t n)
 {
     size_t mk = cd_mark();
@@ -1199,7 +1201,7 @@ bool c_data_save_cancel_rules(const char *root, const CancelRule *rules, size_t 
         cd_release(mk);
         return false;
     }
-    cd_write_text(path, new_text);
+    cd_write_same_eol(path, new_text);
     cd_release(mk);
     return true;
 }
