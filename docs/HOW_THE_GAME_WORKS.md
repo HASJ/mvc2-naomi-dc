@@ -942,13 +942,15 @@ change `dm_no` before `dm_tbl` is called:
   (`src/pl_dmg.c:267-270`).
 - A KO makes it 2 (`src/pl_dmg.c:276-287`).
 - The mod's bounces (`src/pl_bounce.c`) make it 2 for a hit that a row of `bounce_rules` names
-  (`pl_bounce_on_damage_pre`, `src/pl_bounce.c:304-326`), and then set the bounce's motion after the reaction has run
-  (`src/pl_bounce.c:328-393`). A rule with `need_air` applies only to a fighter in `STANCE_AIR`
-  (`src/pl_bounce.c:159`). Each fighter normally gets one ground bounce and one wall bounce per combo. A bounce
-  counts as used (`gb_used`, `wb_used`) when the fighter rebounds off the floor or wall
-  (`src/pl_bounce.c:430`, `src/pl_bounce.c:257`). Forced bounces still rebound even if that bounce is already used.
-  `combo_reset` clears both flags (`src/pl_bounce.c:296-302`, `src/combo.c:120`). Snapbacks, dizzies, holds and the
-  sandbag reaction are never bounced (`src/pl_bounce.c:150`).
+  (`pl_bounce_on_damage_pre`). `pl_bounce_on_damage_post` sets the motion after the reaction runs. A rule with
+  `need_air` applies only to a fighter in `STANCE_AIR`. Each fighter normally gets one ground rebound per combo.
+  Forced ground bounces can rebound again.
+- The first wall contact from a wall-bounce hit rebounds. The second stops the fighter at the wall and drops
+  them straight into a soft knockdown. Later wall-bounce hits follow their launch into a soft knockdown, with normal
+  wall limits and no wall-hit reaction. Forced wall bounces follow the same rule.
+- In training, `WB` counts wall contacts up to two. A launch that lands before reaching the wall or gets interrupted
+  before contact spends neither wall contact. `combo_reset` clears both the ground-bounce flag and the wall count.
+  Snapbacks, dizzies, holds and the sandbag reaction are excluded (`bounce_hijack_ng`).
 
 Then `dm_tbl[pl_stance][dm_no]` picks the routine (`src/pl_dmg.c:150-158`, `src/pl_dmg.c:341`), and the stance
 changes it again. A fighter in the air pushed along the ground (`dm_zuri`, 0) is knocked away instead (`dm_buttobi`),

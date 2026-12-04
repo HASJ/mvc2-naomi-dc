@@ -18,13 +18,14 @@ typedef enum BOUNCE_MODE {
 	BOUNCE_MODE_GROUND_RISE,		/* bounced off floor back into the air */
 	BOUNCE_MODE_WALL_FLY,			/* flying horizontally toward stage/camera wall */
 	BOUNCE_MODE_WALL_REBOUND,		/* bounced off wall back toward center */
-	BOUNCE_MODE_WALL_NO_BOUNCE_FLY,	/* spent wall bounce: flies toward wall, then drops */
-	BOUNCE_MODE_WALL_NO_BOUNCE_FALL,/* spent wall bounce: falling from wall to floor */
+	BOUNCE_MODE_WALL_NO_BOUNCE_FLY,	/* second wall contact: flies toward wall, then drops */
+	BOUNCE_MODE_WALL_NO_BOUNCE_FALL,/* second wall contact: falling from wall to floor */
+	BOUNCE_MODE_WALL_KNOCKBACK,		/* later hits: follow the launch even at the wall */
 } BOUNCE_MODE;
 
 typedef struct PL_BOUNCE_STATE {
 	Uint8 gb_used;		/* 1 once a ground bounce has happened in the current combo */
-	Uint8 wb_used;		/* 1 once a wall bounce has happened in the current combo */
+	Uint8 wb_count;		/* wall contacts in the current combo, capped at 2 */
 	Uint8 mode;			/* active BOUNCE_MODE while in PL_DAMAGE */
 	Sint8 wall_dir;		/* +1 moving toward WALL_RIGHT, -1 moving toward WALL_LEFT */
 	Uint8 char_switched;/* 1 once airborne rebound anim transitioned rising -> falling */
@@ -252,7 +253,7 @@ static void bounce_arc_move( PLAYER_WORK *pl_w, PL_BOUNCE_STATE *st, int apply_x
 		pl_w->spd.x *= 0.96f ;
 	}
 	pl_char_move( pl_w ) ;
-	bounce_wall_check_sfx( pl_w ) ;
+	if( st->mode != BOUNCE_MODE_WALL_KNOCKBACK ) bounce_wall_check_sfx( pl_w ) ;
 	if( !st->char_switched && pl_w->spd.y <= 0.0f ){
 		st->char_switched = 1 ;
 		pl_char_set( pl_w, Char_Damage, fall_char ) ;
@@ -273,6 +274,7 @@ static void bounce_wall_fly_move( PLAYER_WORK *pl_w, PL_BOUNCE_STATE *st, int do
 	if( hit_expected_wall ){
 		Float rebound_y ;
 
+		st->wb_count ++ ;
 		pl_w->wall_hit_flag = 1 ;
 		down_se_req( pl_w ) ;
 		pl_se_req( pl_w, 50 ) ;
@@ -291,12 +293,11 @@ static void bounce_wall_fly_move( PLAYER_WORK *pl_w, PL_BOUNCE_STATE *st, int do
 			pl_w->spd.y = DOT_Y( rebound_y ) ;
 			pl_w->acc.y = -DOT_Y( 0.375f ) ;
 			pl_w->pl_stance = STANCE_AIR ;
-			st->wb_used = 1 ;
 			st->mode = BOUNCE_MODE_WALL_REBOUND ;
 			st->char_switched = 0 ;
 			pl_char_set( pl_w, Char_Damage, 17 ) ;
 		} else {
-			/* Wall bounce already used: drop down from the wall into a soft knockdown. */
+			/* The second wall contact drops straight into a soft knockdown. */
 			pl_w->spd.x = 0.0f ;
 			pl_w->acc.x = 0.0f ;
 			pl_w->spd.y = 0.0f ;
@@ -325,7 +326,7 @@ void pl_bounce_reset_all( void )
 
 	for( i = 0 ; i < 6 ; i ++ ){
 		bounce_state[i].gb_used = 0 ;
-		bounce_state[i].wb_used = 0 ;
+		bounce_state[i].wb_count = 0 ;
 		bounce_clear_motion( ( Uint8 )i ) ;
 	}
 }
@@ -334,7 +335,7 @@ void pl_bounce_combo_reset( const PLAYER_WORK *pl_w )
 {
 	if( !pl_w || pl_w->work_no >= 6 ) return ;
 	bounce_state[pl_w->work_no].gb_used = 0 ;
-	bounce_state[pl_w->work_no].wb_used = 0 ;
+	bounce_state[pl_w->work_no].wb_count = 0 ;
 	bounce_clear_motion( pl_w->work_no ) ;
 }
 
@@ -406,7 +407,6 @@ void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNC
 
 	case BOUNCE_PROP_WALL:
 	case BOUNCE_PROP_WALL_FORCED:
-		is_forced = ( prop == BOUNCE_PROP_WALL_FORCED ) ;
 		dm_w->recover_ng_flag = 1 ;
 		dm_w->wall_ng_timer = 0 ;
 		if( dm_w->pos.y < dm_w->ground_y + 8.0f ){
@@ -421,11 +421,13 @@ void pl_bounce_on_damage_post( PLAYER_WORK *dm_w, const PLAYER_WORK *at_w, BOUNC
 		st->char_switched = 0 ;
 		bounce_spin_face_dir( dm_w ) ;
 		pl_char_set( dm_w, Char_Damage, 28 ) ;
-		if( is_forced || !st->wb_used ){
+		if( !st->wb_count ){
 			st->mode = BOUNCE_MODE_WALL_FLY ;
 			dm_w->ukemi_flag = 0 ;
-		} else {
+		} else if( st->wb_count == 1 ){
 			st->mode = BOUNCE_MODE_WALL_NO_BOUNCE_FLY ;
+		} else {
+			st->mode = BOUNCE_MODE_WALL_KNOCKBACK ;
 		}
 		break ;
 
@@ -556,6 +558,7 @@ int pl_bounce_dm_move( PLAYER_WORK *pl_w )
 		return 1 ;
 
 	case BOUNCE_MODE_WALL_NO_BOUNCE_FALL:
+	case BOUNCE_MODE_WALL_KNOCKBACK:
 		bounce_arc_move( pl_w, st, 0, 22 ) ;
 		return 1 ;
 
@@ -574,6 +577,6 @@ void pl_bounce_used_get( int work_no, int *gb, int *wb )
 		return ;
 	}
 	if( gb ) *gb = bounce_state[work_no].gb_used ? 1 : 0 ;
-	if( wb ) *wb = bounce_state[work_no].wb_used ? 1 : 0 ;
+	if( wb ) *wb = bounce_state[work_no].wb_count ;
 }
 #endif

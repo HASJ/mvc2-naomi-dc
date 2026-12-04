@@ -85,11 +85,11 @@ from trying the characters in training mode):
   - Needs refinement
     - Define what "refinement" is with a proper plan of action
       - [/] Animation and sound effects are lacking
-  - [] (P3) Fix the wall bounce infinites: the wall bounce wears off within a combo (hit property deterioration, like
-    v0.7's bounce knockdown limit)
-    - 1st wall bounce: as now
-    - 2nd wall bounce hit: the victim hits the wall and falls down
-    - 3rd wall bounce hit: the victim no longer hits the wall and keeps travelling along its knockback until it lands
+  - [x] (P3) Fix the wall bounce infinites. Wall-bounce hits wear off within a combo, including forced wall bounces.
+    - First wall contact rebounds.
+    - Second wall contact drops the victim straight into a soft knockdown.
+    - Later wall-bounce hits follow their knockback into a soft knockdown. Normal wall limits apply without a wall-hit reaction.
+    - Training displays up to two wall contacts as `WB`. The count resets when the combo ends.
     - The v0.9.50 anti-infinite rule also takes the bounce off a flagged move that is repeated in a combo (see
       "Anti-infinite: same move proration")
 - Movement
