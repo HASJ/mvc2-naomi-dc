@@ -24,7 +24,7 @@ try {
     function Compile-ShaderPair {
         param(
             [string]$Source,
-            [string]$Stage,      # "vs" or "ps"
+            [string]$Stage,      # "vs", "ps" or "cs"
             [string]$Entry,
             [string]$SymbolBase,
             [string[]]$Defines = @()
@@ -92,12 +92,16 @@ print(f'[shaders] Wrote {out_path} ({len(items)} arrays)')
         if (-not $OnlyFilter) {
             $MainHlsl = "ports\port\render\rd_gpu.hlsl"
             $ResHlsl  = "ports\port\render\rd_gpu_resolve.hlsl"
+            $CountHlsl = "ports\port\render\rd_gpu_count.hlsl"
             # Exact order matches upstream rd_gpu_shaders.h
             $vs   = Compile-ShaderPair $MainHlsl "vs" "vs_main"    "rd_gpu_vs"
             $ps   = Compile-ShaderPair $MainHlsl "ps" "ps_main"    "rd_gpu_ps"
             $psx  = Compile-ShaderPair $MainHlsl "ps" "ps_main"    "rd_gpu_ps_exact" @("EXACT_EDGES=1")
             $fvs  = Compile-ShaderPair $ResHlsl  "vs" "vs_full"    "rd_gpu_full_vs"
             $rps  = Compile-ShaderPair $ResHlsl  "ps" "ps_resolve" "rd_gpu_resolve_ps"
+            # the translucent layers a frame needs (compute shaders)
+            $most  = Compile-ShaderPair $CountHlsl "cs" "cs_most"  "rd_gpu_most"  @("MOST=1")
+            $draws = Compile-ShaderPair $CountHlsl "cs" "cs_draws" "rd_gpu_draws" @("DRAWS=1")
 
             # Emit paired arrays matching gpu_shaders.sh order
             $Ordered = @(
@@ -105,9 +109,11 @@ print(f'[shaders] Wrote {out_path} ({len(items)} arrays)')
                 @{ DxbcName = $vs.SpvName;   DxbcPath = $vs.SpvPath;   SpvName = $ps.SpvName;   SpvPath = $ps.SpvPath },
                 @{ DxbcName = $psx.DxbcName; DxbcPath = $psx.DxbcPath; SpvName = $psx.SpvName;  SpvPath = $psx.SpvPath },
                 @{ DxbcName = $fvs.DxbcName; DxbcPath = $fvs.DxbcPath; SpvName = $rps.DxbcName; SpvPath = $rps.DxbcPath },
-                @{ DxbcName = $fvs.SpvName;  DxbcPath = $fvs.SpvPath;  SpvName = $rps.SpvName;  SpvPath = $rps.SpvPath }
+                @{ DxbcName = $fvs.SpvName;  DxbcPath = $fvs.SpvPath;  SpvName = $rps.SpvName;  SpvPath = $rps.SpvPath },
+                @{ DxbcName = $most.DxbcName; DxbcPath = $most.DxbcPath; SpvName = $draws.DxbcName; SpvPath = $draws.DxbcPath },
+                @{ DxbcName = $most.SpvName;  DxbcPath = $most.SpvPath;  SpvName = $draws.SpvName;  SpvPath = $draws.SpvPath }
             )
-            Emit-Header "ports\port\render\rd_gpu_shaders.h" "rd_gpu_shaders.h  rd_gpu.hlsl and rd_gpu_resolve.hlsl, built by build_shaders.ps1 / gpu_shaders.sh: do not edit" $Ordered
+            Emit-Header "ports\port\render\rd_gpu_shaders.h" "rd_gpu_shaders.h  rd_gpu.hlsl, rd_gpu_resolve.hlsl and rd_gpu_count.hlsl, built by build_shaders.ps1 / gpu_shaders.sh: do not edit" $Ordered
         }
 
         $FilterHlsl = "ports\port\render\rd_gpu_filter.hlsl"
