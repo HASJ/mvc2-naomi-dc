@@ -103,6 +103,9 @@ CtStatus code_timing_tree(const CFunc *fn, const CtNode **out);
 /* Drop the caches of _tree and _local_tables. Call it before freeing a CFunc that went through either, so that a later
  * CFunc at the same address cannot hit the old entry (the Python's cache holds the fn, so its ids are never reused). */
 void code_timing_reader_caches_clear(void);
+/* A number code_timing_reader_caches_clear changes (never 0): another cache keyed by a CFunc's address stores it beside
+ * the entry and takes the entry only while it is unchanged, so it keeps the same contract. */
+unsigned code_timing_reader_generation(void);
 
 /* _params: the parameter names of fn->head. */
 StrList code_timing_params(const CFunc *fn);
