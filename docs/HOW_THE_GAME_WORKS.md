@@ -592,6 +592,15 @@ picks the strength:
   is in `nml_used`, else the light; if that one is used, the other of the two;
 - the press is refused when the normal it gives is already in `nml_used`.
 
+Which button a press is: `pl_nml_atck_ck` reads the new presses (`pl_now_lvbt`) and, during a normal, the presses
+held from its hit stop (`pl_stop_now`: `pl_main` adds every button newly pressed while `hit_stop` runs, and in a normal only
+`nml_atck_set` clears it, when the next normal starts). Of the buttons down, the last in LP, LK, HP, HK order is
+tried. On trial (bead `ntd`): with `RBEAT_DROP_USED` (`src/pl_act.c`) at 1, a button refused as `used` in a
+reverse-beat string, ground or air, is dropped from `pl_stop_now` and the next button down (HK, then HP, LK, LP)
+is tried, so a held press of a used normal no longer refuses the cancel on every frame until the normal ends:
+`j.HP`, then HP and LP pressed in its hit stop, gives `j.LP`. Setting `RBEAT_DROP_USED` to 0 turns it off: the
+first used press refuses the cancel, as before. Chains and normal-cancel rules are not affected.
+
 After the normal starts, `rbeat_mark` marks a plain normal used in every stick class (the three ground ones, or all
 five in the air), so forward or back does not make `5LP` a new normal, nor up or down `j.LP`, except a class in which
 the character has a command normal of its own: `rbeat_cmd_nmls[]` (`pl_rbeat_cmd_ck`, `src/pl_com.c`) lists them, and
@@ -612,11 +621,14 @@ starts only from neutral, so it is not one. 60 air rows over 26 characters (`NML
 `jump_punch`, `jump_kick` or `jump_atck`) carry `atck`, the `atck_no` the command normal has, such as Ryu's `j.8HK`
 (`ATCK_JUMP_HK`), Cyclops's `j.2MP` to `j.2HK`, War Machine's and Iron Man's up and down `HP` and `HK`, Anakaris's
 `j.2K` and `j.6K` (one `grp` each, any kick). In the air `nml_dir_cls` reads up and down before forward and back,
-since most air command normals test `KEY_UP` or `KEY_DOWN` alone, so `j.3HK` is the down class. Not listed: air
+since most air command normals test `KEY_UP` or `KEY_DOWN` alone, so `j.3HK` is the down class. A button that tests
+forward first has `NML_DIR_UF` or `NML_DIR_DF` on its forward row, and `nml_dir_cls` (which takes the button) counts
+that diagonal as forward (`pl_rbeat_fwd_first`): Zangief's and Colossus's `j.9HP` and `j.3HP` give their `j.6HP`,
+Chun-Li's `j.9HK` her `j.6HK` (her `j.3HK` is her `j.2HK`, which she tests first). So each is one use with its
+forward input, after its button's plain normal and the other way round. Not listed: air
 inputs that change only the picture (Guile's and Storm's up or down normals), Rogue's `j.2HK` (it keeps the plain
 number), Dhalsim's far air normals (they hang on the distance) and Captain America's shield moves (they hang on his
-state); and four diagonals whose move tests forward before down or up, so the class misses them: Zangief's `j.3HP`,
-Chun-Li's `j.9HK` and Colossus's `j.9HP` and `j.3HP` (each is used as the plain normal of its button).
+state).
 
 A command normal ignores its own `CG_ATCK_NG` in a reverse-beat string: as each normal starts, `pl_nml_atck_ck` sets
 `rb_cmd` (`PLAYER_WORK` 0x57d) when the input is a listed one and it gave a move of its own (`atck_no` is not the plain
@@ -655,7 +667,9 @@ with `dm_hit_cnt` when the fighter is free again. `MVC2_RBEAT_TRACE=1` logs ever
 started (`RBEAT ... start`, with the strength it cancelled from and the penalty) and every hit's damage before and
 after the penalty (`RBEAT ... hit`), and every press a reverse-beat string refused, with why: `no_cancel`
 (`CG_ATCK_NG`, never for a command normal with `rb_cmd`), `no_hit` (the normal has not hit or been blocked yet) or `used` (`RBEAT ... refuse ... why=`), and,
-on any cancel path, `from` (a from limit of the target, `nml_from_rules[]`). The move
+on any cancel path, `from` (a from limit of the target, `nml_from_rules[]`); `keys=` is the refused press's buttons
+(`KEY_` bits; all of them for `no_cancel` and `no_hit`, the one tried for `used` and `from`) and `held=` the hit
+stop's held buttons (`pl_stop_now`) before any drop. The move
 editor's Gauge, Cancels & Other tab shows, per character, whether it uses the default or an override, and edits the
 override row (Use Default, Reverse Beat, Damage after one): an edit writes the row, Use Default removes it, and a save
 rewrites only the marked region of `src/pl_com.c`, keeping its line ends.

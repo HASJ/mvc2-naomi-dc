@@ -218,7 +218,15 @@ from trying the characters in training mode):
     matched by the move they give, such as Ryu's j.8HK, Cyclops's j.2 normals, Anakaris's j.2K and j.6K). The jump
     attack count is unchanged: it still limits starting a string in a normal jump, while the used marks limit repeats
     inside it; the marks end on landing. Every character already had air chains in both jumps, so no jump gets chains
-    it lacked. An air normal that lands inside its move (Zangief's j.8MP) keeps its chain table.
+    it lacked. An air normal that lands inside its move (Zangief's j.8MP) keeps its chain table. The four diagonals
+    whose button tests forward first are their own move (the user): Zangief's and Colossus's j.9HP and j.3HP give
+    their j.6HP, Chun-Li's j.9HK her j.6HK; each is one use with the forward input, after its button's plain normal
+    and the other way round.
+  - [x] On trial (bead ntd, the user may reverse it if it does not feel good): in a reverse-beat string, ground or
+    air, a press that gives a normal already used is dropped and the next button pressed with it is tried (HK, then
+    HP, LK, LP). A press made during a hit's freeze is held until the next normal starts, so before this a used one
+    blocked the cancel the player wanted until the normal ended: j.HP, then HP and LP pressed in its freeze, now gives
+    j.LP. `RBEAT_DROP_USED` in `src/pl_act.c` at 0 turns it off.
   - [x] Hits after a reverse beat get a damage scaling penalty, so rebeat combos deal less than standard routes. A
     cancel into a lighter normal on hit makes every later hit of that combo do `RBEAT_DEFAULT_PCT` (80%) of its damage
     (after the game's own scaling), until the combo ends.
