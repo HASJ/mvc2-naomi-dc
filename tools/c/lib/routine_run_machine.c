@@ -1585,6 +1585,13 @@ static RrStatus rr_lookup(RrMachine *m, CalcSym name, CalcMap *vars, const CFunc
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, calc_sym("Sys")));
         return RS_OK;
     }
+    /* the global pl_work[6] read by a shot's code: a pointer the run walks by index and reads through rrv_pl_work_elem */
+    if (m->preview && m->fx && m->fx->cur_file && !strcmp(name, "pl_work")) {
+        RrOpaque *o = routine_run_opaque_new(m->arena, calc_sym("pl_work"));
+        o->row = 0;
+        *out = routine_run_val_opaque(o);
+        return RS_OK;
+    }
     if (!strcmp(name, "work_rest_cnt")) {
         size_t used = (m->fx && m->fx_ops) ? m->fx_ops->live_count(m) : 0;
         *out = calc_int(246 - (int64_t)used);
@@ -2220,7 +2227,7 @@ static RrStatus rr_assign(RrMachine *m, const RrExpr *n, CalcMap *vars, const CF
     }
     if (lhs->kind == RX_ID) {
         CalcVal cur;
-        if (calc_map_get(vars, lhs->s, &cur) && routine_run_is_scratch(cur)) {
+        if (calc_map_get(vars, lhs->s, &cur) && routine_run_is_scratch(cur) && !rrv_is_pl_work(cur)) {
             *out = calc_none();
             return RS_OK;
         }
@@ -2359,6 +2366,7 @@ RrStatus routine_run_ev(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFun
             return rr_unknown("pad_sw.on read before the command's input window ends");
         }
         if ((st = routine_run_ev(m, n->a, vars, fn, &obj)) != RS_OK) return st;
+        if (rrv_is_pl_work(obj) && (st = rrv_pl_work_elem(m, obj, &obj)) != RS_OK) return st;
         if (m->preview && rr_struct_view(obj)) return rr_struct_member(m, obj, n->s, out);
         if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
         return routine_run_read(m, obj, n->s, out);
@@ -2786,6 +2794,18 @@ static RrStatus bin_int_op(const char *op, int64_t a, int64_t b, CalcVal *out)
     return RS_OK;
 }
 
+/* pl_work + k and pl_work - k (rrv_pl_work_elem): the same pointer k works on. Whether it may be read is decided there. */
+static bool rr_pl_work_step(RrMachine *m, const char *op, CalcVal a, CalcVal b, CalcVal *out)
+{
+    RrOpaque *o;
+    if (!rrv_is_pl_work(a) || b.kind != CV_INT || (strcmp(op, "+") && strcmp(op, "-")) || b.u.i < -64 || b.u.i > 64)
+        return false;
+    o = routine_run_opaque_new(m->arena, a.u.opaque->label);
+    o->row = a.u.opaque->row + (op[0] == '+' ? b.u.i : -b.u.i);
+    *out = routine_run_val_opaque(o);
+    return true;
+}
+
 /* `x & 0` is 0 for every integer x (C's bitwise AND; only integers can be its operands), so an operand the run does
  * not hold gives 0 there, as pl17_main's `sw_hold[0] &= pl_new_lvbt` (src/s_pl17.c:301) once nothing is pressed
  * after the command: shl17_01_move then reads the cleared switch (src/shl17_01.c:144,147). */
@@ -2955,6 +2975,7 @@ RrStatus routine_run_bin(RrMachine *m, const RrExpr *n, CalcMap *vars, const CFu
         if (op[0] == '-' && b.u.i == INT64_MIN) return rr_unknown("integer pointer offset overflow");
         return rr_int_pointer(m, a, op[0] == '+' ? b.u.i : -b.u.i, 0, out);
     }
+    if (rr_pl_work_step(m, op, a, b, out)) return RS_OK;
     if (rr_and_zero(op, a, b)) {
         *out = calc_int(0);
         return RS_OK;
@@ -2973,6 +2994,7 @@ RrStatus routine_run_compound(RrMachine *m, CalcSym op, CalcVal a, CalcVal b, Ca
         if (op[0] == '-' && b.u.i == INT64_MIN) return rr_unknown("integer pointer offset overflow");
         return rr_int_pointer(m, a, op[0] == '+' ? b.u.i : -b.u.i, 0, out);
     }
+    if (rr_pl_work_step(m, op, a, b, out)) return RS_OK;
     if (rr_and_zero(op, a, b)) {
         *out = calc_int(0);
         return RS_OK;

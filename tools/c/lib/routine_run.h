@@ -532,6 +532,9 @@ struct RrMachine {
     /* the opponent standing still at its round-start place (pos.x preview_cam_rival_x, pos.y and ground_y 0), the
      * fighter's target_w as a shot reads it; every other field unknown. NULL until a shot reads target_w. */
     RrWork *preview_still_rival;
+    /* the still opponent's two partners as a shot reads them through pl_work (rrv_pl_work_elem): be_flag 0, every other
+     * field unknown. NULL until read. */
+    RrWork *preview_still_rival_partner[2];
     float preview_cam_eye_y, preview_cam_self_top;
     unsigned preview_cam_x_mode, preview_cam_y_mode;
     /* A ground throw under the ordinary camera: side 1's point is the held target (src/scr.c:637-638), whose x and

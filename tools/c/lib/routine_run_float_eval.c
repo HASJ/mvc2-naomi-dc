@@ -2054,6 +2054,7 @@ static RrStatus fe_ev(Fe *e, const RrExpr *n, CalcVal *out)
             return RS_OK;
         }
         if ((st = fe_ev(e, n->a, &obj)) != RS_OK) return st;
+        if (rrv_is_pl_work(obj) && (st = rrv_pl_work_elem(m, obj, &obj)) != RS_OK) return st;
         if (m->preview && rr_own_view(obj)) return rr_own_view_member(m, obj, n->s, out);
         if (own_vec3(m, obj, n->s)) {
             *out = own_vec3_get(m, obj.u.local, n->s);

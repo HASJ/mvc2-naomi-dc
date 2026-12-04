@@ -85,6 +85,15 @@ RrStatus rr_c_air_set(const RrCall *self, RrMachine *m, RrWork *w, const CalcVal
 /* ---- routine_run_effects.c: the still opponent's hit_stop as a shot reads it (rrx_still_rival_hit_stop's comment) ---- */
 RrStatus rrx_still_rival_hit_stop(const RrMachine *m, CalcVal *out);
 
+/* ---- routine_run_run.c / routine_run_value.c: the still opponent's body and team as a shot reads them ---- */
+
+/* pl_size_tbl[char_id][0] and [1] (src/chrdef.c:48-108): the size_top and size_bottom of the character's work. */
+bool rr_char_body_size(const RrMachine *m, int char_id, int64_t *top, int64_t *bottom);
+/* ptr is the opaque "pl_work" pointer (rr_lookup): the work at its index, as rrv_pl_work_elem's comment says. */
+RrStatus rrv_pl_work_elem(RrMachine *m, CalcVal ptr, CalcVal *out);
+/* Whether v is that pointer. */
+bool rrv_is_pl_work(CalcVal v);
+
 /* ---- routine_run_effects.c: the tables a routine declares in its own body ---- */
 
 /* Adds NAME"[]" (the A * B values in a row) to tables, csrc_parse_int_tables of a routine's text, for each table the

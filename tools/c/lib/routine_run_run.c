@@ -22,11 +22,12 @@ static void heal_data_free(void *p)
     frame_data_free(p);
 }
 
-/* Cached pl_size_tbl[char_id][0] * DOT_Y(1) (src/chrdef.c:48-108, src/pl_sub.c:377) for the preview camera. */
-static bool preview_char_size_top(const char *root, int char_id, float *out)
+/* Cached pl_size_tbl[char_id][0] and [1] (src/chrdef.c:48-108), the size_top and size_bottom pl_init gives the
+ * character's work (src/pl_sub.c:377-378). */
+static bool preview_char_sizes(const char *root, int char_id, int64_t *top, int64_t *bottom)
 {
     static bool loaded, ok;
-    static int64_t tops[59];
+    static int64_t tops[59], bottoms[59];
     if (!loaded) {
         CharPropsInts body = {0};
         SrcPatchErr err = {0};
@@ -35,15 +36,34 @@ static bool preview_char_size_top(const char *root, int char_id, float *out)
             body.n == 59 * 4) {
             ok = true;
             for (int i = 0; i < 59; i++) {
-                if (body.v[i * 4] < 0 || body.v[i * 4] > 255) { ok = false; break; }
+                if (body.v[i * 4] < 0 || body.v[i * 4] > 255 || body.v[i * 4 + 1] < 0 || body.v[i * 4 + 1] > 255) {
+                    ok = false;
+                    break;
+                }
                 tops[i] = body.v[i * 4];
+                bottoms[i] = body.v[i * 4 + 1];
             }
         }
         VEC_FREE(&body);
         src_patch_err_free(&err);
     }
     if (!ok || char_id < 0 || char_id >= 59) return false;
-    *out = (float)tops[char_id] * 2.142857f;
+    *top = tops[char_id];
+    *bottom = bottoms[char_id];
+    return true;
+}
+
+bool rr_char_body_size(const RrMachine *m, int char_id, int64_t *top, int64_t *bottom)
+{
+    return preview_char_sizes(m->preview_source_root, char_id, top, bottom);
+}
+
+/* pl_size_tbl[char_id][0] * DOT_Y(1) (src/pl_sub.c:377) for the preview camera. */
+static bool preview_char_size_top(const char *root, int char_id, float *out)
+{
+    int64_t top, bottom;
+    if (!preview_char_sizes(root, char_id, &top, &bottom)) return false;
+    *out = (float)top * 2.142857f;
     return true;
 }
 

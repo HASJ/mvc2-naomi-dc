@@ -1427,6 +1427,14 @@ static void test_onyx_shield_0b(const StRows *g)
     test_not_lost_on(g, "Specials", "Shield Slash (LP)", "shl0b_00", "pl_w->act_st == N_CHANGE");
     test_not_lost_on(g, "Specials", "Shield Slash (HP)", "shl0b_00", "pl_w->act_st == N_CHANGE");
 }
+/* Dune. Hyper Mystic Smash: each eye's body check walks the opponent's team through pl_work (src/shl2d_01.c:192-215).
+ * The point is the still opponent, Ryu by the user's ruling of 2026-12-03 (its size_top and size_bottom,
+ * src/chrdef.c:49); the two partners have be_flag 0 (src/pl_sub.c:171). The ten eyes are followed to their free. */
+static void test_dune_eye_body_2d(const StRows *g)
+{
+    test_not_lost_on(g, "Hypers", "Hyper Mystic Smash", "shl2d_01", "pl_work");
+    test_all_freed(g, "Hypers", "Hyper Mystic Smash", "shl2d_01", 10);
+}
 
 /* Lark: an air special's preview is a neutral normal jump from the round-start place, the fight camera started as for
  * a ground move, and the move's command on the jump's top frame (RR_PREVIEW_JUMP_PEAK, rrf_preview_jump_to_peak; the
@@ -1854,5 +1862,7 @@ void suite_shot_tracks(void)
     if (rows_open(&p2, 0x21)) test_lark_peak_21(&p2);
     rows_close(&p2);
     if (rows_open(&p2, 0x35)) test_pike_inferno_35(&p2);
+    rows_close(&p2);
+    if (rows_open(&p2, 0x2d)) test_dune_eye_body_2d(&p2);
     rows_close(&p2);
 }

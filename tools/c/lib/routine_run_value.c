@@ -446,6 +446,72 @@ CalcVal routine_run_work_get(const RrWork *w, CalcSym name)
     return w->zero_default ? calc_int(0) : calc_none();
 }
 
+/* The preview's still opponent (RrMachine.preview_still_rival), made on the first read: pos.x preview_cam_rival_x,
+ * pos.y and ground_y 0 (routine_run_work_base_engine_read's target_w comment). It is the point of its team, in the
+ * fight: pl_init gives the point be_flag 1 (src/pl_sub.c:171). Where a shot's code reads its body, the opponent is Ryu
+ * (character 00), the user's ruling of 2026-12-03 ("Ryu"): size_top and size_bottom are pl_size_tbl[0][0] and [1]
+ * (src/chrdef.c:49, given by src/pl_sub.c:377-378). That is one version of what the game shows: another opponent has
+ * another size, so a body check (src/shl2d_01.c:192-215) can give another answer. When the size table cannot be read,
+ * the sizes stay unknown. NULL when the run holds no camera x for it. */
+static RrWork *still_rival(RrMachine *m)
+{
+    if (!m->preview_still_rival) {
+        RrWork *r = routine_run_work_new(m->arena, calc_sym("still_rival"), NULL);
+        int64_t top, bottom;
+        if (rrf_fset(m, r, "pos.x", calc_f32(m->preview_cam_rival_x)) != RS_OK ||
+            rrf_fset(m, r, "pos.y", calc_f32(0.0f)) != RS_OK ||
+            rrf_fset(m, r, "ground_y", calc_f32(0.0f)) != RS_OK)
+            return NULL;
+        calc_map_set(r->fields, calc_sym("be_flag"), calc_int(1));
+        if (rr_char_body_size(m, 0x00, &top, &bottom)) {
+            calc_map_set(r->fields, calc_sym("size_top"), calc_int(top));
+            calc_map_set(r->fields, calc_sym("size_bottom"), calc_int(bottom));
+        }
+        m->preview_still_rival = r;
+    }
+    return m->preview_still_rival;
+}
+
+bool rrv_is_pl_work(CalcVal v)
+{
+    return v.kind == CV_OPAQUE && !strcmp(v.u.opaque->label, "pl_work");
+}
+
+/* A shot's code walking the global pl_work[6] (src/work.c:184) to the opponent's team (src/shl2d_01.c:194-202: em_w =
+ * pl_work + (1 >> (pl_w->pl_no & 1)), then em_w += 2 twice). pl_work[i] is side i & 1's work of team_no i >> 1
+ * (src/pl_sub.c:121-156); at the round's start team_no 0 is the point (team_w_set, src/pl_team.c:300-310). The
+ * opponent's point is the still opponent the fighter's target_w gives (still_rival); its two partners are off the
+ * screen, be_flag 0 (pl_init, src/pl_sub.c:171), and nothing else of them is known. In a later round of a match
+ * another of the three can be the point; a reader that visits all three and skips be_flag 0, as shl2d_01_body_ck
+ * does, sees the same. The fighter's own team, an index outside the six, a fighter whose pl_no the run does not hold,
+ * and a scenario whose opponent is another work (a combo, wall or hop target, a throw) are not read: RS_UNKNOWN. */
+RrStatus rrv_pl_work_elem(RrMachine *m, CalcVal ptr, CalcVal *out)
+{
+    int64_t i = ptr.u.opaque->row;
+    CalcVal pl_no;
+    RrWork *r;
+    if (!m->preview || !m->fx || !m->fx->cur_file || !m->preview_cam_x_ok || m->preview_throw_target || m->grav ||
+        m->bee || m->preview_combo_target || m->preview_wall_target || m->preview_hop_target)
+        return rr_unknown("pl_work outside a shot's code against the still opponent");
+    if (i < 0 || i > 5) return rr_unknown("pl_work[%lld], outside its six works", (long long)i);
+    pl_no = routine_run_work_get(m->fighter, calc_sym("pl_no"));
+    if (pl_no.kind != CV_INT || (pl_no.u.i != 0 && pl_no.u.i != 1))
+        return rr_unknown("pl_work: the fighter's pl_no is unknown");
+    if ((i & 1) == pl_no.u.i) return rr_unknown("pl_work[%lld], a work of the fighter's own team", (long long)i);
+    if (!(r = still_rival(m))) return rr_unknown("pl_work: the still opponent is unknown");
+    if (i >> 1) {
+        RrWork **p = &m->preview_still_rival_partner[(i >> 1) - 1];
+        if (!*p) {
+            *p = routine_run_work_new(m->arena, calc_sym((i >> 1) == 1 ? "still_rival_partner1" : "still_rival_partner2"),
+                                      NULL);
+            calc_map_set((*p)->fields, calc_sym("be_flag"), calc_int(0));
+        }
+        r = *p;
+    }
+    *out = routine_run_val_work(r);
+    return RS_OK;
+}
+
 RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name, CalcVal *out)
 {
     static CalcSym hit_flag, target_w;
@@ -481,19 +547,10 @@ RrStatus routine_run_work_base_engine_read(RrMachine *m, RrWork *w, CalcSym name
             !m->bee) {
             /* A shot reads its fighter's opponent (src/pls36_01.c:133-135 em_w = ...->target_w, em_w->pos.x and
              * ground_y): the preview's opponent stands still where the round starts it, as the fight camera has it
-             * (preview_cam_rival_x, src/pl_data_tbl.c:150-152), on the floor (pos.y and ground_y 0). Nothing else of
-             * it is known. Only shot code reads it, so the fighter's own move does not change. */
-            if (!m->preview_still_rival) {
-                RrWork *r = routine_run_work_new(m->arena, calc_sym("still_rival"), NULL);
-                if (rrf_fset(m, r, "pos.x", calc_f32(m->preview_cam_rival_x)) != RS_OK ||
-                    rrf_fset(m, r, "pos.y", calc_f32(0.0f)) != RS_OK ||
-                    rrf_fset(m, r, "ground_y", calc_f32(0.0f)) != RS_OK) {
-                    *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
-                    return RS_OK;
-                }
-                m->preview_still_rival = r;
-            }
-            *out = routine_run_val_work(m->preview_still_rival);
+             * (preview_cam_rival_x, src/pl_data_tbl.c:150-152), on the floor (pos.y and ground_y 0). Its be_flag and
+             * body sizes are still_rival's; nothing else of it is known. Only shot code reads it, so the fighter's own move does not change. */
+            RrWork *r = still_rival(m);
+            *out = r ? routine_run_val_work(r) : routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
             return RS_OK;
         }
         *out = routine_run_val_opaque(routine_run_opaque_new(m->arena, target_w));
