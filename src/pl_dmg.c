@@ -673,6 +673,7 @@ static void guard_prot_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	Uint16 back ;
 
 	if( dm_w->guard_prot_timer ) return ;
+	if( dm_w->auto_guard_timer ) return ;	/* a hit the auto guard took doesn't start it (the user, 2026-12-04) */
 	if( dm_w->guard_cnt && dm_w->guard_timer ) return ;	/* a guard stun under way: not the string's first hit */
 	type = hd->atck_kind & A_GUARD_MASK ;
 	back = dm_w->pl_new_lvbt & ( KEY_LEFT | KEY_RIGHT ) ;

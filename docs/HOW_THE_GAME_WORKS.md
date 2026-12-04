@@ -954,6 +954,7 @@ A few flags do a lot of work:
   allows is guarded from any side and at any height. `guard_set` starts it through `guard_prot_set`
   (`src/pl_dmg.c:651`) when the guarded hit is the first of a guard string (no guard stun under way: `guard_cnt` or
   `guard_timer` 0) and is an overhead, a low, or a crossup (it came from the side the held direction doesn't guard).
+  A hit taken while the auto guard runs (`auto_guard_timer`) never starts it (the user, 2026-12-04).
   It lasts that hit's hit stop: `hit_stop + 1` frames, counted down in `pl_move_fight` after the act on every frame,
   the hit stop's too, so it covers the next `hit_stop` frames. A hit guarded while it runs doesn't restart it.
 
