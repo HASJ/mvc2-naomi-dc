@@ -720,13 +720,18 @@ A fighter never switches itself. It writes a request number into `change_req`, a
   have moved, checking again before it takes the gauge: 144 points in the first 600 frames of the opening round, 360
   after. It is refused while the opponent's point flies off the screen or is in a hyper combo's stop, while a request
   is pending, for 180 frames after the last counter tag's partner has control, when that partner has used its counter
-  tag this match (training: only with the limit option on), and on a computer player. A fighter that is held cannot
-  leave: thrown or held by any capture it is in `PL_CAUGHT`, not `PL_DAMAGE`, through the hold and through the float
-  or fall after the release until it recovers. Neither can a fighter a holding shot (`ATR_SHOT_HOLD`, such as Hyper
-  Grav's magnets) has just hit (`pl_shot_hold_pending_ck`, `src/pl_act.c`): the shot runs after the team changes and
-  takes the fighter one frame after its hit, and in that frame the fighter is still in its hit state. A counter tag
-  asked for in that frame is dropped and costs nothing. A hit on a fighter after the release is an ordinary hit, and
-  a counter tag out of it is allowed.
+  tag this match (training: only with the limit option on), and on a computer player. A fighter that is thrown or held
+  by a capture is in `PL_CAUGHT`, not `PL_DAMAGE`, through the hold and through the float or fall after the release
+  until it recovers, and cannot leave, with one exception: Magneto's Hyper Grav. While its magnets hold the fighter
+  (`shl2c_03_held_ck`, `src/shl2c_03.c`: from the catch until the release, the hold and the drag) its side may
+  counter-tag, paying as usual. The partner comes in as from any counter tag and is the point from then on (Magneto's
+  `target_w` turns to it); the magnets keep their own victim (`catch_w`), which stays caught and is dragged toward
+  Magneto until the release, floats down, and once back in `PL_NORM` leaves as any tagged-out point does
+  (`team_end_ck`). The frame between a magnet's hit and its catch counts too: the magnet runs after the team changes,
+  so a counter tag can carry the fighter out before the magnet takes it. The magnet remembers which point it was after
+  on the frame of the hit (`work3`) and still takes that fighter (`shl2c_03_catch_ck`), so the magnets never vanish.
+  The float or fall after the release is still `PL_CAUGHT` and allows no counter tag. A hit on a fighter after it
+  recovers is an ordinary hit, and a counter tag out of it is allowed.
 - **Variable counter.** While guarding: back, down-back, down and an assist button, for one gauge level
   (`pl_vcounter_ck`). The partner appears and runs slot 19.
 - **Team hyper combo.** Both assist buttons together (`pl_v_combi_ck`). It takes as many partners as there are gauge
@@ -878,7 +883,10 @@ count of their own:
 - **Mashing.** `sw_renda_ck` (`src/pl_com.c:1502-1508`) says whether an attack button was pressed this frame. A partner
   (`team_no` not 0) never mashes, and the computer mashes by chance (`cpu_renda_ck`). SonSon's `fuusetsu_move` adds 2
   to `timer0` for each frame with a press during its first 30 frames, and ends when `timer0` runs out
-  (`src/s_pl14.c:1392-1393`, `src/s_pl14.c:1430-1439`).
+  (`src/s_pl14.c:1392-1393`, `src/s_pl14.c:1430-1439`). A held fighter mashes out of a hold with `hold_renda_set`
+  and `hold_renda_ck` (`src/pl_sub.c`), except from Hyper Grav (the mod's rule): its magnets hold for their full 64
+  frames whatever the fighter presses (`shl2c_03_hold`, `src/shl2c_03.c`), letting go early only when the fighter is
+  knocked out or hit, or when the round ends.
 - **A shot.** Jill's grenade throw waits in `grenade_wait` until her shot sets `grenade_end_flag`
   (`src/s_pl11.c:1782-1789`, `src/shl11_02.c:198`). If no work was free for the shot, the flag is set at once
   (`src/s_pl11.c:1766-1767`).

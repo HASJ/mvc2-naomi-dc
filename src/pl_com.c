@@ -1084,8 +1084,8 @@ static int pl_counter_tag_ready_ck( const PLAYER_WORK *pl_w )
 #ifdef TARGET_DC
 	if( Sys->partner_ng || Sys->one_char ) return 0 ;
 #endif
-	if( pl_w->routine_1 != PL_DAMAGE || pl_w->vital_new <= 0 || pl_w->ko_flag ) return 0 ;
-	if( pl_shot_hold_pending_ck( pl_w ) ) return 0 ;	/* a holding shot hit it and takes it next (Hyper Grav) */
+	if( pl_w->vital_new <= 0 || pl_w->ko_flag ) return 0 ;
+	if( pl_w->routine_1 != PL_DAMAGE && !shl2c_03_held_ck( pl_w ) ) return 0 ;	/* hit, or held by Hyper Grav's magnets */
 	if( pl_w->target_w == NULL || pl_w->target_w->fly_screen_flag || pl_w->target_w->hyper_stop_flag ) return 0 ;
 	if( pl_counter_tag_pending_ck( pl_w->pl_no ) ) return 0 ;
 	if( pl_counter_tag_wait_ck( pl_w->pl_no ) ) return 0 ;

@@ -944,23 +944,6 @@ int pl_sp_catch_ck( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
-/*			Whether pl_w's hit came from a shot that holds its	*/
-/*			target (ATR_SHOT_HOLD: Hyper Grav's magnets) and		*/
-/*			that shot can still take it. The shot runs after		*/
-/*			the players and the team changes, so it takes the		*/
-/*			player one frame after its hit: until then the		*/
-/*			player is in its hit state, though already caught		*/
-/****************************************************************/
-int pl_shot_hold_pending_ck( const PLAYER_WORK *pl_w )
-{
-	PLAYER_WORK *w = pl_w->dm_hit_w ;
-
-	if( w == NULL || w->chain_no != CHAIN_SHL || !( ( Uint16 )w->atck_attr & ATR_SHOT_HOLD ) ) return 0 ;
-	if( w->em_w != pl_w ) return 0 ;
-	return pl_sp_catch_ck( w ) ;
-}
-
-/****************************************************************/
 /*			A guard, if the stick is held away from the			*/
 /*			opponent while he has an attack out					*/
 /****************************************************************/

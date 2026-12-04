@@ -165,7 +165,9 @@ from trying the characters in training mode):
   - [x] Costs 250% gauge units from frame 600 onward and in later rounds
     - [x] (P2) Costs 100% gauge units on frames 0–599, starting when players get control in the opening round
   - [x] Activated by tagging while the point character is getting hit
-    - [x] Not while it is held: a throw or any other capture (Hyper Grav's magnets included), through the hold and the float or fall after it until it recovers; nor on the frame between a holding shot's hit and its catch, when a counter tag asked for is dropped and costs nothing (bug 3bj: Hyper Grav vanished when the victim counter-tagged)
+    - [x] Not while it is held by a throw or any other capture, through the hold and the float or fall after it until it recovers
+    - [x] Except Hyper Grav: from the magnet's hit through the hold and the drag, the held point's side may counter-tag (paid as usual). The partner comes in and is the point; the held fighter stays caught and is dragged toward Magneto until the magnets let go, then leaves as a tagged-out point does once it recovers. The magnets never vanish early (bead 4ja; bug 3bj)
+    - [x] Hyper Grav's hold cannot be mashed out of: it always lasts its full 64 frames (other holds keep their mashing)
   - [x] The point character is still vulnerable and it is up to the player to protect them
   - [x] Each team member has one counter-tag available per match
   - [x] On activation, the whole game freezes for 13 frames with the screen's colors inverted (the inversion lasts exactly the freeze)
