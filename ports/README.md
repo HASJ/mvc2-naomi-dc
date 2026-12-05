@@ -121,6 +121,13 @@ host that can't have that address (a multiple of 64 KB, clear of 0x0C000000 to 0
   window's picture at 640 by 480);
 - `MVC2_PRESS=n:key,...` has player 1 press start, up, down, left, right or b1 to b6 at frame n, and
   `n:coin` and `n:switch` put a coin in or switch versions;
+- `MVC2_GPUSTATS=file` (GPU renderer) writes a header and then a line a frame drawn: its number (as `MVC2_SHOT`
+  counts), CPU times of each part of `rd_gpu.c`'s frame, the lists' sizes, what the translucent sorter did, its steps
+  and peels, and the GPU calls recorded (the header names the columns);
+- `MVC2_GPUSTATS_SYNC=1` (with `MVC2_GPUSTATS`) waits for each frame's GPU work after submitting it and puts that time
+  in `gpu_ms`; the CPU and GPU no longer overlap, so the frame rate is not the usual one;
+- `MVC2_GPUSTATS_DUMP=n,m,...` (with `MVC2_GPUSTATS`) writes `file.n.txt` for those frames: the translucent list's
+  records as the sorter saw them, its steps and its batches;
 - the arcade's unless `--dc`; no memory card unless `MVC2_VMU=FILE` (a missing file is a blank card);
   `eeprom.bin` and `backup.bin` in the current folder; only `MVC2_UNLOCK`, `MVC2_FREEPLAY` and `MVC2_REGION`, not `unlock =`, `freeplay =` or `region =`;
 - `MVC2_CLOCK=seconds` (UTC) fixes the clocks.
