@@ -298,12 +298,24 @@ bool past_last(float q, float order, int2 p) {
     return q > lq || (q == lq && order > lo);
 }
 
+/* SHADE: ps_main for mode 0 and one texture path only, as smaller shaders run faster than the one with every path:
+   1 untextured, 2 to 6 textured with sprite_mode SHADE - 2 */
+#ifdef SHADE
+#define MODE 0
+#define TEXTURED (SHADE != 1)
+#define SPRITE_MODE (SHADE - 2)
+#else
+#define MODE mode
+#define TEXTURED true
+#define SPRITE_MODE sprite_mode
+#endif
+
 float4 ps_main(VOut i) : SV_Target0 {
     int2 p = int2(i.pos.xy);
-    if (mode == 6) {
+    if (MODE == 6) {
         return float4(mip_bias, 0, 0, 0);
     }
-    if (mode == 7) {
+    if (MODE == 7) {
         return under.Load(int3(p, 0));
     }
     float2 at = i.pos.xy * inv_scale;   /* the pixel's centre in the game's pixels */
@@ -322,7 +334,7 @@ float4 ps_main(VOut i) : SV_Target0 {
         i.offs += offs_x * d.x + offs_y * d.y;
         at = c, z = i.q;
     }
-    if (mode == 4) {
+    if (MODE == 4) {
         if (z != prev_q.Load(int3(p, 0)) || i.order != prev_o.Load(int3(p, 0))) {
             discard;
         }
@@ -332,7 +344,7 @@ float4 ps_main(VOut i) : SV_Target0 {
     if (!(z > 0.0)) {
         discard;
     }
-    if (mode == 1) {
+    if (MODE == 1) {
         if (!past_last(z, i.order, p)) {
             discard;
         }
@@ -341,7 +353,7 @@ float4 ps_main(VOut i) : SV_Target0 {
         }
         return float4(z, 0, 0, 0);
     }
-    if (mode == 2) {
+    if (MODE == 2) {
         if (!past_last(z, i.order, p) || z != min_q.Load(int3(p, 0))) {
             discard;
         }
@@ -350,13 +362,13 @@ float4 ps_main(VOut i) : SV_Target0 {
         }
         return float4(i.order, 0, 0, 0);
     }
-    if (mode == 5) {
+    if (MODE == 5) {
         [branch] if (!INSIDE(at, i)) {
             discard;
         }
         return float4(1, 0, 0, 0);
     }
-    if (mode == 3 && (z != min_q.Load(int3(p, 0)) || i.order != min_o.Load(int3(p, 0)))) {
+    if (MODE == 3 && (z != min_q.Load(int3(p, 0)) || i.order != min_o.Load(int3(p, 0)))) {
         discard;
     }
     [branch] if (!INSIDE(at, i)) {
@@ -370,11 +382,11 @@ float4 ps_main(VOut i) : SV_Target0 {
         base.x = 255;
     }
     int4 c = base;
-    if (flags & F_TEX) {
+    if (TEXTURED && (flags & F_TEX)) {
         int k = 0;
         /* cf.w: a flat triangle, a sprite (4: the front, as the game has it) */
         bool sprite = i.cf.w != 0 && i.cf.w != 4;
-        int smode = sprite ? sprite_mode : 0;
+        int smode = sprite ? SPRITE_MODE : 0;
         /* texel: a sprite on the lattice read where its texels fall, any other as sharp reads it */
         bool texel_space = smode == 4 && i.cf.w == 3;
         smode = smode == 4 ? 1 : smode;
@@ -455,7 +467,7 @@ float4 ps_main(VOut i) : SV_Target0 {
     if ((flags & F_PUNCH) && c.x < 128) {
         discard;
     }
-    if (mode == 3) {
+    if (MODE == 3) {
         /* rd_soft.c's blend */
         float4 u = under.Load(int3(p, 0));
         int4 d = int4(u.a * 255.0 + 0.5, u.r * 255.0 + 0.5, u.g * 255.0 + 0.5, u.b * 255.0 + 0.5);
