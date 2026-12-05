@@ -1,6 +1,8 @@
 /*
  * rd_gpu.h  The SDL_GPU back end (SDL3): the frame drawn by the GPU, by rd_soft.c's rules.
- * MVC2_GPULAYERS sets the translucent layers (12, 4 with nosort); MVC2_GPUEDGES=0 the GPU's own edges.
+ * MVC2_GPULAYERS sets the translucent layers (12, 4 with nosort); MVC2_GPUEDGES=0 the GPU's own edges; MVC2_GPUCUT
+ * how the sorter cuts translucent triangles that cross (1, the default, where its rule finds the cuts cheaper than the
+ * peel; 0 never; 2 and 3 all of them) (ports/README.md).
  */
 
 #ifndef RD_GPU_H
